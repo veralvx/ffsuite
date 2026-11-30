@@ -198,7 +198,7 @@ def _noncharacters(
     cleaned_words = tuple(
         Word(w.segment, w.start, w.end, w.text.replace(_FFFE, _FFFD)) for w in words
     )
-    return cleaned_chunks, cleaned_words, [f"{total} {_FFFE_WHY}: {_first([first])}"]
+    return cleaned_chunks, cleaned_words, [f"{total} {_FFFE_WHY}: the first, {shown(first)}"]
 
 
 def ingest(name: str, data: bytes) -> Transcript:
