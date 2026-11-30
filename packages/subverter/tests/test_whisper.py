@@ -687,11 +687,24 @@ def test_verbose_json_skips_invalid_segments_and_non_dict_words() -> None:
         {"start": None, "end": 1.0, "text": "untimed"},
         {"start": 2.0, "end": 1.0, "text": "reversed"},
         {"start": 1.5, "end": 1.5, "text": "zero"},
+        {"start": -2.0, "end": -1.0, "text": "before-zero"},
         {"start": 1.0, "end": 3.0, "text": "valid"},
+        {"start": 1.0, "end": 3.0, "text": "   "},  # blank: must not shadow "valid"
     ]
     words: list[object] = [42, {"word": "ok", "start": 1.5, "end": 1.6}]
     found = subverter.read("json", _verbose(segments, words), "a.json")
-    assert found.words == (Timing("3", 1500, 1600, "ok"),)
+    assert found.words == (Timing("4", 1500, 1600, "ok"),)
+
+
+def test_verbose_json_clamps_negative_segment_starts_to_zero() -> None:
+    # [-0.5, 1.0] clamps to start 0, shadowed by [0.0, 2.0] (matching normalize.cues)
+    segments: list[dict[str, object]] = [
+        {"start": -0.5, "end": 1.0, "text": "neg-start"},
+        {"start": 0.0, "end": 2.0, "text": "at-zero"},
+    ]
+    words: list[object] = [{"word": "hi", "start": -0.1, "end": 0.3}]
+    found = subverter.read("json", _verbose(segments, words), "a.json")
+    assert found.words == (Timing("1", -100, 300, "hi"),)
 
 
 def test_verbose_json_with_no_valid_timed_segments_or_empty_words_has_no_words() -> None:

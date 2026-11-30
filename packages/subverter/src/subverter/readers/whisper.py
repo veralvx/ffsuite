@@ -384,9 +384,9 @@ def _top_words(
     """Assign top-level ``.words[]`` to timed ``cues`` by midpoint, grouped by segment."""
     items, nuls = _read_top_words(raw, source, lambda j: (len(cues), j))
     by_start = {
-        c.start: (c.start, c.end, k)
+        max(c.start, 0): (max(c.start, 0), c.end, k)
         for k, c in enumerate(cues)
-        if c.start is not None and c.end is not None and c.start < c.end
+        if c.start is not None and c.end is not None and max(c.start, 0) < c.end and c.text.strip()
     }
     timed = [by_start[start] for start in sorted(by_start)]
     if not timed:
