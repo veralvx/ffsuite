@@ -124,7 +124,8 @@ no LRC.
    length -- converted or burned, it is never shown.
 8. Plain text, trimmed: no `<`...`>` (Navidrome takes HTML off, ffmpeg's conversions make them
    tags), no backslash and no `{` (ffmpeg's conversions write a word joiner after a backslash and a
-   `{` as `\{{}`, which libass alone reads back), no leading blank. Word stamps only for a player
+   `{` as `\{{}`, which libass alone reads back), no leading blank, no NUL or U+FFFE (ffmpeg's
+   `utf8_check` rejects `0xFFFE`). Word stamps only for a player
    that reads them: ffmpeg and mpv draw them as text.
 
 ## Reading one correctly

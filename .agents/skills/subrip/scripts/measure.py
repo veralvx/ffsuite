@@ -167,6 +167,7 @@ FFMAN: dict[str, bytes] = {
     "UTF-8 BOM": READS["UTF-8 BOM"],
     "UTF-16LE BOM": READS["UTF-16LE BOM"],
     "NUL in the second cue": READS["NUL in the second cue"],
+    "U+FFFE in a cue": "1\n00:00:01,000 --> 00:00:02,000\na\ufffeb\n".encode(),
     "text after the last cue": READS["text after the last cue"],
     "a timing line unread (->)": READS["a timing line unread (->)"],
 }
