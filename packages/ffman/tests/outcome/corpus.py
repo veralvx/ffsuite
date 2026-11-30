@@ -731,6 +731,20 @@ def _burn() -> list[Case]:
         _conv("burn/font-comma", *_SRT, "-f", "A,B"),
         _conv("burn/missing", *burn, "nothing.srt"),
         _conv("burn/bad-token", *burn, "badtoken.json", "--overlay-mode", "chunk-word"),
+        # OpenAI API verbose_json (6.8.2): segments + top-level words, and words-only
+        _conv(
+            "burn/verbose-chunk-word", *burn, "hostile/verbose.json", "--overlay-mode", "chunk-word"
+        ),
+        _conv(
+            "burn/verbose-words-word", *burn, "hostile/verbose-words.json", "--overlay-mode", "word"
+        ),
+        _conv(
+            "burn/verbose-words-chunk-word",
+            *burn,
+            "hostile/verbose-words.json",
+            "--overlay-mode",
+            "chunk-word",
+        ),
     ]
 
 

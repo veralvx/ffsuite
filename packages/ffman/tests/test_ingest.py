@@ -1331,7 +1331,8 @@ def test_a_sentence_of_no_words_is_counted_as_one_without_timings(
         (
             "b.json",
             "[]",
-            "not a whisper-cli (.transcription), OpenAI whisper or WhisperX (.segments) JSON transcript",
+            "not a whisper-cli (.transcription), OpenAI API (.words), "
+            + "OpenAI whisper or WhisperX (.segments) JSON transcript",
         ),
         (
             "c.json",
@@ -1898,3 +1899,61 @@ def test_an_lrc_time_its_parts_in_range_past_a_double_is_none(tmp_path: Path) ->
 def test_a_subrip_part_past_a_double_is_no_time(tmp_path: Path, part: str) -> None:
     with pytest.raises(REFUSALS, match="no timed text found"):
         _ = ingested(put(tmp_path, "x.srt", f"1\n00:00:{part} --> 00:00:02,000\na\n"))
+
+
+def test_openai_api_verbose_json_ingests_top_level_words_into_segments(tmp_path: Path) -> None:
+    data = json.dumps(
+        {
+            "task": "transcribe",
+            "language": "english",
+            "duration": 4.0,
+            "text": "Hello world. Good night.",
+            "segments": [
+                {"id": 0, "start": 0.0, "end": 2.0, "text": " Hello world."},
+                {"id": 1, "start": 2.0, "end": 4.0, "text": " Good night."},
+            ],
+            "words": [
+                {"word": "Hello", "start": 0.1, "end": 0.8},
+                {"word": "world", "start": 0.9, "end": 1.9},
+                {"word": "Good", "start": 2.0, "end": 2.8},
+                {"word": "night", "start": 2.9, "end": 3.9},
+            ],
+        }
+    )
+    t = ingested(put(tmp_path, "v.json", data))
+    assert (t.source, t.has_words, t.notes) == ("OpenAI API verbose_json", True, ())
+    assert [(c.segment, c.start, c.end, c.text) for c in t.chunks] == [
+        ("0", 0, 2000, "Hello world."),
+        ("1", 2000, 4000, "Good night."),
+    ]
+    assert [(w.segment, w.start, w.end, w.text) for w in t.words] == [
+        ("0", 100, 800, "Hello"),
+        ("0", 900, 1900, "world"),
+        ("1", 2000, 2800, "Good"),
+        ("1", 2900, 3900, "night"),
+    ]
+
+
+def test_openai_api_verbose_json_words_only_ingests_as_word_cues(tmp_path: Path) -> None:
+    data = json.dumps(
+        {
+            "task": "transcribe",
+            "language": "english",
+            "duration": 2.0,
+            "text": "Hello world",
+            "words": [
+                {"word": "Hello", "start": 0.1, "end": 0.8},
+                {"word": "world", "start": 0.9, "end": 1.9},
+            ],
+        }
+    )
+    t = ingested(put(tmp_path, "w.json", data))
+    assert (t.source, t.has_words, t.notes) == ("OpenAI API verbose_json", True, ())
+    assert [(c.segment, c.start, c.end, c.text) for c in t.chunks] == [
+        ("0", 100, 800, "Hello"),
+        ("1", 900, 1900, "world"),
+    ]
+    assert [(w.segment, w.start, w.end, w.text) for w in t.words] == [
+        ("0", 100, 800, "Hello"),
+        ("1", 900, 1900, "world"),
+    ]

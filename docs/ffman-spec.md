@@ -172,14 +172,14 @@ camcorder:date=D,time=T`.
 
 ### 3.4 Burned subtitles (A; from `overlay`)
 
-| Option               | Value                                                                                                    | Rule and message                                                                                                                                                                        |
-| -------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--burn-subs FILE`   | srt, vtt, lrc, csv, tsv, json (whisper-cli, OpenAI whisper, WhisperX, ffmpeg's whisper filter), ass, ssa | the source must be a video: `convert: --burn-subs needs a video, not an image`                                                                                                          |
-| `--overlay-mode M`   | `plain` (default), `chunk-word`, `word`, `word-highlight`                                                | `--overlay-mode must be plain, chunk-word, word or word-highlight: X`; ass/ssa only `plain`; word timing requirements as bash (its three messages, naming OpenAI whisper's outputs too) |
-| `--highlight-mode M` | `plain` (default), `pop`                                                                                 | `--highlight-mode must be plain or pop: X`; only with `chunk-word` or `word-highlight`                                                                                                  |
-| `-f/--font NAME`     | family, no comma (default IBM Plex Sans)                                                                 | `--font must not contain a comma: X`                                                                                                                                                    |
-| `--font-size N`      | a positive number: points on a 1080-line frame                                                           | `--font-size must be a positive number: X`                                                                                                                                              |
-| `--margin-bottom M`  | a fraction in [0, 1) or a percentage                                                                     | `--margin-bottom must be a fraction in [0, 1) or a percentage: X`                                                                                                                       |
+| Option               | Value                                                                                                                               | Rule and message                                                                                                                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--burn-subs FILE`   | srt, vtt, lrc, csv, tsv, json (whisper-cli, OpenAI whisper, OpenAI API `verbose_json`, WhisperX, ffmpeg's whisper filter), ass, ssa | the source must be a video: `convert: --burn-subs needs a video, not an image`                                                                                                          |
+| `--overlay-mode M`   | `plain` (default), `chunk-word`, `word`, `word-highlight`                                                                           | `--overlay-mode must be plain, chunk-word, word or word-highlight: X`; ass/ssa only `plain`; word timing requirements as bash (its three messages, naming OpenAI whisper's outputs too) |
+| `--highlight-mode M` | `plain` (default), `pop`                                                                                                            | `--highlight-mode must be plain or pop: X`; only with `chunk-word` or `word-highlight`                                                                                                  |
+| `-f/--font NAME`     | family, no comma (default IBM Plex Sans)                                                                                            | `--font must not contain a comma: X`                                                                                                                                                    |
+| `--font-size N`      | a positive number: points on a 1080-line frame                                                                                      | `--font-size must be a positive number: X`                                                                                                                                              |
+| `--margin-bottom M`  | a fraction in [0, 1) or a percentage                                                                                                | `--margin-bottom must be a fraction in [0, 1) or a percentage: X`                                                                                                                       |
 
 - The styling options need `--burn-subs`: `--X needs --burn-subs` (New).
 - The old `-s/--standard`, `--chunk-word`, `--word` and `--word-highlight`
@@ -223,6 +223,12 @@ camcorder:date=D,time=T`.
   SubRip or WebVTT `OpenAI whisper or WhisperX --highlight_words .srt`; the JSON and `.txt` refusals
   and the word modes' name OpenAI whisper's outputs too, each tool's options as it parses them
   (`--word_timestamps True`, `--highlight_words True`) among the sources of word timings (New).
+- OpenAI API `verbose_json` (`TranscriptionVerbose`) top-level `words` (`word, start, end` in
+  seconds) are read as `OpenAI API verbose_json`: beside `segments` (without per-segment `words`),
+  each word is assigned to its timed segment by midpoint (nearest in a gap; untimed words inherit
+  the previous or first timed segment), grouped by segment order; alone (no `segments`, or empty
+  `segments`), each word is its own cue and word timing (`--overlay-mode chunk-word` refused as
+  word-level) (New).
 - A highlighted SubRip or WebVTT is read into sentences and words in WhisperX's `ja` and `zh` too
   -- a gap's cue joined by nothing, a highlighted one by spaces: each sentence without those
   spaces, as its gap cues join it -- and when every cue is a word wholly underlined (OpenAI whisper

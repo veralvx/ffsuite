@@ -442,6 +442,71 @@ def test_a_highlighted_cue_a_word_is_word_level_to_chunk_word(
     assert said in capsys.readouterr().err
 
 
+def test_openai_api_verbose_json_burns_in_word_modes(
+    clip: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """OpenAI API verbose_json: segments+words in chunk-word; words-only in word, refused in chunk-word."""
+    both = tmp_path / "both.json"
+    _ = both.write_text(
+        json.dumps(
+            {
+                "task": "transcribe",
+                "language": "english",
+                "duration": 1.0,
+                "text": "Hello world",
+                "segments": [{"id": 0, "start": 0.0, "end": 1.0, "text": " Hello world"}],
+                "words": [
+                    {"word": "Hello", "start": 0.05, "end": 0.45},
+                    {"word": "world", "start": 0.5, "end": 0.95},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    out = str(tmp_path / "b.mkv")
+    assert (
+        main(
+            [
+                "convert",
+                "-i",
+                str(clip),
+                "--burn-subs",
+                str(both),
+                "--overlay-mode",
+                "chunk-word",
+                "-o",
+                out,
+                "--dry-run",
+            ]
+        )
+        == 0
+    )
+    words_only = tmp_path / "words.json"
+    _ = words_only.write_text(
+        json.dumps(
+            {
+                "task": "transcribe",
+                "language": "english",
+                "duration": 1.0,
+                "text": "Hello world",
+                "words": [
+                    {"word": "Hello", "start": 0.05, "end": 0.45},
+                    {"word": "world", "start": 0.5, "end": 0.95},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    argv = ["convert", "-i", str(clip), "--burn-subs", str(words_only), "-o", out, "--dry-run"]
+    assert main([*argv, "--overlay-mode", "word"]) == 0
+    assert main([*argv, "--overlay-mode", "chunk-word"]) == 1
+    why = "--overlay-mode chunk-word needs sentences with their words"
+    assert (
+        f"error: this OpenAI API verbose_json is word-level (e.g. whisper-cli -sow/-ml 1): {why}\n"
+        in capsys.readouterr().err
+    )
+
+
 @pytest.mark.parametrize(
     "text", ["今日は良い天気で", "今日は良\nい天気で"], ids=["one line", "wrapped"]
 )

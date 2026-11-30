@@ -403,4 +403,24 @@ HOSTILE: Final = {
     # each text attached exactly into every container (6.8.2), burned as written. Before: an
     # attached `{text}` hidden, `\N` a break, `<b>` bold, a cue lost to its timing line
     "attached.vtt": _ATTACHED_VTT,
+    # OpenAI API verbose_json (6.8.2): top-level words assigned to segments, or alone as word cues
+    "verbose.json": (
+        '{"task":"transcribe","language":"english","duration":0.4,'
+        + '"text":"Hello world. Good night.",'
+        + '"segments":['
+        + '{"id":0,"start":0.0,"end":0.2,"text":" Hello world."},'
+        + '{"id":1,"start":0.2,"end":0.4,"text":" Good night."}],'
+        + '"words":['
+        + '{"word":"Hello","start":0.02,"end":0.1},'
+        + '{"word":"world","start":0.11,"end":0.19},'
+        + '{"word":"Good","start":0.2,"end":0.3},'
+        + '{"word":"night","start":0.31,"end":0.39}]}'
+    ),
+    "verbose-words.json": (
+        '{"task":"transcribe","language":"english","duration":0.4,'
+        + '"text":"Hello world",'
+        + '"words":['
+        + '{"word":"Hello","start":0.02,"end":0.18},'
+        + '{"word":"world","start":0.2,"end":0.38}]}'
+    ),
 }
