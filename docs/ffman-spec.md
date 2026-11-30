@@ -273,6 +273,10 @@ camcorder:date=D,time=T`.
 - A NUL in a transcript's text reads as U+FFFD, as the W3C reads one, noted: `1 NULs read as
   U+FFFD, as the W3C reads them: the first in line 3`; an ASS's or SSA's alike, in the copy
   ffman gives ffmpeg, burned or attached (New).
+- A U+FFFE noncharacter (valid UTF-8, rejected by ffmpeg's subtitle decoders) reads as U+FFFD in
+  kept cues and placed words, noted: `1 U+FFFE noncharacters read as U+FFFD (ffmpeg's decoders
+  reject U+FFFE): the first, a\ufffeb`; an ASS's or SSA's alike, in the copy ffman gives ffmpeg,
+  burned or attached (`the first in line 13`) (New).
 - An ASS or SSA in UTF-16 (its BOM) is UTF-8 in that copy, as ffmpeg's reader recodes it; a
   unit not UTF-16 is refused by its line: `not UTF-16: FILE (line N)`. Without that BOM, the
   file is UTF-8, else refused by its line: `not UTF-8: FILE (line N)` (New).

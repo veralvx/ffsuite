@@ -544,6 +544,143 @@ def test_an_ass_nul_is_attached_as_u_fffd(
     assert texts == ["fi\ufffdrst", "second"]  # kept, ffmpeg's reader cut its line there: fi
 
 
+_FFFE_SRT_NOTE: Final = (
+    "ffman: 1 U+FFFE noncharacters read as U+FFFD (ffmpeg's decoders reject U+FFFE): "
+    r"the first, a\ufffeb"
+)
+_FFFE_ASS_NOTE: Final = (
+    "ffman: 1 U+FFFE noncharacters read as U+FFFD (ffmpeg's decoders reject U+FFFE): "
+    "the first in line 13"
+)
+
+
+@pytest.mark.parametrize(
+    ("ext", "codec_args"),
+    [
+        ("mkv", ("-c:v", "libx264")),
+        ("mp4", ("-c:v", "libx264")),
+        ("webm", ("-c:v", "libvpx-vp9")),
+    ],
+)
+def test_u_fffe_srt_is_attached_as_u_fffd_every_cue_kept(
+    tmp_path: Path,
+    ffmpeg: str,
+    capsys: pytest.CaptureFixture[str],
+    ext: str,
+    codec_args: tuple[str, ...],
+) -> None:
+    src = tmp_path / f"black.{ext}"
+    make(ffmpeg, "-f", "lavfi", "-i", "color=black:s=320x180:r=25:d=0.4", *codec_args, str(src))
+    subs = tmp_path / "fffe.srt"
+    _ = subs.write_text(cast("str", HOSTILE["fffe.srt"]), encoding="utf-8")
+    out = tmp_path / f"out.{ext}"
+    assert main(["convert", "-i", str(src), "--add-subs", str(subs), "-o", str(out)]) == 0
+    assert _FFFE_SRT_NOTE in capsys.readouterr().err
+    back = tool(ffmpeg, "-v", "error", "-i", str(out), "-map", "0:s:0", "-f", "srt", "-")
+    assert "first" in back
+    assert "a\ufffdb" in back  # before: utf8_check dropped the second cue silently
+
+
+def test_single_cue_u_fffe_srt_is_attached_as_u_fffd(
+    clip: Path, ffmpeg: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    subs = clip.with_name("one.srt")
+    _ = subs.write_text("1\n00:00:00,000 --> 00:00:00,400\na\ufffeb\n", encoding="utf-8")
+    out = clip.with_name("one.mkv")
+    assert main(["convert", "-i", str(clip), "--add-subs", str(subs), "-o", str(out)]) == 0
+    assert _FFFE_SRT_NOTE in capsys.readouterr().err
+    back = tool(ffmpeg, "-v", "error", "-i", str(out), "-map", "0:s:1", "-f", "srt", "-")
+    assert "a\ufffdb" in back  # before: ffmpeg failed rc=69 (100% decode error rate)
+
+
+@pytest.mark.parametrize("codec", ["utf-8", "utf-16"])
+@pytest.mark.parametrize(
+    ("out_ext", "codec_args"),
+    [
+        ("mkv", ("-c:v", "libx264")),
+        ("mp4", ("-c:v", "libx264")),
+        ("webm", ("-c:v", "libvpx-vp9")),
+    ],
+)
+def test_u_fffe_ass_is_attached_as_u_fffd_every_event_kept(
+    tmp_path: Path,
+    ffmpeg: str,
+    capsys: pytest.CaptureFixture[str],
+    codec: str,
+    out_ext: str,
+    codec_args: tuple[str, ...],
+) -> None:
+    black = tmp_path / f"black.{out_ext}"
+    make(ffmpeg, "-f", "lavfi", "-i", "color=black:s=320x180:r=25:d=0.4", *codec_args, str(black))
+    own = tmp_path / "fffe.ass"
+    _ = own.write_bytes(cast("str", HOSTILE["fffe.ass"]).encode(codec))
+    out = tmp_path / f"out.{out_ext}"
+    assert main(["convert", "-i", str(black), "--add-subs", str(own), "-o", str(out)]) == 0
+    assert _FFFE_ASS_NOTE in capsys.readouterr().err
+    # decoded back (not -c copy): proves utf8_check accepts every event in MKV, MP4 and WebM alike
+    back = tool(ffmpeg, "-v", "error", "-i", str(out), "-map", "0:s:0", "-f", "srt", "-")
+    assert "first" in back
+    assert "a\ufffdb" in back
+
+
+def test_u_fffe_in_ass_style_name_is_attached_as_u_fffd(
+    tmp_path: Path, ffmpeg: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    black = tmp_path / "black.mp4"
+    make(ffmpeg, "-f", "lavfi", "-i", "color=black:s=320x180:r=25:d=0.4", str(black))
+    own = tmp_path / "style.ass"
+    styled = (
+        cast("str", HOSTILE["fffe.ass"])
+        .replace("Default", "Def\ufffe")
+        .replace("a\ufffeb", "second")
+    )
+    _ = own.write_text(styled, encoding="utf-8")
+    out = tmp_path / "out.mp4"
+    assert main(["convert", "-i", str(black), "--add-subs", str(own), "-o", str(out)]) == 0
+    assert (
+        "ffman: 3 U+FFFE noncharacters read as U+FFFD (ffmpeg's decoders reject U+FFFE): "
+        "the first in line 8"
+    ) in capsys.readouterr().err
+    back = tool(ffmpeg, "-v", "error", "-i", str(out), "-map", "0:s:0", "-f", "srt", "-")
+    assert "first" in back
+    assert "second" in back  # before: style name failed utf8_check on every event, rc=69
+
+
+@pytest.mark.parametrize(
+    ("name", "expected_note"),
+    [("fffe.srt", _FFFE_SRT_NOTE), ("fffe.ass", _FFFE_ASS_NOTE)],
+)
+def test_u_fffe_is_burned_as_u_fffd_every_event_drawn(
+    tmp_path: Path,
+    ffmpeg: str,
+    ffprobe: str,
+    capsys: pytest.CaptureFixture[str],
+    name: str,
+    expected_note: str,
+) -> None:
+    black = tmp_path / "black.mp4"
+    make(ffmpeg, "-f", "lavfi", "-i", "color=black:s=320x180:r=25:d=0.4", str(black))
+    raw = cast("str", HOSTILE[name])
+    subs = tmp_path / name
+    _ = subs.write_text(raw, encoding="utf-8")
+    ref_subs = tmp_path / f"ref_{name}"
+    _ = ref_subs.write_text(raw.replace("\ufffe", "\ufffd"), encoding="utf-8")
+    out = tmp_path / "burned.mp4"
+    ref_out = tmp_path / "ref.mp4"
+    assert main(["convert", "-i", str(black), "--burn-subs", str(subs), "-o", str(out)]) == 0
+    assert expected_note in capsys.readouterr().err
+    assert (
+        main(["convert", "-i", str(black), "--burn-subs", str(ref_subs), "-o", str(ref_out)]) == 0
+    )
+    _ = capsys.readouterr()
+    seen = frames(ffmpeg, ffprobe, str(out))
+    ref = frames(ffmpeg, ffprobe, str(ref_out))
+    lit = [sum(p > 128 for p in frame) for frame in seen.pixels]
+    assert len(lit) == 10
+    assert all(lit), lit  # every event drawn, not empty black frames
+    assert seen.pixels == ref.pixels  # pixel-identical to U+FFFD, not libass's unmapped U+FFFE gap
+
+
 @pytest.mark.parametrize("flag", ["--burn-subs", "--add-subs"])
 def test_an_ass_not_utf_8_is_refused_burned_or_attached(
     clip: Path, capsys: pytest.CaptureFixture[str], flag: str

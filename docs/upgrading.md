@@ -82,3 +82,6 @@ Moved from that run-book; nixos-config's own couplings stay there.
 29. WhisperX's `utils.py` still writes a word it left untimed (no `start`) in each highlighted cue's
     text, its words joined by spaces, underlined in none: subverter reads it as an untimed word
     (`readers/cues.py`, `_untimed`).
+30. ffmpeg's subtitle decoder check (`libavcodec/decode.c`, `utf8_check`) still rejects `U+FFFE`
+    (`0xFFFE`), dropping the cue or failing the job: ffman replaces `U+FFFE` with `U+FFFD`, noted
+    (`subs/ingest.py`, `_noncharacters` and `passed`).
