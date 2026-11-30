@@ -4409,7 +4409,22 @@ tests with 6.8.3's converters.*
       mutants killed; `just pytest` 2,732 passed, 1 skipped, 100.00% line & branch coverage;
       `just matrix` 770 passed; outcome report against `01ca82f`: 535 identical, 0 same graph, 5
       changed (540 cases); `nix flake check --no-build --all-systems` green.*
-- [ ] `subtitle-mappings`: the mappings, a skill -- its three references and scripts.
+- [x] `subtitle-mappings`: the mappings, a skill -- its three references and scripts.
+      *Done: `.agents/skills/subtitle-mappings/` -- `SKILL.md` (frontmatter validated: name 17/64,
+      description 907/1024, no angle brackets; 8-format element matrix, FFmpeg n8.1.2's ASS-mediated
+      conversions and losses, independent half-up `to_cs` centisecond rounding, escapes/U+FFFE/CJK
+      line breaks, styles/Chromium default colour classes/`\an1-9` <-> WebVTT, speakers/headers/LRC
+      `[offset:]`, word timings across all forms, two worked examples, pinned sources); its three
+      references (`references/mappings.md`, `references/ffmpeg.md`, `references/words.md`) and
+      `scripts/words.py` brought up to date with 6.8.2 (OpenAI API `verbose_json` top-level `words`
+      beside `.segments` and alone, OpenAI whisper `--highlight_words`, `yue` unspaced language);
+      `scripts/check_skill.py` (verifies frontmatter, links, `to_cs` monotonicity/half-up rounding,
+      Example 1 through `ffmpeg`, and Example 2 through `ffman.subs.ingest.ingest`: `OK`);
+      `evals/evals.json` (3 cross-format evals). Independent skill review caught an LRC `[offset:]`
+      inaccuracy (ffmpeg uses microseconds on following lines only), `chunk-word` refusal wording
+      for plain one-word-per-cue files vs `has_words=True`, and `yue` in `words.md` -- all fixed.
+      Verified: `check_skill.py` `OK`, `dprint check`, `ruff`, `basedpyright`, `vulture`, `cog` all
+      green.*
 
 *6.8.3 The converters* (pure, from the skills)
 
