@@ -14,7 +14,8 @@ The full tables are in [references/format.md](references/format.md);
 rule, failing on a difference (`python3 scripts/measure.py WHISPER_CPP OPENAI_WHISPER WHISPERX
 FFMPEG [PYTHON]`: the four source trees, `PYTHON` an interpreter that imports ffman). Their SubRip,
 WebVTT and LRC: the `subrip`, `webvtt` and `lrc` skills. Not here: the OpenAI API's `verbose_json`
-(its top-level `words` ffman ignores) and faster-whisper's objects.
+(ffman reads its top-level `words` into `.segments`, or alone as word cues) and faster-whisper's
+objects.
 
 ## The formats
 
