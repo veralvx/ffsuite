@@ -4322,10 +4322,27 @@ tests with 6.8.3's converters.*
       Tests failing first; suite 2656, coverage 100%; the matrix 770; the outcome report against
       `1fe597a` on 3.13 and 3.14: 528 identical, the new fixture's three cases changed (`101` and
       `Hi` drawn, placed, noted); the `subtitle-mappings` words table, measured (`a03567d`).*
-- [ ] Found by the untimed words box: a highlighted SubRip or WebVTT of one cue -- WhisperX's
+- [x] Found by the untimed words box: a highlighted SubRip or WebVTT of one cue -- WhisperX's
       sentence of one word timed, the rest untimed -- is not read as highlighted (one cue, no
       neighbour to compare): its cue as written, its `<u>` drawn, no word. To decide: one cue with
       `<u>` read as a highlighted sentence, or as now.
+      *Done, kept as now, better by proof (the owner's standing rule): a file of one cue stays
+      plain cues (`cues._is_highlighted`, `len(cues) <= 1`; decisions' "Highlighted cues"). By
+      source, OpenAI whisper v20250625 (`whisper/utils.py`) and WhisperX v3.8.6
+      (`whisperx/utils.py`) mark highlighted words with plain `<u>...</u>` alone, with no header
+      or metadata -- byte-for-byte identical to standard SubRip and WebVTT underline markup (W3C
+      WebVTT, WebVTT cue underline span). With one cue there are zero neighbour pairs to prove
+      `--highlight_words` (nor does `[...]: ` prove a WhisperX speaker, as arbitrary bracketed
+      labels match it); reading one cue with `<u>` as highlighted would misclassify hand-authored
+      1-cue files in subverter (stripping `<u>` from `Cue.text`, fabricating word timings for
+      `chunk-word`, and mangling cues with two `<u>` spans). Keeping it as plain cues preserves
+      `<u>` in `Cue.text` for subverter callers while ffman's plain burn and `--add-subs` already
+      strip `<u>` to `"Room 101"` (not drawn as `<u>`), and WhisperX's JSON carries explicit
+      `words`. Pinned by `test_cues.py` (`one cue multi-word`, `one cue speaker`) and
+      `test_ingest.py` (`.srt` and `.vtt`), docstring updated in `cues.py` (no executable source
+      changed, so the outcome report stands); 571 passed at 100.00% coverage on `cues.py` and
+      `ingest.py`. Reviewed by an independent reviewer, who caught and fixed the W3C WebVTT
+      section citation in `decisions.md`.*
 - [x] Found by the highlighted cues box's runs: `test_lrc.py`'s bounded-work test of 20 000 equal
       stamps takes 0.90 s of its 1 s under coverage alone (0.28 s without), so a parallel run on two
       cores fails it now and then. To decide: a bound measured against the reading's own scale (a

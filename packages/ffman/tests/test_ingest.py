@@ -586,6 +586,21 @@ def test_subverter_itself_keeps_u_fffe_valid_utf_8() -> None:
 
 
 @pytest.mark.parametrize(
+    ("name", "raw"),
+    [
+        ("one.srt", "1\n00:00:00,000 --> 00:00:01,000\n<u>Room</u> 101\n"),
+        ("one.vtt", "WEBVTT\n\n00:00.000 --> 00:01.000\n<u>Room</u> 101\n"),
+    ],
+)
+def test_one_cue_with_underline_stays_plain_cues_with_tag_stripped(
+    tmp_path: Path, name: str, raw: str
+) -> None:
+    # one cue has no neighbour to prove --highlight_words; ffman strips <u> in plain/attach
+    t = ingested(put(tmp_path, name, raw))
+    assert (t.has_words, t.words, [c.text for c in t.chunks]) == (False, (), ["Room 101"])
+
+
+@pytest.mark.parametrize(
     ("data", "n", "line"),
     [
         (b"a\0b", 1, 1),

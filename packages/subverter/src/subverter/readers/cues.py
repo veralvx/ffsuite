@@ -270,7 +270,8 @@ def _is_highlighted(cues: list[Cue]) -> bool:
     A cue a word, each wholly underlined: OpenAI whisper's ``--max_words_per_line 1`` (no gap's
     cue; ``merge_punctuations``' ``- I`` one word), WhisperX's from 3.7.7 (its cue times its
     words'). A cue of no underline among them -- a word WhisperX left untimed, at its segment's
-    times -- leaves the file cues.
+    times -- leaves the file cues. A file of one cue has no neighbour to compare and stays cues:
+    ``<u>`` alone cannot tell ``--highlight_words`` from underline markup.
     """
     if len(cues) <= 1 or not any("<u>" in c.text for c in cues):
         return False
