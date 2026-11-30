@@ -3950,7 +3950,12 @@ tests with 6.8.3's converters.*
       `decisions.md`, matched the lead+max(body, words) counting description in docstring and
       decisions, avoided slicing in `count(_FFFE, len(chunk.lead))`, restored the lit-pixel and
       frame-count guard alongside pixel equality in the burn test, added the bare-sentence
-      unplaced-word unit test, and updated the five skill files.*
+      unplaced-word unit test, and updated the five skill files. Fresh end-to-end review
+      (69-combination output matrix across all 18 format/encoding variants, 7 subtitle containers
+      and 4 burn overlay modes: 0 failures; `_noncharacters` quotes `first` directly, `29fbd86`;
+      two fresh independent reviewers): code/tests reviewer reported no findings; docs/skills
+      reviewer added `U+FFFE` cases to `subrip/scripts/measure.py` and
+      `webvtt/scripts/measure_ffmpeg.py` and `no NUL or U+FFFE` to `lrc/SKILL.md`.*
 - [ ] Found by the ASS and LRC review: an attached ASS is not clipped, as the other formats are
       (Attach) -- an event ending past the media's end lengthens the output to that event's end
       (measured: 3 s to 30 s -- Matroska, WebM, an MP4 in its header, `mvhd`, though ffprobe shows
