@@ -105,7 +105,7 @@ in `<u>`. All write `HH:MM:SS,mmm`, no BOM, in text mode -- LF, but CRLF on Wind
 
 5. Text of at least one line, and no line of it empty or of spaces (readers end the cue there or
    join the next), last starting with a number (ffmpeg may take it for an index), or with spaces at
-   either end (ffmpeg removes them); no NUL (ffmpeg stops reading there). A `<` only to open a
+   either end (ffmpeg removes them); no NUL (ffmpeg stops reading there) or U+FFFE (ffmpeg's `utf8_check` rejects `0xFFFE`). A `<` only to open a
    tag: SubRip has no escape -- a word joiner (U+2060) after it keeps it text, or write `＜`
    (U+FF1C) or reword; never `&lt;`, shown as written. No `{\` but a leading `{\anN}`. A `\`
    meant as text before a word joiner (libass reads `\N` `\n` `\h` `\{` `\}`, VLC `\n` and `\h`
