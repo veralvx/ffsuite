@@ -1,6 +1,5 @@
 """The burn flow: bash's overlay -- subtitles drawn in, in the bar when there is one."""
 
-import re
 from collections import Counter
 from dataclasses import replace
 from fractions import Fraction
@@ -27,8 +26,6 @@ from ffman.subs.ingest import PASSED_THROUGH, ingest, passed
 from ffman.subs.layout import Bar, BarKind, bar_args, bar_centre, bar_rows, bar_times
 from ffman.subs.metrics import Metrics, parse
 
-# bash's _SAFE_PATH: nothing in it that ffmpeg's filter syntax would split on
-_SAFE_PATH: Final = re.compile(r"[A-Za-z0-9_./+@-]+")
 # Where OpenAI whisper and WhisperX write word timings, in the word modes' refusals: options as
 # they parse them (str2bool: `True` written), OpenAI whisper's --highlight_words refused without
 # --word_timestamps True (transcribe.py), WhisperX aligning by default
