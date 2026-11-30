@@ -3915,10 +3915,42 @@ tests with 6.8.3's converters.*
       the latest stamp's time of a double's range (every time pushed past it); the `webvtt` skill's
       script notes; a highlight option with an ASS refused by the highlight rule first (bash's
       order, M5's); CI for the skills' self-checks (the owner's). Found: the next three boxes.*
-- [ ] Found by the ASS and LRC review: a text holding U+FFFE, a noncharacter but valid UTF-8,
+- [x] Found by the ASS and LRC review: a text holding U+FFFE, a noncharacter but valid UTF-8,
       read by ffman; ffmpeg's decoders refuse it (`utf8_check`), so the cue is dropped from an
       attached track with a log line alone, unnoted (measured: a SubRip's second cue, `a` U+FFFE
       `b`, lost) -- every format alike. To decide: note, replace it, or as now.
+      *Done, better by proof (the owner's standing rule): replaced with U+FFFD in ffman alone
+      (`subs/ingest.py`, `_noncharacters` and `passed`), noted (`1 U+FFFE noncharacters read as
+      U+FFFD (ffmpeg's decoders reject U+FFFE): the first, a\ufffeb`, and for ASS/SSA `the first
+      in line 13`) -- subverter keeps U+FFFE as valid UTF-8 (`8e5e625`; decisions' "U+FFFE";
+      `upgrading.md` 30). Proof by source and measurement: FFmpeg n8.1.2's `utf8_check`
+      (`libavcodec/decode.c`) explicitly rejects `0xFFFE` (`/* BOM */`), and sweeping all 66
+      Unicode noncharacters plus U+FEFF and U+FFFD through ffmpeg 8.1.2 rejected U+FFFE alone (1
+      of 68); `--add-subs` silently dropped cues across MKV (`srt`), MP4/MOV (`mov_text`) and WebM
+      (`webvtt`), failed exit 69 when >2/3 of cues or an ASS Style name held one, muxing ASS into
+      MKV (`-c copy`) or SRT with `-sub_charenc_mode ignore` still dropped the cue when decoded
+      back by ffmpeg, and the `subtitles` filter failed exit 183. Unicode Corrigendum #9 (§23.7)
+      holds noncharacters well-formed UTF-8 (matching VLC 3.0.24's `vlc_towc` and mpv 0.41.0's
+      `lavc_conv.c`, which sets `FF_SUB_CHARENC_MODE_IGNORE`) and permits replacing an unexpected
+      noncharacter in open interchange with U+FFFD; none of ffman's three bundled IBM Plex `.otf`
+      fonts map U+FFFE (libass 0.17.4 draws an unmapped gap), while all three map U+FFFD
+      (1000/1000/600 font units). Each kept cue counts its speaker lead's occurrences plus the
+      larger of its body's and its placed words' occurrences so word timings sharing their
+      sentence's U+FFFE are counted once, dropped cues, stripped markup and unplaced words of bare
+      sentences not counted; ASS/SSA replaces across ffman's copy so style names match and
+      refusals carry the note. Tests: 34 failing first on `ba96405`, 41 passing after (every
+      format, UTF-16, whisper-cli split token bytes, MKV/MP4/WebM attach, 1-cue SubRip, ASS Style
+      name, pixel-identical burn against U+FFFD); 12/12 planted mutations caught. Suite 2697
+      passed (1 skipped, `FFMAN_UCD`), coverage 100.00% (6557 stmts, 1854 branches); matrix 770
+      passed; outcome report against `ba96405`: 531 identical, 0 same graph, 4 changed
+      (`burn/hostile/fffe.{srt,ass}`, `attach/fffe-{srt,ass}` new); the `subtitle-mappings`,
+      `ass`, `lrc`, `subrip` and `webvtt` skills updated (`732726e`), all four subtitle skill
+      self-check scripts passing. Reviewed (self-review plus two independent reviewers -- code/tests
+      and spec/docs/skills): fixed a duplicate `U+FFFE` row and stale "after its NUL notes" in
+      `decisions.md`, matched the lead+max(body, words) counting description in docstring and
+      decisions, avoided slicing in `count(_FFFE, len(chunk.lead))`, restored the lit-pixel and
+      frame-count guard alongside pixel equality in the burn test, added the bare-sentence
+      unplaced-word unit test, and updated the five skill files.*
 - [ ] Found by the ASS and LRC review: an attached ASS is not clipped, as the other formats are
       (Attach) -- an event ending past the media's end lengthens the output to that event's end
       (measured: 3 s to 30 s -- Matroska, WebM, an MP4 in its header, `mvhd`, though ffprobe shows
