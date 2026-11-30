@@ -4386,12 +4386,29 @@ tests with 6.8.3's converters.*
       (`file_lines`) lost, the perf figure measured under coverage, the property test short of the
       cut -- each fixed. Suite 2658, coverage 100%; the matrix 770; the outcome report against
       `9fd4eab` on 3.13 and 3.14: 531 identical.*
-- [ ] Found by the `whisper-transcripts` review: the OpenAI API's `verbose_json` (its
+- [x] Found by the `whisper-transcripts` review: the OpenAI API's `verbose_json` (its
       `segments`, and with word timestamps its top-level `words`) is read by its segments alone,
       its words ignored, unnoted -- a word mode has none to show (measured: two words, `0` read, no
       note), its JSON named `OpenAI whisper JSON` by its `text` (Whisper names); one of words alone
       is refused, as no whisper-cli, OpenAI whisper or WhisperX JSON. To decide: read its `words`
       into their segments, note them ignored, or as now.
+      *Done: read OpenAI API `verbose_json` (`TranscriptionVerbose`) top-level `.words` in
+      `subverter/readers/whisper.py`, named `OpenAI API verbose_json` (decisions' "OpenAI API
+      `verbose_json`"). Beside non-empty `.segments` (when no segment carries per-segment `words`),
+      each word is assigned to a valid timed segment (`start < end`, deduplicated by `start` keeping
+      the last to match `normalize.cues`) in `O((M + W) log M)` by exact integer midpoint
+      (`start + end` against `2 * seg.start`, `2 * seg.end`: inside a segment, or nearest in a gap,
+      ties earlier; untimed words inherit the previous or first timed segment), emitted grouped by
+      segment index so `normalize.words`'s `groupby` never splits a segment. Alone (`.segments`
+      absent or empty `[]`), each word is its own cue and word timing (`plain`, `word`,
+      `word-highlight`, `--add-subs` work; `chunk-word` refuses as word-level). UTF-8 errors refuse
+      at `.words[j].word`; NULs note `.words[j].word` ordered after `.segments`. Refusal updated to
+      name `OpenAI API (.words)`. Weighed against noting ignored or leaving as-is. Independent code
+      and docs reviews caught duplicate-start inconsistency (fixed by deduplicating `by_start`),
+      plus `--burn-subs` format list and `subverter/README.md` wording. Verified: 11/11 planted
+      mutants killed; `just pytest` 2,732 passed, 1 skipped, 100.00% line & branch coverage;
+      `just matrix` 770 passed; outcome report against `01ca82f`: 535 identical, 0 same graph, 5
+      changed (540 cases); `nix flake check --no-build --all-systems` green.*
 - [ ] `subtitle-mappings`: the mappings, a skill -- its three references and scripts.
 
 *6.8.3 The converters* (pure, from the skills)
