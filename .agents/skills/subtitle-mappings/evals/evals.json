@@ -1,0 +1,23 @@
+{
+  "skill_name": "subtitle-mappings",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I converted a SubRip file with `ffmpeg -i in.srt out.vtt` and `ffmpeg -i in.srt out.ass`. In `out.vtt`, a line that originally read `A & B < C > D` now displays as `A & B  D` in the browser; in `out.ass`, two adjacent cues `00:00:01,006 --> 00:00:02,004` and `00:00:02,004 --> 00:00:03,000` now overlap by 10 ms (`1.01 -> 2.01` and `2.00 -> 3.00`). Why did both happen, and how should a converter avoid them?",
+      "expected_output": "ffmpeg converts every subtitle format through ASS events. Its WebVTT encoder escapes neither `&` nor `<`, so `A & B < C > D` is written verbatim into WebVTT and a browser/WebVTT reader parses `< C >` as a tag and drops it; escape `&` as `&amp;` and `<` as `&lt;` when writing WebVTT. Into ASS, ffmpeg rounds start and duration separately to centiseconds and adds them for the end (`1.006 -> 1.01`, duration `0.998 -> 1.00`, sum `2.01`), creating an overlap with `2.004 -> 2.00`; round each timestamp independently half up (`(ms + 5) // 10`), which is monotonic and never creates an overlap (`1.01 -> 2.00` and `2.00 -> 3.00`).",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "I'm converting an ASS subtitle with `{\\an8}` top-centre positioning, `{\\c&H80FF00&}` green text, `{\\s1}` strike-through, and a speaker in `Name` into WebVTT for Chromium. If I run `ffmpeg -i in.ass out.vtt`, what survives, and what does a converter need to write so Chromium actually draws the position, colour and strike-through?",
+      "expected_output": "ffmpeg drops `{\\an8}`, `\\c`, `\\s` and `Name` into WebVTT (only `<b>`, `<i>`, `<u>` survive). For Chromium to draw them: map `\\an8` to `line:0` (centred by default), and emit an explicit `STYLE` block with classes for colour (`::cue(.c00ff80) { color: #00ff80 }`, noting ASS BGR byte order vs CSS RGB) and strike-through (`text-decoration: line-through`) -- never rely on WebVTT's default colour classes (`<c.lime>`, `<c.red>`, etc.), which Chromium draws white despite the W3C spec. Put the speaker in `<v Name>`.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "I have word-level timestamps from the OpenAI Audio Transcriptions API (`verbose_json` with `timestamp_granularities=[\"word\", \"segment\"]`, and another file with `[\"word\"]` alone) as well as a WebVTT with `<00:01.500>` inline timestamps and an Enhanced LRC with `<00:01.50>` tags. Which of these does ffman read back as word timings for `--overlay-mode chunk-word`, and why?",
+      "expected_output": "ffman reads OpenAI API `verbose_json` with `segments` + top-level `words` as `OpenAI API verbose_json`, assigning top-level words to their segments by midpoint so `--overlay-mode chunk-word` works. The `verbose_json` with `words` alone has no sentence boundaries (`word`/`word-highlight` work, `chunk-word` refuses it as word-level). ffman drops WebVTT inline `<00:01.500>` timestamps and Enhanced LRC `<00:01.50>` word stamps (stripping them to plain text), so neither provides word timings to `chunk-word`; for word-level subtitles that ffman reads back, use whisper-cli `-ojf`, OpenAI whisper/WhisperX JSON, OpenAI API `verbose_json` (`word`+`segment`), or `--highlight_words` SubRip/WebVTT.",
+      "files": []
+    }
+  ]
+}

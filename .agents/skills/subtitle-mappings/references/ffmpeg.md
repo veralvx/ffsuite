@@ -1,7 +1,7 @@
 # SubRip, WebVTT, ASS and LRC through ffmpeg: what each conversion keeps
 
 Every direction among the four, as FFmpeg n8.1.2 converts them (`ffmpeg -i in.X out.Y`), against
-what ffman's readers (subverter, at `5853573`) read of each source. Measured by
+what ffman's readers (subverter) read of each source. Measured by
 `../scripts/ffmpeg.py`: a subject per table, each written in every format that holds it, each
 converted into every format and back (its output is the tables). How each format is read and
 written alone: the `subrip`, `webvtt`, `ass` and `lrc` records.
@@ -58,12 +58,12 @@ ffman's readers; into LRC, starts only: read back, the first cue ends where the 
 
 *Measured* -- word timing:
 
-| Source                                                         | ffman reads                                    | SubRip, WebVTT, ASS                                                | LRC                     |
-| -------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------ | ----------------------- |
-| SubRip, WhisperX's `--highlight_words` (a cue per word, `<u>`) | one sentence, its three words timed            | kept: a cue a word, `<u>` (ASS `\u`)                               | the cues, `<u>` as text |
-| WebVTT `one <00:00:01.500>two <00:00:01.800>three`             | the text, the timestamps in it (dropped after) | `one two three`: the word times lost                               | the same                |
-| ASS `{\k50}one {\k30}two {\k20}three`                          | none                                           | `one two three` in SubRip and WebVTT; kept in ASS                  | `one two three`         |
-| Enhanced LRC `<00:01.00>one <00:01.50>two`                     | the text, the stamps in it (dropped after)     | the stamps as text (WebVTT then reads them as tags and drops them) | kept as text            |
+| Source                                                                            | ffman reads                                    | SubRip, WebVTT, ASS                                                | LRC                     |
+| --------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------ | ----------------------- |
+| SubRip, OpenAI whisper's / WhisperX's `--highlight_words` (a cue per word, `<u>`) | one sentence, its three words timed            | kept: a cue a word, `<u>` (ASS `\u`)                               | the cues, `<u>` as text |
+| WebVTT `one <00:00:01.500>two <00:00:01.800>three`                                | the text, the timestamps in it (dropped after) | `one two three`: the word times lost                               | the same                |
+| ASS `{\k50}one {\k30}two {\k20}three`                                             | none                                           | `one two three` in SubRip and WebVTT; kept in ASS                  | `one two three`         |
+| Enhanced LRC `<00:01.00>one <00:01.50>two`                                        | the text, the stamps in it (dropped after)     | the stamps as text (WebVTT then reads them as tags and drops them) | kept as text            |
 
 *Measured* -- times (`1.234 -> 2.345`, `3.005 -> 4.995`, `10:00:00 -> 10:00:01`):
 
