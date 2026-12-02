@@ -35,7 +35,7 @@ jobs:
 
       - name: Install Nix
         # flakes on, and the job's token for GitHub fetches (its install-nix.sh)
-        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
 
       - name: nix flake check
         run: nix flake check --print-build-logs
@@ -50,7 +50,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Nix
-        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
 
       - name: Evaluate
         run: nix flake check --no-build --all-systems
@@ -68,7 +68,7 @@ jobs:
           fetch-depth: 0 # the base revision, which the report exports
 
       - name: Install Nix
-        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
 
       - name: Compare with the base
         # in the dev shell (nix/shell.nix): its uv on its Python, the runtime tools on PATH; the
