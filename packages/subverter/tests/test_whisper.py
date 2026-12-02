@@ -8,10 +8,15 @@ before ffman's normalising (no trim, no sort, no clamp, no cue dropped).
 
 import json
 import re
+import time
+from collections.abc import Mapping, Sequence
+from itertools import groupby
 from typing import Final
 
 import pytest
 import subverter
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from subverter import Cue, Reading, Timing
 
 _NUL_NOTE: Final = "{n} NULs read as U+FFFD, as the W3C reads them: the first in {where}"
@@ -19,7 +24,8 @@ _NUL_NOTE: Final = "{n} NULs read as U+FFFD, as the W3C reads them: the first in
 # --- whisper JSON: refused unless whisper-cli's, OpenAI whisper's or WhisperX's
 
 _NOT_A_TRANSCRIPT: Final = (
-    "not a whisper-cli (.transcription), OpenAI whisper or WhisperX (.segments) JSON transcript"
+    "not a whisper-cli (.transcription), OpenAI API (.words), "
+    + "OpenAI whisper or WhisperX (.segments) JSON transcript"
 )
 
 
@@ -514,3 +520,326 @@ def test_a_token_or_word_not_an_object_is_no_value() -> None:
     words = ["nope", {"word": "ok", "start": 0, "end": 0.5}]  # a malformed word: skipped
     wx = json.dumps({"segments": [{"start": 0, "end": 0.5, "text": "ok", "words": words}]}).encode()
     assert subverter.read("json", wx, "a.json").words == (Timing("0", 0, 500, "ok"),)
+
+
+# --- OpenAI API verbose_json: top-level words (with segments, or alone)
+
+
+def _verbose(
+    segments: Sequence[Mapping[str, object]] | None,
+    words: Sequence[object],
+    text: str = "Hi there.",
+) -> bytes:
+    doc: dict[str, object] = {
+        "task": "transcribe",
+        "language": "english",
+        "duration": 5.0,
+        "text": text,
+        "words": words,
+    }
+    if segments is not None:
+        doc["segments"] = segments
+    return json.dumps(doc).encode()
+
+
+def test_verbose_json_with_segments_and_top_level_words_assigns_words_to_segments() -> None:
+    segments: list[dict[str, object]] = [
+        {**_OPENAI_SEGMENT, "id": 0, "start": 0.0, "end": 2.5, "text": " Hello world."},
+        {**_OPENAI_SEGMENT, "id": 1, "start": 2.5, "end": 5.0, "text": " Good night."},
+    ]
+    words: list[object] = [
+        {"word": "Hello", "start": 0.04, "end": 0.8},
+        {"word": "world", "start": 0.9, "end": 2.4},
+        {"word": "Good", "start": 2.5, "end": 3.1},
+        {"word": "night", "start": 3.2, "end": 4.9},
+    ]
+    found = subverter.read("json", _verbose(segments, words, "Hello world. Good night."), "a.json")
+    assert found == Reading(
+        "OpenAI API verbose_json",
+        has_words=True,
+        cues=(Cue(0, 2500, " Hello world.", "0"), Cue(2500, 5000, " Good night.", "1")),
+        words=(
+            Timing("0", 40, 800, "Hello"),
+            Timing("0", 900, 2400, "world"),
+            Timing("1", 2500, 3100, "Good"),
+            Timing("1", 3200, 4900, "night"),
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("word", "expected_segment"),
+    [
+        ({"word": "boundary", "start": 2.5, "end": 2.8}, "1"),
+        ({"word": "zero-at-boundary", "start": 2.5, "end": 2.5}, "1"),
+        ({"word": "drift-past", "start": 2.4, "end": 2.52}, "0"),
+        ({"word": "drift-before", "start": 2.48, "end": 2.7}, "1"),
+        ({"word": "before-all", "start": -0.2, "end": -0.1}, "0"),
+        ({"word": "after-all", "start": 5.1, "end": 5.3}, "1"),
+        ({"word": "start-only", "start": 3.0}, "1"),
+        ({"word": "end-only", "end": 3.0}, "1"),
+    ],
+    ids=[
+        "exact boundary",
+        "zero-length at boundary",
+        "drifts past seg0",
+        "drifts before seg1",
+        "before first segment",
+        "after last segment",
+        "start only",
+        "end only",
+    ],
+)
+def test_verbose_json_word_assignment_boundaries(
+    word: dict[str, object], expected_segment: str
+) -> None:
+    segments: list[dict[str, object]] = [
+        {"start": 0.0, "end": 2.5, "text": "one"},
+        {"start": 2.5, "end": 5.0, "text": "two"},
+    ]
+    found = subverter.read("json", _verbose(segments, [word]), "a.json")
+    assert [w.segment for w in found.words] == [expected_segment]
+
+
+@pytest.mark.parametrize(
+    ("word", "expected_segment"),
+    [
+        ({"word": "near0", "start": 2.02, "end": 2.08}, "0"),
+        ({"word": "near1", "start": 2.12, "end": 2.18}, "1"),
+        ({"word": "mid", "start": 2.05, "end": 2.15}, "0"),
+    ],
+    ids=["closer to seg0", "closer to seg1", "equidistant tie to earlier"],
+)
+def test_verbose_json_word_in_gap_picks_nearest_segment(
+    word: dict[str, object], expected_segment: str
+) -> None:
+    segments: list[dict[str, object]] = [
+        {"start": 0.0, "end": 2.0, "text": "one"},
+        {"start": 2.2, "end": 4.0, "text": "two"},
+    ]
+    found = subverter.read("json", _verbose(segments, [word]), "a.json")
+    assert [w.segment for w in found.words] == [expected_segment]
+
+
+def test_verbose_json_untimed_words_inherit_previous_or_first_timed_segment() -> None:
+    segments: list[dict[str, object]] = [
+        {"start": 0.0, "end": 2.0, "text": "first"},
+        {"start": 2.0, "end": 4.0, "text": "second"},
+    ]
+    words: list[object] = [
+        {"word": "lead"},  # before any timed word -> first timed segment ("0")
+        {"word": "late", "start": 2.5, "end": 3.0},  # -> "1"
+        {"word": "tail"},  # after "late" -> inherits "1"
+    ]
+    found = subverter.read("json", _verbose(segments, words), "a.json")
+    assert [(w.segment, w.text, w.start, w.end) for w in found.words] == [
+        ("0", "lead", None, None),
+        ("1", "late", 2500, 3000),
+        ("1", "tail", None, None),
+    ]
+
+
+def test_verbose_json_out_of_order_words_and_segments_stay_grouped_by_segment() -> None:
+    # Segments out of chronological order, words out of order: words grouped by segment index
+    segments: list[dict[str, object]] = [
+        {"start": 2.0, "end": 4.0, "text": "later"},
+        {"start": 0.0, "end": 2.0, "text": "earlier"},
+    ]
+    words: list[object] = [
+        {"word": "b1", "start": 2.1, "end": 2.5},
+        {"word": "a1", "start": 0.2, "end": 0.6},
+        {"word": "b2", "start": 2.6, "end": 3.0},
+    ]
+    found = subverter.read("json", _verbose(segments, words), "a.json")
+    assert [(w.segment, w.text) for w in found.words] == [
+        ("0", "b1"),
+        ("0", "b2"),
+        ("1", "a1"),
+    ]
+
+
+def test_verbose_json_duplicate_segment_starts_consistently_pick_last() -> None:
+    # Two pairs of segments sharing a start (matching normalize.cues, which keeps the last):
+    # leading untimed, before-first, inside, and gap-closer-to-next all pick the last of each pair
+    segments: list[dict[str, object]] = [
+        {"start": 0.0, "end": 1.0, "text": "first-a"},
+        {"start": 0.0, "end": 2.0, "text": "first-b"},
+        {"start": 3.0, "end": 4.0, "text": "second-a"},
+        {"start": 3.0, "end": 5.0, "text": "second-b"},
+    ]
+    words: list[object] = [
+        {"word": "untimed"},
+        {"word": "early", "start": -0.5, "end": -0.1},
+        {"word": "inside", "start": 0.2, "end": 0.8},
+        {"word": "gap-to-next", "start": 2.7, "end": 2.9},
+    ]
+    found = subverter.read("json", _verbose(segments, words), "a.json")
+    assert [(w.segment, w.text) for w in found.words] == [
+        ("1", "untimed"),
+        ("1", "early"),
+        ("1", "inside"),
+        ("3", "gap-to-next"),
+    ]
+
+
+def test_verbose_json_skips_invalid_segments_and_non_dict_words() -> None:
+    segments: list[dict[str, object]] = [
+        {"start": None, "end": 1.0, "text": "untimed"},
+        {"start": 2.0, "end": 1.0, "text": "reversed"},
+        {"start": 1.5, "end": 1.5, "text": "zero"},
+        {"start": -2.0, "end": -1.0, "text": "before-zero"},
+        {"start": 1.0, "end": 3.0, "text": "valid"},
+        {"start": 1.0, "end": 3.0, "text": "   "},  # blank: must not shadow "valid"
+    ]
+    words: list[object] = [42, {"word": "ok", "start": 1.5, "end": 1.6}]
+    found = subverter.read("json", _verbose(segments, words), "a.json")
+    assert found.words == (Timing("4", 1500, 1600, "ok"),)
+
+
+def test_verbose_json_clamps_negative_segment_starts_to_zero() -> None:
+    # [-0.5, 1.0] clamps to start 0, shadowed by [0.0, 2.0] (matching normalize.cues)
+    segments: list[dict[str, object]] = [
+        {"start": -0.5, "end": 1.0, "text": "neg-start"},
+        {"start": 0.0, "end": 2.0, "text": "at-zero"},
+    ]
+    words: list[object] = [{"word": "hi", "start": -0.1, "end": 0.3}]
+    found = subverter.read("json", _verbose(segments, words), "a.json")
+    assert found.words == (Timing("1", -100, 300, "hi"),)
+
+
+def test_verbose_json_with_no_valid_timed_segments_or_empty_words_has_no_words() -> None:
+    no_valid = _verbose(
+        [{"start": 2.0, "end": 1.0, "text": "rev"}],
+        [{"word": "x", "start": 1.0, "end": 1.5}],
+    )
+    found = subverter.read("json", no_valid, "a.json")
+    assert (found.source, found.has_words, found.words) == ("OpenAI API verbose_json", False, ())
+    empty_words = _verbose([{"start": 0.0, "end": 1.0, "text": "hi"}], [])
+    found2 = subverter.read("json", empty_words, "a.json")
+    assert (found2.source, found2.has_words, found2.words) == ("OpenAI API verbose_json", False, ())
+
+
+def test_per_segment_words_take_precedence_over_top_level_words() -> None:
+    seg = {**_OPENAI_SEGMENT, "words": _OPENAI_WORDS}
+    data = _verbose([seg], [{"word": "ignored", "start": 0.5, "end": 1.0}])
+    found = subverter.read("json", data, "a.json")
+    assert found.source == "OpenAI whisper JSON"
+    assert found.words == (Timing("0", 500, 800, " Hi"), Timing("0", 900, 1250, " there"))
+
+
+@pytest.mark.parametrize("segments", [None, []], ids=["omitted", "empty list"])
+def test_verbose_json_words_only_reads_each_word_as_cue_and_timing(
+    segments: list[dict[str, object]] | None,
+) -> None:
+    words: list[object] = [
+        "skip-me",
+        {"word": "Hello", "start": 0.1, "end": 0.5},
+        {"word": "world", "start": 0.6, "end": 1.2},
+    ]
+    found = subverter.read("json", _verbose(segments, words), "a.json")
+    assert found == Reading(
+        "OpenAI API verbose_json",
+        has_words=True,
+        cues=(Cue(100, 500, "Hello", "0"), Cue(600, 1200, "world", "1")),
+        words=(Timing("0", 100, 500, "Hello"), Timing("1", 600, 1200, "world")),
+    )
+
+
+def test_verbose_json_words_only_empty_has_no_cues_or_words() -> None:
+    found = subverter.read("json", _verbose(None, [], ""), "a.json")
+    assert found == Reading("OpenAI API verbose_json", has_words=False, cues=(), words=())
+
+
+@pytest.mark.parametrize(
+    ("data", "where"),
+    [
+        (
+            b'{"segments": [{"start": 0, "end": 1, "text": "a"}], "words": [{"word": "\\ud800", "start": 0, "end": 1}]}',
+            ".words[0].word",
+        ),
+        (
+            b'{"words": [{"word": "ok", "start": 0, "end": 0.5}, {"word": "\\ud800", "start": 0.5, "end": 1}]}',
+            ".words[1].word",
+        ),
+    ],
+    ids=["with segments", "words only"],
+)
+def test_verbose_json_word_not_utf8_is_refused_at_its_path(data: bytes, where: str) -> None:
+    with pytest.raises(subverter.Error, match=f"^{re.escape(f'not UTF-8: a.json ({where})')}$"):
+        _ = subverter.read("json", data, "a.json")
+
+
+def test_verbose_json_nuls_in_top_level_words_noted_by_path_and_order() -> None:
+    both = _verbose(
+        [{"start": 0, "end": 1, "text": "a\u0000"}],
+        [{"word": "b\u0000", "start": 0, "end": 1}],
+    )
+    found_both = subverter.read("json", both, "a.json")
+    assert found_both.notes == (_NUL_NOTE.format(n=2, where=".segments[0].text"),)
+
+    words_only_nul = _verbose(
+        [{"start": 0, "end": 1, "text": "a"}],
+        [{"word": "b\u0000", "start": 0, "end": 1}],
+    )
+    found_word = subverter.read("json", words_only_nul, "a.json")
+    assert found_word.notes == (_NUL_NOTE.format(n=1, where=".words[0].word"),)
+
+    alone = _verbose(None, [{"word": "c\u0000", "start": 0, "end": 1}])
+    found_alone = subverter.read("json", alone, "a.json")
+    assert found_alone.cues == (Cue(0, 1000, "c\ufffd", "0"),)
+    assert found_alone.words == (Timing("0", 0, 1000, "c\ufffd"),)
+    assert found_alone.notes == (_NUL_NOTE.format(n=1, where=".words[0].word"),)
+
+
+def test_verbose_json_bounded_work_on_large_transcript() -> None:
+    # 2,000 segments and 8,000 top-level words (integer seconds: isolates assignment from float
+    # parsing): O((M + W) log M), not O(M * W) (16M comparisons)
+    segments: list[dict[str, object]] = [
+        {"start": i * 4, "end": (i + 1) * 4, "text": f"s{i}"} for i in range(2000)
+    ]
+    words: list[object] = [{"word": f"w{i}", "start": i, "end": i + 1} for i in range(8000)]
+    data = _verbose(segments, words)
+    t0 = time.process_time()
+    found = subverter.read("json", data, "big.json")
+    elapsed = time.process_time() - t0
+    assert len(found.words) == 8000
+    assert elapsed < 2.0
+
+
+@given(
+    segments=st.lists(
+        st.tuples(
+            st.integers(min_value=0, max_value=100),
+            st.integers(min_value=1, max_value=20),
+        ),
+        min_size=1,
+        max_size=10,
+    ),
+    words=st.lists(
+        st.tuples(
+            st.one_of(st.none(), st.integers(min_value=-5, max_value=125)),
+            st.one_of(st.none(), st.integers(min_value=-5, max_value=125)),
+        ),
+        min_size=1,
+        max_size=25,
+    ),
+)
+@settings(max_examples=100)
+def test_verbose_json_words_assigned_contiguously_to_valid_segments(
+    segments: list[tuple[int, int]],
+    words: list[tuple[int | None, int | None]],
+) -> None:
+    seg_dicts: list[dict[str, object]] = [
+        {"start": s, "end": s + d, "text": f"s{k}"} for k, (s, d) in enumerate(segments)
+    ]
+    word_dicts: list[object] = [
+        {"word": f"w{j}", "start": ws, "end": we} for j, (ws, we) in enumerate(words)
+    ]
+    found = subverter.read("json", _verbose(seg_dicts, word_dicts), "p.json")
+    assert found.source == "OpenAI API verbose_json"
+    assert len(found.words) == len(words)
+    valid_keys = {str(k) for k in range(len(segments))}
+    assert all(w.segment in valid_keys for w in found.words)
+    # Contiguous by segment so normalize.words's groupby never splits a segment
+    seen_groups = [seg for seg, _ in groupby(found.words, key=lambda w: w.segment)]
+    assert len(seen_groups) == len(set(seen_groups))

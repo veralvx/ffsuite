@@ -237,6 +237,7 @@ sorted, cleaned of their tags, their references decoded, each cut at the next st
 | two lines; CRLF; leading and trailing spaces                               | joined by a space, by nothing between two CJK characters (not Hangul); read; trimmed                                      |
 | a byte not UTF-8 (`caf\xe9`)                                               | refused: "not UTF-8: in.vtt (line 4)"                                                                                     |
 | a NUL in a cue's text                                                      | U+FFFD there, noted                                                                                                       |
+| a U+FFFE noncharacter in a cue's text                                      | U+FFFD there, noted (subverter keeps it as valid UTF-8)                                                                   |
 | CR only; CR CR LF                                                          | read; each cue of no text, so "no timed text found"                                                                       |
 | an identifier; settings; `NOTE`, `STYLE`, `REGION`                         | ignored: ffman places its own                                                                                             |
 

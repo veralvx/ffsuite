@@ -110,7 +110,7 @@ with `--highlight_words`, write a cue per word span, the word in `<u>`. Their de
    ```
 
 6. Text of at least one line, no line of it empty (every reader ends the cue there, ffmpeg the
-   whole file) or holding `-->` (browsers end the cue there); no NUL. `&` as `&amp;`, `<` as
+   whole file) or holding `-->` (browsers end the cue there); no NUL or U+FFFE (ffmpeg's `utf8_check` rejects `0xFFFE`). `&` as `&amp;`, `<` as
    `&lt;`, `>` as `&gt;`; no other reference but the no-break space's (ffmpeg shows the rest
    as written) -- write the character itself.
 7. Markup only `<b> <i> <u>`, each closed, nested not crossed. Classes, voices, `lang`, ruby,

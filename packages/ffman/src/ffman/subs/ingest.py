@@ -1,20 +1,23 @@
 """Transcripts in, chunks and words out: the bash ffman's ingest_subs, stage by stage.
 
 The format's reader (``readers``) gives cues; the normalisers (``normalize``)
-make them chunks and, where the source times words, words. ASS and SSA pass
-through: burned and attached as they are, from ffman's copy -- UTF-8, each NUL
-in it U+FFFD (``passed``) -- if both ffmpeg's reader and libass take it (``_script``).
+make them chunks and, where the source times words, words. U+FFFE (valid UTF-8,
+rejected by ffmpeg's subtitle decoders) reads as U+FFFD, noted. ASS and SSA pass
+through: burned and attached as they are, from ffman's copy -- UTF-8, NUL and
+U+FFFE as U+FFFD (``passed``) -- if both ffmpeg's reader and libass take it
+(``_script``).
 """
 
 import codecs
 import re
+from collections import defaultdict
 from collections.abc import Sequence
 from typing import Final, NamedTuple
 
 from subverter import readers
 from subverter.markup import unclosed
 from subverter.readers.utf8 import Nuls, nul_notes, utf16
-from subverter.transcript import Cue, Transcript
+from subverter.transcript import Chunk, Cue, Transcript, Word
 
 from ffman.errors import refuse, shown
 from ffman.media.paths import ext_of
@@ -23,6 +26,12 @@ from ffman.subs.markup import Markup, hidden
 
 # the formats ffman parses none of: burned and attached as they are, from its copy (``passed``)
 PASSED_THROUGH: Final = ("ass", "ssa")
+_FFFD: Final = "\ufffd"
+_FFFD_BYTES: Final = _FFFD.encode()
+_FFFE: Final = "\ufffe"
+_FFFE_BYTES: Final = _FFFE.encode()
+# libavcodec/decode.c (utf8_check, n8.1.2): rejects 0xFFFE, dropping the cue or failing the job
+_FFFE_WHY: Final = "U+FFFE noncharacters read as U+FFFD (ffmpeg's decoders reject U+FFFE)"
 _LINE_END: Final = re.compile(rb"\r\n|\r|\n")  # an editor's: the line a note or refusal names
 _SIGNATURE: Final = b"[Script Info]"  # ffmpeg's ``ass_probe``: its 13 bytes, after blank lines
 # libass's ``process_text`` and ``process_line``: a line, its BOMs and then spaces skipped
@@ -41,20 +50,30 @@ class Passed(NamedTuple):
 
 
 def passed(data: bytes, name: str) -> Passed:
-    """The copy of ``data`` ffmpeg is given: UTF-8 (``_utf8``), each NUL U+FFFD, noted.
+    """The copy of ``data`` ffmpeg is given: UTF-8 (``_utf8``), NUL and U+FFFE as U+FFFD, noted.
 
     Kept, a NUL ends libass's script -- burned, every later event lost -- and ffmpeg's ASS
     reader cuts its line there, the rest a header line; one first on a line, or two in a row,
     ends its reading (measured, libass 0.17.1 and ffmpeg 8.1.2): U+FFFD, as in the transcripts
-    ffman reads (``utf8.nul_notes``). A UTF-16 file
-    (its BOM) is recoded first, so its U+0000s are NULs then.
+    ffman reads (``utf8.nul_notes``). U+FFFE is valid UTF-8 (Unicode Corrigendum #9) but
+    rejected by ffmpeg's subtitle decoders (``libavcodec/decode.c`` ``utf8_check``, n8.1.2):
+    attached into MP4 or WebM, or decoded back from Matroska, any event holding one -- in its
+    text or style name -- is dropped or fails the job; U+FFFD keeps every event and matches
+    style names alike. A UTF-16 file (its BOM) is recoded first, so its U+0000s and U+FFFEs
+    are UTF-8 bytes then.
     """
     data = _utf8(data, name)
-    first = data.find(b"\0")
-    if first < 0:
-        return Passed(data, ())
-    nuls = Nuls(data.count(b"\0"), f"line {_line(data, first)}")
-    return Passed(data.replace(b"\0", "\ufffd".encode()), nul_notes(nuls))
+    notes: list[str] = []
+    if (first := data.find(b"\0")) >= 0:
+        nuls = Nuls(data.count(b"\0"), f"line {_line(data, first)}")
+        data = data.replace(b"\0", _FFFD_BYTES)
+        notes += nul_notes(nuls)
+    if (first := data.find(_FFFE_BYTES)) >= 0:
+        count = data.count(_FFFE_BYTES)
+        line = _line(data, first)
+        data = data.replace(_FFFE_BYTES, _FFFD_BYTES)
+        notes.append(f"{count} {_FFFE_WHY}: the first in line {line}")
+    return Passed(data, tuple(notes))
 
 
 def _utf8(data: bytes, name: str) -> bytes:
@@ -137,6 +156,51 @@ def _dropped(texts: Sequence[str], how: str) -> list[str]:
     return [f"{len(texts)} cues dropped: {how}, {_first(texts)}"] if texts else []
 
 
+def _noncharacters(
+    chunks: tuple[Chunk, ...], words: tuple[Word, ...]
+) -> tuple[tuple[Chunk, ...], tuple[Word, ...], list[str]]:
+    """Replace U+FFFE with U+FFFD in kept chunks and words, noting the count and first text.
+
+    Valid UTF-8 (Unicode Corrigendum #9) kept by subverter, but rejected by ffmpeg's subtitle
+    decoders (``libavcodec/decode.c`` ``utf8_check``, n8.1.2): kept, ``--add-subs`` drops the
+    cue silently or fails the job, and ffman's bundled fonts lack a glyph for it while mapping
+    U+FFFD. Each cue counts its speaker lead's occurrences plus the larger of its body's (after
+    the lead) and its placed words' occurrences, so a word timing carrying its sentence's U+FFFE
+    is counted once, and one in words alone is still replaced and noted.
+    """
+    by_segment: dict[str, list[Word]] = defaultdict(list)
+    for word in words:
+        by_segment[word.segment].append(word)
+    total = 0
+    first: str | None = None
+    for chunk in chunks:
+        in_lead = chunk.lead.count(_FFFE)
+        in_body = chunk.text.count(_FFFE, len(chunk.lead))
+        seg_words = by_segment.get(chunk.segment, ())
+        word_hits = [w.text for w in seg_words if _FFFE in w.text]
+        in_words = sum(text.count(_FFFE) for text in word_hits)
+        if count := in_lead + max(in_body, in_words):
+            total += count
+            if first is None:
+                first = chunk.text if (in_lead or in_body) else word_hits[0]
+    if first is None:
+        return chunks, words, []
+    cleaned_chunks = tuple(
+        Chunk(
+            c.start,
+            c.end,
+            c.text.replace(_FFFE, _FFFD),
+            c.segment,
+            c.lead.replace(_FFFE, _FFFD),
+        )
+        for c in chunks
+    )
+    cleaned_words = tuple(
+        Word(w.segment, w.start, w.end, w.text.replace(_FFFE, _FFFD)) for w in words
+    )
+    return cleaned_chunks, cleaned_words, [f"{total} {_FFFE_WHY}: the first, {shown(first)}"]
+
+
 def ingest(name: str, data: bytes) -> Transcript:
     """A transcript from its bytes, as bash's ingest_subs read it: its refusals, its notes."""
     fmt = ext_of(name)
@@ -154,14 +218,20 @@ def ingest(name: str, data: bytes) -> Transcript:
     notes += _markup_notes([c for k, c in enumerate(found.cues) if k not in named], markup)
     if not chunks:  # after every note that says why
         refuse(f"no timed text found in: {name}", tuple(notes))
-    if not found.has_words:
-        return Transcript(fmt, found.source, found.has_words, chunks, (), tuple(notes))
-    placed_words, placed, bare = normalize.words(chunks, found.words, markup)
-    if placed:
-        why = "(untimed, tied, out of order or outside their sentence)"
-        notes.append(
-            f"{placed} words had no usable time of their own {why}: placed between their neighbours"
-        )
-    if bare:
-        notes.append(f"{bare} sentences had no word timings: shown without word highlighting")
+    placed_words: tuple[Word, ...] = ()
+    word_notes: list[str] = []
+    if found.has_words:
+        placed_words, placed, bare = normalize.words(chunks, found.words, markup)
+        if placed:
+            why = "(untimed, tied, out of order or outside their sentence)"
+            word_notes.append(
+                f"{placed} words had no usable time of their own {why}: placed between their "
+                + "neighbours"
+            )
+        if bare:
+            word_notes.append(
+                f"{bare} sentences had no word timings: shown without word highlighting"
+            )
+    chunks, placed_words, fffe_notes = _noncharacters(chunks, placed_words)
+    notes += fffe_notes + word_notes
     return Transcript(fmt, found.source, found.has_words, chunks, placed_words, tuple(notes))

@@ -1,4 +1,4 @@
-r"""whisper-cli's, OpenAI whisper's and WhisperX's JSON: chunks and word timings, values as typed.
+r"""whisper-cli's, OpenAI whisper's, OpenAI API's and WhisperX's JSON: chunks and word timings.
 
 A time is a number (fields.number: a JSON number, or a decimal string); any other value
 is no time. A text is the JSON string, or a non-string written as JSON (jq's tostring).
@@ -12,9 +12,16 @@ OpenAI whisper's ``.segments`` are shaped as WhisperX's, read alike; its result'
 ``text`` names it (``transcribe.py``: ``dict(text, segments, language)``, ``WriteJSON`` dumping it
 whole, ``""`` when nothing is decoded) -- no WhisperX JSON holds one (``asr.py``, ``alignment.py``,
 ``diarize.py``, ``transcribe.py`` at the tags docs/decisions.md's "Whisper names" row names).
+
+The OpenAI Audio Transcriptions API's ``verbose_json`` (``TranscriptionVerbose``) places word
+timings in top-level ``.words`` (``word, start, end``), either beside ``.segments`` (without
+per-segment ``words``) or alone (``timestamp_granularities=["word"]``). Beside ``.segments``,
+each word is assigned to its timed segment by midpoint (nearest in a gap), grouped by segment
+order; alone, each word is its own cue and timing.
 """
 
 import json
+from bisect import bisect_right
 from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
@@ -48,12 +55,17 @@ def read(data: bytes, name: str) -> Reading:
     doc, source = _obj(root), Source(name, errors)
     if isinstance(doc.get("transcription"), list):
         return _whisper_cli(doc, source)
-    if not isinstance(doc.get("segments"), list):
-        kinds = "a whisper-cli (.transcription), OpenAI whisper or WhisperX (.segments) JSON"
+    segments = doc.get("segments")
+    top_words = doc.get("words")
+    if isinstance(segments, list) and (segments or not isinstance(top_words, list)):
+        return _segments(doc, source)
+    if not isinstance(top_words, list):
+        kinds = (
+            "a whisper-cli (.transcription), OpenAI API (.words), "
+            + "OpenAI whisper or WhisperX (.segments) JSON"
+        )
         refuse(f"not {kinds} transcript: {name}")
-    writer = "OpenAI whisper" if isinstance(doc.get("text"), str) else "WhisperX"
-    cues, words, notes = _segments(doc, source)
-    return Reading(f"{writer} JSON", has_words=bool(words), cues=cues, words=words, notes=notes)
+    return _words_only(cast("list[object]", top_words), source)
 
 
 def _loads(data: bytes) -> tuple[object, Errors]:
@@ -281,12 +293,10 @@ def _token_words(tokens: list[_Token], *, no_spaces: bool) -> list[_Word]:
     return ws
 
 
-# OpenAI whisper's and WhisperX's: .segments[] -- seconds; their words, each its own
+# OpenAI whisper's, OpenAI API's and WhisperX's: .segments[] and/or top-level .words[] -- seconds
 
 
-def _segments(
-    doc: dict[str, object], source: Source
-) -> tuple[tuple[Cue, ...], tuple[Timing, ...], tuple[str, ...]]:
+def _segments(doc: dict[str, object], source: Source) -> Reading:
     segments = [_obj(s) for s in _list(doc["segments"])]
     texts = joined(
         [_text(s.get("text")) for s in segments],
@@ -315,14 +325,102 @@ def _segments(
         for j, word in enumerate(_list(s.get("words")))
         if isinstance(word, dict)
     ]
+    if found or not isinstance(doc.get("words"), list):
+        spoken = joined(
+            [_text(w.get("word")) for _, _, w in found],
+            source,
+            lambda n: f".segments[{found[n][0]}].words[{found[n][1]}].word",
+            lambda n: (found[n][0], 1, found[n][1]),
+        )
+        words = tuple(
+            Timing(str(key), time_ms(w.get("start"), 1000), time_ms(w.get("end"), 1000), text)
+            for (key, _, w), text in zip(found, spoken.texts, strict=True)
+        )
+        writer = "OpenAI whisper" if isinstance(doc.get("text"), str) else "WhisperX"
+        notes = nul_notes(texts.nuls, said, spoken.nuls)
+        return Reading(f"{writer} JSON", has_words=bool(words), cues=cues, words=words, notes=notes)
+    words, word_nuls = _top_words(cues, _list(doc["words"]), source)
+    notes = nul_notes(texts.nuls, said, word_nuls)
+    return Reading(
+        "OpenAI API verbose_json", has_words=bool(words), cues=cues, words=words, notes=notes
+    )
+
+
+def _read_top_words(
+    raw: list[object], source: Source, place: Callable[[int], tuple[int, ...]]
+) -> tuple[list[tuple[int | None, int | None, str]], Nuls]:
+    """Top-level ``.words[]`` entries: ``(start, end, text)`` in ms, UTF-8 joined, NULs noted."""
+    found = [(j, cast("dict[str, object]", w)) for j, w in enumerate(raw) if isinstance(w, dict)]
     spoken = joined(
-        [_text(w.get("word")) for _, _, w in found],
+        [_text(w.get("word")) for _, w in found],
         source,
-        lambda n: f".segments[{found[n][0]}].words[{found[n][1]}].word",
-        lambda n: (found[n][0], 1, found[n][1]),
+        lambda n: f".words[{found[n][0]}].word",
+        lambda n: place(found[n][0]),
     )
-    words = tuple(
-        Timing(str(key), time_ms(w.get("start"), 1000), time_ms(w.get("end"), 1000), text)
-        for (key, _, w), text in zip(found, spoken.texts, strict=True)
+    items = [
+        (time_ms(w.get("start"), 1000), time_ms(w.get("end"), 1000), text)
+        for (_, w), text in zip(found, spoken.texts, strict=True)
+    ]
+    return items, spoken.nuls
+
+
+def _words_only(raw: list[object], source: Source) -> Reading:
+    """OpenAI API ``verbose_json`` with top-level ``words`` alone (no ``segments``)."""
+    items, nuls = _read_top_words(raw, source, lambda j: (j,))
+    cues = tuple(Cue(a, z, text, str(k)) for k, (a, z, text) in enumerate(items))
+    words = tuple(Timing(str(k), a, z, text) for k, (a, z, text) in enumerate(items))
+    return Reading(
+        "OpenAI API verbose_json",
+        has_words=bool(words),
+        cues=cues,
+        words=words,
+        notes=nul_notes(nuls),
     )
-    return cues, words, nul_notes(texts.nuls, said, spoken.nuls)
+
+
+def _top_words(
+    cues: tuple[Cue, ...], raw: list[object], source: Source
+) -> tuple[tuple[Timing, ...], Nuls]:
+    """Assign top-level ``.words[]`` to timed ``cues`` by midpoint, grouped by segment."""
+    items, nuls = _read_top_words(raw, source, lambda j: (len(cues), j))
+    by_start = {
+        max(c.start, 0): (max(c.start, 0), c.end, k)
+        for k, c in enumerate(cues)
+        if c.start is not None and c.end is not None and max(c.start, 0) < c.end and c.text.strip()
+    }
+    timed = [by_start[start] for start in sorted(by_start)]
+    if not timed:
+        return (), nuls
+    starts2 = [2 * a for a, _, _ in timed]
+    ends2 = [2 * z for _, z, _ in timed]
+    buckets: list[list[Timing]] = [[] for _ in cues]
+    last = timed[0][2]
+    for a, z, text in items:
+        mid2 = (
+            a + z
+            if a is not None and z is not None
+            else 2 * a
+            if a is not None
+            else 2 * z
+            if z is not None
+            else None
+        )
+        key = last if mid2 is None else _segment_for(mid2, starts2, ends2, timed)
+        last = key
+        buckets[key].append(Timing(str(key), a, z, text))
+    return tuple(w for bucket in buckets for w in bucket), nuls
+
+
+def _segment_for(
+    mid2: int,
+    starts2: list[int],
+    ends2: list[int],
+    timed: list[tuple[int, int, int]],
+) -> int:
+    """The timed segment key owning ``mid2`` (2 * midpoint ms): inside, or nearest in a gap."""
+    i = bisect_right(starts2, mid2) - 1
+    if i < 0:
+        return timed[0][2]
+    if mid2 < ends2[i] or i + 1 == len(timed):
+        return timed[i][2]
+    return timed[i][2] if mid2 - ends2[i] <= starts2[i + 1] - mid2 else timed[i + 1][2]

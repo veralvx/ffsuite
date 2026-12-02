@@ -125,7 +125,7 @@ none.
        return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
    ```
 
-6. A text of one line, `\N` for a break; no NUL; `\{` and `\}` for a brace meant as text (a `{`
+6. A text of one line, `\N` for a break; no NUL or U+FFFE (ffmpeg's `utf8_check` rejects `0xFFFE`); `\{` and `\}` for a brace meant as text (a `{`
    with a `}` after it opens a block; the escapes reach SubRip and WebVTT as written); a `\`
    before `N`, `n`, `h`, `{` or `}` only as an escape.
 7. An event's style by its exact name; `Comment:` for what must not be drawn.

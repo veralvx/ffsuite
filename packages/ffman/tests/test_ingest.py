@@ -9,6 +9,7 @@ from typing import Final
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
+from subverter import readers
 from subverter.transcript import Chunk, Word
 
 from ffman.errors import REFUSALS, FfmanError
@@ -24,6 +25,13 @@ DROPPED: Final = (
     "on line {at}"
 )
 NUL_NOTE: Final = "{n} NULs read as U+FFFD, as the W3C reads them: the first in line {line}"
+FFFE_NOTE: Final = (
+    "{n} U+FFFE noncharacters read as U+FFFD (ffmpeg's decoders reject U+FFFE): the first, {text}"
+)
+ASS_FFFE_NOTE: Final = (
+    "{n} U+FFFE noncharacters read as U+FFFD (ffmpeg's decoders reject U+FFFE): "
+    "the first in line {line}"
+)
 UNTIMED: Final = "{n} cues dropped: no time read for their start or end, the first, {text}"
 REVERSED: Final = "{n} cues dropped: ending before they begin, the first, {text}"
 SAME_START: Final = (
@@ -387,6 +395,211 @@ def test_an_ass_nul_reads_as_u_fffd_noted(tmp_path: Path) -> None:
     assert (t.fmt, t.chunks, t.notes) == ("ass", (), (NUL_NOTE.format(n=1, line=12),))
 
 
+def test_u_fffe_srt_reads_as_u_fffd_noted(tmp_path: Path) -> None:
+    t = ingested(put(tmp_path, "fffe.srt", HOSTILE["fffe.srt"]))
+    assert [c.text for c in t.chunks] == ["first", "a\ufffdb"]
+    assert t.notes == (FFFE_NOTE.format(n=1, text=r"a\ufffeb"),)
+
+
+def test_u_fffe_ass_reads_as_u_fffd_noted(tmp_path: Path) -> None:
+    t = ingested(put(tmp_path, "fffe.ass", HOSTILE["fffe.ass"]))
+    assert (t.fmt, t.chunks, t.notes) == ("ass", (), (ASS_FFFE_NOTE.format(n=1, line=13),))
+
+
+@pytest.mark.parametrize(
+    ("name", "raw"),
+    [
+        ("a.srt", "1\n00:00:00,000 --> 00:00:01,000\na\ufffeb\n"),
+        ("a.vtt", "WEBVTT\n\n00:00.000 --> 00:01.000\na\ufffeb\n"),
+        ("a.lrc", "[00:00.00]a\ufffeb\n"),
+        ("a.csv", "start,end,text\n0,1000,a\ufffeb\n"),
+        ("a.tsv", "start\tend\ttext\n0\t1000\ta\ufffeb\n"),
+        (
+            "cli.json",
+            json.dumps(
+                {"transcription": [{"offsets": {"from": 0, "to": 1000}, "text": "a\ufffeb"}]}
+            ),
+        ),
+        (
+            "openai.json",
+            json.dumps(
+                {
+                    "text": "a\ufffeb",
+                    "segments": [{"start": 0.0, "end": 1.0, "text": "a\ufffeb"}],
+                }
+            ),
+        ),
+        (
+            "wx.json",
+            json.dumps({"segments": [{"start": 0.0, "end": 1.0, "text": "a\ufffeb"}]}),
+        ),
+        ("filter.json", '{"start":0,"end":1000,"text":"a\ufffeb"}\n'),
+        ("u16.srt", "\ufeff1\n00:00:00,000 --> 00:00:01,000\na\ufffeb\n".encode("utf-16-le")),
+    ],
+)
+def test_u_fffe_reads_as_u_fffd_in_every_format(
+    tmp_path: Path, name: str, raw: str | bytes
+) -> None:
+    t = ingested(put(tmp_path, name, raw))
+    assert [c.text for c in t.chunks] == ["a\ufffdb"]
+    assert t.notes == (FFFE_NOTE.format(n=1, text=r"a\ufffeb"),)
+
+
+def test_u_fffe_split_across_whisper_cli_tokens_is_replaced(tmp_path: Path) -> None:
+    raw = (
+        b'{"transcription":[{"offsets":{"from":0,"to":1000},"text":"a\xef\xbf\xbe",'
+        b'"tokens":['
+        b'{"text":"a\xef\xbf","offsets":{"from":0,"to":500}},'
+        b'{"text":"\xbe","offsets":{"from":500,"to":1000}}'
+        b"]}]}"
+    )
+    t = ingested(put(tmp_path, "split-fffe.json", raw))
+    assert [c.text for c in t.chunks] == ["a\ufffd"]
+    assert [w.text for w in t.words] == ["a\ufffd"]
+    assert t.notes == (FFFE_NOTE.format(n=1, text=r"a\ufffe"),)
+
+
+def test_u_fffe_in_multiple_cues_counts_all_names_first(tmp_path: Path) -> None:
+    data = (
+        "1\n00:00:00,000 --> 00:00:01,000\nclean\n\n"
+        "2\n00:00:01,000 --> 00:00:02,000\nfirst\ufffeone\n\n"
+        "3\n00:00:02,000 --> 00:00:03,000\n\ufffe\ufffe\n"
+    )
+    t = ingested(put(tmp_path, "multi.srt", data))
+    assert [c.text for c in t.chunks] == ["clean", "first\ufffdone", "\ufffd\ufffd"]
+    assert t.notes == (FFFE_NOTE.format(n=3, text=r"first\ufffeone"),)
+
+
+def test_u_fffe_in_words_and_speaker_not_double_counted(tmp_path: Path) -> None:
+    doc = {
+        "segments": [
+            {
+                "start": 0.0,
+                "end": 2.0,
+                "speaker": "SP\ufffe",
+                "text": "a\ufffeb world",
+                "words": [
+                    {"word": "a\ufffeb", "start": 0.0, "end": 1.0},
+                    {"word": "world", "start": 1.0, "end": 2.0},
+                ],
+            }
+        ]
+    }
+    t = ingested(put(tmp_path, "wx.json", json.dumps(doc)))
+    assert [(c.text, c.lead) for c in t.chunks] == [("[SP\ufffd]: a\ufffdb world", "[SP\ufffd]:")]
+    assert [w.text for w in t.words] == ["a\ufffdb", "world"]
+    assert t.notes == (FFFE_NOTE.format(n=2, text=r"[SP\ufffe]: a\ufffeb world"),)
+
+
+def test_u_fffe_only_in_words_is_replaced_and_noted(tmp_path: Path) -> None:
+    doc = {
+        "segments": [
+            {
+                "start": 0.0,
+                "end": 1.0,
+                "text": "hello",
+                "words": [{"word": "hel\ufffelo", "start": 0.0, "end": 1.0}],
+            }
+        ]
+    }
+    t = ingested(put(tmp_path, "words-only.json", json.dumps(doc)))
+    assert [c.text for c in t.chunks] == ["hello"]
+    assert [w.text for w in t.words] == ["hel\ufffdlo"]
+    assert t.notes == (FFFE_NOTE.format(n=1, text=r"hel\ufffelo"),)
+
+
+def test_u_fffe_in_speaker_and_distinct_word_counts_both_and_notes_before_word_placement(
+    tmp_path: Path,
+) -> None:
+    doc = {
+        "segments": [
+            {
+                "start": 0.0,
+                "end": 2.0,
+                "speaker": "SP\ufffe",
+                "text": "hello world",
+                "words": [
+                    {"word": "hel\ufffelo", "start": 0.0, "end": 1.0},
+                    {"word": "world"},  # untimed: triggers word-placement note after U+FFFE note
+                ],
+            }
+        ]
+    }
+    t = ingested(put(tmp_path, "sp-word.json", json.dumps(doc)))
+    assert [(c.text, c.lead) for c in t.chunks] == [("[SP\ufffd]: hello world", "[SP\ufffd]:")]
+    assert [w.text for w in t.words] == ["hel\ufffdlo", "world"]
+    assert t.notes == (
+        FFFE_NOTE.format(n=2, text=r"[SP\ufffe]: hello world"),
+        "1 words had no usable time of their own (untimed, tied, out of order or outside their "
+        + "sentence): placed between their neighbours",
+    )
+
+
+def test_u_fffe_in_bare_sentence_ignores_unplaced_words_and_replaces_chunk(tmp_path: Path) -> None:
+    # bare sentence (no usable word times): unplaced words are dropped and not counted; chunk text is
+    doc = {
+        "segments": [
+            {
+                "start": 0.0,
+                "end": 1.0,
+                "text": "clean",
+                "words": [{"word": "unplaced\ufffe"}],
+            },
+            {
+                "start": 1.0,
+                "end": 2.0,
+                "text": "bare\ufffe",
+                "words": [{"word": "untimed"}],
+            },
+        ]
+    }
+    t = ingested(put(tmp_path, "bare.json", json.dumps(doc)))
+    assert [c.text for c in t.chunks] == ["clean", "bare\ufffd"]
+    assert t.words == ()
+    assert t.notes == (
+        FFFE_NOTE.format(n=1, text=r"bare\ufffe"),
+        "2 sentences had no word timings: shown without word highlighting",
+    )
+
+
+def test_u_fffe_in_dropped_cues_or_stripped_markup_not_noted(tmp_path: Path) -> None:
+    data = (
+        "1\n00:00:02,000 --> 00:00:01,000\nrev\ufffe\n\n"
+        "2\n00:00:01,000 --> 00:00:02,000\nsame\ufffe\n\n"
+        "3\n00:00:01,000 --> 00:00:02,000\n{hide\ufffe}kept\n"
+    )
+    t = ingested(put(tmp_path, "dropped.srt", data))
+    assert [c.text for c in t.chunks] == ["kept"]
+    assert not any("U+FFFE" in line for line in t.notes)
+    vtt = "WEBVTT\n\n00:00.000 --> 00:01.000\n<c\ufffe>ok</c> <tail\ufffe\n"
+    vt = ingested(put(tmp_path, "dropped.vtt", vtt))
+    assert [c.text for c in vt.chunks] == ["ok"]
+    assert not any("U+FFFE" in line for line in vt.notes)
+
+
+def test_subverter_itself_keeps_u_fffe_valid_utf_8() -> None:
+    # Unicode Corrigendum #9: U+FFFE is well-formed UTF-8; only ffman (ffmpeg) replaces it
+    raw = "1\n00:00:00,000 --> 00:00:01,000\na\ufffeb\n".encode()
+    reading = readers.read("srt", raw, "a.srt")
+    assert [c.text for c in reading.cues] == ["a\ufffeb"]
+    assert reading.notes == ()
+
+
+@pytest.mark.parametrize(
+    ("name", "raw"),
+    [
+        ("one.srt", "1\n00:00:00,000 --> 00:00:01,000\n<u>Room</u> 101\n"),
+        ("one.vtt", "WEBVTT\n\n00:00.000 --> 00:01.000\n<u>Room</u> 101\n"),
+    ],
+)
+def test_one_cue_with_underline_stays_plain_cues_with_tag_stripped(
+    tmp_path: Path, name: str, raw: str
+) -> None:
+    # one cue has no neighbour to prove --highlight_words; ffman strips <u> in plain/attach
+    t = ingested(put(tmp_path, name, raw))
+    assert (t.has_words, t.words, [c.text for c in t.chunks]) == (False, (), ["Room 101"])
+
+
 @pytest.mark.parametrize(
     ("data", "n", "line"),
     [
@@ -448,6 +661,8 @@ def test_a_utf_16_ass_is_passed_as_its_utf_8(text: str, codec: str) -> None:
 )
 @example(b"", codecs.BOM_UTF16_LE)  # its BOM in ``rest``: UTF-16 all the same
 @example(b"", codecs.BOM_UTF16_BE + b"[\0")
+@example(b"", "a\ufffeb".encode())
+@example(codecs.BOM_UTF16_LE, "\ufffe".encode("utf-16-le"))
 def test_any_ass_is_passed_or_refused_by_its_line(bom: bytes, rest: bytes) -> None:
     utf16 = (bom + rest).startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
     codec = "utf-16" if utf16 else "utf-8"
@@ -460,7 +675,38 @@ def test_any_ass_is_passed_or_refused_by_its_line(bom: bytes, rest: bytes) -> No
     else:
         found = passed(bom + rest, "a.ass").data
         assert b"\0" not in found
+        assert "\ufffe".encode() not in found
         _ = found.decode()  # UTF-8 whole, or this raises
+
+
+@pytest.mark.parametrize(
+    ("data", "n", "line"),
+    [
+        ("a\ufffeb".encode(), 1, 1),
+        ("a\r\nb\rc\nd\r\re\ufffef".encode(), 1, 6),  # CRLF one end, CR CR two
+        ("\ufffe\nx\ufffe\ufffe".encode(), 3, 1),
+    ],
+)
+def test_an_ass_u_fffe_is_u_fffd_in_ffmans_copy(data: bytes, n: int, line: int) -> None:
+    found, fffd, fffe = passed(data, "a.ass"), "\ufffd".encode(), "\ufffe".encode()
+    assert (fffe in found.data, found.data.count(fffd)) == (False, n)
+    assert found.data.replace(fffd, fffe) == data
+    assert found.notes == (ASS_FFFE_NOTE.format(n=n, line=line),)
+
+
+def test_an_ass_with_nul_and_u_fffe_notes_both_with_exact_lines() -> None:
+    data = "a\x00b\nc\ufffed\n".encode()
+    found = passed(data, "a.ass")
+    assert found.data == "a\ufffdb\nc\ufffdd\n".encode()
+    assert found.notes == (NUL_NOTE.format(n=1, line=1), ASS_FFFE_NOTE.format(n=1, line=2))
+
+
+def test_an_ass_refused_as_no_script_after_its_u_fffe_notes(tmp_path: Path) -> None:
+    path = put(tmp_path, "a.ass", "\ufffe[Script Info]\nScriptType: v4.00+\n")
+    why = "its first line is not [Script Info]"
+    with pytest.raises(FfmanError, match=re.escape(f"not an ASS file: {path} ({why})")) as refused:
+        _ = ingested(path)
+    assert refused.value.notes == (ASS_FFFE_NOTE.format(n=1, line=1),)
 
 
 def test_an_ass_refused_as_no_script_after_its_nul_notes(tmp_path: Path) -> None:
@@ -1085,7 +1331,8 @@ def test_a_sentence_of_no_words_is_counted_as_one_without_timings(
         (
             "b.json",
             "[]",
-            "not a whisper-cli (.transcription), OpenAI whisper or WhisperX (.segments) JSON transcript",
+            "not a whisper-cli (.transcription), OpenAI API (.words), "
+            + "OpenAI whisper or WhisperX (.segments) JSON transcript",
         ),
         (
             "c.json",
@@ -1116,6 +1363,8 @@ def test_what_holds_of_any_transcript(tmp_path: Path, name: str) -> None:
         return  # a refusal is an answer (stage A proved each one bash's)
     windows = {c.segment: (c.start, c.end) for c in t.chunks}
     assert all(c.start < c.end and c.text for c in t.chunks)
+    assert all("\ufffe" not in c.text and "\ufffe" not in c.lead for c in t.chunks)
+    assert all("\ufffe" not in w.text for w in t.words)
     assert all(
         a.end <= b.start for a, b in zip(t.chunks, t.chunks[1:], strict=False)
     )  # ordered, apart
@@ -1650,3 +1899,61 @@ def test_an_lrc_time_its_parts_in_range_past_a_double_is_none(tmp_path: Path) ->
 def test_a_subrip_part_past_a_double_is_no_time(tmp_path: Path, part: str) -> None:
     with pytest.raises(REFUSALS, match="no timed text found"):
         _ = ingested(put(tmp_path, "x.srt", f"1\n00:00:{part} --> 00:00:02,000\na\n"))
+
+
+def test_openai_api_verbose_json_ingests_top_level_words_into_segments(tmp_path: Path) -> None:
+    data = json.dumps(
+        {
+            "task": "transcribe",
+            "language": "english",
+            "duration": 4.0,
+            "text": "Hello world. Good night.",
+            "segments": [
+                {"id": 0, "start": 0.0, "end": 2.0, "text": " Hello world."},
+                {"id": 1, "start": 2.0, "end": 4.0, "text": " Good night."},
+            ],
+            "words": [
+                {"word": "Hello", "start": 0.1, "end": 0.8},
+                {"word": "world", "start": 0.9, "end": 1.9},
+                {"word": "Good", "start": 2.0, "end": 2.8},
+                {"word": "night", "start": 2.9, "end": 3.9},
+            ],
+        }
+    )
+    t = ingested(put(tmp_path, "v.json", data))
+    assert (t.source, t.has_words, t.notes) == ("OpenAI API verbose_json", True, ())
+    assert [(c.segment, c.start, c.end, c.text) for c in t.chunks] == [
+        ("0", 0, 2000, "Hello world."),
+        ("1", 2000, 4000, "Good night."),
+    ]
+    assert [(w.segment, w.start, w.end, w.text) for w in t.words] == [
+        ("0", 100, 800, "Hello"),
+        ("0", 900, 1900, "world"),
+        ("1", 2000, 2800, "Good"),
+        ("1", 2900, 3900, "night"),
+    ]
+
+
+def test_openai_api_verbose_json_words_only_ingests_as_word_cues(tmp_path: Path) -> None:
+    data = json.dumps(
+        {
+            "task": "transcribe",
+            "language": "english",
+            "duration": 2.0,
+            "text": "Hello world",
+            "words": [
+                {"word": "Hello", "start": 0.1, "end": 0.8},
+                {"word": "world", "start": 0.9, "end": 1.9},
+            ],
+        }
+    )
+    t = ingested(put(tmp_path, "w.json", data))
+    assert (t.source, t.has_words, t.notes) == ("OpenAI API verbose_json", True, ())
+    assert [(c.segment, c.start, c.end, c.text) for c in t.chunks] == [
+        ("0", 100, 800, "Hello"),
+        ("1", 900, 1900, "world"),
+    ]
+    assert [(w.segment, w.start, w.end, w.text) for w in t.words] == [
+        ("0", 100, 800, "Hello"),
+        ("1", 900, 1900, "world"),
+    ]

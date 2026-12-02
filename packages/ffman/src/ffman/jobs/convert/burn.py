@@ -1,6 +1,5 @@
 """The burn flow: bash's overlay -- subtitles drawn in, in the bar when there is one."""
 
-import re
 from collections import Counter
 from dataclasses import replace
 from fractions import Fraction
@@ -27,8 +26,6 @@ from ffman.subs.ingest import PASSED_THROUGH, ingest, passed
 from ffman.subs.layout import Bar, BarKind, bar_args, bar_centre, bar_rows, bar_times
 from ffman.subs.metrics import Metrics, parse
 
-# bash's _SAFE_PATH: nothing in it that ffmpeg's filter syntax would split on
-_SAFE_PATH: Final = re.compile(r"[A-Za-z0-9_./+@-]+")
 # Where OpenAI whisper and WhisperX write word timings, in the word modes' refusals: options as
 # they parse them (str2bool: `True` written), OpenAI whisper's --highlight_words refused without
 # --word_timestamps True (transcribe.py), WhisperX aligning by default
@@ -200,7 +197,7 @@ def _subtitles(  # noqa: PLR0913 -- the subtitles, where, what, how big, how, wi
     """The ASS to burn -- written, or the user's own copied -- and its filter, fonts and all."""
     if t.fmt in PASSED_THROUGH:
         path = runner.workdir / f"subs.{t.fmt}"
-        _ = path.write_bytes(passed(data, subs).data)  # UTF-8, each NUL U+FFFD
+        _ = path.write_bytes(passed(data, subs).data)  # UTF-8, NUL and U+FFFE as U+FFFD
     else:
         # the source's frames: a burn keeps them, so its words' animations end a frame early
         text, notes = ass_script(t, *shown, style, frame=frame, metrics=font_metrics(fonts, style))

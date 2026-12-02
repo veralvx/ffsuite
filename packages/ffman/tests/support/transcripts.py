@@ -279,6 +279,16 @@ HOSTILE: Final = {
     "nul.ass": ASS_HEAD
     + "Dialogue: 0,0:00:00.00,0:00:00.20,Default,,0,0,0,,fi\x00rst\n"
     + "Dialogue: 0,0:00:00.20,0:00:00.40,Default,,0,0,0,,second\n",
+    # U+FFFE in a text (6.8.2): valid UTF-8, but ffmpeg's decoders reject it (utf8_check) and drop
+    # the cue silently -- U+FFFD, noted. Before: `a\ufffeb` lost from every attached track
+    "fffe.srt": (
+        "1\n00:00:00,000 --> 00:00:00,200\nfirst\n\n2\n00:00:00,200 --> 00:00:00,400\na\ufffeb\n"
+    ),
+    # U+FFFE in an ASS (6.8.2): U+FFFD in ffman's copy, burned and attached, noted. Before:
+    # attached into MP4 or WebM, or decoded back from MKV, `a\ufffeb` dropped by utf8_check
+    "fffe.ass": ASS_HEAD
+    + "Dialogue: 0,0:00:00.00,0:00:00.20,Default,,0,0,0,,first\n"
+    + "Dialogue: 0,0:00:00.20,0:00:00.40,Default,,0,0,0,,a\ufffeb\n",
     # a UTF-16 ASS (6.8.2): UTF-8 in ffman's copy, as ffmpeg's reader recodes it; one with a
     # lone surrogate refused by its line. Before: copied as it was -- libass, given no codepage,
     # made no script of it, the burn failed; ffmpeg cut the surrogate's line
@@ -393,4 +403,24 @@ HOSTILE: Final = {
     # each text attached exactly into every container (6.8.2), burned as written. Before: an
     # attached `{text}` hidden, `\N` a break, `<b>` bold, a cue lost to its timing line
     "attached.vtt": _ATTACHED_VTT,
+    # OpenAI API verbose_json (6.8.2): top-level words assigned to segments, or alone as word cues
+    "verbose.json": (
+        '{"task":"transcribe","language":"english","duration":0.4,'
+        + '"text":"Hello world. Good night.",'
+        + '"segments":['
+        + '{"id":0,"start":0.0,"end":0.2,"text":" Hello world."},'
+        + '{"id":1,"start":0.2,"end":0.4,"text":" Good night."}],'
+        + '"words":['
+        + '{"word":"Hello","start":0.02,"end":0.1},'
+        + '{"word":"world","start":0.11,"end":0.19},'
+        + '{"word":"Good","start":0.2,"end":0.3},'
+        + '{"word":"night","start":0.31,"end":0.39}]}'
+    ),
+    "verbose-words.json": (
+        '{"task":"transcribe","language":"english","duration":0.4,'
+        + '"text":"Hello world",'
+        + '"words":['
+        + '{"word":"Hello","start":0.02,"end":0.18},'
+        + '{"word":"world","start":0.2,"end":0.38}]}'
+    ),
 }

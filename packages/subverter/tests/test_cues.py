@@ -1301,13 +1301,25 @@ def test_a_cue_a_word_with_an_untimed_one_is_cues() -> None:
         ("<u>one</u>", "two three"),  # a cue not underlined
         ("<u>one</u> two", "<u>three</u> four"),  # each opening underlined, not wholly
         ("<u>one</u>",),  # one cue: no structure
+        ("<u>Room</u> 101",),  # one cue, multi-word: indistinguishable from underline markup
+        ("[SPEAKER_00]: <u>Room</u> 101",),  # one cue with speaker prefix: still no neighbour
     ],
-    ids=["one not underlined", "underlined first", "one cue"],
+    ids=[
+        "one not underlined",
+        "underlined first",
+        "one cue",
+        "one cue multi-word",
+        "one cue speaker",
+    ],
 )
 def test_underlined_cues_but_not_a_word_each_are_cues(texts: tuple[str, ...]) -> None:
     data = _srt([(f"00:00:0{i},000", f"00:00:0{i},500", t) for i, t in enumerate(texts)])
     reading = subverter.read("srt", data, "a.srt")
-    assert (reading.has_words, [c.text for c in reading.cues]) == (False, list(texts))
+    assert (reading.has_words, reading.words, [c.text for c in reading.cues]) == (
+        False,
+        (),
+        list(texts),
+    )
 
 
 def test_a_highlighted_sentence_keeps_its_markup_but_its_underline() -> None:

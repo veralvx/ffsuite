@@ -63,6 +63,7 @@ READS: dict[str, str] = {
     "a line of spaces in a cue": HEAD + "00:01.000 --> 00:02.000\none\n   \ntwo\n" + NEXT,
     "a text line holding -->": HEAD + "00:01.000 --> 00:02.000\none\nNote: 1 --> 2\ntwo\n" + NEXT,
     "a NUL in a cue": HEAD + "00:01.000 --> 00:02.000\na\x00b\n" + NEXT,
+    "U+FFFE in a cue": HEAD + "00:01.000 --> 00:02.000\na\ufffeb\n" + NEXT,
     "CR only": (HEAD + "00:01.000 --> 00:02.000\nmac\n" + NEXT).replace("\n", "\r"),
     "CR CR LF": (HEAD + "00:01.000 --> 00:02.000\nx\n" + NEXT).replace("\n", "\r\r\n"),
     "no signature (by its name)": "00:01.000 --> 00:02.000\nnone\n" + NEXT,

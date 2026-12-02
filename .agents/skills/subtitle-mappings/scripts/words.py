@@ -172,6 +172,28 @@ def whisperx(*, unaligned: bool = False) -> str:
     return json.dumps({"segments": segments(unaligned=unaligned)})
 
 
+def verbose_json(*, with_segments: bool = True) -> str:
+    """OpenAI API `verbose_json` (`TranscriptionVerbose`): top-level `words`, with or without `segments`."""
+    doc: dict[str, object] = {
+        "task": "transcribe",
+        "language": "english",
+        "duration": SENTENCES[-1][-1][2] / 1000,
+        "text": " ".join(t for s in SENTENCES for t, _, _ in s),
+        "words": [{"word": t, "start": a / 1000, "end": z / 1000} for s in SENTENCES for t, a, z in s],
+    }
+    if with_segments:
+        doc["segments"] = [
+            {
+                "id": k,
+                "start": s[0][1] / 1000,
+                "end": s[-1][2] / 1000,
+                "text": " " + " ".join(t for t, _, _ in s),
+            }
+            for k, s in enumerate(SENTENCES)
+        ]
+    return json.dumps(doc)
+
+
 def ass(*events: tuple[int, int, str], outline: int = 0) -> str:
     """A script of ``events``, each (start, end, text), at 640x360: the fill red, karaoke's
     before-colour blue, the outline green."""
@@ -202,6 +224,8 @@ FORMS: dict[str, tuple[str, str]] = {
     "whisper-cli -ojf -dtw": ("json", ojf(dtw=True)),
     "WhisperX JSON": ("json", whisperx()),
     "WhisperX JSON, a word and a segment unaligned": ("json", whisperx(unaligned=True)),
+    "OpenAI API verbose_json, segments and top-level words": ("json", verbose_json()),
+    "OpenAI API verbose_json, top-level words alone": ("json", verbose_json(with_segments=False)),
 }
 
 

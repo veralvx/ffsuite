@@ -731,6 +731,20 @@ def _burn() -> list[Case]:
         _conv("burn/font-comma", *_SRT, "-f", "A,B"),
         _conv("burn/missing", *burn, "nothing.srt"),
         _conv("burn/bad-token", *burn, "badtoken.json", "--overlay-mode", "chunk-word"),
+        # OpenAI API verbose_json (6.8.2): segments + top-level words, and words-only
+        _conv(
+            "burn/verbose-chunk-word", *burn, "hostile/verbose.json", "--overlay-mode", "chunk-word"
+        ),
+        _conv(
+            "burn/verbose-words-word", *burn, "hostile/verbose-words.json", "--overlay-mode", "word"
+        ),
+        _conv(
+            "burn/verbose-words-chunk-word",
+            *burn,
+            "hostile/verbose-words.json",
+            "--overlay-mode",
+            "chunk-word",
+        ),
     ]
 
 
@@ -779,6 +793,9 @@ def _attach() -> list[Case]:
         _conv("attach/split", "-i", "v.mp4", "--add-subs", "hostile/split.srt", "-o", "x.mkv"),
         # an ASS's NUL U+FFFD in ffman's copy (6.8.2): before, ffmpeg's reader cut its line
         _conv("attach/nul-ass", "-i", "v.mp4", "--add-subs", "hostile/nul.ass", "-o", "x.mkv"),
+        # U+FFFE noncharacter U+FFFD (6.8.2): before, ffmpeg's utf8_check dropped the cue
+        _conv("attach/fffe-srt", "-i", "v.mp4", "--add-subs", "hostile/fffe.srt", "-o", "x.mkv"),
+        _conv("attach/fffe-ass", "-i", "v.mp4", "--add-subs", "hostile/fffe.ass", "-o", "x.mkv"),
         # an ASS no script, refused (6.8.2): before, attached as an LRC, an empty track
         _conv("attach/lower-ass", "-i", "v.mp4", "--add-subs", "hostile/lower.ass", "-o", "x.mkv"),
         # a UTF-16 ASS UTF-8 in ffman's copy (6.8.2), as ffmpeg's reader recoded it

@@ -3915,10 +3915,47 @@ tests with 6.8.3's converters.*
       the latest stamp's time of a double's range (every time pushed past it); the `webvtt` skill's
       script notes; a highlight option with an ASS refused by the highlight rule first (bash's
       order, M5's); CI for the skills' self-checks (the owner's). Found: the next three boxes.*
-- [ ] Found by the ASS and LRC review: a text holding U+FFFE, a noncharacter but valid UTF-8,
+- [x] Found by the ASS and LRC review: a text holding U+FFFE, a noncharacter but valid UTF-8,
       read by ffman; ffmpeg's decoders refuse it (`utf8_check`), so the cue is dropped from an
       attached track with a log line alone, unnoted (measured: a SubRip's second cue, `a` U+FFFE
       `b`, lost) -- every format alike. To decide: note, replace it, or as now.
+      *Done, better by proof (the owner's standing rule): replaced with U+FFFD in ffman alone
+      (`subs/ingest.py`, `_noncharacters` and `passed`), noted (`1 U+FFFE noncharacters read as
+      U+FFFD (ffmpeg's decoders reject U+FFFE): the first, a\ufffeb`, and for ASS/SSA `the first
+      in line 13`) -- subverter keeps U+FFFE as valid UTF-8 (`8e5e625`; decisions' "U+FFFE";
+      `upgrading.md` 30). Proof by source and measurement: FFmpeg n8.1.2's `utf8_check`
+      (`libavcodec/decode.c`) explicitly rejects `0xFFFE` (`/* BOM */`), and sweeping all 66
+      Unicode noncharacters plus U+FEFF and U+FFFD through ffmpeg 8.1.2 rejected U+FFFE alone (1
+      of 68); `--add-subs` silently dropped cues across MKV (`srt`), MP4/MOV (`mov_text`) and WebM
+      (`webvtt`), failed exit 69 when >2/3 of cues or an ASS Style name held one, muxing ASS into
+      MKV (`-c copy`) or SRT with `-sub_charenc_mode ignore` still dropped the cue when decoded
+      back by ffmpeg, and the `subtitles` filter failed exit 183. Unicode Corrigendum #9 (§23.7)
+      holds noncharacters well-formed UTF-8 (matching VLC 3.0.24's `vlc_towc` and mpv 0.41.0's
+      `lavc_conv.c`, which sets `FF_SUB_CHARENC_MODE_IGNORE`) and permits replacing an unexpected
+      noncharacter in open interchange with U+FFFD; none of ffman's three bundled IBM Plex `.otf`
+      fonts map U+FFFE (libass 0.17.4 draws an unmapped gap), while all three map U+FFFD
+      (1000/1000/600 font units). Each kept cue counts its speaker lead's occurrences plus the
+      larger of its body's and its placed words' occurrences so word timings sharing their
+      sentence's U+FFFE are counted once, dropped cues, stripped markup and unplaced words of bare
+      sentences not counted; ASS/SSA replaces across ffman's copy so style names match and
+      refusals carry the note. Tests: 34 failing first on `ba96405`, 41 passing after (every
+      format, UTF-16, whisper-cli split token bytes, MKV/MP4/WebM attach, 1-cue SubRip, ASS Style
+      name, pixel-identical burn against U+FFFD); 12/12 planted mutations caught. Suite 2697
+      passed (1 skipped, `FFMAN_UCD`), coverage 100.00% (6557 stmts, 1854 branches); matrix 770
+      passed; outcome report against `ba96405`: 531 identical, 0 same graph, 4 changed
+      (`burn/hostile/fffe.{srt,ass}`, `attach/fffe-{srt,ass}` new); the `subtitle-mappings`,
+      `ass`, `lrc`, `subrip` and `webvtt` skills updated (`732726e`), all four subtitle skill
+      self-check scripts passing. Reviewed (self-review plus two independent reviewers -- code/tests
+      and spec/docs/skills): fixed a duplicate `U+FFFE` row and stale "after its NUL notes" in
+      `decisions.md`, matched the lead+max(body, words) counting description in docstring and
+      decisions, avoided slicing in `count(_FFFE, len(chunk.lead))`, restored the lit-pixel and
+      frame-count guard alongside pixel equality in the burn test, added the bare-sentence
+      unplaced-word unit test, and updated the five skill files. Fresh end-to-end review
+      (69-combination output matrix across all 18 format/encoding variants, 7 subtitle containers
+      and 4 burn overlay modes: 0 failures; `_noncharacters` quotes `first` directly, `29fbd86`;
+      two fresh independent reviewers): code/tests reviewer reported no findings; docs/skills
+      reviewer added `U+FFFE` cases to `subrip/scripts/measure.py` and
+      `webvtt/scripts/measure_ffmpeg.py` and `no NUL or U+FFFE` to `lrc/SKILL.md`.*
 - [ ] Found by the ASS and LRC review: an attached ASS is not clipped, as the other formats are
       (Attach) -- an event ending past the media's end lengthens the output to that event's end
       (measured: 3 s to 30 s -- Matroska, WebM, an MP4 in its header, `mvhd`, though ffprobe shows
@@ -4285,10 +4322,27 @@ tests with 6.8.3's converters.*
       Tests failing first; suite 2656, coverage 100%; the matrix 770; the outcome report against
       `1fe597a` on 3.13 and 3.14: 528 identical, the new fixture's three cases changed (`101` and
       `Hi` drawn, placed, noted); the `subtitle-mappings` words table, measured (`a03567d`).*
-- [ ] Found by the untimed words box: a highlighted SubRip or WebVTT of one cue -- WhisperX's
+- [x] Found by the untimed words box: a highlighted SubRip or WebVTT of one cue -- WhisperX's
       sentence of one word timed, the rest untimed -- is not read as highlighted (one cue, no
       neighbour to compare): its cue as written, its `<u>` drawn, no word. To decide: one cue with
       `<u>` read as a highlighted sentence, or as now.
+      *Done, kept as now, better by proof (the owner's standing rule): a file of one cue stays
+      plain cues (`cues._is_highlighted`, `len(cues) <= 1`; decisions' "Highlighted cues"). By
+      source, OpenAI whisper v20250625 (`whisper/utils.py`) and WhisperX v3.8.6
+      (`whisperx/utils.py`) mark highlighted words with plain `<u>...</u>` alone, with no header
+      or metadata -- byte-for-byte identical to standard SubRip and WebVTT underline markup (W3C
+      WebVTT, WebVTT cue underline span). With one cue there are zero neighbour pairs to prove
+      `--highlight_words` (nor does `[...]: ` prove a WhisperX speaker, as arbitrary bracketed
+      labels match it); reading one cue with `<u>` as highlighted would misclassify hand-authored
+      1-cue files in subverter (stripping `<u>` from `Cue.text`, fabricating word timings for
+      `chunk-word`, and mangling cues with two `<u>` spans). Keeping it as plain cues preserves
+      `<u>` in `Cue.text` for subverter callers while ffman's plain burn and `--add-subs` already
+      strip `<u>` to `"Room 101"` (not drawn as `<u>`), and WhisperX's JSON carries explicit
+      `words`. Pinned by `test_cues.py` (`one cue multi-word`, `one cue speaker`) and
+      `test_ingest.py` (`.srt` and `.vtt`), docstring updated in `cues.py` (no executable source
+      changed, so the outcome report stands); 571 passed at 100.00% coverage on `cues.py` and
+      `ingest.py`. Reviewed by an independent reviewer, who caught and fixed the W3C WebVTT
+      section citation in `decisions.md`.*
 - [x] Found by the highlighted cues box's runs: `test_lrc.py`'s bounded-work test of 20 000 equal
       stamps takes 0.90 s of its 1 s under coverage alone (0.28 s without), so a parallel run on two
       cores fails it now and then. To decide: a bound measured against the reading's own scale (a
@@ -4332,13 +4386,45 @@ tests with 6.8.3's converters.*
       (`file_lines`) lost, the perf figure measured under coverage, the property test short of the
       cut -- each fixed. Suite 2658, coverage 100%; the matrix 770; the outcome report against
       `9fd4eab` on 3.13 and 3.14: 531 identical.*
-- [ ] Found by the `whisper-transcripts` review: the OpenAI API's `verbose_json` (its
+- [x] Found by the `whisper-transcripts` review: the OpenAI API's `verbose_json` (its
       `segments`, and with word timestamps its top-level `words`) is read by its segments alone,
       its words ignored, unnoted -- a word mode has none to show (measured: two words, `0` read, no
       note), its JSON named `OpenAI whisper JSON` by its `text` (Whisper names); one of words alone
       is refused, as no whisper-cli, OpenAI whisper or WhisperX JSON. To decide: read its `words`
       into their segments, note them ignored, or as now.
-- [ ] `subtitle-mappings`: the mappings, a skill -- its three references and scripts.
+      *Done: read OpenAI API `verbose_json` (`TranscriptionVerbose`) top-level `.words` in
+      `subverter/readers/whisper.py`, named `OpenAI API verbose_json` (decisions' "OpenAI API
+      `verbose_json`"). Beside non-empty `.segments` (when no segment carries per-segment `words`),
+      each word is assigned to a valid timed segment (`start < end`, deduplicated by `start` keeping
+      the last to match `normalize.cues`) in `O((M + W) log M)` by exact integer midpoint
+      (`start + end` against `2 * seg.start`, `2 * seg.end`: inside a segment, or nearest in a gap,
+      ties earlier; untimed words inherit the previous or first timed segment), emitted grouped by
+      segment index so `normalize.words`'s `groupby` never splits a segment. Alone (`.segments`
+      absent or empty `[]`), each word is its own cue and word timing (`plain`, `word`,
+      `word-highlight`, `--add-subs` work; `chunk-word` refuses as word-level). UTF-8 errors refuse
+      at `.words[j].word`; NULs note `.words[j].word` ordered after `.segments`. Refusal updated to
+      name `OpenAI API (.words)`. Weighed against noting ignored or leaving as-is. Independent code
+      and docs reviews caught duplicate-start inconsistency (fixed by deduplicating `by_start`),
+      plus `--burn-subs` format list and `subverter/README.md` wording. Verified: 11/11 planted
+      mutants killed; `just pytest` 2,732 passed, 1 skipped, 100.00% line & branch coverage;
+      `just matrix` 770 passed; outcome report against `01ca82f`: 535 identical, 0 same graph, 5
+      changed (540 cases); `nix flake check --no-build --all-systems` green.*
+- [x] `subtitle-mappings`: the mappings, a skill -- its three references and scripts.
+      *Done: `.agents/skills/subtitle-mappings/` -- `SKILL.md` (frontmatter validated: name 17/64,
+      description 907/1024, no angle brackets; 8-format element matrix, FFmpeg n8.1.2's ASS-mediated
+      conversions and losses, independent half-up `to_cs` centisecond rounding, escapes/U+FFFE/CJK
+      line breaks, styles/Chromium default colour classes/`\an1-9` <-> WebVTT, speakers/headers/LRC
+      `[offset:]`, word timings across all forms, two worked examples, pinned sources); its three
+      references (`references/mappings.md`, `references/ffmpeg.md`, `references/words.md`) and
+      `scripts/words.py` brought up to date with 6.8.2 (OpenAI API `verbose_json` top-level `words`
+      beside `.segments` and alone, OpenAI whisper `--highlight_words`, `yue` unspaced language);
+      `scripts/check_skill.py` (verifies frontmatter, links, `to_cs` monotonicity/half-up rounding,
+      Example 1 through `ffmpeg`, and Example 2 through `ffman.subs.ingest.ingest`: `OK`);
+      `evals/evals.json` (3 cross-format evals). Independent skill review caught an LRC `[offset:]`
+      inaccuracy (ffmpeg uses microseconds on following lines only), `chunk-word` refusal wording
+      for plain one-word-per-cue files vs `has_words=True`, and `yue` in `words.md` -- all fixed.
+      Verified: `check_skill.py` `OK`, `dprint check`, `ruff`, `basedpyright`, `vulture`, `cog` all
+      green.*
 
 *6.8.3 The converters* (pure, from the skills)
 

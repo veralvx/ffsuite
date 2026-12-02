@@ -281,7 +281,7 @@ field's end: a margin not a number), the file not opened; a time's fraction a de
 
 ffman passes an ASS or SSA through, unread: its burn draws ffman's copy with the `ass` filter
 (libass alone), `--add-subs` gives the copy to ffmpeg (its reading). The copy: UTF-8, a UTF-16
-script (its BOM) recoded, each NUL U+FFFD, noted; refused unless `[Script Info]` is first (ffmpeg's
+script (its BOM) recoded, each NUL and U+FFFE as U+FFFD, noted; refused unless `[Script Info]` is first (ffmpeg's
 detection, though its attach names the demuxer) and the script has a type (libass's) --
 `subs/ingest.py`. *Measured* (`../scripts/measure_ffmpeg.py` with a PYTHON), the scripts of the
 table above:

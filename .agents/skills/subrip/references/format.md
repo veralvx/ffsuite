@@ -183,6 +183,7 @@ the next start; braces and backslashes drawn as written). *Measured*:
 | a timing line ffmpeg cannot read (`->`)                     | the cue before's text, noted         | the same                                            |
 | UTF-16LE with a BOM                                         | read, as ffmpeg reads it             | the same                                            |
 | a NUL in a cue's text                                       | U+FFFD there, noted                  | the same                                            |
+| a U+FFFE noncharacter in a cue's text                       | as written (valid UTF-8)             | U+FFFD there, noted                                 |
 
 ## What SubRip holds
 

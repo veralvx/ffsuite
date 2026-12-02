@@ -1,7 +1,7 @@
 # SubRip, WebVTT, ASS and LRC through ffmpeg: what each conversion keeps
 
 Every direction among the four, as FFmpeg n8.1.2 converts them (`ffmpeg -i in.X out.Y`), against
-what ffman's readers (subverter, at `5853573`) read of each source. Measured by
+what ffman's readers (subverter) read of each source. Measured by
 `../scripts/ffmpeg.py`: a subject per table, each written in every format that holds it, each
 converted into every format and back (its output is the tables). How each format is read and
 written alone: the `subrip`, `webvtt`, `ass` and `lrc` records.
@@ -18,12 +18,12 @@ written alone: the `subrip`, `webvtt`, `ass` and `lrc` records.
 
 *Measured* -- text (two cues: `A & B < C > D` over two lines, then `  spaced  `):
 
-| Source | ffman reads                                                | ffmpeg into SubRip, WebVTT, ASS, LRC                                                                                                                            |
-| ------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SubRip | the lines joined by a space; spaces kept                   | `A & B < C > D` written as is into all four -- invalid WebVTT, read back as `A & B  D`; spaces trimmed (SubRip's decoder); LRC: a line each, at the cue's start |
-| WebVTT | `A &amp; B &lt; C &gt; D` (decoded after: `A & B < C > D`) | the references decoded, then written as is: SubRip and ASS right, WebVTT invalid; leading spaces dropped by every writer but ASS's                              |
-| ASS    | none (burned as it is)                                     | `\N` a line break; leading spaces dropped by every writer but ASS's; into WebVTT unescaped (read back `A & B  D`)                                               |
-| LRC    | each line to the next start, the last 3 s on               | each cue to the next start; the empty last line a cue of no length                                                                                              |
+| Source | ffman reads                                                      | ffmpeg into SubRip, WebVTT, ASS, LRC                                                                                                                            |
+| ------ | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SubRip | the lines kept (`\n`); spaces kept (ffman joins lines on ingest) | `A & B < C > D` written as is into all four -- invalid WebVTT, read back as `A & B  D`; spaces trimmed (SubRip's decoder); LRC: a line each, at the cue's start |
+| WebVTT | `A &amp; B &lt; C &gt; D` (decoded after: `A & B < C > D`)       | the references decoded, then written as is: SubRip and ASS right, WebVTT invalid; leading spaces dropped by every writer but ASS's                              |
+| ASS    | none (burned as it is)                                           | `\N` a line break; leading spaces dropped by every writer but ASS's; into WebVTT unescaped (read back `A & B  D`)                                               |
+| LRC    | each line to the next start, the last 3 s on                     | each cue to the next start; the empty last line a cue of no length                                                                                              |
 
 *Measured* -- markup:
 
@@ -49,21 +49,21 @@ ffman's readers; into LRC, starts only: read back, the first cue ends where the 
 
 *Measured* -- an empty cue, a cue of no length (3 s to 3 s), then another:
 
-| Source | ffman reads                       | ffmpeg                                                                                                                                                              |
-| ------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SubRip | all three (ffman drops the empty) | the empty cue dropped (no text, no cue); the zero-length one kept in all four                                                                                       |
-| WebVTT | all three                         | the same: the decoder drops the empty one                                                                                                                           |
-| ASS    | none                              | the empty event written as a cue of no text into SubRip, WebVTT and LRC; read back from SubRip and WebVTT, dropped; from LRC, an event of no text to the next start |
-| LRC    | all, the empty line a cue         | an empty line a cue of no text; two lines at 3 s: the first of no length                                                                                            |
+| Source | ffman reads                                                 | ffmpeg                                                                                                                                                              |
+| ------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SubRip | all three (ffman drops the empty)                           | the empty cue dropped (no text, no cue); the zero-length one kept in all four                                                                                       |
+| WebVTT | all three                                                   | the same: the decoder drops the empty one                                                                                                                           |
+| ASS    | none                                                        | the empty event written as a cue of no text into SubRip, WebVTT and LRC; read back from SubRip and WebVTT, dropped; from LRC, an event of no text to the next start |
+| LRC    | the empty line a cue; two lines at 3 s merged (`\n`), noted | an empty line a cue of no text; two lines at 3 s: the first of no length                                                                                            |
 
 *Measured* -- word timing:
 
-| Source                                                         | ffman reads                                    | SubRip, WebVTT, ASS                                                | LRC                     |
-| -------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------ | ----------------------- |
-| SubRip, WhisperX's `--highlight_words` (a cue per word, `<u>`) | one sentence, its three words timed            | kept: a cue a word, `<u>` (ASS `\u`)                               | the cues, `<u>` as text |
-| WebVTT `one <00:00:01.500>two <00:00:01.800>three`             | the text, the timestamps in it (dropped after) | `one two three`: the word times lost                               | the same                |
-| ASS `{\k50}one {\k30}two {\k20}three`                          | none                                           | `one two three` in SubRip and WebVTT; kept in ASS                  | `one two three`         |
-| Enhanced LRC `<00:01.00>one <00:01.50>two`                     | the text, the stamps in it (dropped after)     | the stamps as text (WebVTT then reads them as tags and drops them) | kept as text            |
+| Source                                                                            | ffman reads                                    | SubRip, WebVTT, ASS                                                | LRC                     |
+| --------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------ | ----------------------- |
+| SubRip, OpenAI whisper's / WhisperX's `--highlight_words` (a cue per word, `<u>`) | one sentence, its three words timed            | kept: a cue a word, `<u>` (ASS `\u`)                               | the cues, `<u>` as text |
+| WebVTT `one <00:00:01.500>two <00:00:01.800>three`                                | the text, the timestamps in it (dropped after) | `one two three`: the word times lost                               | the same                |
+| ASS `{\k50}one {\k30}two {\k20}three`                                             | none                                           | `one two three` in SubRip and WebVTT; kept in ASS                  | `one two three`         |
+| Enhanced LRC `<00:01.00>one <00:01.50>two`                                        | the text, the stamps in it (dropped after)     | the stamps as text (WebVTT then reads them as tags and drops them) | kept as text            |
 
 *Measured* -- times (`1.234 -> 2.345`, `3.005 -> 4.995`, `10:00:00 -> 10:00:01`):
 
@@ -82,7 +82,7 @@ itself (but past 9:59:59.99). Every other direction loses what the source holds 
 or ffmpeg's ASS does not: WebVTT's identifiers, settings, classes, speakers and timestamps; ASS's
 positions, colours, fonts and karaoke; SubRip's strike-through and colours into WebVTT -- and
 milliseconds become centiseconds rounded apart. Into LRC, SubRip's markup is written as text,
-and ends are gone. ffman's readers keep milliseconds and text exactly and read WhisperX's
-highlighted cues as words, and nothing else: each chunk is plain text (tags, overrides and
+and ends are gone. ffman's readers keep milliseconds and text exactly and read OpenAI whisper's and
+WhisperX's highlighted cues as words, and nothing else: each chunk is plain text (tags, overrides and
 settings dropped), ASS is not read at all. JSON, CSV, TSV and plain text have no reader or writer
 in ffmpeg: ffman's alone.
