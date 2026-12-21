@@ -34,7 +34,7 @@ def ffmpeg() -> str:
     if found is None:
         pytest.skip("no ffmpeg")
     version = tool(found, "-version")  # the ffmpeg on PATH, checked below
-    assert version.startswith("ffmpeg version 8.1."), "the pin is ffmpeg 8.1.2"
+    assert version.startswith("ffmpeg version 8.1."), "the pin is ffmpeg 8.1.3"
     return found
 
 

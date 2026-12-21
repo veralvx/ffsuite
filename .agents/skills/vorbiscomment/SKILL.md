@@ -8,7 +8,7 @@ description: Vorbis comments - the NAME=value tags of Ogg Vorbis, Opus (OpusTags
 The tag format of Ogg Vorbis, Opus, Speex, Theora and FLAC: a list of
 `NAME=value` comments. It is Xiph's own format, not a variant of ffmpeg's
 ffmetadata. Everything here is read in its specifications and the tools' sources
-and measured with the versions this repository pins (ffmpeg 8.1.2, metaflac
+and measured with the versions this repository pins (ffmpeg 8.1.3, metaflac
 1.5.0, vorbiscomment 1.4.3); the full tables are in
 [references/format.md](references/format.md), and
 [scripts/measure.py](scripts/measure.py) re-measures them

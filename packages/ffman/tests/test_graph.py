@@ -127,7 +127,7 @@ def test_the_tokenizer_as_ffmpeg() -> None:
         _ = parse("f=k=v:positional")
 
 
-# Against ffmpeg itself (8.1.2, the pin; conftest's fixture): what it read, printed by the metadata filter.
+# Against ffmpeg itself (8.1.3, the pin; conftest's fixture): what it read, printed by the metadata filter.
 def read_back(ffmpeg: str, graph_text: str) -> str | None:
     """The value ffmpeg's metadata filter stored and printed; None if ffmpeg refused the graph."""
     run = subprocess.run(  # noqa: S603 -- ffmpeg, checked by the fixture
