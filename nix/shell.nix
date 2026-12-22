@@ -6,7 +6,7 @@
 let
   inherit (pkgs) lib;
   inherit (import ./packages.nix { inherit pkgs; }) ffman;
-  python = pkgs.python3;
+  python = pkgs.python315; # packages.nix's default
 in
 pkgs.mkShell {
   packages = [

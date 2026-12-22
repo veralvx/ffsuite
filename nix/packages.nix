@@ -3,7 +3,7 @@
 # its own pyproject.toml: name, version, description, licence, homepage, the Python it needs.
 {
   pkgs,
-  python3Packages ? pkgs.python3Packages,
+  python3Packages ? pkgs.python315Packages, # the default Python: the newest, ahead of nixpkgs' own
 }:
 let
   inherit (pkgs) lib;

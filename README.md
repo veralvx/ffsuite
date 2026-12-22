@@ -13,7 +13,7 @@ each its own pyproject.toml, published on its own:
 
 ## Install
 
-From PyPI, on Python 3.13 or later. ffman runs ffmpeg, which it needs on `PATH` (the other tools:
+From PyPI, on Python 3.13 or later (3.15 the default here). ffman runs ffmpeg, which it needs on `PATH` (the other tools:
 [what it needs](packages/ffman/README.md#what-it-needs)); the libraries need the standard library
 alone:
 

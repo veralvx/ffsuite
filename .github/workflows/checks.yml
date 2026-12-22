@@ -1,5 +1,5 @@
 # csan's checks.yml, adapted: the dev group (ruff, basedpyright, ty, vulture, pytest) on
-# both supported Pythons, without ffmpeg -- the runner image has none (actions/runner-images'
+# each supported Python, without ffmpeg -- the runner image has none (actions/runner-images'
 # Ubuntu 24.04 list). The tests needing the pinned ffmpeg 9.0 or FLAC 1.5 -- marked `ffmpeg`, by
 # hand or by the fixture they take (the conftests) -- are left out here and run in nix.yml.
 name: Checks
@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.13", "3.14"]
+        python-version: ["3.13", "3.14", "3.15"]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,7 +49,7 @@ jobs:
 
       - name: Types (basedpyright)
         # the matrix's Python: pyproject.toml's pythonVersion (the floor) would override the
-        # environment's, analysing 3.13 on both
+        # environment's, analysing 3.13 on each
         run: uv run --no-sync basedpyright --pythonversion ${{ matrix.python-version }}
 
       - name: Types (ty)
