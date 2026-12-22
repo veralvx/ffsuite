@@ -4,7 +4,8 @@ comments into Ogg and FLAC, where ffmpeg's muxers write none."""
 from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
-from typing import Final
+from subprocess import CompletedProcess
+from typing import Final, cast
 from unittest.mock import ANY, Mock, call
 
 import pytest
@@ -13,6 +14,7 @@ from ffmeta.convert import convert as between
 from ffmeta.model import Chapter, Metadata, Tag
 
 from ffman.cli import main
+from ffman.jobs.convert import output
 from ffman.jobs.convert.output import Trial
 from ffman.jobs.convert.tagging import Given, Tagging, tagging
 from ffman.media import flac
@@ -252,6 +254,15 @@ def test_an_oggs_language_is_its_streams(
     trial.assert_called_once_with(ANY, [], ext, read_tags=True, seconds=seconds)
 
 
+def test_a_lost_language_adds_to_the_tags_lost(monkeypatch: pytest.MonkeyPatch) -> None:
+    trial = Mock(return_value=Trial(None, frozenset(), (BARE,)))
+    monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
+    tags = (("MOOD", "m"), ("language", "deu"))
+    media = Media(None, None, (), (), None, None, tags, tags_on_stream=True)
+    told = tagging(Runner(dry_run=True), Given(media, "s.opus"), [], "mov")
+    assert told.notes == ("the tags MOOD, language: a .mov holds them not: left out",)
+
+
 def test_a_tag_past_an_argument_is_not_given(monkeypatch: pytest.MonkeyPatch) -> None:
     # Linux takes an argument of 131072 bytes, its NUL among them: "l=" and 131069 more are the most
     longest, past = ("l", "é" * 65534 + "x"), ("p", "é" * 65535)
@@ -312,10 +323,33 @@ def test_an_ogg_of_streams_keeps_their_own(
     assert told == Tagging((), (line,) if notes else ())
 
 
+def test_a_tags_name_is_matched_by_its_lower_case(monkeypatch: pytest.MonkeyPatch) -> None:
+    media = Media(None, None, (), (), None, None, (("ß", "1"), ("SS", "2")))  # one, upper-cased
+    told, trial = ogg(monkeypatch, Given(media, "s.mka"), (BARE,), (BARE,))
+    assert told.notes == ("the tags ß, SS: the .ogg's streams have their own: left out",)
+    runner = cast("Runner", trial.mock_calls[1].args[0])
+    assert isinstance(runner, Runner)
+
+
+@pytest.mark.parametrize(
+    ("status", "text", "read_back"),
+    [
+        (0, '{"format": {}, "streams": [{"tags": {"A": "b"}}]}', (frozenset({("a", "b")}),)),
+        (1, '{"format": {}, "streams": [{"tags": {"A": "b"}}]}', ()),
+        (0, "none", ()),
+    ],
+)
+def test_a_trial_not_read_has_no_streams(status: int, text: str, read_back: Streams) -> None:
+    done = [CompletedProcess([], 0, "", ""), CompletedProcess([], status, text, "")]
+    runner = Mock(spec=Runner, capture=Mock(side_effect=done))
+    names = frozenset[str]() if read_back else None
+    assert output.trial(runner, [], "ogg", read_tags=True) == Trial(None, names, read_back)
+
+
 @pytest.mark.parametrize(
     ("comment", "streams", "lost"),
     [
-        ("c", (frozenset({("comment", "d;1;c")}),), ""),  # joined, in ffmpeg's order
+        ("c", (frozenset({("comment", "c;d;1")}),), ""),  # joined, in ffmpeg's order
         ("c", (frozenset({("comment", "c")}), frozenset({("comment", "d;1")})), ""),
         ("c", (frozenset({("comment", "c")}), frozenset({("comment", "x")})), "description"),
         ("c", (frozenset({("comment", "x;c")}), BARE), "description, COMMENT"),
@@ -377,15 +411,16 @@ def test_a_tag_of_a_chapters_name_gives_way_noted(
     trial = Mock(return_value=Trial(None, frozenset({"title"}), (frozenset({("title", "T")}),)))
     monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
     pairs, _ = vorbis.comments(between(Metadata(chapters=chapters), "ffmetadata", "vorbis").meta)
-    (first, at), (name, _title), *_ = pairs
-    tags = (("title", "T"), (first, at), (name.lower(), "Mine"), ("CHAPTER077URL", "u"))
+    (first, at), (name, _title), (second, _at), *_ = pairs
+    mine = ((name.lower(), "Mine"), (second, "Mine"))
+    tags = (("title", "T"), (first, at), *mine, ("CHAPTER077URL", "u"))
     media = Media(None, None, (), (), None, None, tags)
     told = tagging(Runner(dry_run=True), Given(media, "s.mka"), [], ext)
-    why = f"the tags {name.lower()}: the chapters are written by these names: left out"
+    why = f"the tags {name.lower()}, {second}: the chapters are written by these names: left out"
     cleared = [
         arg
         for flag in ("-metadata", "-metadata:s")
-        for tag in (first, name.lower())
+        for tag in (first, name.lower(), second)
         for arg in (flag, f"{tag}=")
     ]
     written = [arg for tag in pairs for arg in ("-metadata", "=".join(tag))]

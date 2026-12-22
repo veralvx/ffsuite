@@ -52,7 +52,7 @@ def made(data: bytes, until: Fraction | None, codec: str, *, muxed: bool = False
 
 def lines_of(data: bytes) -> list[str]:
     """The lines after [Events] and its Format."""
-    return data.decode().split("[Events]\n")[1].splitlines()[1:]
+    return data.decode().split("[Events]\n")[1].removesuffix("\n").split("\n")[1:]
 
 
 def test_an_ordinary_script_is_kept_to_the_byte() -> None:
@@ -124,6 +124,76 @@ def test_fields_in_an_order_of_their_own_are_put_in_ffmpegs() -> None:
     stated = data.replace(b"[Events]", b" scaledborderandshadow: no\n[Events]")
     assert b"yes" in attached(stated, None)  # libass's by its case: unread, its default
     assert b"yes" not in attached(stated.replace(b"scaledborderands", b"ScaledBorderAndS"), None)
+
+
+@pytest.mark.parametrize("space", ["X", "\v"])  # no space of libass's: a tab, a space
+def test_no_other_character_is_skipped(space: str) -> None:
+    kept = [f"{space}{event('a')}", event("").replace(",,0,0,0,,", f",,0,0,0,{space},")]
+    kept.append(f"{event('').removesuffix(',')}{space}")  # its effect, and an empty text
+    assert lines_of(attached(script(*kept), None)) == kept
+    comma = f"Dialogue: {space}0,0:00:01,00,0:00:02.00,Default,,0,0,0,,a"
+    assert lines_of(burned(script(comma))) == [comma.replace("01,00", "01.00")]
+    named = f" {event(f'a{space}')}".replace("Default,,", f"Default,{space}Bob,")
+    assert lines_of(attached(script(named), None)) == [named[1:]]
+    order = FORMAT.replace("Name", f"{space}Name")
+    data = script(event("a").replace("Default,,", "Default,Bob,"), order=order)
+    assert attached(data, None).decode().startswith(f"{script(event('a')).decode()}")
+    said = script(event("a"), order="Format: Start, End, Text\n")
+    said = said.replace(b"[Events]", f"{space}ScaledBorderAndShadow: no\n[Events]".encode())
+    assert b"ScaledBorderAndShadow: yes" in attached(said, None)
+    style = f"[V4+ Styles]\nFormat: Name, Fontname\nStyle: Default,{space}Noto\n[Events]"
+    out = made(script(event("a")).replace(b"[Events]", style.encode()), None, "webvtt")
+    assert f"Style: Default,{space}Noto,".encode() in out
+
+
+def test_a_bom_before_a_line_is_skipped() -> None:
+    data = script("Dialogue: 0:00:01.00,0:00:02.00,a", order="Format: Start, End, Text\n")
+    said = data.replace(b"[Events]", "\ufeffScaledBorderAndShadow: no\n[Events]".encode())
+    assert b"yes" not in attached(said, None)
+
+
+def test_a_line_of_another_section_or_word_is_kept() -> None:
+    line = "Foo: 0,0:00:01,00,0:00:02.00,Default,,0,0,0,,a"
+    data = f"{HEAD}Style: Default,Arial\n[V4+ Styles]\nStyle: Default,Arial\n[Events]\n{line}\n"
+    assert burned(data.encode()).decode() == data
+    assert attached(data.encode(), None).decode() == data
+
+
+def test_events_of_no_format_are_in_the_standard_order() -> None:
+    short = "0,0:00:01.5,0:00:02.0,Default,,0,0,0,,a"
+    lines = [f"Dialogue: {short}", f"Comment: {short}"]
+    for order in ("", FORMAT):
+        data = script(*lines, order=order)
+        assert attached(data, None) == data
+
+
+def test_an_event_cut_off_ends_no_reading() -> None:
+    data = script("Dialogue: 0,0:00:01.00", event("a"))
+    assert read(data) == Script(drawn=True, commas=(), reversed=(), stray=())
+
+
+def test_an_order_without_times_or_style() -> None:
+    assert not read(script("Dialogue: a", order="Format: Text\n")).drawn
+    styles = b"[V4+ Styles]\nFormat: Name\nStyle: XXXX\n[Events]"
+    data = script("Dialogue: 0:00:01.00,0:00:02.00,a", order="Format: Start, End, Text\n")
+    out = made(data.replace(b"[Events]", styles), None, "webvtt")
+    assert lines_of(out) == [event("a")]
+
+
+def test_a_styles_name_is_whole() -> None:
+    styles = b"[V4+ Styles]\nFormat: Name, Bold\nStyle: XSign,1\n[Events]"
+    text = "{\\rXSign}a{\\r\vXSign}b"
+    data = script(event(text).replace("Default", "XSign")).replace(b"[Events]", styles)
+    drawn = event("{\\rXSign}a{\\r}b").replace("Default", "XSign")
+    assert lines_of(made(data, None, "webvtt")) == [drawn]
+
+
+def test_an_event_not_cut_keeps_its_tags() -> None:
+    line = event(r"{\fad(1,2)}a")
+    assert lines_of(attached(script(f" {line}"), Fraction(9))) == [line]
+    first = event("a", "0:00:00.00")
+    cut = event("a", "0:00:00.00", "0:00:00.01")
+    assert lines_of(attached(script(first), Fraction("0.01"))) == [cut]
 
 
 def test_an_order_that_names_no_text_reads_no_event() -> None:
@@ -218,10 +288,13 @@ def test_no_event_outlasts_the_media() -> None:
         (r"\move(1,2,3,4,0,-1)", r"\move(1,2,3,4,0,4000)"),
         (r"\move(1,2,3,4,0,5)", r"\move(1,2,3,4,0,5)"),
         (r"\move(1,2,3)", r"\move(1,2,3)"),
+        (r"\move(1,2)", r"\move(1,2)"),
+        (r"\move(1,2,3,4,0,1)", r"\move(1,2,3,4,0,1)"),
         (r"\t(\fs40)", r"\t(0,4000,\fs40)"),
         (r"\t(1.5,\fs40\clip(1,2,3,4))", r"\t(0,4000,1.5,\fs40\clip(1,2,3,4))"),
         (r"\t(5,0,\fs40)", r"\t(5,4000,\fs40)"),
         (r"\t(5,60,2,\fs40)", r"\t(5,60,2,\fs40)"),
+        (r"\t(5,60,\fs40)", r"\t(5,60,\fs40)"),
         (r"\pos(1,2)\k50", r"\pos(1,2)\k50"),
     ],
 )
@@ -252,7 +325,7 @@ def test_an_mp4s_events_are_one_at_a_time() -> None:
 
 
 def test_the_same_words_at_once_are_shown_once() -> None:
-    glow = [event(r"{\bord4}Sign"), event(r"{\bord0}Sign"), event("other")]
+    glow = [event(r"{\bord4}Sign"), event("Sign"), event("other")]
     once = r"{\bord4}Sign\N{\rDefault\b0\i0\u0}other"
     assert lines_of(made(script(*glow), None, "mov_text")) == [event(once)]
 
@@ -260,12 +333,12 @@ def test_the_same_words_at_once_are_shown_once() -> None:
 def test_a_styles_own_switches() -> None:
     styles = "[V4+ Styles]\nFormat: Name, Bold, Underline\nStyle: Sign,-1,1\nStyle: Default,0,0\n"
     lines = [
-        event(r"{\b0}a{\b5}b{\rDefault}c{\b1}d{\b}e").replace("Default,,", "Sign,,"),
+        event(r"{\b100}a{\b5}b{\b0}x{\rDefault}c{\b1}d{\b}e").replace("Default,,", "Sign,,"),
         event("f"),
         event("g").replace("Default,,", "Sign,,"),
     ]
     data = script(*lines).replace(b"[Events]", styles.encode() + b"[Events]")
-    first = r"{\b0}a{\b1}b{\rDefault\b0\i0\u0}c{\b1}d{\b0}e"
+    first = r"{\b0}a{\b1}b{\b0}x{\rDefault\b0\i0\u0}c{\b1}d{\b0}e"
     rest = r"\N{\rDefault\b0\i0\u0}f\N{\rSign\b1\i0\u1}g"
     joined = event(first + rest).replace("Default,,", "Sign,,")
     assert lines_of(made(data, None, "mov_text")) == [joined]
@@ -273,7 +346,7 @@ def test_a_styles_own_switches() -> None:
 
 def test_an_mp4s_text_of_too_many_bytes_leaves_the_rest() -> None:
     texts = ["é" * 32000, "x" * 1534, "y", "z" * 1535]  # 64000, 65535 with its line, past it
-    data, left = converted(script(*map(event, texts)), None, "mov_text")
+    data, left = converted(script(*map(event, texts)), None, "mov_text", muxed=False)
     joined = texts[0] + "\\N{\\rDefault\\b0\\i0\\u0}" + texts[1]
     assert (lines_of(data), left) == ([event(joined)], ("y", "z" * 1535))
     why = "an MP4 shows one text at a time, of 65535 bytes at most: left out: the first, y"
@@ -305,8 +378,10 @@ def test_whether_a_script_shows_any() -> None:
 
 
 def test_a_line_of_wrap_style_2_breaks_at_a_small_n() -> None:
-    data = script(event(r"a\nb")).replace(b"[Events]", b" WrapStyle: 2\n[Events]")
-    assert lines_of(made(data, None, "webvtt")) == [event(r"a\Nb")]
+    text = r"a\nb{\q0}\nc{\q}\nd{\q1}\ne{\q9}\nf{\q3}\ng"
+    data = script(event(text)).replace(b"[Events]", b" WrapStyle: 2\n[Events]")
+    drawn = r"a\Nb{\q0} c{\q}\Nd{\q1} e{\q9}\Nf{\q3} g"
+    assert lines_of(made(data, None, "webvtt")) == [event(drawn)]
 
 
 KEPT: Final = r"{\p1}{\p}a{\p1}{\pos(1,1)\pbo5}{\p-1}b"  # a drawing, until no scale
@@ -334,6 +409,7 @@ def into(text: str, codec: str) -> list[str]:
         (r"{\b99\i1}a{\b700}b{\b}c{\b1\i100}d{\b2}e", *[r"{\i1}a{\b1}b{\b0}c{\b1\i0}d{\b0}e"] * 2),
         (r"{\p1}m 0 0{\p}a{\p1}m{\pos(1,1)\pbo5}m{\p-1}b", *[KEPT] * 2),
         (r"{\bord2\be1}a", r"{\bord2\be1}a", r"{\bord2\be1}a"),
+        (r"n{\i1}h", r"n{\i1}h", r"n{\i1}h"),
         (r"{\i1\r Default \u1}a", r"{\i1\rDefault\b0\i0\u0\u1}a", r"{\i1\rDefault\u1}a"),
         (r"{\rNone}b{\r}c", r"{\r\b0\i0\u0}b{\r\b0\i0\u0}c", r"{\r}b{\r}c"),
     ],
@@ -386,7 +462,7 @@ def test_an_ssas_styles_are_its_own() -> None:
 def test_a_long_text_is_read_in_a_time_of_its_length(text: str) -> None:
     data = script(event(text))
     began = time.process_time()
-    _ = read(data), attached(data, None), converted(data, None, "webvtt")
+    _ = read(data), attached(data, None), converted(data, None, "webvtt", muxed=False)
     assert time.process_time() - began < 5  # quadratic: minutes
 
 

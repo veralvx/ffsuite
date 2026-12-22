@@ -198,8 +198,8 @@ def test_an_ass_track_converted_is_read_first() -> None:
         copy = ["-map", "0:s:1", "-c", "copy", "-f", "ass", str(one)]
         whole = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", SOURCE, *copy]
         assert call(whole) in capture.mock_calls
-        assert one.read_bytes() == converted(TRACK, None, "mov_text").data
-        assert two.read_bytes() == converted(TRACK, None, "webvtt").data
+        assert one.read_bytes() == converted(TRACK, None, "mov_text", muxed=True).data
+        assert two.read_bytes() == converted(TRACK, None, "webvtt", muxed=True).data
 
 
 def test_a_tracks_texts_past_an_mp4s_most_are_told(capsys: pytest.CaptureFixture[str]) -> None:
@@ -210,6 +210,48 @@ def test_a_tracks_texts_past_an_mp4s_most_are_told(capsys: pytest.CaptureFixture
     said = capsys.readouterr().err
     assert said.startswith("ffman: 1 texts shown with others past that: ")
     assert said.endswith(": the first, a b\n")
+
+
+def test_a_track_not_read_ends_no_reading(capsys: pytest.CaptureFixture[str]) -> None:
+    """Its events in the standard order, whatever its header says (``assenc.c``)."""
+    custom = TRACK.replace(b"[Events]\n", b"[Events]\nFormat: Layer, Start, End, Text\n")
+    ass = Subtitle("ass", None, None)
+    media = Media(None, None, (ass, ass, ass), (), None, None)
+    args = ["-i", SOURCE, "-map", "0:s:0", "-c:s:0", "copy", "-map", "0:s:1", "-c:s:1", "mov_text"]
+    args += ["-map", "0:s:2", "-c:s:2", "mov_text"]
+    with Runner(dry_run=True) as runner:
+        ffmpeg, capture = extracting(runner, custom)
+        capture.side_effect = [CompletedProcess([], 1, "", ""), CompletedProcess([], 0, "", "")]
+        _ = (runner.workdir / "track2.ass").write_bytes(custom)
+        read = subtitles.read_first(ffmpeg, media, SOURCE, args)
+        assert (runner.workdir / "track2.ass").read_text().endswith(",Default,,0,0,0,,a b\n")
+    assert "1:s:0" in read
+    assert "0:s:1" in read
+    assert capsys.readouterr().err == ""
+
+
+@pytest.fixture(scope="module")
+def signed(ffmpeg: str, tmp_path_factory: pytest.TempPathFactory) -> str:
+    """A second of picture and an ASS track, in Matroska."""
+    folder = tmp_path_factory.mktemp("signed")
+    _ = (folder / "t.ass").write_bytes(TRACK)
+    lavfi = ("-f", "lavfi", "-i", "color=d=1:s=64x48:r=5", "-i", str(folder / "t.ass"))
+    coded = ("-map", "0", "-map", "1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:s", "copy")
+    _ = tool(ffmpeg, "-v", "error", *lavfi, *coded, str(folder / "s.mkv"))
+    return str(folder / "s.mkv")
+
+
+@pytest.mark.parametrize(
+    "how", [(), ("-w", "32"), ("--preset", "youtube"), ("--add-subs", "{signed}.srt")]
+)
+def test_every_flow_reads_a_track_it_converts(
+    capsys: pytest.CaptureFixture[str], signed: str, how: tuple[str, ...]
+) -> None:
+    _ = Path(f"{signed}.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nNew\n")
+    out = str(Path(signed).with_suffix(".mp4"))
+    argv = ["convert", "-i", signed, *(arg.format(signed=signed) for arg in how), "-o", out]
+    assert main([*argv, "--dry-run"]) == 0
+    assert "/track0.ass" in capsys.readouterr().out
 
 
 def test_a_track_of_no_text_is_told(capsys: pytest.CaptureFixture[str]) -> None:

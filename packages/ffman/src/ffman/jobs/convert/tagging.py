@@ -17,7 +17,7 @@ from ffmeta import vorbis
 from ffmeta.convert import convert
 from ffmeta.fields import Format, key
 from ffmeta.files import is_metadata
-from ffmeta.model import Chapter, Metadata
+from ffmeta.model import Chapter, Metadata, folded
 
 from ffman.errors import FfmanError, refuse
 from ffman.jobs.convert import output
@@ -143,7 +143,7 @@ def _into_ogg(
     holds is noted.
     """
     # the last of a name, as ffmpeg's dictionary; one read back as a chapter is no tag to find
-    last = {name.lower(): (name, value) for name, value in asked}
+    last = {folded(name): (name, value) for name, value in asked}
     asked = [tag for tag in last.values() if not _READ_AS_CHAPTER.fullmatch(tag[0])]
     args: list[str] = []
     if given.applied is not None:
@@ -179,11 +179,11 @@ def _unheld(
     names = {name for name, _ in found}
     together: dict[str, list[str]] = defaultdict(list)
     for name, value in asked:
-        together[key(name.lower())].append(value)
+        together[key(name)].append(value)
     lost = [
         (name, value)
         for name, value in asked
-        for known in (key(name.lower()),)
+        for known in (key(name),)
         if (known, _parts(value)) not in found
         and (known, _parts(";".join(together[known]))) not in found
         and not (known == "language" and known in names)  # a stream's own is the true one

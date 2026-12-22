@@ -118,7 +118,7 @@ def _lines(text: str, *, muxed: bool = False) -> Iterator[_Line]:
     alike = True
     for found in _LINE.finditer(text):
         line, end = found[1], found[2]
-        read = line.lstrip("\ufeff").lstrip(" \t")
+        read = _header(line)
         if opened := _SECTION.match(read):
             section = opened[1].lower()
             yield _Line(line, end, section, "[")
@@ -141,7 +141,7 @@ def _lines(text: str, *, muxed: bool = False) -> Iterator[_Line]:
             continue
         values = _event_values(formats[section], rest.lstrip(" \t"))
         if values is None:
-            yield _Line(line, end, section, word, alike=alike)
+            yield _Line(line, end, section, word)
             continue
         if values.comma:
             line = f"{word}: {','.join(values.raw)}"
@@ -176,7 +176,7 @@ def _event_values(names: tuple[str, ...], rest: str) -> _Values | None:
             fields[name] = rest.rstrip(" \t")
             return _Values(fields, [*raw, rest], comma)
         if not rest.strip(" \t"):
-            break
+            return None
         value, _, rest = rest.partition(",")
         if name in ("start", "end") and _CUT_TIME.fullmatch(value):
             fraction, _, after = rest.partition(",")
@@ -295,13 +295,13 @@ def attached(data: bytes, until: Fraction | None) -> bytes:
 
 
 def _header(line: str) -> str:
-    """A [Script Info] line as libass matches it: by its case, spaces first skipped."""
+    """A line as libass matches it: a BOM and spaces first skipped."""
     return line.lstrip("\ufeff").lstrip(" \t")
 
 
 def _event(line: _Line, clip: int) -> str:
     """An event's line for ffmpeg's demuxer: as it is, in the standard order, or a comment."""
-    fields = line.fields if line.section == "events" else None
+    fields = line.fields
     span = _clipped(fields, clip) if fields is not None else None
     if fields is None or span is None:
         return "Comment:" + line.text.partition(":")[2]
@@ -322,18 +322,20 @@ def _timed(text: str, length: int) -> str:
     def given(found: re.Match[str]) -> str:
         tag, args = found[1], found[2].split(",")
         if tag == "t":
-            times = args[:2] if len(args) > _PAIR else ["0", "0"]
-            rest = args[2:] if len(args) > _PAIR else args
-            return f"\\t({times[0]},{_whole(times[1]) or length},{','.join(rest)}{found[3]}"
-        if tag == "move" and len(args) in {_MOVE, _MOVE + 2}:
+            if len(args) <= _PAIR:
+                args = ["0", str(length), *args]
+            elif not _whole(args[1]):
+                args[1] = str(length)
+        elif tag == "move" and len(args) in {_MOVE, _MOVE + 2}:
             if all(_whole(time) <= 0 for time in args[_MOVE:]):
                 args = [*args[:_MOVE], "0", str(length)]
         elif tag != "move":
+            tag = "fade"
             if len(args) == _PAIR:
                 args = ["255", "0", "255", "-1", *args, "-1"]
             if len(args) == _FADE and _whole(args[3]) == _whole(args[6]) == -1:
                 args = [*args[:3], "0", args[4], str(length - _whole(args[5])), str(length)]
-        return f"\\{'fade' if tag != 'move' else tag}({','.join(args)}{found[3]}"
+        return f"\\{tag}({','.join(args)}{found[3]}"
 
     return "".join(
         f"{{{_TIMED.sub(given, piece)}}}" if kind == "{" else f"{kind}{piece}"
@@ -354,7 +356,7 @@ class Converted(NamedTuple):
     left: tuple[str, ...] = ()
 
 
-def converted(data: bytes, until: Fraction | None, codec: str, *, muxed: bool = False) -> Converted:
+def converted(data: bytes, until: Fraction | None, codec: str, *, muxed: bool) -> Converted:
     """A script anew for ffmpeg to convert into a ``codec`` track, to ``until`` (the duration, s).
 
     ffmpeg's encoders keep no header. Their style is one they find by its name, else a text of

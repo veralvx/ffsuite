@@ -212,8 +212,8 @@ why = "whether the container takes text is asked, its refusal alone: the codec i
 
 [[equivalent]]
 in = "ffman.jobs.convert.attach.run"
-from = "_ = Path(track).write_bytes(passed(data, subs).data)  # UTF-8, NUL and U+FFFE as U+FFFD"
-to = "_ = Path(track).write_bytes(passed(data, None).data)  # UTF-8, NUL and U+FFFE as U+FFFD"
+from = "copy = passed(data, subs).data"
+to = "copy = passed(data, None).data"
 why = "the name is for a refusal ingest made already"
 
 [[equivalent]]
@@ -272,8 +272,8 @@ why = "the picture is there: check_youtube_source refused a source without"
 
 [[equivalent]]
 in = "ffman.jobs.convert.youtube.run"
-from = "labelled = tagging.tagging(runner, tagging.Given(media, o.input, tags.path), trial, \"mp4\")"
-to = "labelled = tagging.tagging(runner, tagging.Given(media, None, tags.path), trial, \"mp4\")"
+from = "labelled = tagging.tagging(runner, tagging.Given(media, o.input, tags.path), heard, \"mp4\")"
+to = "labelled = tagging.tagging(runner, tagging.Given(media, None, tags.path), heard, \"mp4\")"
 why = "read for a container of Vorbis comments alone: an mp4 is none"
 
 [[equivalent]]
@@ -314,8 +314,8 @@ why = "the name is for a refusal ingest made already"
 
 [[equivalent]]
 in = "ffman.jobs.convert.burn._subtitles"
-from = "_ = path.write_bytes(passed(data, subs).data)  # UTF-8, NUL and U+FFFE as U+FFFD"
-to = "_ = path.write_bytes(passed(data, None).data)  # UTF-8, NUL and U+FFFE as U+FFFD"
+from = "_ = path.write_bytes(script.burned(passed(data, subs).data))"
+to = "_ = path.write_bytes(script.burned(passed(data, None).data))"
 why = "the name is for a refusal ingest made already"
 
 [[equivalent]]
@@ -383,3 +383,117 @@ in = "ffman.media.run.Runner.run"
 from = "return _child(argv, capture=False).returncode"
 to = "return _child(argv, capture=None).returncode"
 why = "capture is asked for its truth alone"
+
+[[equivalent]]
+in = "ffman.subs.script._lines"
+from = "section = \"\""
+to = "section = None"
+why = "before any section's header: read against a section's name alone, and this is none"
+
+[[equivalent]]
+in = "ffman.subs.script._lines"
+from = "section = \"\""
+to = "section = \"XXXX\""
+why = "before any section's header: read against a section's name alone, and this is none"
+
+[[equivalent]]
+in = "ffman.subs.script._lines"
+from = "stray = \"Dialogue\" if read.startswith(\"Dialogue:\") else \"\""
+to = "stray = \"Dialogue\" if read.startswith(\"Dialogue:\") else \"XXXX\""
+why = "a line of no word: compared with a word, and this is none"
+
+[[equivalent]]
+in = "ffman.subs.script._lines"
+from = "yield _Line(line, end, section, word, alike=alike)"
+to = "yield _Line(line, end, None, word, alike=alike)"
+why = "a Format line's section is read by none: its word alone"
+
+[[equivalent]]
+in = "ffman.subs.script._lines"
+from = "yield _Line(line, end, section, word, _style_values(formats[section], rest))"
+to = "yield _Line(line, end, None, word, _style_values(formats[section], rest))"
+why = "a Style line's section is read by none: its word alone"
+
+[[equivalent]]
+in = "ffman.subs.script._event_values"
+from = "comma = False"
+to = "comma = None"
+why = "read as a condition alone"
+
+[[equivalent]]
+in = "ffman.subs.script._style_values"
+from = "return {name: value for name, value in zip(names, values, strict=False) if value}"
+to = "return {name: value for name, value in zip(names, values, strict=None) if value}"
+why = "zip reads strict as a condition"
+
+[[equivalent]]
+in = "ffman.subs.script._style_values"
+from = "return {name: value for name, value in zip(names, values, strict=False) if value}"
+to = "return {name: value for name, value in zip(names, values, ) if value}"
+why = "zip's strict is False unless given"
+
+[[equivalent]]
+in = "ffman.subs.script._span"
+from = "return _time(fields.get(\"start\", \"\")), _time(fields.get(\"end\", \"\"))"
+to = "return _time(fields.get(\"start\", \"XXXX\")), _time(fields.get(\"end\", \"\"))"
+why = "no time in either: 0"
+
+[[equivalent]]
+in = "ffman.subs.script._span"
+from = "return _time(fields.get(\"start\", \"\")), _time(fields.get(\"end\", \"\"))"
+to = "return _time(fields.get(\"start\", \"\")), _time(fields.get(\"end\", \"XXXX\"))"
+why = "no time in either: 0"
+
+[[equivalent]]
+in = "ffman.subs.script.attached"
+from = "custom = scaled = False"
+to = "custom = scaled = None"
+why = "read as conditions alone"
+
+[[equivalent]]
+in = "ffman.subs.script._whole_script"
+from = "kind, wrap = \"V4+ Styles\", \"\""
+to = "kind, wrap = \"V4+ Styles\", \"XXXX\""
+why = "the wrap style is compared with \"2\" alone"
+
+[[equivalent]]
+in = "ffman.subs.script._together"
+from = "start = 0"
+to = "start = None"
+why = "set before it is read: no event is shown yet"
+
+[[equivalent]]
+in = "ffman.subs.script._together"
+from = "start = 0"
+to = "start = 1"
+why = "set before it is read: no event is shown yet"
+
+[[equivalent]]
+in = "ffman.subs.script._Look._switches"
+from = "return {tag: _whole(fields.get(name, \"\")) != 0 for tag, name in _SWITCHES.items()}"
+to = "return {tag: _whole(fields.get(name, \"XXXX\")) != 0 for tag, name in _SWITCHES.items()}"
+why = "no number in either: 0"
+
+[[equivalent]]
+in = "ffman.subs.script._Look._set"
+from = "name, value = tag[1], int(tag[2]) if tag[2] else -1"
+to = "name, value = tag[1], int(tag[2]) if tag[2] else -2"
+why = "below any value a tag has: which is not read"
+
+[[equivalent]]
+in = "ffman.subs.script._text"
+from = "drawing = shown = False"
+to = "drawing = shown = None"
+why = "read as conditions alone"
+
+[[equivalent]]
+in = "ffman.jobs.convert.subtitles._written"
+from = "data = passed(path.read_bytes(), str(path)).data"
+to = "data = passed(path.read_bytes(), None).data"
+why = "the name is for a refusal, caught here"
+
+[[equivalent]]
+in = "ffman.jobs.convert.subtitles._written"
+from = "data = passed(path.read_bytes(), str(path)).data"
+to = "data = passed(path.read_bytes(), str(None)).data"
+why = "the name is for a refusal, caught here"

@@ -11,6 +11,7 @@ from fractions import Fraction
 from importlib import resources
 from pathlib import Path
 from typing import Final, cast
+from unittest.mock import Mock
 
 import pytest
 
@@ -23,6 +24,7 @@ from ffman.jobs.convert.output import encoders
 from ffman.media.probe import Video
 from ffman.media.run import Runner, note
 from ffman.options import CONVERT, parse
+from ffman.subs import script
 from ffman.subs.ass import FONT_FILES, Style
 from ffman.subs.layout import CROPDETECT
 from tests.support.fonts import font
@@ -582,6 +584,16 @@ def test_a_track_is_added(
     printed = capsys.readouterr().out
     assert " ".join(copied) in printed
     assert "-map 1:s:0" in printed
+
+
+def test_a_scripts_own_order_is_its_header_s(clip: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    subs = clip.with_name("s.ass")
+    _ = subs.write_text(OWN)
+    made = Mock(wraps=script.converted)
+    monkeypatch.setattr("ffman.subs.script.converted", made)
+    argv = ["convert", "-i", str(clip), "--add-subs", str(subs), "-o", str(clip.with_name("n.mp4"))]
+    assert main([*argv, "--dry-run"]) == 0
+    assert made.call_args.kwargs == {"muxed": False}  # no track ffmpeg copied out
 
 
 def test_texts_past_an_mp4s_most_are_told(clip: Path, capsys: pytest.CaptureFixture[str]) -> None:
