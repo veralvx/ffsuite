@@ -3,7 +3,7 @@ import re
 import pytest
 
 from ffman.effects import VIDEO, parse_spec
-from ffman.errors import FfmanError
+from ffman.errors import FfmanError, shown
 from ffman.options import (
     COMMON,
     CONVERT,
@@ -39,6 +39,15 @@ def test_value_forms(argv: list[str]) -> None:
 def test_missing_or_empty_value(argv: list[str], name: str) -> None:
     with pytest.raises(FfmanError, match=f"^option {name} requires a value$"):
         _ = p(*argv)
+
+
+def test_a_value_of_bytes_not_utf8_is_refused_a_path_is_not() -> None:
+    bad = "caf\udce9"
+    with pytest.raises(FfmanError) as refused:
+        _ = p("--font", bad)
+    assert str(refused.value) == f"option --font: not UTF-8: {shown(bad)}"
+    assert p("-i", bad).value("input") == bad  # a file's name may be any bytes
+    assert p("--font", "é").value("font") == "é"
 
 
 @pytest.mark.parametrize(

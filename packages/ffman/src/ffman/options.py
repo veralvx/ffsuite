@@ -15,7 +15,7 @@ from typing import Final, NoReturn, overload
 
 from ffman.effects import VIDEO
 from ffman.effects.spec import Effect
-from ffman.errors import PROG, refuse
+from ffman.errors import PROG, refuse, shown
 
 
 class Arity(Enum):
@@ -470,6 +470,8 @@ def parse(command: str, registry: tuple[Option, ...], argv: list[str]) -> Parsed
             i += 1
             continue
         value, i = _take_value(option, name, attached if has_equals else None, argv, i)
+        if option.metavar != "FILE":  # a path may be any bytes
+            _refuse_unless_text(name, value)
         if not value and option.empty is Empty.UNSET:
             continue  # bash: [[ -z ]] -- as if not given (docs/ffman-spec.md section 1)
         parsed.given.add(option.dest)
@@ -478,6 +480,14 @@ def parse(command: str, registry: tuple[Option, ...], argv: list[str]) -> Parsed
         else:
             parsed.values[option.dest] = value
     return parsed
+
+
+def _refuse_unless_text(name: str, value: str) -> None:
+    """Refuse a value of bytes not UTF-8: Python passes each as a lone surrogate (PEP 383)."""
+    try:
+        _ = value.encode()
+    except UnicodeEncodeError:
+        refuse(f"option {name}: not UTF-8: {shown(value)}")
 
 
 def _take_value(
