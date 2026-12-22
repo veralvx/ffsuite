@@ -67,6 +67,14 @@ filterwarnings = ["error"]
 source_paths = ["src/"]
 also_copy = ["README.md"]
 # one seed: a mutant's verdict is the same each run
-pytest_add_cli_args = ["--hypothesis-seed=0", "-p", "no:cacheprovider"]
+# (the warning is pytest's own: the workers prune one folder of temporary folders at once, and an
+# error there, after the tests, loses the mutant its verdict)
+pytest_add_cli_args = [
+    "--hypothesis-seed=0",
+    "-p",
+    "no:cacheprovider",
+    "-W",
+    "ignore:unclosed scandir iterator:ResourceWarning",
+]
 # not what reads the source as written, which mutmut's is not
 pytest_add_cli_args_test_selection = ["tests/", "--ignore=tests/test_imports.py"]

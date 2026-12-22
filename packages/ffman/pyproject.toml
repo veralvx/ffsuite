@@ -103,7 +103,15 @@ markers = [
 source_paths = ["src/"]
 also_copy = ["README.md"]
 # one seed: a mutant's verdict is the same each run
-pytest_add_cli_args = ["--hypothesis-seed=0", "-p", "no:cacheprovider"]
+# (the warning is pytest's own: the workers prune one folder of temporary folders at once, and an
+# error there, after the tests, loses the mutant its verdict)
+pytest_add_cli_args = [
+    "--hypothesis-seed=0",
+    "-p",
+    "no:cacheprovider",
+    "-W",
+    "ignore:unclosed scandir iterator:ResourceWarning",
+]
 # the quick tests: not what takes half a second or more (``heavy``, ``tests/suite``:
 # 170 s a function, measured, so days for a run); nor what reads the source as written, which
 # mutmut's is not; nor the repository's own
