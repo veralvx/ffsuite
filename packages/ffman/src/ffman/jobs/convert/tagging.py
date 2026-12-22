@@ -123,6 +123,8 @@ def _dropped(
     # a FLAC's comment is read back by ffmpeg's generic key: DISCSUBTITLE as disc_subtitle
     known = key if ext == "flac" else str
     kept = {known(name) for name in kept}
+    if ext == "flac":  # held, and read back as a chapter
+        asked = [name for name in asked if not _CHAPTER.fullmatch(name)]
     missing = [name for name in asked if known(name.lower()) not in kept]
     return (f"the tags {', '.join(missing)}: a .{ext} holds them not: left out",) if missing else ()
 

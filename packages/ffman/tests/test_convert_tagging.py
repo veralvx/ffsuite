@@ -163,6 +163,7 @@ def test_an_end_that_says_more_is_noted(
         # as ffprobe 9 reads each back (measured): Vorbis' names by ffmpeg's generic keys
         ("flac", {"disc_subtitle", "album_artist", "comment", "été"}, ""),
         ("flac", {"disc_subtitle", "comment", "été"}, "ALBUMARTIST"),
+        ("flac", {"disc_subtitle", "comment", "album_artist"}, "ÉTÉ"),
         # iTunes' atoms, each its own: a comment held is no description
         ("mp4", {"comment"}, "DISCSUBTITLE, ALBUMARTIST, DESCRIPTION, ÉTÉ"),
         ("mkv", None, ""),
@@ -194,7 +195,7 @@ def test_a_tag_is_missing_unless_read_back_by_its_name_or_ffmpegs_for_it(
         ("m4a", False, True, "1", "MOOD"),  # an Ogg's language: its stream's still
         ("mp4", False, False, "1", "MOOD, language"),
         ("mp4", True, False, "0", "MOOD, language"),  # a picture's trial reads back whole
-        ("flac", False, False, "0", "MOOD, language"),
+        ("flac", False, False, "0", "MOOD, language"),  # CHAPTER001: held, read as a chapter
     ],
 )
 def test_the_medias_tags_asked_of_a_trial(
@@ -205,11 +206,13 @@ def test_the_medias_tags_asked_of_a_trial(
     seconds: str,
     missing: str,
 ) -> None:
+    chapter = "CHAPTER001" if ext == "flac" else "EMPTY"
     trial = Mock(return_value=Trial(None, frozenset({"title"})))
     monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
     monkeypatch.setattr("ffman.jobs.convert.tagging.read_input", Mock(return_value=NOTHING))
     # EMPTY: a tag of no text, no loss
     named = {"title": "T", "MOOD": "m", "EMPTY": "", "language": "eng", "ENCODER": "e"}
+    named[chapter] = "x" if ext == "flac" else ""
     video = Mock(spec=Video) if picture else None
     tags = tuple(named.items())
     media = Media(video, None, (), (), None, None, tags=tags, tags_on_stream=on_stream)
