@@ -114,24 +114,17 @@ def _dropped(runner: Runner, given: list[str], held: list[str], ext: str) -> tup
 
 
 def _unimplied(chapters: tuple[Chapter, ...], duration: Fraction | None) -> tuple[Chapter, ...]:
-    """The ends a comment's start implies, gone, so only an end that says more is noted lost.
+    """In time order, the last one's end gone if the media's, so one that says more is noted lost.
 
-    A chapter's implied end is the next one's start, exactly; the last one's, the media's end
-    within a millisecond -- the comments' own precision, and ffmpeg's: it ends a comment's last
-    chapter at the duration rounded to its 1/1000 time base (measured, 3.007 for 3.0065).
+    Within a millisecond -- the comments' own precision, and ffmpeg's: it ends a comment's last
+    chapter at the duration rounded to its 1/1000 time base (measured, 3.007 for 3.0065). An end
+    at the next one's start is no loss either: ffmeta's writer knows.
     """
-    ordered = sorted(chapters, key=lambda chapter: chapter.start)
-    nexts = [chapter.start for chapter in ordered[1:]]
-    kept: list[Chapter] = []
-    for chapter, after in zip(ordered, [*nexts, None], strict=True):
-        if after is not None:  # the next one's start: exactly
-            implied = chapter.end in (None, after)
-        else:  # the last: the media's end, within a millisecond
-            implied = chapter.end is None or (
-                duration is not None and abs(chapter.end - duration) < _MILLISECOND
-            )
-        kept.append(replace(chapter, end=None) if implied else chapter)
-    return tuple(kept)
+    *before, last = sorted(chapters, key=lambda chapter: chapter.start)
+    end = last.end
+    if end is not None and duration is not None and abs(end - duration) < _MILLISECOND:
+        last = replace(last, end=None)
+    return (*before, last)
 
 
 @dataclass(frozen=True, slots=True)
