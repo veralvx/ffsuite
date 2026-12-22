@@ -3,9 +3,9 @@ from fractions import Fraction
 import ffmeta
 import pytest
 from ffmeta import cue, ffmetadata, vorbis
-from ffmeta.convert import convert
-from ffmeta.fields import RENAMED, Format
-from ffmeta.model import Chapter, Index, Metadata, Tag, Track, folded
+from ffmeta.convert import Converted, convert
+from ffmeta.fields import DISC_BY_CUE, RENAMED, Format, rem_field, rem_text
+from ffmeta.model import Chapter, Disc, File, Index, Metadata, Tag, Track, folded
 from ffmeta_support.metadata import (
     cue_models,
     ffmetadata_models,
@@ -536,3 +536,68 @@ def test_chapters_past_a_cues_last_time_are_left_out_noted() -> None:
     assert done.meta.disc is not None
     assert len(done.meta.disc.tracks) == 1
     assert "chapters 2 to 3: past a cue's last time (999999:59:74): left out" in done.notes
+
+
+# --- at each bound, and each note's words
+
+
+def _cue(*lines: str) -> Metadata:
+    return cue.read('FILE "a" WAVE\n' + "".join(f"{line}\n" for line in lines), "a.cue")
+
+
+def test_a_first_tracks_index_00_past_0_is_noted_lost() -> None:
+    meta = _cue("TRACK 01 AUDIO", "INDEX 00 00:00:10", "INDEX 01 00:00:20")
+    (note,) = convert(meta, "cue", "vorbis").notes
+    assert note.startswith("INDEX 00 (a pregap")
+
+
+def test_the_tracks_a_note_names_are_listed() -> None:
+    lines = ("FLAGS PRE", "INDEX 01 00:00:00", "TRACK 02 AUDIO", "FLAGS PRE", "INDEX 01 00:01:00")
+    assert convert(_cue("TRACK 01 AUDIO", *lines), "cue", "vorbis").notes == (
+        "FLAGS, track 01, 02: chapters hold none: left out",
+    )
+
+
+def test_a_disc_of_no_track_has_no_chapter_nor_note() -> None:
+    assert convert(Metadata(disc=Disc((), ())), "cue", "vorbis") == Converted(Metadata())
+
+
+def test_a_cues_most_tracks_and_its_last_time_are_kept_unnoted() -> None:
+    last = Fraction(cue.LAST_FRAME, 75)
+    starts = [*(Fraction(n) for n in range(98)), last]
+    ends = [*starts[1:], None]
+    chapters = tuple(Chapter(a, z) for a, z in zip(starts, ends, strict=True))
+    found = convert(Metadata(chapters=chapters), "vorbis", "cue", media="a")
+    assert found.meta.disc is not None
+    assert (len(found.meta.disc.tracks), found.notes) == (99, ())
+
+
+def test_an_end_past_the_next_start_is_an_overlap() -> None:
+    chapters = (Chapter(Fraction(0), Fraction(9)), Chapter(Fraction(5), None))
+    assert convert(Metadata(chapters=chapters), "ffmetadata", "cue", media="a").notes == (
+        "chapter 1's end: an overlap: a track ends where the next starts: left out",
+    )
+
+
+def test_no_chapter_is_a_cue_of_one_track_at_0() -> None:
+    found = convert(Metadata(), "vorbis", "cue", media="a")
+    assert found.meta.disc == Disc((File("a", "WAVE"),), (Track(1, "AUDIO", (Index(1, 0, 0),)),))
+
+
+@pytest.mark.parametrize(
+    ("rem", "field"),
+    [
+        ("genre  Ska ", ("REM GENRE", "Ska")),
+        ("genre", ("REM GENRE", "")),
+        ("", ("REM", "")),
+        ('GENRE "a b"', ("REM GENRE", "a b")),
+        ('GENRE ""', ("REM GENRE", "")),
+        ('GENRE "', ("REM GENRE", '"')),  # one quote quotes nothing
+    ],
+)
+def test_a_rem_lines_field(rem: str, field: tuple[str, str]) -> None:
+    assert rem_field(rem) == field
+
+
+def test_a_rem_line_of_no_value_ends_at_its_word() -> None:
+    assert rem_text(DISC_BY_CUE["REM DATE"], Tag("date", ""), []) == "DATE"

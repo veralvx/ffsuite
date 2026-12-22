@@ -216,17 +216,17 @@ def _file_line(sheet: _Sheet, _command: str, rest: str, number: int) -> None:
     where = sheet.source, number
     _unused_file(sheet)
     if rest.startswith('"'):
-        end = rest.find('"', 1)
-        if end < 0:
+        name, closed, after = rest[1:].partition('"')
+        if not closed:
             refuse_at(*where, f"FILE's quote not closed: {shown(rest)}")
-        name, kind = rest[1:end], rest[end + 1 :].strip()
+        kind = after.strip()
     else:
         match rest.rsplit(None, 1):  # the last word, after spaces or tabs: the type
             case [name, kind]:
                 pass
             case _:
                 name = kind = ""
-    if not name or not kind or len(kind.split()) != 1:
+    if not name or len(kind.split()) != 1:
         refuse_at(*where, f"FILE is a name and a type: {shown(rest)}")
     sheet.files.append(File(name, kind.upper()))
     sheet.file_line = number
@@ -348,12 +348,12 @@ def _string(rest: str, command: str, where: tuple[str, int]) -> str:
         if not rest:
             refuse_at(*where, f"{command} without its value")
         return rest
-    end = rest.find('"', 1)
-    if end < 0:
+    value, closed, after = rest[1:].partition('"')
+    if not closed:
         refuse_at(*where, f"{command}'s quote not closed: {shown(rest)}")
-    if rest[end + 1 :].strip():
+    if after.strip():
         refuse_at(*where, f"{command}: text after its quoted value: {shown(rest)}")
-    return rest[1:end]
+    return value
 
 
 def _frames(time: str, where: tuple[str, int]) -> int:

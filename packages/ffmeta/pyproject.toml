@@ -71,3 +71,16 @@ markers = [ # the root's, as each rule here (test_workspace)
     "ffmpeg: needs a pinned tool, ffmpeg 9.0 or metaflac 1.5 (integration)",
     "slow: the combination matrix",
 ]
+
+[tool.mutmut]
+# `just mutation ffmeta` (tests/mutation, ffman's): run from here, on a copy of it in mutants/
+source_paths = ["src/"]
+also_copy = ["README.md"]
+# one seed: a mutant's verdict is the same each run
+pytest_add_cli_args = ["--hypothesis-seed=0", "-p", "no:cacheprovider"]
+# not what reads the source as written, which mutmut's is not, nor the repository's skills
+pytest_add_cli_args_test_selection = [
+    "tests/",
+    "--ignore=tests/test_imports.py",
+    "--ignore=tests/test_skills.py",
+]

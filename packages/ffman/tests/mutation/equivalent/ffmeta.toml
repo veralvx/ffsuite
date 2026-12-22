@@ -1,0 +1,85 @@
+# ffmeta's equivalent mutants, each with why no input tells it from its source (../judge.py)
+
+[[equivalent]]
+in = "ffmeta.model.Track.__post_init__"
+from = "if 1 not in numbers[:2]:  # counting up from 00 or 01: so 01 first or second"
+to = "if 1 not in numbers[:3]:  # counting up from 00 or 01: so 01 first or second"
+why = "the numbers count up from 0 or more: a 1 is the first or the second"
+
+[[equivalent]]
+in = "ffmeta._errors.shown"
+from = "head = text[: _SHOWN + 1]"
+to = "head = text[: _SHOWN + 2]"
+why = "each character is shown as one or more: 61 of them already pass the 60 shown"
+
+[[equivalent]]
+in = "ffmeta.chapters.edit_chapters"
+from = "title = (Tag(_chapter_spelled(\"title\", fmt), new.title),) if new.title is not None else ()"
+to = "title = (Tag(_chapter_spelled(\"TITLE\", fmt), new.title),) if new.title is not None else ()"
+why = "_chapter_spelled compares without case"
+
+[[equivalent]]
+in = "ffmeta.chapters._tracks"
+from = "tracks[number - 1] = _track_set(tracks[number - 1], tag, number, notes)"
+to = "tracks[number - 1] = _track_set(tracks[number - 1], tag, number, None)"
+why = "rem_text notes a quoted field's value alone, and no track's field is quoted"
+
+[[equivalent]]
+in = "ffmeta.chapters._track_set"
+from = "text = rem_text(field, tag, notes)"
+to = "text = rem_text(field, tag, None)"
+why = "rem_text notes a quoted field's value alone, and no track's field is quoted"
+
+[[equivalent]]
+in = "ffmeta.chapters._track_set"
+from = "rems = put(list(track.rems), text, same) if text is not None else list(track.rems)"
+to = "rems = put(list(track.rems), text, same) if (text is not None) or True else list(track.rems)"
+why = "rem_text is None for a quoted field alone, and no track's field is quoted"
+
+[[equivalent]]
+in = "ffmeta.chapters._track_set"
+from = "rems = put(list(track.rems), text, same) if text is not None else list(track.rems)"
+to = "rems = put(list(track.rems), text, same) if text is not None else list(None)"
+why = "rem_text is None for a quoted field alone, and no track's field is quoted"
+
+[[equivalent]]
+in = "ffmeta.chapters._inserted"
+from = "return [*tracks[:at], Track(1, \"AUDIO\", indexes, cdtext), *tracks[at:]]"
+to = "return [*tracks[:at], Track(2, \"AUDIO\", indexes, cdtext), *tracks[at:]]"
+why = "_renumbered numbers every track again"
+
+[[equivalent]]
+in = "ffmeta.ffmetadata._lines"
+from = "lines.append(_Line(start, \"\".join(pieces), ended=False))"
+to = "lines.append(_Line(start, \"\".join(pieces), ended=None))"
+why = "read for its truth alone"
+
+[[equivalent]]
+in = "ffmeta.convert._to_cue"
+from = "gap = \"a gap\" if chapter.end < after.start else \"an overlap\""
+to = "gap = \"a gap\" if chapter.end <= after.start else \"an overlap\""
+why = "read where the two differ alone"
+
+[[equivalent]]
+in = "ffmeta.cue._file_line"
+from = "name = kind = \"\""
+to = "name = kind = None"
+why = "read for its truth alone: refused next"
+
+[[equivalent]]
+in = "ffmeta.cue.write"
+from = "file = -1"
+to = "file = None"
+why = "the first track's file is 0 (Disc's check), which none of them is"
+
+[[equivalent]]
+in = "ffmeta.cue.write"
+from = "file = -1"
+to = "file = +1"
+why = "the first track's file is 0 (Disc's check), which none of them is"
+
+[[equivalent]]
+in = "ffmeta.cue.write"
+from = "file = -1"
+to = "file = -2"
+why = "the first track's file is 0 (Disc's check), which none of them is"
