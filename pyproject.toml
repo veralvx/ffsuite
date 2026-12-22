@@ -4,32 +4,33 @@
 
 [dependency-groups]
 # exactly the pinned nixpkgs' versions, as every pin here (nix/checks.nix's `pins` holds them):
-# CI's verdict and Nix's one -- with floors, the lock took newer ones, and ruff 0.16 (its ALL
-# grown) and numpy 2.5's stubs disagreed with them on the same code (measured)
+# CI's verdict and Nix's one -- with floors, the lock took newer ones, and a newer ruff (its ALL
+# grown) and newer numpy stubs disagreed with them on the same code (measured)
 dev = [
-    "basedpyright==1.39.3",
-    "coverage==7.14.1", # pytest-cov's, floating otherwise: the coverage floor is its verdict
-    "hypothesis==6.151.10",
-    "numpy==2.4.4",
-    "packaging==26.1", # test_workspace's and `just release`'s: requirements read as pip reads them
-    "pytest==9.0.3",
+    "basedpyright==1.40.2",
+    "coverage==7.18.0", # pytest-cov's, floating otherwise: the coverage floor is its verdict
+    "hypothesis==6.168.1",
+    "mutmut==3.10.0", # mutation testing (`just mutation`)
+    "numpy==2.5.4",
+    "packaging==26.3", # test_workspace's and `just release`'s: requirements read as pip reads them
+    "pytest==9.1.1",
     "pytest-cov==7.1.0",
     "pytest-timeout==2.4.0",
     "pytest-xdist==3.8.0",
-    "ruff==0.15.14",
-    "ty==0.0.38",
-    "vulture==2.14",
+    "ruff==0.17.4",
+    "ty==1.4.0",
+    "vulture==2.16",
 ]
 # security.yml's and `just audit`'s: pip-audit over the lock, exported (`uv export`); not the dev
 # group, so not in `uv sync`'s default environment
-audit = ["pip-audit==2.10.0"]
+audit = ["pip-audit==2.10.1"]
 # `just changelog`'s: git-cliff, each package's changelog (cliff.toml), run as `audit` is
-release = ["git-cliff==2.13.1"]
+release = ["git-cliff==2.14.2"]
 
 [tool.uv]
 # uv too is nixpkgs' (the `pins` check): its resolver writes and checks the lock, and setup-uv
 # installs this one in the workflows (its README: `required-version`, else the latest)
-required-version = "==0.11.21"
+required-version = "==0.13.13"
 
 [tool.uv.workspace]
 members = ["packages/*"]
@@ -52,6 +53,8 @@ ignore = [
     # (a missing comma merges two strings unseen) refuses implicit concatenation outside its own
     # parentheses -- a call's argument, a tuple's item -- where ISC003 asks for it.
     "ISC003",
+    # The licences are each package's LICENSE files (test_workspace), no file's own header.
+    "CPY001",
 ]
 
 [tool.ruff.lint.pydocstyle]
@@ -63,9 +66,9 @@ convention = "google"
 # written is a note on the case, not an API's (D); pytest and Hypothesis fill a test's
 # parameters: no call written passes a bare bool (FBT001, FBT003 still checking the calls), and
 # their number is the case's fixtures and fields -- as a helper building a case takes one a
-# field, and an oracle's port its original's arguments (PLR0913); expected messages are exact
+# field, and an oracle's port its original's arguments (PLR0913, PLR0917); expected messages are exact
 # and read best whole (E501).
-"**/tests/**" = ["S101", "PLR2004", "D", "FBT001", "E501", "PLR0913"]
+"**/tests/**" = ["S101", "PLR2004", "D", "FBT001", "E501", "PLR0913", "PLR0917"]
 # The libraries' test trees are no packages -- an __init__.py would make another `tests`
 # (pytest's importlib mode needs none; pythonpath makes each helper package importable).
 "packages/ffmeta/tests/**" = ["INP001"]
@@ -115,13 +118,12 @@ testpaths = ["packages/ffman/tests", "packages/ffmeta/tests", "packages/subverte
 pythonpath = ["packages/ffman", "packages/ffmeta/tests", "packages/subverter/tests"]
 addopts = ["-ra", "--import-mode=importlib"]
 # every strictness pytest has, as errors: unknown options and markers, an xfail that passes, a
-# repeated parametrize id -- and any it adds, on an upgrade. Set here: pytest 9.0 ignores
-# --strict-markers and --strict-config in addopts (pytest-dev/pytest#14442, fixed in 9.1)
+# repeated parametrize id -- and any it adds, on an upgrade
 strict = true
 filterwarnings = ["error"] # a warning fails the suite: a leaked pipe went unseen for long
 timeout = 600
 markers = [
-    "ffmpeg: needs a pinned tool, ffmpeg 8.1 or metaflac 1.5 (integration)",
+    "ffmpeg: needs a pinned tool, ffmpeg 9.0 or metaflac 1.5 (integration)",
     "slow: the combination matrix",
 ]
 

@@ -1,14 +1,14 @@
 {
   description = "ffman: opinionated media conversion on ffmpeg; its libraries ffmeta, subverter";
 
-  # nixos-config's channel: its flake takes this one with `inputs.nixpkgs.follows` (6.7.8)
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  # the rolling channel (docs/upgrading.md); a consumer with `inputs.nixpkgs.follows` brings its own
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs =
     { self, nixpkgs }:
     let
       inherit (nixpkgs) lib;
-      # nixos-config's, and Apple silicon's (Intel Macs' support ends with nixpkgs 26.05)
+      # nixos-config's, and Apple silicon's (Intel Macs' support ended with nixpkgs 26.05)
       systems = [
         "x86_64-linux"
         "aarch64-linux"

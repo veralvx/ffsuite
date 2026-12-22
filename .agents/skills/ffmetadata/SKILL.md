@@ -8,7 +8,7 @@ description: The ffmetadata format, exactly as FFmpeg reads and writes it - the 
 ffmpeg's own text form of a file's metadata: global tags, each stream's tags,
 and chapters. ffmpeg exports it (`-f ffmetadata`) and reads it back as an input
 whose tags and chapters are mapped into an output. Everything below is FFmpeg
-n8.1.2's behaviour, read in its source and measured; the full tables and the
+n9.0.2's behaviour, read in its source and measured; the full tables and the
 evidence are in [references/format.md](references/format.md), and
 [scripts/measure.py](scripts/measure.py) re-measures all of it against any
 ffmpeg (`python3 scripts/measure.py /path/to/ffmpeg`).
@@ -100,6 +100,7 @@ names where they have them, and leave the rest as the container stores them.
 | `creation_time`    | when the file was made                  | ISO 8601 (`2026-10-03T12:00:00.000000Z`)                                        |
 | `date`             | when the work was made                  | ISO 8601 (`2026-10-03`)                                                         |
 | `disc`             | the subset's number                     | `current` or `current/total`                                                    |
+| `disc_subtitle`    | the subset's title (ffmpeg 9's)         | text                                                                            |
 | `encoder`          | software that made the file             | text -- ffmpeg sets its own                                                     |
 | `encoded_by`       | who made the file                       | text                                                                            |
 | `filename`         | the original file name                  | text                                                                            |
@@ -154,21 +155,21 @@ their tags on the stream, so their default export holds only `encoder`.
 
 ## What each container keeps
 
-Measured with the 21 generic keys, two modifiers, a custom key and two
+Measured with the 22 generic keys, two modifiers, a custom key and two
 chapters (`encoder` aside):
 
-| Container       | Tags kept (of 23)                           | Chapters            |
-| --------------- | ------------------------------------------- | ------------------- |
-| `.mkv`, `.webm` | 23 (names upper-cased)                      | exact (nanoseconds) |
-| `.ogg` (Vorbis) | 23, on the stream                           | none                |
-| `.opus`         | 23, on the stream                           | starts only         |
-| `.flac`         | 23                                          | none                |
-| `.mp3`          | 23 (ID3v2; others as `TXXX`)                | exact               |
-| `.mp4`, `.m4a`  | 12 (all with `-movflags use_metadata_tags`) | exact               |
-| `.mov`          | 9                                           | exact               |
-| `.wav`          | 10 (RIFF INFO)                              | none                |
-| `.avi`          | 9 (`album` back as `product`)               | none                |
-| `.ts`           | 2 (`service_name`, `service_provider`)      | none                |
+| Container       | Tags kept (of 24)                                                    | Chapters            |
+| --------------- | -------------------------------------------------------------------- | ------------------- |
+| `.mkv`, `.webm` | 24 (names upper-cased)                                               | exact (nanoseconds) |
+| `.ogg` (Vorbis) | 24, on the stream                                                    | none                |
+| `.opus`         | 24, on the stream                                                    | starts only         |
+| `.flac`         | 24                                                                   | none                |
+| `.mp3`          | 24 (ID3v2; others as `TXXX`)                                         | exact               |
+| `.mp4`, `.m4a`  | 13 (all with `-movflags use_metadata_tags`, `creation_time` doubled) | exact               |
+| `.mov`          | 9                                                                    | exact               |
+| `.wav`          | 10 (RIFF INFO)                                                       | none                |
+| `.avi`          | 9 (`album` back as `product`)                                        | none                |
+| `.ts`           | 2 (`service_name`, `service_provider`)                               | none                |
 
 Which key each container writes under which name, and what each loses, is in
 [references/format.md](references/format.md).
@@ -218,7 +219,7 @@ ffmpeg -i in.mkv -i meta.ffmeta -map 0 -map_metadata 1 -map_chapters 1 -c copy \
 
 ## Sources
 
-FFmpeg n8.1.2: `doc/metadata.texi`; `libavformat/ffmetadec.c`, `ffmetaenc.c`,
+FFmpeg n9.0.2: `doc/metadata.texi`; `libavformat/ffmetadec.c`, `ffmetaenc.c`,
 `ffmeta.h`, `avformat.h` (the generic keys); the muxers' tables -- `movenc.c`,
 `matroska.c`, `vorbiscomment.c`, `id3v2.c`, `riff.c`, `avidec.c`,
 `mpegtsenc.c`; `fftools/ffmpeg_mux_init.c` (`copy_chapters`). Measurements:

@@ -8,7 +8,7 @@ description: SubRip subtitles (.srt) - the format as its readers take it, for th
 A text file of numbered cues, each a time span and the lines shown during it. SubRip, the
 program that named it, published no specification: the format is what its readers accept, and
 they disagree at the edges. Everything here is read in their sources and measured -- ffmpeg
-n8.1.2 and ffman measured, VLC 3.0.24 and mpv 0.41.0 by source. ffmpeg's and ffman's full
+n9.0.2 and ffman measured, VLC 3.0.24 and mpv 0.41.0 by source. ffmpeg's and ffman's full
 tables are in [references/format.md](references/format.md);
 [scripts/measure.py](scripts/measure.py) re-measures them and checks this file's example,
 time rule and commands, failing on a difference (`python3 scripts/measure.py [FFMPEG [PYTHON]]`,
@@ -170,7 +170,7 @@ night`), nothing between two CJK characters (East Asian Width F, H or W; not Han
 
 ## Sources
 
-FFmpeg n8.1.2 (`libavformat/srtdec.c`, `srtenc.c`, `subtitles.c`; `libavcodec/srtdec.c`,
+FFmpeg n9.0.2 (`libavformat/srtdec.c`, `srtenc.c`, `subtitles.c`; `libavcodec/srtdec.c`,
 `srtenc.c`, `htmlsubtitles.c`, `ass_split.c`, `movtextdec.c`, `webvttenc.c`); VLC 3.0.24
 (`modules/demux/subtitle.c`, `modules/codec/subsdec.c`, `src/input/stream.c`); mpv 0.41.0
 (`demux/demux.c`, `demux/demux_lavf.c`, `misc/charset_conv.c`, `sub/lavc_conv.c`, `sub/sd_ass.c`);

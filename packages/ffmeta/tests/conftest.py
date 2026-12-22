@@ -28,12 +28,12 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 @pytest.fixture(scope="session")
 def ffmpeg() -> str:
-    """The ffmpeg on PATH, which must be the pin: these tests make claims about ffmpeg 8.1."""
+    """The ffmpeg on PATH, which must be the pin: these tests make claims about ffmpeg 9.0."""
     found = shutil.which("ffmpeg")
     if found is None:
         pytest.skip("no ffmpeg")
     version = tool(found, "-version")  # the ffmpeg on PATH, checked below
-    assert version.startswith("ffmpeg version 8.1."), "the pin is ffmpeg 8.1.3"
+    assert version.startswith("ffmpeg version 9.0."), "the pin is ffmpeg 9.0.2"
     return found
 
 

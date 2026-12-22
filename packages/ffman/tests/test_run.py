@@ -6,6 +6,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -231,7 +232,9 @@ def test_a_signal_stops_the_tree_and_cleans_up(
     ) as job:  # closes its pipe and waits: unclosed, a ResourceWarning
         try:
             assert job.stdout is not None
-            workdir, partial = map(Path, job.stdout.readline().split())
+            # basedpyright reads Any here, ty str
+            line = cast("str", job.stdout.readline())  # ty: ignore[redundant-cast]
+            workdir, partial = map(Path, line.split())
             deadline = time.monotonic() + 5
             while len(marked(marker, program="sleep ")) < 2 and time.monotonic() < deadline:
                 time.sleep(0.05)

@@ -2,7 +2,7 @@
 read and write as text -- each comment seen as bytes, by this script's own Ogg and FLAC readers.
 
 Usage: python3 measure.py FFMPEG METAFLAC VORBISCOMMENT  (ffprobe beside ffmpeg). Prints what it
-found; references/format.md's measured tables are this output (ffmpeg n8.1.2, metaflac 1.5.0,
+found; references/format.md's measured tables are this output (ffmpeg n9.0.2, metaflac 1.5.0,
 vorbiscomment from vorbis-tools 1.4.3).
 """
 

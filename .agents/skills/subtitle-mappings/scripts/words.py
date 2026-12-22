@@ -12,7 +12,7 @@ whisper writes are checked against its writers (`utils.py`, imported from the fi
 Usage: python3 words.py FFMPEG PYTHON WHISPER_UTILS_PY  (PYTHON: an interpreter that imports
 subverter and ffman; this one, playwright and its Chromium; openai-whisper v20250625's
 `utils.py`). Prints what it found; references/words.md's tables are this output, at ffmpeg
-n8.1.2 (libass 0.17.1) and Chromium 141.0.7390.37.
+n9.0.2 (libass 0.17.5) and Chromium 141.0.7390.37.
 """
 
 import functools

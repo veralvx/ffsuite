@@ -60,7 +60,7 @@ def test_not_a_motion() -> None:
 
 def test_the_keyframes_are_the_wheel() -> None:
     """From the fade, then each sixth of a turn: red, yellow, green... exactly, whole ms, to the end."""
-    frames = keyframes(MOTIONS["lsd"], 0, 1, 80, 1000)
+    frames = keyframes(MOTIONS["lsd"], 0, 1, fade=80, end=1000)
     times = [t for t, _ in frames]
     assert times[0] == 80
     assert times == sorted(set(times))
@@ -74,13 +74,13 @@ def test_the_keyframes_are_the_wheel() -> None:
 
 def test_a_rainbow_spans_the_word() -> None:
     """Letter k of n, k/n of a turn behind: the spectrum across the word."""
-    first = [keyframes(MOTIONS["rainbow"], k, 6, 0, 1)[0][1].rgb for k in range(6)]
+    first = [keyframes(MOTIONS["rainbow"], k, 6, fade=0, end=1)[0][1].rgb for k in range(6)]
     assert first == [0xFF0000, 0xFF00FF, 0x0000FF, 0x00FFFF, 0x00FF00, 0xFFFF00]
 
 
 def test_iridescence_is_pastel() -> None:
     """Saturation 3/10: no channel under 255 x 7/10, rounded half up."""
-    frames = keyframes(MOTIONS["iridescent"], 0, 1, 0, 6000)
+    frames = keyframes(MOTIONS["iridescent"], 0, 1, fade=0, end=6000)
     assert min(min(c.rgb >> 16, c.rgb >> 8 & 0xFF, c.rgb & 0xFF) for _, c in frames) == 179
 
 
@@ -145,7 +145,9 @@ def test_no_more_than_three_flashes_a_second(name: str) -> None:
             for end in (300, 1000, 2500, 4000):
                 for fade in (0, 80):
                     found = _flashes(
-                        _track(keyframes(MOTIONS[name], letter, letters, fade, end), fade)[:end]
+                        _track(keyframes(MOTIONS[name], letter, letters, fade=fade, end=end), fade)[
+                            :end
+                        ]
                     )
                     worst = (max(worst[0], found[0]), max(worst[1], found[1]))
     assert worst[0] <= 3
@@ -157,7 +159,7 @@ def test_the_keyframes_never_meet(letters: int) -> None:
     """A boundary within half a ms of the last rounds onto it: moved a ms on, never \\t(0,0) --
     libass runs that to the event's end (its first form gave one letter [0, 0, 334])."""
     for letter in range(letters):
-        times = [t for t, _ in keyframes(MOTIONS["rainbow"], letter, letters, 0, 2500)]
+        times = [t for t, _ in keyframes(MOTIONS["rainbow"], letter, letters, fade=0, end=2500)]
         assert all(a < b for a, b in itertools.pairwise(times))
 
 

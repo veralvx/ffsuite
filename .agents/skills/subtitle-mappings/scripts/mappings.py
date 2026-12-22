@@ -10,7 +10,7 @@ colour, decoration and size each draws, and what spaces cost (the ink's size, in
 
 Usage: python3 mappings.py FFMPEG PYTHON  (PYTHON: an interpreter that imports subverter and
 ffman; this one, playwright and its Chromium). Prints what it found; references/mappings.md's
-tables are this output, at ffmpeg n8.1.2 (libass 0.17.1) and Chromium 141.0.7390.37.
+tables are this output, at ffmpeg n9.0.2 (libass 0.17.5) and Chromium 141.0.7390.37.
 """
 
 import json

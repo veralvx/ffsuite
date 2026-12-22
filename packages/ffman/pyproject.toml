@@ -87,6 +87,6 @@ strict = true # the root's, as each rule here (test_workspace)
 filterwarnings = ["error"]
 timeout = 600
 markers = [
-    "ffmpeg: needs a pinned tool, ffmpeg 8.1 or metaflac 1.5 (integration)",
+    "ffmpeg: needs a pinned tool, ffmpeg 9.0 or metaflac 1.5 (integration)",
     "slow: the combination matrix",
 ]

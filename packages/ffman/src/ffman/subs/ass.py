@@ -391,14 +391,19 @@ class _Events:
                 glyphs = sum(map(counts, word))  # what the peak is over
                 tags = self._hl_tags(e - s, glyphs, room=room)
                 fade = self._in(e - s)
-                shown = self.paint.letters(word, s, e - s, fade, lines.first[m], lines.letters)
+                shown = self.paint.letters(
+                    word, s=s, dur=e - s, fade=fade, first=lines.first[m], letters=lines.letters
+                )
                 out += (
                     f"{sp}{{\\alpha&H00&{tags}}}{shown}{{\\r\\alpha&HFF&}}"  # \r: the scale stops
                 )
             elif top:  # hidden on layer 1: no colours to move
                 out += f"{sp}{literal(word)}"
             else:
-                out += f"{sp}{self.paint.text_of(word, lines.first[m], lines.letters, s, e, end)}"
+                shown = self.paint.text_of(
+                    word, first=lines.first[m], letters=lines.letters, s=s, e=e, end=end
+                )
+                out += f"{sp}{shown}"
         return out
 
     def _line_budget(self, lines: _Lines, n: int, k: int, dur: int) -> int | None:
@@ -424,7 +429,7 @@ class _Events:
                 firsts = list(itertools.accumulate(letters, initial=0))
                 end = self.paint.text_budget(total, c.end - c.start)
                 painted = [
-                    self.paint.text_of(t, f, total, c.start, c.end, end)
+                    self.paint.text_of(t, first=f, letters=total, s=c.start, e=c.end, end=end)
                     for t, f in zip(texts, firsts[:-1], strict=True)
                 ]
                 self._ev(0, c.start, c.end, "\\N".join(painted))
@@ -447,10 +452,12 @@ class _Events:
             tags, look = "", "Default"
             if self.style.mode == "word-highlight" and lit:
                 tags = self._hl_tags(end - s, 0)
-                shown = self.paint.letters(text, s, end - s, self._in(end - s), 0, letters)
+                shown = self.paint.letters(
+                    text, s=s, dur=end - s, fade=self._in(end - s), first=0, letters=letters
+                )
                 look = "Box" if self.paint.boxed else look
             else:
-                shown = self.paint.text_of(text, 0, letters, s, end)
+                shown = self.paint.text_of(text, first=0, letters=letters, s=s, e=end)
             self._ev(0, s, end, f"{{{self._at(self._base(1))}{tags}}}{shown}", look)
 
     def _chunk_word(self) -> None:

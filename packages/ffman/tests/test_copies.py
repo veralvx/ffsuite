@@ -37,12 +37,12 @@ class _Unread(str):
     __slots__: tuple[str, ...] = ()
 
     @override
-    def __iter__(self) -> Iterator[str]:  # ty: ignore[invalid-method-override] -- str's LiteralString
+    def __iter__(self) -> Iterator[str]:  # str's: LiteralString's
         message = "iterated"
         raise AssertionError(message)
 
     @override
-    def __getitem__(self, key: SupportsIndex | slice) -> str:  # ty: ignore[invalid-method-override]
+    def __getitem__(self, key: SupportsIndex | slice) -> str:
         span = range(len(self))[key] if isinstance(key, slice) else range(1)
         if len(span) > 61:  # shown's 60, and one to tell a text past them
             message = f"{len(span)} characters read"

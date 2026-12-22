@@ -149,6 +149,7 @@ onPython "py313" pkgs.python313Packages
       applications = {
         inherit (pkgs)
           basedpyright
+          mutmut
           ruff
           ty
           pip-audit

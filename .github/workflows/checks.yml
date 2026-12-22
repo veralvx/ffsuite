@@ -1,6 +1,6 @@
-# csan's checks.yml, adapted: the dev group (ruff, basedpyright, ty advisory, vulture, pytest) on
+# csan's checks.yml, adapted: the dev group (ruff, basedpyright, ty, vulture, pytest) on
 # both supported Pythons, without ffmpeg -- the runner image has none (actions/runner-images'
-# Ubuntu 24.04 list). The tests needing the pinned ffmpeg 8.1 or FLAC 1.5 -- marked `ffmpeg`, by
+# Ubuntu 24.04 list). The tests needing the pinned ffmpeg 9.0 or FLAC 1.5 -- marked `ffmpeg`, by
 # hand or by the fixture they take (the conftests) -- are left out here and run in nix.yml.
 name: Checks
 
@@ -52,9 +52,7 @@ jobs:
         # environment's, analysing 3.13 on both
         run: uv run --no-sync basedpyright --pythonversion ${{ matrix.python-version }}
 
-      - name: Types (ty, advisory)
-        # never failing the build until ty is 1.0 in the pin and runs clean (ffman-python.md §6)
-        continue-on-error: true
+      - name: Types (ty)
         run: uv run --no-sync ty check --python-version ${{ matrix.python-version }} --output-format=github
 
       - name: Dead code

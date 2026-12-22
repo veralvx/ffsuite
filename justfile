@@ -40,11 +40,11 @@ lint:
 [group("Ruff")]
 ruff-checks: format-check lint
 
-[doc("Types: basedpyright blocks; ty is advisory, its failure ignored")]
+[doc("Types: basedpyright and ty")]
 [group("Checks")]
 static:
     uv run --locked basedpyright
-    -uv run --locked ty check
+    uv run --locked ty check
 
 [doc("Dead code in the packages' sources")]
 [group("Checks")]

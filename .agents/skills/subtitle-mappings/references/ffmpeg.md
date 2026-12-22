@@ -1,6 +1,6 @@
 # SubRip, WebVTT, ASS and LRC through ffmpeg: what each conversion keeps
 
-Every direction among the four, as FFmpeg n8.1.2 converts them (`ffmpeg -i in.X out.Y`), against
+Every direction among the four, as FFmpeg n9.0.2 converts them (`ffmpeg -i in.X out.Y`), against
 what ffman's readers (subverter) read of each source. Measured by
 `../scripts/ffmpeg.py`: a subject per table, each written in every format that holds it, each
 converted into every format and back (its output is the tables). How each format is read and
@@ -49,21 +49,21 @@ ffman's readers; into LRC, starts only: read back, the first cue ends where the 
 
 *Measured* -- an empty cue, a cue of no length (3 s to 3 s), then another:
 
-| Source | ffman reads                                                 | ffmpeg                                                                                                                                                              |
-| ------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SubRip | all three (ffman drops the empty)                           | the empty cue dropped (no text, no cue); the zero-length one kept in all four                                                                                       |
-| WebVTT | all three                                                   | the same: the decoder drops the empty one                                                                                                                           |
-| ASS    | none                                                        | the empty event written as a cue of no text into SubRip, WebVTT and LRC; read back from SubRip and WebVTT, dropped; from LRC, an event of no text to the next start |
-| LRC    | the empty line a cue; two lines at 3 s merged (`\n`), noted | an empty line a cue of no text; two lines at 3 s: the first of no length                                                                                            |
+| Source | ffman reads                                                 | ffmpeg                                                                                                                                                                                                                    |
+| ------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SubRip | all three (ffman drops the empty)                           | the empty cue dropped (no text, no cue); the zero-length one kept in all four, but from ASS read back none (ffmpeg 9)                                                                                                     |
+| WebVTT | all three                                                   | the same: the decoder drops the empty one                                                                                                                                                                                 |
+| ASS    | none                                                        | the zero-length one no event (ffmpeg 9; 8.1 kept it); the empty event written as a cue of no text into SubRip, WebVTT and LRC; read back from SubRip and WebVTT, dropped; from LRC, an event of no text to the next start |
+| LRC    | the empty line a cue; two lines at 3 s merged (`\n`), noted | an empty line a cue of no text; two lines at 3 s: the first of no length                                                                                                                                                  |
 
 *Measured* -- word timing:
 
-| Source                                                                            | ffman reads                                    | SubRip, WebVTT, ASS                                                | LRC                     |
-| --------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------ | ----------------------- |
-| SubRip, OpenAI whisper's / WhisperX's `--highlight_words` (a cue per word, `<u>`) | one sentence, its three words timed            | kept: a cue a word, `<u>` (ASS `\u`)                               | the cues, `<u>` as text |
-| WebVTT `one <00:00:01.500>two <00:00:01.800>three`                                | the text, the timestamps in it (dropped after) | `one two three`: the word times lost                               | the same                |
-| ASS `{\k50}one {\k30}two {\k20}three`                                             | none                                           | `one two three` in SubRip and WebVTT; kept in ASS                  | `one two three`         |
-| Enhanced LRC `<00:01.00>one <00:01.50>two`                                        | the text, the stamps in it (dropped after)     | the stamps as text (WebVTT then reads them as tags and drops them) | kept as text            |
+| Source                                                                            | ffman reads                                    | SubRip, WebVTT, ASS                                                                                                                     | LRC                     |
+| --------------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| SubRip, OpenAI whisper's / WhisperX's `--highlight_words` (a cue per word, `<u>`) | one sentence, its three words timed            | kept: a cue a word, `<u>` (ASS `\u`)                                                                                                    | the cues, `<u>` as text |
+| WebVTT `one <00:00:01.500>two <00:00:01.800>three`                                | the text, the timestamps in it (dropped after) | into ASS `{\kf50}one {\kf30}two {\kf20}three` (ffmpeg 9; 8.1 dropped the times); SubRip and WebVTT `one two three`, the word times lost | `one two three`         |
+| ASS `{\k50}one {\k30}two {\k20}three`                                             | none                                           | `one two three` in SubRip and WebVTT; kept in ASS                                                                                       | `one two three`         |
+| Enhanced LRC `<00:01.00>one <00:01.50>two`                                        | the text, the stamps in it (dropped after)     | the stamps as text (WebVTT then reads them as tags and drops them)                                                                      | kept as text            |
 
 *Measured* -- times (`1.234 -> 2.345`, `3.005 -> 4.995`, `10:00:00 -> 10:00:01`):
 

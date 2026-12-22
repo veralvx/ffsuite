@@ -85,7 +85,7 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
     "rgb.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "gbrp"),
     "v60.mp4": (*_LAVFI, "testsrc2=s=320x180:r=60:d=0.4", *_H264),
     "ntsc.mp4": (*_LAVFI, "testsrc2=s=320x180:r=30000/1001:d=0.4", *_H264),
-    "inter.mp4": (*_PICTURE, *_H264, "-flags", "+ildct+ilme", "-top", "1"),
+    "inter.mp4": (*_PICTURE, *_H264, "-vf", "setfield=tff", "-flags", "+ildct+ilme"),
     "v.h264": (
         "-i",
         "v.mp4",

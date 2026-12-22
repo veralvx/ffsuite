@@ -132,7 +132,7 @@ def parse(text: str) -> Colorize | None:
 
 
 def keyframes(  # noqa: PLR0913 -- the motion, the letter among its letters, and when
-    motion: Motion, letter: int, letters: int, fade: int, end: int, start: int = 0
+    motion: Motion, letter: int, letters: int, *, fade: int, end: int, start: int = 0
 ) -> list[tuple[int, Colour]]:
     r"""A letter's colours from ``fade`` (ms into its event) on: there, then each sixth of a turn.
 

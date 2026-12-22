@@ -8,7 +8,7 @@ description: Vorbis comments - the NAME=value tags of Ogg Vorbis, Opus (OpusTags
 The tag format of Ogg Vorbis, Opus, Speex, Theora and FLAC: a list of
 `NAME=value` comments. It is Xiph's own format, not a variant of ffmpeg's
 ffmetadata. Everything here is read in its specifications and the tools' sources
-and measured with the versions this repository pins (ffmpeg 8.1.3, metaflac
+and measured with the versions this repository pins (ffmpeg 9.0.2, metaflac
 1.5.0, vorbiscomment 1.4.3); the full tables are in
 [references/format.md](references/format.md), and
 [scripts/measure.py](scripts/measure.py) re-measures them
@@ -102,13 +102,13 @@ the order given -- `metaflac --set-tag` for FLAC -- and read the result back.
 ## What ffmpeg does with them
 
 - **Writing**: global tags into the stream's comment header, keys as given, with
-  four renamings -- `album_artist` as `ALBUMARTIST`, `track` `TRACKNUMBER`,
-  `disc` `DISCNUMBER`, `comment` `DESCRIPTION` -- and no check of the name: it
+  five renamings -- `album_artist` as `ALBUMARTIST`, `track` `TRACKNUMBER`,
+  `disc` `DISCNUMBER`, `disc_subtitle` `DISCSUBTITLE` (ffmpeg 9), `comment` `DESCRIPTION` -- and no check of the name: it
   will write a name holding `=`. Vendor `Lavf...` (`ffmpeg` with
   `-fflags +bitexact`), and an `encoder` tag.
 - **Reading**: repeated names joined with `;` -- `ARTIST=A` and `ARTIST=B` read
   as `ARTIST=A;B`, the same as a single `ARTIST=A;B`; an empty value, an empty
-  name, or a comment without `=`, dropped; the four renamings back; a valid
+  name, or a comment without `=`, dropped; the five renamings back; a valid
   `METADATA_BLOCK_PICTURE` as a cover, an invalid one dropped; ReplayGain tags
   also as gain data. Picard's `COMMENT` stays `COMMENT`, not ffmpeg's
   `comment`.
@@ -197,7 +197,7 @@ ffmpeg -i in.ogg -c copy -metadata CHAPTER000=00:00:00.000 \
 The Vorbis I comment specification (libvorbis 1.3.7, `doc/v-comment.html`); RFC
 7845, Section 5.2; RFC 9639, Sections 8.6-8.8 and 10.1, with its errata; the
 Xiph wiki's VorbisComment and Chapter Extension pages; MusicBrainz Picard's tag
-mapping; FFmpeg n8.1.2 (`vorbiscomment.c`, `oggparsevorbis.c`, `oggenc.c`,
+mapping; FFmpeg n9.0.2 (`vorbiscomment.c`, `oggparsevorbis.c`, `oggenc.c`,
 `flacenc.c`, `flacdec.c`, `replaygain.c`) and master; vorbis-tools 1.4.3
 (`vcomment.c`); FLAC 1.5.0 (`metaflac`, `libFLAC/format.c`). Measurements:
 `scripts/measure.py`.

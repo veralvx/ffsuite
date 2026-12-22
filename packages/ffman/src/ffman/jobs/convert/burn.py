@@ -87,7 +87,9 @@ def run(o: ConvertOptions, subs: str, runner: Runner) -> None:
         outline=o.outline_color,
     )
     frame = video.frame_time()
-    subtitles = _subtitles(subs, data, runner, transcript, shown, style, fonts, frame=frame)
+    subtitles = _subtitles(
+        subs, data, runner, transcript, shown=shown, style=style, fonts=fonts, frame=frame
+    )
     fx = replace(fx, subtitles=subtitles)
     prepared = passes.effects(o, runner, fx, headed, restore=restore)
     render.run(o, runner, render.Render(target, encoded, media, video, fx, prepared, tags))
@@ -127,7 +129,12 @@ def _bar(
     """
     blurred = picture is not None and blurred_fit(o.resize_mode, o.bblur)
     bar = _detected(
-        o, runner, media, detection_chain(o, picture), height, "blurred" if blurred else "black"
+        o,
+        runner,
+        media,
+        detection_chain(o, picture),
+        height=height,
+        kind="blurred" if blurred else "black",
     )
     if bar is not None:
         note(bar.note)
@@ -135,7 +142,7 @@ def _bar(
 
 
 def _detected(  # noqa: PLR0913 -- the job, its media, the chain, the frame's height, its bar's kind
-    o: ConvertOptions, runner: Runner, media: Media, chain: str, height: int, kind: BarKind
+    o: ConvertOptions, runner: Runner, media: Media, chain: str, *, height: int, kind: BarKind
 ) -> Bar | None:
     """What is black under the picture, sampled through ``chain``: the lowest row with picture."""
     duration = media.duration
@@ -188,10 +195,10 @@ def _subtitles(  # noqa: PLR0913 -- the subtitles, where, what, how big, how, wi
     data: bytes,
     runner: Runner,
     t: Transcript,
+    *,
     shown: tuple[int, int],
     style: Style,
     fonts: str,
-    *,
     frame: Fraction | None,
 ) -> Filter:
     """The ASS to burn -- written, or the user's own copied -- and its filter, fonts and all."""

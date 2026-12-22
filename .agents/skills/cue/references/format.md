@@ -18,7 +18,7 @@ Sources -- there is no formal specification:
   **FLAC 1.5.0** (`share/grabbag/cuesheet.c` -- the parser of both `metaflac
   --import-cuesheet-from` and `flac --cuesheet` --, `include/FLAC/format.h`,
   `libFLAC/format.c`; measured); **mpv 0.41.0** (`demux/cue.c`, `demux/demux.c`;
-  source only -- not built here); **FFmpeg n8.1.2** (`flacdec.c`, `flacenc.c`;
+  source only -- not built here); **FFmpeg n9.0.2** (`flacdec.c`, `flacenc.c`;
   measured -- it reads no `.cue`: `Invalid data found`).
 - Measured: `../scripts/measure.py` (34 cases and an offset past the end, each through libcue, metaflac at
   CD-DA and 48 kHz, and ffmpeg).
