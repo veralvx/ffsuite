@@ -243,7 +243,7 @@ def _margin(text: str | None) -> Fraction:
     if text is None:
         return MARGIN  # the default: docs/ffman-spec.md (A), bash MARGIN
     percent = _PERCENT.fullmatch(text)
-    if percent is not None:
+    if percent is not None and is_num(percent[1]):
         text = awk_print(float(Fraction(percent[1]) / 100))
     if not (is_num(text) and Fraction(text) < 1):
         refuse(f"--margin-bottom must be a fraction in [0, 1) or a percentage: {text}")

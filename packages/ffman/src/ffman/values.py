@@ -6,18 +6,21 @@ from typing import Final
 
 _UINT: Final = re.compile(r"[1-9][0-9]*")
 _NUM: Final = re.compile(r"[0-9]+(\.[0-9]+)?")
+# More is no number here: far past any size asked, short of what a double overflows on (308 digits)
+# and int() refuses (4300)
+_LONGEST: Final = 100
 # What ffmpeg's filter syntax cannot split: paths that go into filter arguments.
 _SAFE_PATH: Final = re.compile(r"[A-Za-z0-9_./+@-]+")
 
 
 def is_uint(text: str) -> bool:
     """A positive integer, no sign, no leading zero (bash ``is_uint``)."""
-    return _UINT.fullmatch(text) is not None
+    return len(text) <= _LONGEST and _UINT.fullmatch(text) is not None
 
 
 def is_num(text: str) -> bool:
     """Digits with an optional fraction; no sign, no exponent, no ``.5`` (bash ``is_num``)."""
-    return _NUM.fullmatch(text) is not None
+    return len(text) <= _LONGEST and _NUM.fullmatch(text) is not None
 
 
 def is_safe_path(path: str) -> bool:

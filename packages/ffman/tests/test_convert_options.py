@@ -178,6 +178,28 @@ def test_refusals(argv: list[str], message: str) -> None:
     assert str(error.value) == message
 
 
+@pytest.mark.parametrize("digits", [101, 5000])
+@pytest.mark.parametrize(
+    ("option", "tail", "message"),
+    [
+        ("-w", "", "--width must be a positive integer: "),
+        ("-H", "", "--height must be a positive integer: "),
+        ("-a", ":1", "--aspect-ratio must look like 16:9 or 2.39:1: "),
+        ("-b", "", "--bblur must be auto or a number from 0 to 1024: "),
+        ("--font-size", "", "--font-size must be a positive number: "),
+        ("--margin-bottom", "", "--margin-bottom must be a fraction in [0, 1) or a percentage: "),
+        ("--margin-bottom", "%", "--margin-bottom must be a fraction in [0, 1) or a percentage: "),
+    ],
+)
+def test_a_number_past_100_digits_is_refused_as_none(
+    option: str, tail: str, message: str, digits: int
+) -> None:
+    text = "9" * digits + tail
+    with pytest.raises(FfmanError) as error:
+        _ = v("--burn-subs", "s.srt", option, text)
+    assert str(error.value) == message + text
+
+
 def test_input_is_required() -> None:
     with pytest.raises(FfmanError, match=r"^convert: --input is required$"):
         _ = validate(parse("convert", CONVERT, []))
