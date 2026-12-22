@@ -197,6 +197,11 @@ def missing(tool: str) -> str:
     return f"{tool} not found" + (f": install {provider}" if provider else "")
 
 
+def first_line(stderr: str) -> str:
+    """Why ffmpeg failed: the first line it says anything in."""
+    return next((line.strip() for line in stderr.splitlines() if line.strip()), "ffmpeg failed")
+
+
 def require(*tools: str) -> None:
     """Refused, before any work, unless each of ``tools`` is on ``PATH``."""
     for tool in tools:

@@ -14,7 +14,7 @@ from ffmeta.model import Metadata, Tag, folded
 from ffman.errors import refuse
 from ffman.media.paths import ext_of, file_url, partial_output, read_file
 from ffman.media.probe import read as probe
-from ffman.media.run import Runner, note, put
+from ffman.media.run import Runner, first_line, note, put
 
 # ffmpeg's ffmetadata export: +bitexact, or ffmpeg adds its own encoder (mux.c) to the tags
 _EXPORT = ("-fflags", "+bitexact", "-f", "ffmetadata", "-")
@@ -80,8 +80,10 @@ def read_input(path: str, runner: Runner) -> tuple[Metadata, Format]:
     if is_metadata(ext_of(path)):
         return _read_text(path)
     media = probe(path, runner)  # the probe's refusals, as every flow's: no such file, not media
-    exported = runner.capture(["ffmpeg", "-v", "error", "-i", file_url(path), *_EXPORT]).stdout
-    meta = read(exported, "ffmetadata", f"{path} (ffmpeg's ffmetadata of it)")
+    done = runner.capture(["ffmpeg", "-v", "error", "-i", file_url(path), *_EXPORT])
+    if done.returncode != 0:
+        refuse(f"ffmpeg cannot read the metadata of {path}: {first_line(done.stderr)}")
+    meta = read(done.stdout, "ffmetadata", f"{path} (ffmpeg's ffmetadata of it)")
     return _with_dropped(meta, media.tags), "ffmetadata"
 
 

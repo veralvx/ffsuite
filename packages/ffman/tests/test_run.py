@@ -19,6 +19,7 @@ from ffman.media.run import (
     Runner,
     cores,
     ffmpeg_args,
+    first_line,
     install_signal_handlers,
     note,
     put,
@@ -307,6 +308,14 @@ def test_the_first_signal_resets_the_handlers() -> None:
         for sig, handler in previous.items():
             if handler is not None:
                 _ = signal.signal(sig, handler)
+
+
+@pytest.mark.parametrize(
+    ("stderr", "line"),
+    [("\n  one \ntwo\n", "one"), ("", "ffmpeg failed"), (" \n", "ffmpeg failed")],
+)
+def test_why_ffmpeg_failed_is_its_first_line_that_says_anything(stderr: str, line: str) -> None:
+    assert first_line(stderr) == line
 
 
 def test_capture_survives_bytes_that_are_not_utf8() -> None:

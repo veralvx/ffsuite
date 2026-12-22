@@ -10,7 +10,7 @@ from pathlib import Path
 from ffman.errors import refuse
 from ffman.media.paths import ext_of, partial_output
 from ffman.media.probe import Audio, Media, Video, tag_names
-from ffman.media.run import Runner, missing, note, put
+from ffman.media.run import Runner, first_line, missing, note, put
 from ffman.plan.encode import (
     FDK_AAC,
     container_flags,
@@ -91,8 +91,7 @@ def trial(runner: Runner, args: list[str], ext: str, *, read_tags: bool = False)
         ]
         done = runner.capture(argv)
         if done.returncode != 0:
-            lines = (line.strip() for line in done.stderr.splitlines())
-            return Trial(next((line for line in lines if line), "ffmpeg failed"))
+            return Trial(first_line(done.stderr))
         return Trial(None, _tags_of(runner, written) if read_tags else None)
 
 
