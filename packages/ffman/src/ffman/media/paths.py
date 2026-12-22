@@ -40,7 +40,7 @@ def read_file(path: str) -> bytes:
 
 def ext_of(path: str) -> str:
     """The extension of ``path``'s file name, lowercased; "" when it has none (bash ``ext_of``)."""
-    name = path.rsplit("/", 1)[-1]
+    name = path.rpartition("/")[2]
     return name.rsplit(".", 1)[1].lower() if "." in name else ""
 
 
@@ -65,7 +65,7 @@ def resolve_output(
         return target
     if output is None:
         folder, slash, name = input_path.rpartition("/")  # "/x.mp4" keeps its "/"
-        stem = name.rsplit(".", 1)[0] if "." in name else name
+        stem = name.rsplit(".", 1)[0]
         ext = default_ext if default_ext is not None else ext_of(input_path)
         output = f"{folder}{slash}{stem}.ffman.{ext}"
     _extension(output)

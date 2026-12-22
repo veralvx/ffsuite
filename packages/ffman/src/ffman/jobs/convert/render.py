@@ -92,7 +92,7 @@ def encoding(
         ),
         output.Held(
             "audio",
-            ["-map", "0:a?", *audio_args(audio.codec, audio.encoder, audio.channels or 2)],
+            ["-map", "0:a?", *audio_args(audio.codec, audio.encoder, audio.channels)],
             output.named(o.audio_codec, media.audio),
             o.audio_codec != "copy",
         ),
@@ -158,7 +158,7 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
                 *kept,
                 *tagged.args,  # after kept: its chapters, theirs
                 *lossless_args(picture.codec, time_base=r.video.time_base, slices=slices),
-                *audio_args(audio.codec, audio.encoder, audio.channels or 2),
+                *audio_args(audio.codec, audio.encoder, audio.channels),
                 *cover.args,  # after the encoder: its -c:v:1 copy the cover's alone
                 *container_flags(ext_of(str(r.target))),
                 *r.passes.output,

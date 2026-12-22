@@ -149,10 +149,10 @@ def _detected(  # noqa: PLR0913 -- the job, its media, the chain, the frame's he
     if duration is None and media.video is not None:
         duration = media.video.duration
     times, frames = bar_times(duration)
-    printed = ""
-    for at in times:  # a sample that fails prints nothing (bash: || true)
-        args = ffmpeg_args(bar_args(o.input, at, frames, chain), runner.cores)
-        printed += runner.capture(["ffmpeg", "-hide_banner", "-nostdin", *args]).stdout
+    samples = [ffmpeg_args(bar_args(o.input, at, frames, chain), runner.cores) for at in times]
+    ffmpeg = ("ffmpeg", "-hide_banner", "-nostdin")
+    # a sample that fails prints nothing (bash: || true)
+    printed = "".join(runner.capture([*ffmpeg, *args]).stdout for args in samples)
     lowest = bar_rows(printed)
     return bar_centre(height, lowest, o.font_size, kind) if lowest is not None else None
 
@@ -182,7 +182,7 @@ def font_metrics(fonts: str, style: Style) -> Metrics | None:
 
     None for another font (libass finds it, ffman cannot) or a font file missing or unreadable.
     """
-    if not fonts or style.font.lower() != FONT.lower():  # libass: ass_strcasecmp
+    if style.font.lower() != FONT.lower():  # libass: ass_strcasecmp
         return None
     try:
         return parse((Path(fonts) / FONT_FILES[bold(style)]).read_bytes())
@@ -209,7 +209,7 @@ def _subtitles(  # noqa: PLR0913 -- the subtitles, where, what, how big, how, wi
         # the source's frames: a burn keeps them, so its words' animations end a frame early
         text, notes = ass_script(t, *shown, style, frame=frame, metrics=font_metrics(fonts, style))
         path = runner.workdir / "subs.ass"
-        _ = path.write_text(text, encoding="utf-8")  # libass reads UTF-8, whatever the locale
+        _ = path.write_bytes(text.encode())  # libass reads UTF-8, whatever the locale
         for said in notes:
             note(said)
-    return Filter("ass", (("filename", str(path)), *((("fontsdir", fonts),) if fonts else ())))
+    return Filter("ass", (("filename", str(path)), ("fontsdir", fonts)))

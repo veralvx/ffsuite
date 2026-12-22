@@ -102,7 +102,7 @@ def _tags_of(runner: Runner, path: Path) -> frozenset[str] | None:
     done = runner.capture(shown)
     if done.returncode != 0:
         return None
-    return tag_names(done.stdout or "{}")
+    return tag_names(done.stdout)
 
 
 def holds(runner: Runner, args: list[str], ext: str) -> str | None:

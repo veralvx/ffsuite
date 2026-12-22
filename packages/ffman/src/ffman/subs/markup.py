@@ -53,4 +53,4 @@ def hidden(text: str) -> list[str]:
     A block's text is what comes before its first tag (``{note\i1}``: ``note``); a block of
     tags alone (``{\an8}``) or an empty one holds none.
     """
-    return [f"{{{b}}}" for b in drawn(text).blocks if b.split("\\", 1)[0].strip()]
+    return [f"{{{b}}}" for b in drawn(text).blocks if b.partition("\\")[0].strip()]

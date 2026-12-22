@@ -92,7 +92,7 @@ def cores() -> int:
     PYTHON_CPU_COUNT; 1 if even that is unknown.
     """
     try:
-        result = subprocess.run(["nproc"], capture_output=True, text=True, check=True)  # noqa: S607 -- PATH is the package's own
+        result = subprocess.run(["nproc"], capture_output=True, check=True)  # noqa: S607 -- PATH is the package's own
         return int(result.stdout)
     except FileNotFoundError:
         why = missing("nproc")

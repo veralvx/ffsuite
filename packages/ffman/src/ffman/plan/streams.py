@@ -28,12 +28,13 @@ class Sound:
     """The audio streams: copied, dropped, or encoded (all of them, as bash's 0:a?).
 
     ``codec`` is --audio-codec's value -- ``copy`` (copied), ``none`` (dropped),
-    or a codec (encoded, by ``encoder``): what encode.audio_args takes.
+    or a codec (encoded, by ``encoder``): what encode.audio_args takes. ``channels``: stereo
+    where the source's are unknown.
     """
 
     codec: str
     encoder: str | None = None
-    channels: int | None = None
+    channels: int = 2
 
 
 @dataclass(frozen=True, slots=True)

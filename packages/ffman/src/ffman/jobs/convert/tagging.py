@@ -88,6 +88,7 @@ def _media_chapters(
     (flacdec.c, avpriv_new_chapter: measured), and a text export cannot tell a value's line
     break from two comments. Malformed comments are read as ffmpeg reads them, noted.
     """
+    noted: tuple[str, ...] = ()
     if ext_of(source) == "flac":
         held = [
             (name, value) for name, value in flac.comments(source) or () if _CHAPTER.fullmatch(name)
@@ -97,8 +98,9 @@ def _media_chapters(
                 return vorbis.read(vorbis.text(held), source).chapters, "vorbis", ()
             except ffmeta.Error as malformed:  # ffmpeg skips what it cannot read: so do we, said
                 why = f"the source's chapter comments: {malformed}: read as ffmpeg reads them"
-                return read_input(source, runner)[0].chapters, "ffmetadata", (why,)
-    return read_input(source, runner)[0].chapters, "ffmetadata", ()
+                noted = (why,)
+    meta, fmt = read_input(source, runner)
+    return meta.chapters, fmt, noted
 
 
 def _dropped(runner: Runner, given: list[str], held: list[str], ext: str) -> tuple[str, ...]:

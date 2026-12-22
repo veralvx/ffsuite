@@ -23,7 +23,7 @@ def own_folder(runner: Runner, name: str, usable: Callable[[str], bool] = lambda
 
 
 def _copy(tree: Traversable, into: Path) -> None:
-    into.mkdir(exist_ok=True)
+    into.mkdir()
     for entry in tree.iterdir():
         if entry.is_dir():
             _copy(entry, into / entry.name)

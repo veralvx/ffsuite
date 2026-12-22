@@ -324,7 +324,7 @@ CONVERT: Final = (
 # Old spellings, refused with their equivalent (D4; docs/ffman-spec.md section 7).
 
 
-def _effect_migration(effect: Effect) -> str:
+def effect_migration(effect: Effect) -> str:
     """An old effect flag's message, from the registry: the --vfx form it takes."""
     now = f"--{effect.name} is now --vfx {effect.name}"
     if not effect.params:
@@ -347,7 +347,7 @@ MIGRATED: Final[dict[str, str]] = {
     "--chunk-word": "--chunk-word is now --overlay-mode chunk-word",
     "--word": "--word is now --overlay-mode word",
     "--word-highlight": "--word-highlight is now --overlay-mode word-highlight",
-    **{f"--{e.name}": _effect_migration(e) for e in VIDEO},
+    **{f"--{e.name}": effect_migration(e) for e in VIDEO},
 }
 
 # An optional value is taken unless the next token looks like an option (bash's optval).
@@ -520,4 +520,4 @@ def format_help(usage: str, summary: str, registry: tuple[Option, ...]) -> str:
 
 def _spelling(option: Option) -> str:
     names = ", ".join(option.names)
-    return f"{names} {option.metavar}" if option.metavar else names
+    return f"{names} {option.metavar}"

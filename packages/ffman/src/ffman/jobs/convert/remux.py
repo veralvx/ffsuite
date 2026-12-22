@@ -40,7 +40,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     else:
         picture, dropped = _picture(o, runner, media, found, same=ext == ext_of(o.input)), None
     heard = sound(o, media, found)
-    sounds = ["-map", "0:a?", *audio_args(heard.codec, heard.encoder, heard.channels or 2)]
+    sounds = ["-map", "0:a?", *audio_args(heard.codec, heard.encoder, heard.channels)]
     held = (
         *inputs,
         *extra,

@@ -136,20 +136,16 @@ class Painter:
 
         return _per_letter(units, gaps, first, tags)
 
-    def text_of(  # noqa: PLR0913 -- the text, its place among its letters, when, its budget
-        self, text: str, *, first: int, letters: int, s: int, e: int, end: int | None = None
-    ) -> str:
+    def text_of(self, text: str, *, first: int, letters: int, s: int, end: int | None) -> str:
         """``text``, not highlighted: as it is, or, where the font or outline moves, each letter's.
 
         Each letter's chains by absolute time -- ``first`` the text's first among its sentence's
-        ``letters``, from its event's ``s`` to ``e``; ``end``, the event's budget decided (its
-        lines painted apart), else this text's own.
+        ``letters``, from its event's ``s`` to ``end``: its event's budget (``text_budget``), None
+        where nothing moves.
         """
-        if self.moving_text is None and self.moving_outline is None:
+        if end is None:
             return literal(text)
         units, gaps = segments(text)
-        if end is None:
-            end = self._budget(len(units), e - s, 0, self.moving_text, self.moving_outline)
 
         def tags(_: int, letter: int) -> str:
             ink = self._chain(self.moving_text, "1c", letter, letters, s=s, end=end)

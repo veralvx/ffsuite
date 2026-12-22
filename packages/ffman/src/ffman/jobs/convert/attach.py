@@ -35,7 +35,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
         track = str(runner.workdir / "subs.srt")
         # each text for the track's codec; UTF-8: ffmpeg drops a cue that is not (decode.c)
         written = srt(transcript.chunks, media.duration, codec=codec)
-        _ = Path(track).write_text(written, encoding="utf-8")
+        _ = Path(track).write_bytes(written.encode())
     n = len(media.subtitles)  # the new track's index among the subtitles
     tagged = [f"-metadata:s:s:{n}", f"language={language}"] if language else []
     maps, copied = attach_streams(ext_of(o.input), out_ext, codec, n)

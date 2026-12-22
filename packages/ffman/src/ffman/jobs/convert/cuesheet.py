@@ -39,7 +39,7 @@ def finisher(runner: Runner, source: str, *, replaced: bool) -> Callable[[str], 
             refuse("metaflac failed (its message is above)")
         cue = runner.workdir / "cuesheet.cue"
         if not runner.dry_run:
-            _ = cue.write_text(block.stdout, encoding="utf-8")
+            _ = cue.write_bytes(block.stdout.encode())
         if runner.run(["metaflac", f"--import-cuesheet-from={cue}", partial]) != 0:
             refuse("metaflac failed (its message is above)")
 

@@ -39,7 +39,7 @@ def camcorder(o: ConvertOptions, runner: Runner, media: Media, frame: Frame) -> 
     start = clock(media.creation_time, stamp.values.get("date"), stamp.values.get("time"), now)
     path = runner.workdir / "camcorder.ass"
     text = script(start, media.duration, width(frame.width, frame.height))
-    _ = path.write_text(text, encoding="utf-8")
+    _ = path.write_bytes(text.encode())
     return replace(frame, camcorder=Stamp(str(path), fonts_dir(runner, STAMP_FONT)))
 
 
@@ -61,7 +61,7 @@ def effects(
         melt = [*MOSH_CODEC, *keys, "-bsf:v", plan.drop, str(moshed)]
         runner.ffmpeg(["-i", file_url(o.input), *render.mapped(picture), *melt])
         output = plan.output
-        inputs += ["-i", str(moshed)]
+        inputs = ["-i", str(moshed)]
         start, stages, reads = Open(("1:v:0",)), STAGE_B, file_url(moshed)
     colours = dithered(o.effects)
     palette = None

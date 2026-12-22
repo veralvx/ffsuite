@@ -97,12 +97,12 @@ def parse(data: bytes) -> Metrics:
     return Metrics(widths, height)
 
 
-def _int(data: bytes, at: int, size: int, *, signed: bool = False) -> int:
-    """A big-endian integer of ``size`` bytes at ``at``; ValueError past the file's end."""
-    if at < 0 or at + size > len(data):
+def _int(data: bytes, at: int, size: int) -> int:
+    """A big-endian unsigned integer of ``size`` bytes at ``at``; ValueError past the file's end."""
+    if at + size > len(data):
         msg = f"not a readable font: {size} bytes at {at}, past its {len(data)}"
         raise ValueError(msg)
-    return int.from_bytes(data[at : at + size], "big", signed=signed)
+    return int.from_bytes(data[at : at + size], "big")
 
 
 def _tables(data: bytes) -> dict[str, int]:
@@ -110,7 +110,6 @@ def _tables(data: bytes) -> dict[str, int]:
     found: dict[str, int] = {}
     for i in range(_int(data, 4, 2)):
         entry = 12 + 16 * i
-        _ = _int(data, entry, 16)  # the whole record is there
         found[data[entry : entry + 4].decode("latin-1")] = _int(data, entry + 8, 4)
     return found
 
@@ -168,11 +167,11 @@ def _format4(data: bytes, at: int) -> list[tuple[int, int]]:
     segments2 = _int(data, at + 6, 2)  # 2 x segCount
     ends = at + 14
     starts = ends + segments2 + 2  # past reservedPad
-    deltas, ranges = starts + segments2, starts + 2 * segments2
+    deltas, ranges = starts + segments2, starts + 2 * segments2  # a delta: signed, but mod 65536
     pairs: list[tuple[int, int]] = []
     for k in range(segments2 // 2):
         end, start = _int(data, ends + 2 * k, 2), _int(data, starts + 2 * k, 2)
-        delta, offset = _int(data, deltas + 2 * k, 2, signed=True), _int(data, ranges + 2 * k, 2)
+        delta, offset = _int(data, deltas + 2 * k, 2), _int(data, ranges + 2 * k, 2)
         for c in range(start, min(end, 0xFFFE) + 1):  # 0xFFFF: the closing segment's
             if offset == 0:
                 pairs.append((c, (c + delta) & 0xFFFF))

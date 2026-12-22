@@ -59,7 +59,7 @@ def _metadata_only(o: ConvertOptions, output_ext: str, others: list[str]) -> Non
     ]
     if given:
         refuse(f"a metadata file is a job of its own: {given[0]} cannot be added")
-    check_output(output_ext, o.preset if o.preset != "youtube" else None)
+    check_output(output_ext, o.text_preset)
 
 
 def select_flow(o: ConvertOptions) -> Flow:

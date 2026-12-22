@@ -5,6 +5,7 @@ from typing import Final
 from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Request, Stage
 from ffman.graph import Chain, Filter, Labels, Open
+from ffman.values import div_half_up
 
 EFFECT: Final = Effect(
     "crt", Stage.DISPLAY, "a CRT television at 240 lines: scanlines from the beam"
@@ -19,10 +20,7 @@ WIDE: Final = 3  # the beams from here (0.2, 0.3) reach the lines above and belo
 
 def crt_frame_height(height: int) -> int:
     """The height the CRT renders at: whole rows a line, 240k nearest, 720 at least (fx_post)."""
-    k = height // LINES
-    if height - k * LINES >= LINES // 2:
-        k += 1
-    return LINES * max(k, 3)
+    return LINES * max(div_half_up(height, LINES), 3)
 
 
 def _mask(shift: int, beam: str, height: int, width: int, k: str) -> tuple[Filter, ...]:
@@ -45,7 +43,7 @@ def build(graph: Open, _request: Request, frame: Frame, labels: Labels) -> Open:
     """The picture at 240 lines, each a Gaussian beam whose width follows the light."""
     w, oh = frame.width, frame.height
     big_h = crt_frame_height(oh)
-    k = f"{max(big_h / LINES, 1 / (0.3 * 2.5066283)) * 1.01:.6f}"
+    k = f"{big_h / LINES * 1.01:.6f}"  # 3 or more: over the widest beam's peak, 1/(0.3*2.5066283)
     s = "(0.02+0.28*pow(val/65535,1/3))"
     to_light = "pow(val/65535,2.4)*65535"
     lines, up0, down0, up, down = (
@@ -96,13 +94,10 @@ def build(graph: Open, _request: Request, frame: Frame, labels: Labels) -> Open:
     )
     products: list[str] = []
     for i, beam in enumerate(BEAMS):
-        for shift, source in (
-            (0, sources[i]),
-            (-1, ups[i - WIDE] if i >= WIDE else None),
-            (1, downs[i - WIDE] if i >= WIDE else None),
-        ):
-            if source is None:
-                continue
+        shifted = [(0, sources[i])]
+        if i >= WIDE:
+            shifted += [(-1, ups[i - WIDE]), (1, downs[i - WIDE])]
+        for shift, source in shifted:
             weighted, mask, product = labels.new("ka"), labels.new("km"), labels.new("kp")
             term = terms[i]
             chains += (

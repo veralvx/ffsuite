@@ -14,7 +14,10 @@ from ffman.media.probe import Cover, Media
 from ffman.media.run import Runner
 from ffman.plan.encode import family
 
-_IMAGES: Final = {"png": ("png", "image/png"), "mjpeg": ("jpg", "image/jpeg")}  # Matroska's
+_IMAGES: Final[dict[str | None, tuple[str, str]]] = {  # Matroska's
+    "png": ("png", "image/png"),
+    "mjpeg": ("jpg", "image/jpeg"),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,7 +55,7 @@ def _attached(
     runner: Runner, cover: Cover, source: str, at: int
 ) -> tuple[tuple[str, ...], str | None]:
     """Into Matroska: extracted byte-exact, attached under its cover art name (``_named``)."""
-    image = _IMAGES.get(cover.codec or "")
+    image = _IMAGES.get(cover.codec)
     if image is None:
         return (), "Matroska's covers are JPEG or PNG"
     suffix, mimetype = image

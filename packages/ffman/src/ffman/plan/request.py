@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Final, Literal
 
+from ffmeta.files import TextPreset
+
 from ffman.effects.spec import Request
 from ffman.graph.resize import BBlur, ResizeMode, bblur_on
 from ffman.subs.colorize import Colorize, Highlight
@@ -13,7 +15,7 @@ HighlightMode = Literal["plain", "pop"]
 OVERLAY_MODES: Final[tuple[OverlayMode, ...]] = ("plain", "chunk-word", "word", "word-highlight")
 HIGHLIGHT_MODES: Final[tuple[HighlightMode, ...]] = ("plain", "pop")
 
-type Preset = Literal["youtube", "ffmetadata", "vorbiscomment"]  # YouTube's; a .txt output's format
+type Preset = Literal["youtube"] | TextPreset  # YouTube's; a .txt output's format
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,5 +57,10 @@ class ConvertOptions:
     def bblur_on(self) -> bool:
         """Whether bar blur is on (``auto`` or a sigma above 0)."""
         return bblur_on(self.bblur)
+
+    @property
+    def text_preset(self) -> TextPreset | None:
+        """The preset a .txt output's format is: ``preset``, but YouTube's."""
+        return None if self.preset == "youtube" else self.preset
 
     metadata: str | None = None  # --metadata FILE (spec 3.10)
