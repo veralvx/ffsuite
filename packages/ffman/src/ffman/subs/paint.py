@@ -100,7 +100,7 @@ class Painter:
         return f"\\1c{solid(self.outline).ass()}\\3c{text.ass()}"  # the rectangle
 
     def letters(  # noqa: PLR0913 -- the word, its time and fade, its place among its letters
-        self, word: str, s: int, dur: int, fade: int, first: int, letters: int
+        self, word: str, *, s: int, dur: int, fade: int, first: int, letters: int
     ) -> str:
         r"""The highlighted word's text: as it is, or, where anything moves, each letter's own.
 
@@ -118,8 +118,8 @@ class Painter:
             end = self._budget(len(units), dur, 0, self.moving_text, self.moving_outline)
 
             def boxed(_: int, letter: int) -> str:
-                fill = self._chain(self.moving_outline, "1c", letter, letters, s, end)
-                box = self._chain(self.moving_text, "3c", letter, letters, s, end)
+                fill = self._chain(self.moving_outline, "1c", letter, letters, s=s, end=end)
+                box = self._chain(self.moving_text, "3c", letter, letters, s=s, end=end)
                 return (fill or f"\\1c{solid(edge).ass()}") + (box or f"\\3c{solid(text).ass()}")
 
             return _per_letter(units, gaps, first, boxed)
@@ -130,30 +130,26 @@ class Painter:
             if isinstance(highlight, Colour):
                 lit = self._fade(fade, highlight, start)
             else:
-                frames = keyframes(highlight, k, len(units), fade, end)
+                frames = keyframes(highlight, k, len(units), fade=fade, end=end)
                 lit = self._fade(fade, frames[0][1], start) + _steps(frames, "1c")
-            return lit + self._chain(self.moving_outline, "3c", letter, letters, s, end)
+            return lit + self._chain(self.moving_outline, "3c", letter, letters, s=s, end=end)
 
         return _per_letter(units, gaps, first, tags)
 
-    def text_of(  # noqa: PLR0913 -- the text, its place among its letters, when, its budget
-        self, text: str, first: int, letters: int, s: int, e: int, end: int | None = None
-    ) -> str:
+    def text_of(self, text: str, *, first: int, letters: int, s: int, end: int | None) -> str:
         """``text``, not highlighted: as it is, or, where the font or outline moves, each letter's.
 
         Each letter's chains by absolute time -- ``first`` the text's first among its sentence's
-        ``letters``, from its event's ``s`` to ``e``; ``end``, the event's budget decided (its
-        lines painted apart), else this text's own.
+        ``letters``, from its event's ``s`` to ``end``: its event's budget (``text_budget``), None
+        where nothing moves.
         """
-        if self.moving_text is None and self.moving_outline is None:
+        if end is None:
             return literal(text)
         units, gaps = segments(text)
-        if end is None:
-            end = self._budget(len(units), e - s, 0, self.moving_text, self.moving_outline)
 
         def tags(_: int, letter: int) -> str:
-            ink = self._chain(self.moving_text, "1c", letter, letters, s, end)
-            return ink + self._chain(self.moving_outline, "3c", letter, letters, s, end)
+            ink = self._chain(self.moving_text, "1c", letter, letters, s=s, end=end)
+            return ink + self._chain(self.moving_outline, "3c", letter, letters, s=s, end=end)
 
         return _per_letter(units, gaps, first, tags)
 
@@ -179,12 +175,12 @@ class Painter:
 
     @staticmethod
     def _chain(  # noqa: PLR0913 -- the motion, its tag, the letter among its letters, and when
-        motion: Motion | None, tag: str, letter: int, letters: int, s: int, end: int
+        motion: Motion | None, tag: str, letter: int, letters: int, *, s: int, end: int
     ) -> str:
         """A letter's ``tag`` (1c, 3c) through ``motion``, from its event's ``s`` to ``end``."""
         if motion is None:
             return ""
-        frames = keyframes(motion, letter, letters, 0, end, start=s)
+        frames = keyframes(motion, letter, letters, fade=0, end=end, start=s)
         return f"\\{tag}{frames[0][1].ass()}{_steps(frames, tag)}"
 
     def _budget(self, units: int, dur: int, fade: int, *motions: Highlight | None) -> int:

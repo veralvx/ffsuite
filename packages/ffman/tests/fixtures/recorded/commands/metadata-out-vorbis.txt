@@ -1,0 +1,6 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:tagged.mp4
+? ffmpeg -v error -i file:tagged.mp4 -fflags +bitexact -f ffmetadata -
+ffman: chapter ends: Vorbis comments hold none (a chapter ends where the next begins): left out
+ffman: streams' tags: Vorbis comments are one list, a stream's own: left out
+x.txt
+exit 0

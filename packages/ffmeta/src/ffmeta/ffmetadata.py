@@ -60,7 +60,7 @@ def read(text: str, source: str) -> Metadata:
     Refuses, naming the line, what ffmpeg would read otherwise than it is written.
     """
     if not text.startswith(HEADER):  # ffmpeg's probe: the file's first bytes
-        first = text.split("\n", 1)[0]
+        first = text.partition("\n")[0]
         found = shown(first) if text else "an empty file"
         refuse_at(source, 1, f"not ffmetadata: the first line must begin {HEADER}: {found}")
     lines = _lines(text, source)
@@ -85,8 +85,9 @@ def _comment(line: _Line) -> bool:
 
 def _lines(text: str, source: str) -> list[_Line]:
     """``text``'s lines, each escaped line break kept in the line it joins (ffmetadec.c)."""
-    if (nul := text.find("\0")) >= 0:
-        refuse_at(source, text.count("\n", 0, nul) + 1, "a NUL: ffmpeg ends the line there")
+    before, nul, _ = text.partition("\0")
+    if nul:
+        refuse_at(source, before.count("\n") + 1, "a NUL: ffmpeg ends the line there")
     lines: list[_Line] = []
     pieces: list[str] = []
     number = start = 1  # the line read, and the line its text began on

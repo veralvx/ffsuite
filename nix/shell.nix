@@ -6,7 +6,7 @@
 let
   inherit (pkgs) lib;
   inherit (import ./packages.nix { inherit pkgs; }) ffman;
-  python = pkgs.python3;
+  python = pkgs.python315; # packages.nix's default
 in
 pkgs.mkShell {
   packages = [
@@ -22,6 +22,9 @@ pkgs.mkShell {
     pkgs.pre-commit
   ]
   ++ ffman.runtime;
+  # nixpkgs' Python puts its packages here on PYTHONPATH (pre-commit's, ffmpeg-normalize's, each
+  # wrapped with its own), ahead of the lock's in .venv: its platformdirs 4.11 hid the lock's 4.12
+  shellHook = "unset PYTHONPATH";
   env = {
     UV_PYTHON = "${python}/bin/python";
     UV_PYTHON_DOWNLOADS = "never";

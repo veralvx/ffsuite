@@ -1,4 +1,6 @@
+import re
 import time
+from dataclasses import replace
 from datetime import datetime
 from fractions import Fraction
 
@@ -78,8 +80,16 @@ def test_the_dither_and_its_palette() -> None:
     assert dithered(()) is None
     made = palette_graph(before_dither(fx, Open(("0:v:0",))), "8").render()
     assert made == "[0:v:0]null,palettegen=max_colors=8:stats_mode=full:reserve_transparent=0[p]"
-    with pytest.raises(ValueError, match="a dither needs its palette's stream"):
+    with pytest.raises(ValueError, match=r"^a dither needs its palette's stream$"):
         _ = chain(fx, Open(("0:v:0",)), restore=False)
+
+
+def test_a_format_to_give_back_must_be_known() -> None:
+    unknown = replace(video(), pix_fmt=None)
+    fx = Effects(parse_specs(["invert"]), Frame.resized(320, 180, unknown), Labels())
+    said = "an unknown pixel format to give back: check_restorable refuses it first"
+    with pytest.raises(ValueError, match=f"^{re.escape(said)}$"):
+        _ = chain(fx, Open(("0:v:0",)), restore=True)
 
 
 def test_the_camcorder_needs_its_script_written() -> None:

@@ -183,9 +183,12 @@ class _Lines:
 
     def texts(self) -> list[str]:
         """Each line's text: its words, each after its gap but the line's first."""
-        lines: list[str] = ["" for _ in range(max(self.line_of, default=-1) + 1)]
+        lines: list[str] = []
         for word, gap, n in zip(self.words, self.gaps, self.line_of, strict=True):
-            lines[n] += (gap if lines[n] else "") + word
+            if n == len(lines):  # its line's first
+                lines.append(word)
+            else:
+                lines[n] += gap + word
         return lines
 
 
@@ -242,12 +245,12 @@ class _Events:
         """``text``'s width, canvas units: by the font's metrics, else estimated (``estimate``)."""
         if self.metrics is not None:
             return self.metrics.width(text, self.fs, UNKNOWN)
-        return sum(map(estimate, text), Fraction(0)) * self.fs
+        return Fraction(sum(map(estimate, text))) * self.fs
 
     def _mid(self, bary: Fraction, nl: int) -> Fraction:
         """A block's centre in the bar: its centre, lifted no further than a tall block needs."""
         lo = min(max(bary + self.lh / 2, CANVAS - self.mv), CANVAS)
-        return lo - nl * self.lh / 2 if bary + nl * self.lh / 2 > lo else bary
+        return min(bary, lo - nl * self.lh / 2)
 
     def _base(self, nl: int) -> Fraction:
         """The first line's y: centred in the bar, else stacked up from the margin."""
@@ -307,7 +310,7 @@ class _Events:
         if self.style.highlight != "pop" or up < 1 or not room:  # no time, or no room: unscaled
             return self.paint.lit(up)
         back = min(up + _SETTLE, dur - self.frame_ms)
-        pk = _number(min(100 + _GROWTH / chars, _PEAK) if chars > 0 else _PEAK)
+        pk = _number(min(100 + _GROWTH / max(chars, 1), _PEAK))
         rise = f"\\t(0,{up},0.5,\\fscx{pk}\\fscy{pk})"
         settle = f"\\t({up},{back},1.5,\\fscx100\\fscy100)"
         return self.paint.lit(up) + rise + settle
@@ -342,9 +345,8 @@ class _Events:
         return lines
 
     def _span(self, lines: _Lines, part: list[int]) -> Fraction:
-        """Consecutive words' width, with the gaps between them (not the gap before the first)."""
-        inner = sum((self._width(lines.gaps[k]) for k in part[1:]), Fraction(0))
-        return inner + sum((self._width(lines.words[k]) for k in part), Fraction(0))
+        """The width of words no gap parts (``_glued``: one apart starts a run of its own)."""
+        return Fraction(sum(self._width(lines.words[k]) for k in part))
 
     @staticmethod
     def _glued(words: list[str], gaps: list[str]) -> list[list[int]]:
@@ -391,14 +393,19 @@ class _Events:
                 glyphs = sum(map(counts, word))  # what the peak is over
                 tags = self._hl_tags(e - s, glyphs, room=room)
                 fade = self._in(e - s)
-                shown = self.paint.letters(word, s, e - s, fade, lines.first[m], lines.letters)
+                shown = self.paint.letters(
+                    word, s=s, dur=e - s, fade=fade, first=lines.first[m], letters=lines.letters
+                )
                 out += (
                     f"{sp}{{\\alpha&H00&{tags}}}{shown}{{\\r\\alpha&HFF&}}"  # \r: the scale stops
                 )
             elif top:  # hidden on layer 1: no colours to move
                 out += f"{sp}{literal(word)}"
             else:
-                out += f"{sp}{self.paint.text_of(word, lines.first[m], lines.letters, s, e, end)}"
+                shown = self.paint.text_of(
+                    word, first=lines.first[m], letters=lines.letters, s=s, end=end
+                )
+                out += f"{sp}{shown}"
         return out
 
     def _line_budget(self, lines: _Lines, n: int, k: int, dur: int) -> int | None:
@@ -424,7 +431,7 @@ class _Events:
                 firsts = list(itertools.accumulate(letters, initial=0))
                 end = self.paint.text_budget(total, c.end - c.start)
                 painted = [
-                    self.paint.text_of(t, f, total, c.start, c.end, end)
+                    self.paint.text_of(t, first=f, letters=total, s=c.start, end=end)
                     for t, f in zip(texts, firsts[:-1], strict=True)
                 ]
                 self._ev(0, c.start, c.end, "\\N".join(painted))
@@ -434,7 +441,7 @@ class _Events:
     def _word(self) -> None:
         queue: list[tuple[int, int, str, bool]] = []
         for c in self.t.chunks:
-            words = self.words.get(c.segment, []) if c.segment != "" else []
+            words = self.words[c.segment]
             if words:
                 queue += [(w.start, w.end, w.text, True) for w in words]
             else:
@@ -447,24 +454,27 @@ class _Events:
             tags, look = "", "Default"
             if self.style.mode == "word-highlight" and lit:
                 tags = self._hl_tags(end - s, 0)
-                shown = self.paint.letters(text, s, end - s, self._in(end - s), 0, letters)
+                shown = self.paint.letters(
+                    text, s=s, dur=end - s, fade=self._in(end - s), first=0, letters=letters
+                )
                 look = "Box" if self.paint.boxed else look
             else:
-                shown = self.paint.text_of(text, 0, letters, s, end)
+                until = self.paint.text_budget(letters, end - s)
+                shown = self.paint.text_of(text, first=0, letters=letters, s=s, end=until)
             self._ev(0, s, end, f"{{{self._at(self._base(1))}{tags}}}{shown}", look)
 
     def _chunk_word(self) -> None:
         for c in self.t.chunks:
-            timed = self.words.get(c.segment, []) if c.segment != "" else []
+            timed = self.words[c.segment]
             if not timed:  # laid out like the others, never highlighted
                 self._block(self._wrap(*segments(c.text)), c.start, c.end)
                 continue
             words = [w.text for w in timed]
             # unspaced text: its timed words abut -- its lead, a speaker, before them, no word
-            sep = "" if len(words) > 1 and " " not in c.text.removeprefix(c.lead).strip() else " "
+            sep = " " if " " in c.text.removeprefix(c.lead).strip() else ""
             lead, between = segments(c.lead)  # broken as a plain line's, where it may
             spaced = c.text[len(c.lead) :][:1].isspace()  # its gap the text's: `(speaker 0)你好`
-            gaps = [*between, " " if lead and spaced else "", *[sep] * (len(words) - 1)]
+            gaps = [*between, " " if lead and spaced else "", *(sep for _ in words[1:])]
             self._chunk_events(c, timed, self._wrap([*lead, *words], gaps), len(lead))
 
     def _chunk_events(self, c: Chunk, timed: list[Word], lines: _Lines, led: int) -> None:

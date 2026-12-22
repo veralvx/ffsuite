@@ -85,7 +85,7 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
     "rgb.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "gbrp"),
     "v60.mp4": (*_LAVFI, "testsrc2=s=320x180:r=60:d=0.4", *_H264),
     "ntsc.mp4": (*_LAVFI, "testsrc2=s=320x180:r=30000/1001:d=0.4", *_H264),
-    "inter.mp4": (*_PICTURE, *_H264, "-flags", "+ildct+ilme", "-top", "1"),
+    "inter.mp4": (*_PICTURE, *_H264, "-vf", "setfield=tff", "-flags", "+ildct+ilme"),
     "v.h264": (
         "-i",
         "v.mp4",
@@ -101,6 +101,10 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
     "g.gif": _PICTURE,
     "a.m4a": (*_SOUND, *_AAC),
     # 48 240 samples: ffprobe's "1.005000" s -- 1004 ms through a float, 1005 exactly
+    "tagged.opus": (
+        *("-f", "lavfi", "-i", "sine=d=1", "-metadata", "title=T", "-metadata", "MOOD=m"),
+        *("-c:a", "libopus"),
+    ),
     "d1005.mka": (
         "-f",
         "lavfi",
@@ -140,6 +144,10 @@ def build(corpus: Path, ffmpeg: str) -> None:
         _ = (corpus / "hostile" / name).write_bytes(encoded(text))
     _ = shutil.copy(corpus / "v.mp4", corpus / "noext")
     _ = (corpus / "t.ass").write_text(_ASS)
+    head, _, _ = _ASS.partition("[Events]")
+    ordered = "[Events]\nFormat: Start, End, Style, Text\nDialogue: 0:00:00,00,0:00:30.00,None,"
+    _ = (corpus / "ordered.ass").write_text(f"{head}{ordered}{{note}}a < b\n")
+    _ = (corpus / "eventless.ass").write_text(f"{head}[Events]\n")
     _ = (corpus / "t.ssa").write_text(_SSA)
     _ = (corpus / "badtoken.json").write_text(_UNREADABLE_OJF)
     _ = (corpus / "bad.mp4").write_text("not media\n")
@@ -760,6 +768,14 @@ def _attach() -> list[Case]:
         # review: what it loses, a box of its own)
         _conv("attach/ass-mp4", "-i", "v.mp4", "--add-subs", "t.ass", "-o", "x.mp4"),
         _conv("attach/ass-webm", "-i", "v9.webm", "--add-subs", "t.ass", "-o", "x.webm"),
+        *(
+            _conv(
+                f"attach/ordered-{ext}", "-i", source, "--add-subs", "ordered.ass", "-o", f"x.{ext}"
+            )
+            for ext, source in (("mkv", "v.mp4"), ("mp4", "v.mp4"), ("webm", "v9.webm"))
+        ),
+        _conv("burn/ass-comma", "-i", "v.mp4", "--burn-subs", "ordered.ass"),
+        _conv("refuse/ass-eventless", "-i", "v.mp4", "--add-subs", "eventless.ass"),
         _conv("attach/webm", "-i", "v9.webm", "--add-subs", "regular.srt"),
         _conv("attach/webm-to-mp4", "-i", "v9.webm", "--add-subs", "regular.srt", "-o", "x.mp4"),
         _conv("attach/avi", *srt, "-o", "x.avi"),
@@ -893,9 +909,10 @@ def _refusals() -> list[Case]:
         _conv("refuse/bblur-bad", "-i", "v.mp4", "-w", "108", "-a", "9:16", "-b", "x"),
         _conv("refuse/bblur-cover", "-i", "v.mp4", "-w", "200", "-a", "1:1", "-r", "cover", "-b"),
         _conv("refuse/bblur-alone", *_SRT, "-b"),
-        _conv(
-            "vfx/bblur-ignored", "-i", "v.mp4", "-b", "--vfx", "invert"
-        ),  # F7: ignored, not refused
+        _conv("refuse/bblur-vfx", "-i", "v.mp4", "-b", "--vfx", "invert"),
+        _conv("refuse/size-digits", "-i", "v.mp4", "-w", "9" * 101),
+        _conv("tags/ogg-to-flac", "-i", "tagged.opus", "--audio-codec", "flac", "-o", "o.flac"),
+        _conv("tags/ogg-to-m4a", "-i", "tagged.opus", "--audio-codec", "aac", "-o", "o.m4a"),
         _conv("refuse/bad-vcodec", *w, "--video-codec", "mpeg2"),
         _conv("refuse/vcodec-copy", *w, "--video-codec", "copy"),
         _conv("refuse/bad-acodec", *w, "--audio-codec", "wav"),

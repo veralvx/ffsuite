@@ -58,7 +58,7 @@
             "tags": {
                 "language": "und",
                 "handler_name": "VideoHandler",
-                "encoder": "Lavc62.28.103 libx264"
+                "encoder": "Lavc63.1.102 libx264"
             },
             "side_data_list": [
                 {
@@ -82,7 +82,7 @@
             "channels": 2,
             "channel_layout": "stereo",
             "bits_per_sample": 0,
-            "initial_padding": 0,
+            "initial_padding": 1024,
             "id": "0x2",
             "r_frame_rate": "0/0",
             "avg_frame_rate": "0/0",
@@ -91,7 +91,7 @@
             "start_time": "0.000000",
             "duration_ts": 48000,
             "duration": "1.000000",
-            "bit_rate": "127574",
+            "bit_rate": "127715",
             "nb_frames": "48",
             "extradata_size": 5,
             "disposition": {
@@ -130,14 +130,14 @@
         "format_long_name": "QuickTime / MOV",
         "start_time": "0.000000",
         "duration": "1.000000",
-        "size": "110990",
-        "bit_rate": "887920",
+        "size": "111007",
+        "bit_rate": "888056",
         "probe_score": 100,
         "tags": {
             "major_brand": "isom",
             "minor_version": "512",
             "compatible_brands": "isomiso2avc1mp41",
-            "encoder": "Lavf62.12.103"
+            "encoder": "Lavf63.1.102"
         }
     }
 }

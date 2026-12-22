@@ -297,7 +297,7 @@ def comments_of(text: str) -> list[bytes]:
 
 
 @settings(max_examples=40, deadline=None)
-@given(vorbis_models())  # none of ffmpeg's four renamed names: see VORBIS_NAME
+@given(vorbis_models())  # no name ffmpeg renames: see VORBIS_NAME
 def test_ffmpeg_reads_what_ffman_writes_as_ffman_does(
     ffprobe: str, cd_flac: Path, meta: Metadata
 ) -> None:
@@ -346,3 +346,35 @@ def test_comments_are_raw_the_writers_text_escaped() -> None:
     pairs, notes = vorbis.comments(meta)
     assert (pairs, notes) == ((("CHAPTER000", "00:00:00.000"), ("CHAPTER000NAME", "a\\b\nc")), ())
     assert vorbis.write(meta).text == "CHAPTER000=00:00:00.000\nCHAPTER000NAME=a\\\\b\\nc\n"
+
+
+# --- at each bound, and past what is left out
+
+
+def test_a_chapters_clock_at_each_units_first() -> None:
+    starts = (999, 1000, 59_999, 60_000, 3_599_999, 3_600_000)
+    meta = Metadata(chapters=tuple(Chapter(Fraction(ms, 1000), None) for ms in starts))
+    assert [value for _, value in vorbis.comments(meta)[0]] == [
+        "00:00:00.999",
+        "00:00:01.000",
+        "00:00:59.999",
+        "00:01:00.000",
+        "00:59:59.999",
+        "01:00:00.000",
+    ]
+
+
+def test_a_chapter_after_one_left_out_is_written() -> None:
+    far, near = Chapter(Fraction(100 * 3600), None), Chapter(Fraction(1), None)
+    pairs, notes = vorbis.comments(Metadata(chapters=(far, near)))
+    assert pairs == (("CHAPTER000", "00:00:01.000"),)
+    assert notes == ("chapter 1: it starts past 99:59:59.999: left out",)
+
+
+def test_each_chapter_past_1000_is_noted() -> None:
+    starts = tuple(Chapter(Fraction(n), None) for n in range(1002))
+    pairs, notes = vorbis.comments(Metadata(chapters=starts))
+    assert (len(pairs), notes) == (
+        1000,
+        tuple(f"chapter {n}: past 1000 chapters: left out" for n in (1001, 1002)),
+    )

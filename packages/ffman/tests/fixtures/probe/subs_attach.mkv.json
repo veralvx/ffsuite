@@ -25,8 +25,8 @@
             "r_frame_rate": "25/1",
             "avg_frame_rate": "25/1",
             "time_base": "1/1000",
-            "start_pts": 21,
-            "start_time": "0.021000",
+            "start_pts": 0,
+            "start_time": "0.000000",
             "bits_per_raw_sample": "8",
             "extradata_size": 47,
             "disposition": {
@@ -52,8 +52,8 @@
             },
             "tags": {
                 "HANDLER_NAME": "VideoHandler",
-                "ENCODER": "Lavc62.28.103 libx264",
-                "DURATION": "00:00:01.021000000"
+                "ENCODER": "Lavc63.1.102 libx264",
+                "DURATION": "00:00:01.000000000"
             }
         },
         {
@@ -70,7 +70,7 @@
             "channels": 2,
             "channel_layout": "stereo",
             "bits_per_sample": 0,
-            "initial_padding": 0,
+            "initial_padding": 1024,
             "r_frame_rate": "0/0",
             "avg_frame_rate": "0/0",
             "time_base": "1/1000",
@@ -113,8 +113,8 @@
             "r_frame_rate": "0/0",
             "avg_frame_rate": "0/0",
             "time_base": "1/1000",
-            "start_pts": 21,
-            "start_time": "0.021000",
+            "start_pts": 0,
+            "start_time": "0.000000",
             "disposition": {
                 "default": 0,
                 "dub": 0,
@@ -138,8 +138,8 @@
             },
             "tags": {
                 "language": "por",
-                "ENCODER": "Lavc62.28.103 srt",
-                "DURATION": "00:00:01.021000000"
+                "ENCODER": "Lavc63.1.102 srt",
+                "DURATION": "00:00:01.000000000"
             }
         },
         {
@@ -193,14 +193,14 @@
         "format_long_name": "Matroska / WebM",
         "start_time": "0.000000",
         "duration": "1.021000",
-        "size": "110459",
-        "bit_rate": "865496",
+        "size": "110499",
+        "bit_rate": "865809",
         "probe_score": 100,
         "tags": {
             "COMPATIBLE_BRANDS": "isomiso2avc1mp41",
             "MAJOR_BRAND": "isom",
             "MINOR_VERSION": "512",
-            "ENCODER": "Lavf62.12.103"
+            "ENCODER": "Lavf63.1.102"
         }
     }
 }

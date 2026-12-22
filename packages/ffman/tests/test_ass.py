@@ -676,6 +676,7 @@ def test_a_boxed_word_in_motion() -> None:
     assert lit.count("\\1c") >= 3
 
 
+@pytest.mark.heavy
 def test_a_line_s_budget_is_its_event_s() -> None:
     """chunk-word draws a line per event: its letters' chains are one budget, not each word's
     (its first form: a 76-letter line, 26,980 \\t, each word under the budget). 24 letters
@@ -728,3 +729,148 @@ def test_word_mode_paints_its_word() -> None:
     assert script(long, 1920, 1080, Style("word", text=MOTIONS["lsd"]))[1] == (
         "1 runs too long to move: their hues held still",
     )
+
+
+def plain(*texts: str, ms: int = 1000) -> Transcript:
+    chunks = tuple(Chunk(ms * k, ms * (k + 1), text, "") for k, text in enumerate(texts))
+    return Transcript("srt", ".srt", has_words=False, chunks=chunks, words=(), notes=())
+
+
+HELD = "runs too long to move: their hues held still"
+# a unit of the font a canvas unit, whatever the size: height 64, the highlighting modes' size
+UNIT = Metrics({ord("a"): 54, ord(" "): 54, ord("x"): 0}, 64)
+
+
+def test_a_line_holds_its_limit_exactly() -> None:
+    """1296 units, 1.2 heights: 24 letters and spaces of 54 fill it, none left over."""
+    assert lines_of(" ".join(["aaaa"] * 11), metrics=UNIT) == [
+        "aaaa aaaa aaaa aaaa aaaa",
+        "aaaa aaaa aaaa aaaa aaaa",
+        "aaaa",
+    ]
+    assert lines_of(f"x {'a' * 23}", metrics=UNIT) == [f"x {'a' * 23}"]
+    whole = "a" * 24  # as wide as a line: not wider, so it needs none of its own
+    narrow = Metrics({ord("a"): 54, ord(" "): 0, ord("x"): 0}, 64)
+    assert lines_of(f"x {whole}", metrics=narrow) == [f"x {whole}"]
+
+
+@pytest.mark.parametrize(("mode", "margin"), [("plain", 80), ("chunk-word", 100)])
+def test_a_line_over_the_top_is_one_past_it(mode: str, margin: int) -> None:
+    """At 800: plain's line, 1.25 sizes; a placed one, half a line over its centre, 0.6 of a size
+    up. One that ends on the frame's top is in it; half a unit past, over."""
+
+    def noted(size: str) -> tuple[str, ...]:
+        style = Style(mode, size=Fraction(size), margin=Fraction(margin, 1080))
+        return script(plain("i", "i"), 1920, 1080, style)[1]
+
+    assert noted("799.6") == noted("800") == ()
+    assert [note.split(" at ")[0] for note in noted("800.4")] == [
+        "2 sentences wrap past the top of the frame"
+    ]
+
+
+def test_a_blank_sentence_is_one_line() -> None:
+    text, notes = script(plain(" "), 1920, 1080, Style("chunk-word"))
+    assert ([event.rpartition("}")[2] for event in events(text)], notes) == ([""], ())
+
+
+def test_a_line_s_first_word_abutting_the_next_is_not_scaled() -> None:
+    """20 full-width characters a line: the 21st opens the second, its next beside it."""
+    unspaced = popped(list("日" * 22), "日" * 22)
+    assert "\\pos" in unspaced
+    assert "\\fscx" not in unspaced
+
+
+@pytest.mark.parametrize(
+    ("frame", "rise"),
+    [(38, "\\t(0,1,0.5,"), (39, "\\1c&H0000D7FF&}")],
+)
+def test_a_pop_needs_a_ms_up(frame: int, rise: str) -> None:
+    """Up half the 40 ms word but its last frame: 1 ms of 2; of 1, none -- gold at once."""
+    for colorize in (GOLD, RECTANGLE):
+        style = Style("word-highlight", "pop", colorize=colorize)
+        shown = script(plain("a", ms=40), 1920, 1080, style, frame=Fraction(frame, 1000))[0]
+        assert ("\\t(0,1,0.5," in shown) is (frame == 38)
+        assert colorize is RECTANGLE or rise in shown
+
+
+def test_a_fade_of_a_ms_is_drawn() -> None:
+    style = Style("word-highlight")
+    shown = script(plain("a", ms=40), 1920, 1080, style, frame=Fraction(39, 1000))[0]
+    assert "\\t(0,1,\\1c&H0000D7FF&)" in shown
+
+
+def test_a_box_with_no_room_to_grow_is_still() -> None:
+    """At 16: a space of 2.4 less the outline's 1 is 1.4 of room, a unit of it the padding."""
+    small = Style("word-highlight", "pop", size=Fraction(16), colorize=RECTANGLE)
+    ((_, _, event),) = dialogues(script(plain("a"), 1920, 1080, small)[0])
+    assert "\\bord1}" in event
+
+
+@pytest.mark.parametrize(
+    "style",
+    [
+        Style(text=MOTIONS["lsd"]),
+        Style(outline=MOTIONS["lsd"]),
+        Style("word", text=MOTIONS["lsd"]),
+        Style("word-highlight", colorize=RECTANGLE, text=MOTIONS["lsd"]),
+        Style("word-highlight", colorize=RECTANGLE, outline=MOTIONS["lsd"]),
+        Style("word-highlight", colorize=MOTIONS["lsd"]),
+    ],
+)
+def test_the_budget_is_10_000_keyframes_an_event(style: Style) -> None:
+    """lsd turns a second, a keyframe each sixth and two at the ends: 100 letters 16.4 s are
+    100 x (98 + 2), which move; a sixth of a second longer, over -- each run held, and counted.
+    A highlight's start past its fade, 80 ms."""
+    faded = 80 if style.colorize == MOTIONS["lsd"] else 0
+    text, notes = script(plain("a" * 100, ms=16_400 + faded), 1920, 1080, style)
+    assert notes == ()
+    assert text.count("\\t(") > 9_000
+    text, notes = script(plain("a" * 100, "a" * 100, ms=16_500 + faded), 1920, 1080, style)
+    assert notes == (f"2 {HELD}",)
+    assert text.count("\\t(") == (200 if faded else 0)  # its fade alone
+
+
+def test_a_line_s_budget_is_over_the_letters_it_shows() -> None:
+    """60 s of lsd: 362 keyframes a letter, so 27 letters move and 28 do not. The first line's
+    28 but the lit word's 4 do; the second's 30 do not."""
+    texts = ["aaaa", "b" * 8, "c" * 8, "d" * 8, "e" * 30]
+    words = (
+        Word("0", 0, 60_000, texts[0]),
+        *(Word("0", 60_000 + k, 60_001 + k, word) for k, word in enumerate(texts[1:])),
+    )
+    chunk = Chunk(0, 60_004, " ".join(texts), "0")
+    timed = Transcript("json", "x", has_words=True, chunks=(chunk,), words=words, notes=())
+    text, notes = script(timed, 1920, 1080, Style("chunk-word", text=MOTIONS["lsd"]))
+    assert notes == (f"1 {HELD}",)
+    first, second = [event for event in events(text) if event.startswith("Dialogue: 0,0:00:00.00")]
+    assert ("\\t(" in first, "\\t(" in second) == (True, False)
+
+
+def test_a_time_carries_into_minutes_and_hours() -> None:
+    cue = Chunk(60_000, 3_600_000, "one", "0")
+    late = Chunk(3_600_000, 7_325_670, "two", "1")
+    timed = Transcript("srt", "x.srt", has_words=False, chunks=(cue, late), words=(), notes=())
+    first, second = events(script(timed, 1920, 1080, Style())[0])
+    assert first.startswith("Dialogue: 0,0:01:00.00,1:00:00.00,")
+    assert second.startswith("Dialogue: 0,1:00:00.00,2:02:05.67,")
+
+
+def test_a_word_is_held_to_the_last_one_too() -> None:
+    """A gap under 400 ms is bridged, the last word's as any: no flicker."""
+    words = (Word("0", 0, 1000, "a"), Word("0", 1200, 2000, "b"))
+    chunk = Chunk(0, 2000, "a b", "0")
+    timed = Transcript("json", "x", has_words=True, chunks=(chunk,), words=words, notes=())
+    shown = events(script(timed, 1920, 1080, Style("word"))[0])
+    assert [line.split(",")[1:3] for line in shown] == [
+        ["0:00:00.00", "0:00:01.20"],
+        ["0:00:01.20", "0:00:02.00"],
+    ]
+
+
+def test_a_run_held_still_is_counted_once() -> None:
+    """The line's 28 letters beside the lit word: on its own layer they are hidden, no run."""
+    words = (Word("0", 0, 60_000, "a"), Word("0", 60_000, 60_001, "b" * 28))
+    chunk = Chunk(0, 60_001, f"a {'b' * 28}", "0")
+    timed = Transcript("json", "x", has_words=True, chunks=(chunk,), words=words, notes=())
+    assert script(timed, 1920, 1080, Style("chunk-word", text=MOTIONS["lsd"]))[1] == (f"1 {HELD}",)

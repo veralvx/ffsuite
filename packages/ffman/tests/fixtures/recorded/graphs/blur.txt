@@ -1,0 +1,1 @@
+[0:v:0]format=gbrp16le,lutrgb=r=pow(val/65535\,2.4)*65535:g=pow(val/65535\,2.4)*65535:b=pow(val/65535\,2.4)*65535,gblur=sigma=1.8:sigmaV=1.8:steps=6,lutrgb=r=pow(val/65535\,1/2.4)*65535:g=pow(val/65535\,1/2.4)*65535:b=pow(val/65535\,1/2.4)*65535[v]

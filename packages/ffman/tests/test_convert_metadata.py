@@ -107,6 +107,13 @@ def test_a_file_that_cannot_be_read_or_written(
     [
         (["-o", "x.mp4"], "a metadata file makes a metadata file: {tmp}/x.mp4"),
         (["-o", "x.txt", "-w", "100"], "a metadata file is a job of its own: -w cannot be added"),
+        (["-o", "x.txt", "-H", "100"], "a metadata file is a job of its own: -H cannot be added"),
+        (["-o", "x.txt", "-a", "1:1"], "a metadata file is a job of its own: -a cannot be added"),
+        (["-o", "x.txt", "-b"], "a metadata file is a job of its own: -b cannot be added"),
+        (
+            ["-o", "x.txt", "-r", "cover"],
+            "a metadata file is a job of its own: -r cannot be added",
+        ),
         (
             ["-o", "x.txt", "--vfx", "invert"],
             "a metadata file is a job of its own: --vfx cannot be added",
@@ -184,6 +191,7 @@ def tagged(ffmpeg: str, tmp_path: Path) -> Path:
     return media
 
 
+@pytest.mark.heavy
 def test_a_media_files_tags_and_chapters_out(
     capsys: pytest.CaptureFixture[str], ffprobe: str, tagged: Path
 ) -> None:
@@ -214,6 +222,7 @@ def test_a_media_files_tags_and_chapters_out(
     assert cue.read_text().startswith('FILE "m.mkv" WAVE\n  TRACK 01 AUDIO\n    TITLE "One"\n')
 
 
+@pytest.mark.heavy
 def test_the_tags_ffmpegs_export_drops_come_back(
     capsys: pytest.CaptureFixture[str], ffmpeg: str, tmp_path: Path
 ) -> None:

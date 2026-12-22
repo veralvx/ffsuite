@@ -3790,7 +3790,7 @@ tests with 6.8.3's converters.*
       `-sub_charenc` recodes the events alone; mpv never draws the last event ending before it
       starts (by source). Each measured where it could be, now in `measure_ffmpeg.py`
       (`f5ae8fa`..`2520e71`). The evals untouched by them, not rerun.*
-- [ ] Found by the `ass` box: ffman passes an ASS through unread, so where libass alone (its burn)
+- [x] Found by the `ass` box: ffman passes an ASS through unread, so where libass alone (its burn)
       and ffmpeg's reading (`--add-subs`) differ, the two differ, unnoted -- measured: fields in
       another order or CR line ends alone, burned, attached with no cue; a comma before a fraction
       or an event ending before it starts, attached, not burned. And its conversion to MP4 and WebM,
@@ -3799,6 +3799,7 @@ tests with 6.8.3's converters.*
       (`a {x}b`), hidden by a burn, attached as written; a script of no styles section, a type by
       `ScriptType` alone, its MP4 text of size 0, black and transparent: nothing drawn. To decide
       with 6.8.3's ASS reader: refuse, write the copy as both read it, or note.
+      *Done: written as both read it (`subs/script.py`; decisions' "ASS events").*
 - [x] `lrc`: the same.
       Found by the SubRip and WebVTT review: an LRC in UTF-16, which ffmpeg's reader recodes as a
       SubRip's; its typed `\t` and `\n` spaces and every `<...>` a tag (bash's rules, for jq's
@@ -3956,14 +3957,16 @@ tests with 6.8.3's converters.*
       two fresh independent reviewers): code/tests reviewer reported no findings; docs/skills
       reviewer added `U+FFFE` cases to `subrip/scripts/measure.py` and
       `webvtt/scripts/measure_ffmpeg.py` and `no NUL or U+FFFE` to `lrc/SKILL.md`.*
-- [ ] Found by the ASS and LRC review: an attached ASS is not clipped, as the other formats are
+- [x] Found by the ASS and LRC review: an attached ASS is not clipped, as the other formats are
       (Attach) -- an event ending past the media's end lengthens the output to that event's end
       (measured: 3 s to 30 s -- Matroska, WebM, an MP4 in its header, `mvhd`, though ffprobe shows
       the media's past about a second). To decide with 6.8.3's ASS reader: clip the copy, note, or
       as now.
-- [ ] Found by the ASS and LRC review: an ASS of no event is burned and attached, unnoted --
+      *Done: the copy clipped (`subs/script.py`; decisions' "ASS events").*
+- [x] Found by the ASS and LRC review: an ASS of no event is burned and attached, unnoted --
       any other format of no timed text is refused (No timed text). To decide with 6.8.3's ASS
       reader: refuse it alike, note, or as now.
+      *Done: refused alike (`subs/script.py`; decisions' "ASS events").*
 - [x] `whisper-transcripts`: the same -- whisper-cli's and WhisperX's JSON, CSV, TSV and plain text.
       Found by the SubRip and WebVTT review: CSV's, TSV's and JSON's typed `\t` and `\n` spaces and
       every `<...>` a tag (bash's rules, for jq's @tsv), and their encodings; their tests in their
@@ -4498,9 +4501,10 @@ tests with 6.8.3's converters.*
 
 **6.10 Product** (G4 each; the spec first where the command line changes)
 
-- [ ] Grammar: the optional-value rule, `values.py`'s number grammar -- reviewed against the spec, changed through it. From 6.4.1's review: `is_num` accepts any length, and a value past 4300 digits (`--font-size 999...`, 5000 nines) is a traceback -- `Fraction`'s `int` conversion; the command line's numbers want the bounded reading the transcripts got (`fields.exact`), or a length. From 6.4.2's review: a font size past a double (400 digits) is an `OverflowError` -- older too (stage A's floats failed at 310 digits; the exact code at 400).
-- [ ] Messages: the spec's text reviewed for the user, not for bash. From 6.2: `FFMAN_FONTS_DIR` is refused by `burn` where ffmpeg's filter syntax splits it, yet passed unchecked to the camcorder's filter, which ffman's graph escapes -- one rule for both. From 6.3.2: a transcript's `\` and braces are burned as `/` and parentheses -- shown as written, braces would take libass's `\{`, `\}`, and a `\` before `N`, `n`, `h` or ffman's own block an invisible separator, its rendering to prove (font, HarfBuzz).
-- [ ] `-b` and `--resize-mode` without a size: one answer in every flow -- refused, or applied (F7).
+- [ ] Grammar: the optional-value rule, `values.py`'s number grammar -- reviewed against the spec, changed through it. From 6.4.1's review: `is_num` accepts any length, and a value past 4300 digits (`--font-size 999...`, 5000 nines) is a traceback -- `Fraction`'s `int` conversion; the command line's numbers want the bounded reading the transcripts got (`fields.exact`), or a length. *Done, this and the next: 100 characters (`values.py`).* From 6.4.2's review: a font size past a double (400 digits) is an `OverflowError` -- older too (stage A's floats failed at 310 digits; the exact code at 400).
+- [ ] Messages: the spec's text reviewed for the user, not for bash. From 6.2: `FFMAN_FONTS_DIR` is refused by `burn` where ffmpeg's filter syntax splits it, yet passed unchecked to the camcorder's filter, which ffman's graph escapes -- one rule for both. *Done: both take `fonts_dir`, which refuses it.* From 6.3.2: a transcript's `\` and braces are burned as `/` and parentheses -- shown as written, braces would take libass's `\{`, `\}`, and a `\` before `N`, `n`, `h` or ffman's own block an invisible separator, its rendering to prove (font, HarfBuzz).
+- [x] `-b` and `--resize-mode` without a size: one answer in every flow -- refused, or applied (F7).
+      *Done: refused, as with burned subtitles.*
 - [ ] D2, the default encode.
 - [ ] Stage 4: GIF and `--loop`/`--loop-reverse` from any input; any compatible output.
 - [ ] `--attachment`, `--cover`, `--title` (`--metadata FILE`: done in 6.6.4, spec 3.10;
@@ -4519,7 +4523,7 @@ tests with 6.8.3's converters.*
 
 **6.12 Close**
 
-- [ ] No stage-A scaffolding: `fmt.py` and its tests' imports gone; no comment justifies code by bash alone (a check: each "bash" in `src/` is history beside a stated rule); every effect has its skill, packaged; the spec and `CHANGELOG.md` current; `nix flake check` green. 07-tools.md's rows describe the Python, not bash's tools ("Hostile transcripts": bash's `fuzz.py`, retired in phase 5, as its finder; its jq path rule went with jq, in 6.3). From 6.4.5: `options._margin` reads `N%` through `awk_print` -- a value, not a message: `12.3456789%` is kept as 123457/1000000, and `150%` refused as `1.5`, not as typed. From 6.5's review: the tests hold ~40 trailing-comment wraps (`)  # ...`, the formatter's shape around a long assertion) -- comments above, as `src` has since 6.4.
+- [ ] No stage-A scaffolding: `fmt.py` and its tests' imports gone; no comment justifies code by bash alone (a check: each "bash" in `src/` is history beside a stated rule); every effect has its skill, packaged; the spec and `CHANGELOG.md` current; `nix flake check` green. 07-tools.md's rows describe the Python, not bash's tools ("Hostile transcripts": bash's `fuzz.py`, retired in phase 5, as its finder; its jq path rule went with jq, in 6.3). From 6.4.5: `options._margin` reads `N%` through `awk_print` -- a value, not a message: `12.3456789%` is kept as 123457/1000000, and `150%` refused as `1.5`, not as typed. *Done: read exactly, quoted as typed.* From 6.5's review: the tests hold ~40 trailing-comment wraps (`)  # ...`, the formatter's shape around a long assertion) -- comments above, as `src` has since 6.4.
 
 ## 8. Review (at a48dcb7)
 

@@ -1,6 +1,7 @@
 import re
 from itertools import groupby
 
+import pytest
 from hypothesis import given, settings
 from subverter.transcript import Transcript
 
@@ -18,6 +19,7 @@ def cs(h: str, m: str, s: str, c: str) -> int:
 
 @settings(max_examples=300, deadline=None)
 @given(transcripts(), STYLES, FRAMES)
+@pytest.mark.heavy
 def test_what_holds_of_any_script(t: Transcript, style: Style, frame: tuple[int, int]) -> None:
     text, _ = script(t, *frame, style)
     # the transcript's span, in centiseconds; word mode holds a word up to 400 ms on
@@ -43,6 +45,7 @@ def test_what_holds_of_any_script(t: Transcript, style: Style, frame: tuple[int,
 
 @settings(max_examples=300, deadline=None)
 @given(transcripts(), STYLES, FRAMES)
+@pytest.mark.heavy
 def test_libass_draws_each_text_as_written(
     t: Transcript, style: Style, frame: tuple[int, int]
 ) -> None:
@@ -67,6 +70,7 @@ _LIT = re.compile(r"\{\\alpha&H00&[^}]*\}(.*)\{\\r\\alpha&HFF&\}")  # layer 1's 
 
 @settings(max_examples=300, deadline=None)
 @given(transcripts(), STYLES, FRAMES)
+@pytest.mark.heavy
 def test_chunk_word_lights_its_timed_words_alone(
     t: Transcript, style: Style, frame: tuple[int, int]
 ) -> None:

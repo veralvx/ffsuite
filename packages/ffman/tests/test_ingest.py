@@ -403,7 +403,8 @@ def test_u_fffe_srt_reads_as_u_fffd_noted(tmp_path: Path) -> None:
 
 def test_u_fffe_ass_reads_as_u_fffd_noted(tmp_path: Path) -> None:
     t = ingested(put(tmp_path, "fffe.ass", HOSTILE["fffe.ass"]))
-    assert (t.fmt, t.chunks, t.notes) == ("ass", (), (ASS_FFFE_NOTE.format(n=1, line=13),))
+    assert (t.fmt, t.source) == ("ass", ".ass")
+    assert (t.chunks, t.notes) == ((), (ASS_FFFE_NOTE.format(n=1, line=13),))
 
 
 @pytest.mark.parametrize(
@@ -487,7 +488,9 @@ def test_u_fffe_in_words_and_speaker_not_double_counted(tmp_path: Path) -> None:
     }
     t = ingested(put(tmp_path, "wx.json", json.dumps(doc)))
     assert [(c.text, c.lead) for c in t.chunks] == [("[SP\ufffd]: a\ufffdb world", "[SP\ufffd]:")]
-    assert [w.text for w in t.words] == ["a\ufffdb", "world"]
+    words = [(w.segment, w.start, w.end, w.text) for w in t.words]
+    held = t.chunks[0].segment
+    assert words == [(held, 0, 1000, "a\ufffdb"), (held, 1000, 2000, "world")]
     assert t.notes == (FFFE_NOTE.format(n=2, text=r"[SP\ufffe]: a\ufffeb world"),)
 
 
@@ -709,6 +712,13 @@ def test_an_ass_refused_as_no_script_after_its_u_fffe_notes(tmp_path: Path) -> N
     assert refused.value.notes == (ASS_FFFE_NOTE.format(n=1, line=1),)
 
 
+def test_an_ass_of_no_type_is_refused_after_its_notes(tmp_path: Path) -> None:
+    path = put(tmp_path, "a.ass", "[Script Info]\nTitle: \ufffe\n")
+    with pytest.raises(FfmanError, match=re.escape(f"not an ASS file: {path} ({TYPE})")) as refused:
+        _ = ingested(path)
+    assert refused.value.notes == (ASS_FFFE_NOTE.format(n=1, line=2),)
+
+
 def test_an_ass_refused_as_no_script_after_its_nul_notes(tmp_path: Path) -> None:
     path = put(tmp_path, "a.ass", b"\0[Script Info]\nScriptType: v4.00+\n")
     why = "its first line is not [Script Info]"
@@ -756,6 +766,7 @@ TYPE: Final = "no [V4+ Styles] or [V4 Styles] section, nor ScriptType v4.00+ or 
     [
         ("a.ass", "", SIGNATURE),
         ("a.ass", "hello\n", SIGNATURE),
+        ("a.ass", "X[Script Info]\n[V4+ Styles]\n", SIGNATURE),
         ("a.ass", "; by hand\n[Script Info]\nScriptType: v4.00+\n", SIGNATURE),
         ("a.ass", "  [Script Info]\nScriptType: v4.00+\n", SIGNATURE),  # ffmpeg's: no space
         ("a.ass", "[script info]\nScriptType: v4.00+\n", SIGNATURE),  # ffmpeg's: its case
@@ -791,7 +802,31 @@ def test_an_ass_that_is_no_script_is_refused(
     ],
 )
 def test_an_ass_script_is_passed(tmp_path: Path, data: str | bytes) -> None:
-    assert ingested(put(tmp_path, "a.ass", data)).notes == ()
+    line = "[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,a\n"
+    drawn = data + line if isinstance(data, str) else data + line.encode("utf-16-le")
+    assert ingested(put(tmp_path, "a.ass", drawn)).notes == ()
+
+
+@pytest.mark.parametrize("fmt", ["ass", "ssa"])
+def test_a_script_of_no_event_is_refused_after_its_notes(tmp_path: Path, fmt: str) -> None:
+    head = "[Script Info]\nScriptType: v4.00+\n"
+    line = "Dialogue: 0,0:00:02.00,0:00:01.00,Default,,0,0,0,,{\\b1}back"
+    path = put(tmp_path, f"a.{fmt}", f"{head}Dialogue: x\n[Events]\n{line}\n\0")
+    with pytest.raises(FfmanError, match=f"^{re.escape(f'no timed text found in: {path}')}$") as e:
+        _ = ingested(path)
+    assert e.value.notes == (
+        "1 NULs read as U+FFFD, as the W3C reads them: the first in line 6",
+        "1 cues dropped: ending before they begin, the first, back",
+        "1 events outside [Events]: not drawn: the first, Dialogue: x",
+    )
+
+
+def test_a_scripts_commas_are_told(tmp_path: Path) -> None:
+    head = "[Script Info]\nScriptType: v4.00+\n[Events]\n"
+    line = "Dialogue: 0,0:00:01,00,0:00:02.00,Default,,0,0,0,,a\n"
+    assert ingested(put(tmp_path, "a.ass", head + line)).notes == (
+        "1 events timed with a comma, read as its point (libass reads none): the first, a",
+    )
 
 
 def test_the_hostile_cp1252_ass_is_refused(tmp_path: Path) -> None:
@@ -1195,6 +1230,7 @@ def test_braces_and_backslashes_are_drawn_as_written(tmp_path: Path) -> None:
             id="hidden",
         ),
         pytest.param("a{\\an8} { \\i1}b", "a b", (), id="tags alone"),
+        pytest.param("a {\\an8\\i1}b", "a b", (), id="two tags alone"),
         pytest.param(  # ffmpeg's decoder drops ASS's tags first: a block once they are off
             "x {a{\\i1}b}c",
             "x c",
@@ -1349,9 +1385,12 @@ def test_refusals(tmp_path: Path, name: str, text: str, message: str) -> None:
         _ = ingested(str(tmp_path / "missing.srt"))
 
 
+SCRIPT: Final = "[Script Info]\nScriptType: v4.00+\n[Events]\nDialogue: 0,0:00:01.00,"
+
+
 @pytest.mark.parametrize("fmt", ["ass", "ssa"])
 def test_ass_and_ssa_pass_through(tmp_path: Path, fmt: str) -> None:
-    t = ingested(put(tmp_path, f"a.{fmt}", "[Script Info]\nScriptType: v4.00+\n"))
+    t = ingested(put(tmp_path, f"a.{fmt}", f"{SCRIPT}0:00:02.00,,,0,0,0,,a\n"))
     assert (t.fmt, t.chunks, t.has_words) == (fmt, (), False)
 
 

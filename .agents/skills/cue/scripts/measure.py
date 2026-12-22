@@ -4,7 +4,7 @@
 
 Usage: python3 measure.py FFMPEG METAFLAC CUEDUMP  (ffprobe beside ffmpeg). Prints what it found;
 references/format.md's measured tables are this output (libcue 2.3.0, metaflac 1.5.0, ffmpeg
-n8.1.2). mpv reads cue sheets too; it is not run here (references/format.md: its source).
+n9.0.2). mpv reads cue sheets too; it is not run here (references/format.md: its source).
 """
 
 import json

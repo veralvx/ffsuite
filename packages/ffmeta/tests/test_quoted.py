@@ -9,6 +9,7 @@ from typing import Final
 import ffmeta
 import pytest
 from ffmeta import cue, ffmetadata, vorbis
+from ffmeta._errors import shown
 from ffmeta.chapters import ChapterText, edit_chapters, parse_chapters
 from ffmeta.convert import convert
 from ffmeta.edit import apply, parse
@@ -152,3 +153,10 @@ def test_a_refusal_quotes_a_name_shown(refused: Callable[[], object], quoted: st
         _ = refused()
     assert quoted in str(error.value)
     assert "\x1b" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("text", "quoted"), [("x" * 60, "x" * 60), ("x" * 61, "x" * 57 + "...")], ids=["60", "61"]
+)
+def test_a_quote_is_cut_past_60_characters(text: str, quoted: str) -> None:
+    assert shown(text) == quoted

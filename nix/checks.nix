@@ -34,6 +34,26 @@ let
     ]
   );
 
+  # The default Python, ahead of nixpkgs' own: cache.nixos.org has none of its packages, so each is
+  # built here -- the checks' tools without their own test suites, which would build matplotlib and
+  # its fonttools, whose tests fail on 3.15 (nixpkgs' 4.63.0). Once nixpkgs' python3 is 3.15:
+  # python3Packages, as the others.
+  untested315 = pkgs.python315.override {
+    self = untested315;
+    packageOverrides =
+      _: previous:
+      lib.genAttrs [
+        "coverage"
+        "execnet"
+        "hypothesis"
+        "numpy"
+        "pytest-cov"
+        "pytest-timeout"
+        "pytest-xdist"
+        "vulture"
+      ] (name: previous.${name}.overridePythonAttrs { doCheck = false; });
+  };
+
   onPython =
     suffix: python3Packages:
     let
@@ -121,6 +141,7 @@ let
 in
 onPython "py313" pkgs.python313Packages
 // onPython "py314" pkgs.python314Packages
+// onPython "py315" untested315.pkgs
 // {
   lint =
     pkgs.runCommand "lint"
@@ -142,13 +163,14 @@ onPython "py313" pkgs.python313Packages
 
   # Every pin in pyproject.toml's dependency groups, and uv's required version, is this nixpkgs'
   # version, so uv's verdict is Nix's; no Dependabot moves them (.github/dependabot.yml): a nixpkgs
-  # bump that leaves one behind fails here (docs/upgrading.md). Each from python3Packages, but
+  # bump that leaves one behind fails here (docs/upgrading.md). Each from the default Python's packages, but
   # nixpkgs' applications.
   pins =
     let
       applications = {
         inherit (pkgs)
           basedpyright
+          mutmut
           ruff
           ty
           pip-audit
@@ -156,7 +178,7 @@ onPython "py313" pkgs.python313Packages
           uv
           ;
       };
-      nixpkgsVersion = name: (applications.${name} or pkgs.python3Packages.${name}).version;
+      nixpkgsVersion = name: (applications.${name} or pkgs.python315Packages.${name}).version;
       pin =
         spec:
         let

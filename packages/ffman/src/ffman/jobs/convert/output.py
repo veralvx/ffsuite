@@ -9,8 +9,8 @@ from pathlib import Path
 
 from ffman.errors import refuse
 from ffman.media.paths import ext_of, partial_output
-from ffman.media.probe import Audio, Media, Video, tag_names
-from ffman.media.run import Runner, missing, note, put
+from ffman.media.probe import Audio, Media, Video, stream_tags, tag_names
+from ffman.media.run import Runner, first_line, missing, note, put
 from ffman.plan.encode import (
     FDK_AAC,
     container_flags,
@@ -67,10 +67,13 @@ class Trial:
 
     error: str | None
     tags: frozenset[str] | None = None  # lower-cased; None unread (or unreadable)
+    streams: tuple[frozenset[tuple[str, str]], ...] = ()  # each stream's: names lower-cased, values
 
 
-def trial(runner: Runner, args: list[str], ext: str, *, read_tags: bool = False) -> Trial:
-    """The planned command with ``-t 0`` into a .``ext``, and if asked, its tags read back.
+def trial(
+    runner: Runner, args: list[str], ext: str, *, read_tags: bool = False, seconds: str = "0"
+) -> Trial:
+    """The planned command with ``-t`` 0, or ``seconds``, into a .``ext``; its tags read if asked.
 
     Each encoder opened, the header written, no frame (spec 3.11); the tags as ffprobe reads
     them (3.13). Under --dry-run too, as a probe: in a directory of its own, gone after.
@@ -85,24 +88,24 @@ def trial(runner: Runner, args: list[str], ext: str, *, read_tags: bool = False)
             "error",
             *args,
             "-t",
-            "0",
+            seconds,
             "-y",
             str(written),
         ]
         done = runner.capture(argv)
         if done.returncode != 0:
-            lines = (line.strip() for line in done.stderr.splitlines())
-            return Trial(next((line for line in lines if line), "ffmpeg failed"))
-        return Trial(None, _tags_of(runner, written) if read_tags else None)
+            return Trial(first_line(done.stderr))
+        return _read_back(runner, written) if read_tags else Trial(None)
 
 
-def _tags_of(runner: Runner, path: Path) -> frozenset[str] | None:
-    """A file's tags as ffprobe reads them, lower-cased; None when it reads none of it."""
-    shown = ["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json", str(path)]
-    done = runner.capture(shown)
-    if done.returncode != 0:
-        return None
-    return tag_names(done.stdout or "{}")
+def _read_back(runner: Runner, path: Path) -> Trial:
+    """A trial's tags as ffprobe reads them; None when it reads none of it."""
+    entries = "format_tags:stream_tags"
+    done = runner.capture(
+        ["ffprobe", "-v", "error", "-show_entries", entries, "-of", "json", str(path)]
+    )
+    names = tag_names(done.stdout) if done.returncode == 0 else None
+    return Trial(None) if names is None else Trial(None, names, stream_tags(done.stdout))
 
 
 def holds(runner: Runner, args: list[str], ext: str) -> str | None:

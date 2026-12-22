@@ -8,7 +8,7 @@ description: LRC lyrics files (.lrc) as their readers take them, for there is no
 A text file of lyrics, each line opened by the time it is sung: `[01:02.50]text`. No
 specification exists; its conventions -- line stamps, ID tags, `[offset:]`, Enhanced LRC's word
 stamps -- are Wikipedia's ("LRC (file format)"), and its readers differ at the edges. Everything
-here is read in their sources and measured -- ffmpeg n8.1.2 and ffman measured, mpv 0.41.0,
+here is read in their sources and measured -- ffmpeg n9.0.2 and ffman measured, mpv 0.41.0,
 Navidrome 0.64.2, Jellyfin 12.2 (LrcParser 2025.623.0) and whisper.cpp v1.8.4 by source. The full
 tables are in [references/format.md](references/format.md); [scripts/measure.py](scripts/measure.py)
 re-measures ffmpeg and ffman and checks this file's example, time rule and commands, failing on a
@@ -172,7 +172,7 @@ title and artist to ffmpeg and Navidrome; to Jellyfin and ffman, nothing.
 
 ## Sources
 
-FFmpeg n8.1.2 (`libavformat/lrcdec.c`, `lrcenc.c`, `lrc.c`, `subtitles.c`; `libavcodec/textdec.c`,
+FFmpeg n9.0.2 (`libavformat/lrcdec.c`, `lrcenc.c`, `lrc.c`, `subtitles.c`; `libavcodec/textdec.c`,
 `ass.c`; `libavfilter/vf_subtitles.c`); mpv 0.41.0 (`demux/demux_lavf.c`, `sub/sd_ass.c`);
 Navidrome 0.64.2 (`model/lyrics_lrc.go`, `lyrics_parse.go`, `core/lyrics/sources.go`,
 `utils/ioutils/ioutils.go`, `utils/str/sanitize_strings.go`); Jellyfin 12.2

@@ -1,0 +1,3 @@
+[0:v:0]format=yuv444p,noise=c0s=33:c0f=t+u:c1s=93:c1f=t+u:c2s=93:c2f=t+u:all_seed=1,noise=c0s=0:c0f=t+u:c1s=93:c1f=t+u:c2s=93:c2f=t+u:all_seed=2,noise=c0s=0:c0f=t+u:c1s=93:c1f=t+u:c2s=93:c2f=t+u:all_seed=3,noise=c0s=0:c0f=t+u:c1s=93:c1f=t+u:c2s=93:c2f=t+u:all_seed=4,noise=c0s=0:c0f=t+u:c1s=93:c1f=t+u:c2s=93:c2f=t+u:all_seed=5,noise=c0s=0:c0f=t+u:c1s=93:c1f=t+u:c2s=93:c2f=t+u:all_seed=6,noise=c0s=0:c0f=t+u:c1s=93:c1f=t+u:c2s=93:c2f=t+u:all_seed=7,noise=c0s=0:c0f=t+u:c1s=93:c1f=t+u:c2s=93:c2f=t+u:all_seed=8,gblur=sigma=2.38411:sigmaV=1.19271:steps=3:planes=1,gblur=sigma=19.0813:sigmaV=4.77032:steps=3:planes=6,chromashift=cbh=16:crh=16:cbv=5:crv=5,split[va][vb]
+[vb]crop=iw:32:0:ih-32,pad=iw+77:32:77:0,crop=iw-77:32:0:0[vc]
+[va][vc]overlay=0:main_h-overlay_h[v]

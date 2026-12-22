@@ -1,0 +1,3 @@
+[0:v:0]split[ga][gb]
+[ga]palettegen=stats_mode=single:reserve_transparent=0[gp]
+[gb][gp]paletteuse=new=1[v]

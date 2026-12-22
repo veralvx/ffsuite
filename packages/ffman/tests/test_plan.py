@@ -124,6 +124,10 @@ def test_the_flows(argv: list[str], flow: Flow) -> None:
             ["--burn-subs", "s.srt", "-r", "stretch"],
             "--bblur and --resize-mode need a size or a ratio to resize to (-w, -H or -a)",
         ),
+        *(
+            (argv, "--bblur and --resize-mode need a size or a ratio to resize to (-w, -H or -a)")
+            for argv in (["--vfx", "invert", "-b"], ["-r", "cover"], ["-o", "x.webm", "-b", "9"])
+        ),
         (
             [],
             "convert: nothing to do: give a size (-w, -H, -a), an effect (--vfx), subtitles (--burn-subs, --add-subs), another container, a codec or --preset",
@@ -302,15 +306,27 @@ def test_matroska_keeps_ass_and_ssa_styled(fmt: str, codec: str) -> None:
             ),
         ),
         ("mp4", "mkv", "vtt", "srt", ([*ACROSS, "-map", "0:t?"], ["-c:s", "srt", "-c:s:1", "srt"])),
-        ("mkv", "mp4", "ass", "mov_text", (ACROSS, ["-c:s", "mov_text"])),
-        ("mkv", "webm", "srt", "webvtt", (ACROSS, ["-c:s", "webvtt"])),
+        (
+            "mkv",
+            "mp4",
+            "ass",
+            "mov_text",
+            ([*ACROSS[:4], "-map", "0:s:0", "-c:s:0", "mov_text"], ["-c:s", "mov_text"]),
+        ),
+        (
+            "mkv",
+            "webm",
+            "srt",
+            "webvtt",
+            ([*ACROSS[:4], "-map", "0:s:0", "-c:s:0", "webvtt"], ["-c:s", "webvtt"]),
+        ),
     ],
 )
 def test_attach_streams(
     in_ext: str, out_ext: str, fmt: str, codec: str, streams: tuple[list[str], list[str]]
 ) -> None:
     assert subtitle_codec(out_ext, fmt) == codec
-    assert attach_streams(in_ext, out_ext, codec, 1) == streams
+    assert attach_streams(in_ext, out_ext, codec, (Subtitle("ass", None, None),)) == streams
 
 
 def test_a_container_without_subtitles() -> None:
@@ -372,6 +388,8 @@ def test_youtube_refusals() -> None:
     check_youtube_output("mp4")
     with pytest.raises(FfmanError, match=r"^cannot determine the frame rate of: a\.mp4$"):
         _ = youtube_video(yt(rate="0/0"), "a.mp4")
+    with pytest.raises(FfmanError, match=r"^cannot determine the frame rate of: a\.mp4$"):
+        _ = youtube_video(yt(rate="0/1"), "a.mp4")
     with pytest.raises(
         FfmanError,
         match=r"^unsupported colour matrix 'bt2020nc' for --preset youtube \(bt709 or bt601 SDR\)$",
@@ -426,6 +444,7 @@ def test_youtube_filters() -> None:
     rgb = "scale=out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd+full_chroma_int"
     assert names(youtube_video(yt(pix="rgb24"), "a"))[0] == rgb
     assert names(youtube_video(yt(matrix="gbr", pix="gbrp"), "a"))[0] == rgb
+    assert names(youtube_video(yt(matrix="gbr"), "a"))[0] == rgb  # by either
     assert (
         names(youtube_video(yt(matrix=None, rng="pc"), "a"))[0]
         == "scale=out_range=tv:flags=lanczos+accurate_rnd+full_chroma_int"
@@ -451,6 +470,8 @@ def test_youtube_filters() -> None:
         ("50/1", (300, 200), 25, 1500),
         ("24/1", (854, 480), 12, 2500),
         ("24/1", (1080, 1920), 12, 8000),  # the long side counts
+        ("24/1", (1920, 100), 12, 8000),  # either side's class
+        ("24/1", (1100, 1080), 12, 8000),
     ],
 )
 def test_youtube_gop_and_bitrate(rate: str, size: tuple[int, int], gop: int, kbps: int) -> None:
@@ -517,7 +538,7 @@ def test_youtube_sound(
 def test_a_sound_is_what_audio_args_takes(codec: str) -> None:
     # the seam the job uses: a decision straight into its arguments, for every codec
     s = sound(o("--audio-codec", codec), media(), ALL)
-    assert audio_args(s.codec, s.encoder, s.channels or 2)[:2] in (
+    assert audio_args(s.codec, s.encoder, s.channels)[:2] in (
         ["-c:a", s.encoder],
         ["-c:a", "copy"],
         ["-an"],

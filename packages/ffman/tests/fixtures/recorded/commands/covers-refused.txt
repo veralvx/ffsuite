@@ -1,0 +1,8 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:square.mp4
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:square.mp4 -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -map 0:v:1 -c:v:1 copy -disposition:v:1 attached_pic -t 0 -y $TRIAL/trial.webm
+? ffmpeg -hide_banner -nostdin -v error -i file:square.mp4 -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.webm
+ffman: the cover (mjpeg): a .webm holds none: left out
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:square.mp4 -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 $HERE/.ffman.PARTIAL.webm
+x.webm
+exit 0

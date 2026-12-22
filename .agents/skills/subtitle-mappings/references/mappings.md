@@ -1,13 +1,13 @@
 # SubRip, WebVTT, ASS, LRC, CSV, TSV, whisper JSON and plain text: the mappings
 
 Every direction among ffman's subtitle formats, element by element: how each format holds it,
-what ffmpeg makes of it (FFmpeg n8.1.2; it converts SubRip, WebVTT, ASS and LRC alone), what
+what ffmpeg makes of it (FFmpeg n9.0.2; it converts SubRip, WebVTT, ASS and LRC alone), what
 ffman reads of it (subverter's readers, then `ffman.subs.ingest`), and the candidates a converter
 of ffman's could take -- marked *candidate*, for 6.8.3's converters to take. Sources: the format
 records (`subrip`, `webvtt`, `ass`, `lrc`, `whisper-transcripts`), [`ffmpeg.md`](ffmpeg.md)
 (every direction ffmpeg converts), [`words.md`](words.md) (word times); where they left a mapping
 open, `../scripts/mappings.py` measured it (its output is the rows marked *measured*): ffmpeg's
-conversions, ffman's readings, and libass 0.17.1 (through ffmpeg's `ass` filter) and Chromium
+conversions, ffman's readings, and libass 0.17.5 (through ffmpeg's `ass` filter) and Chromium
 141.0.7390.37 (a `<track>`) drawing on 1280x720.
 
 ## Every direction: what each format holds
@@ -36,7 +36,7 @@ besides (the sections below).
 | LRC -> any                        | each line to the next start; the last of no length                                                                                              | each line to the next start, the last 3 s on                                                   | --                                                                                                               |
 | LRC, a line of several stamps     | a line each, *measured*: `[00:01.00][00:04.00]chorus` at 1 s and 4 s; a blank between two drops the second (`read_ts` scans from the blank)     | a line each, blanks between too (*measured*; before 6.8.1, its first alone, the rest its text) | --                                                                                                               |
 | whisper-cli's (10 ms), WhisperX's | --                                                                                                                                              | ms, half up (`fields.ms`)                                                                      | --                                                                                                               |
-| 10 h and later into ASS           | written `9:59:59.99`, no length (the `ass` record)                                                                                              | --                                                                                             | written as is: libass reads hours past 9 (the `ass` record); Aegisub caps at `9:59:59.99`                        |
+| 10 h and later into ASS           | written `9:59:59.99`, no length: no event read back (the `ass` record)                                                                          | --                                                                                             | written as is: libass reads hours past 9 (the `ass` record); Aegisub caps at `9:59:59.99`                        |
 
 ## Ends, overlaps, empty and reversed cues
 
@@ -45,8 +45,8 @@ besides (the sections below).
 | An end             | all but LRC and plain text                                                                       | into LRC lost; *measured*: LRC's empty last line `[00:03.00]` a cue of no length and no text into SubRip, WebVTT and ASS | kept by subverter; LRC's ends the next start                                      | into LRC, an empty timed line at a cue's end when the next starts later -- the convention ffmpeg and ffman both read as an end |
 | Overlapping cues   | SubRip, WebVTT, ASS, the tables, JSON                                                            | kept (`ffmpeg.md`)                                                                                                       | subverter keeps them; ffman's burn cuts each at the next start (`normalize.cues`) | kept: a converter is not a burn                                                                                                |
 | An empty cue       | WebVTT, ASS, LRC, the tables, JSON; SubRip cannot (a blank line ends a cue: ffmpeg reads no cue) | dropped from SubRip and WebVTT sources; ASS's written as a cue of no text (`ffmpeg.md`)                                  | dropped (no text, no chunk)                                                       | kept, but into SubRip, which cannot hold it                                                                                    |
-| A cue of no length | all but plain text                                                                               | kept                                                                                                                     | dropped (`normalize.cues`)                                                        | kept: it is the source's                                                                                                       |
-| End before start   | every format with an end (Chromium keeps one, `3 -> 1`)                                          | the gap to the next start (SubRip, WebVTT, ASS records)                                                                  | dropped                                                                           | dropped, noted                                                                                                                 |
+| A cue of no length | all but plain text                                                                               | kept; ASS's no event (ffmpeg 9)                                                                                          | dropped (`normalize.cues`)                                                        | kept: it is the source's                                                                                                       |
+| End before start   | every format with an end (Chromium keeps one, `3 -> 1`)                                          | the gap to the next start (SubRip, WebVTT records); ASS's no event (ffmpeg 9)                                            | dropped                                                                           | dropped, noted                                                                                                                 |
 
 ## Text and its escapes
 

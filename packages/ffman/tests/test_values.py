@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from ffman.values import decimal, div_half_up, finite_decimal, round_half_up
+from ffman.values import decimal, div_half_up, finite_decimal, is_num, is_uint, round_half_up
 
 
 @pytest.mark.parametrize(
@@ -22,6 +22,14 @@ from ffman.values import decimal, div_half_up, finite_decimal, round_half_up
 )
 def test_decimal_is_the_shortest_exact_text(text: str, shortest: str) -> None:
     assert decimal(Fraction(text)) == shortest
+
+
+@pytest.mark.parametrize("fraction", ["", ".5"])
+def test_a_number_is_of_100_characters_at_most(fraction: str) -> None:
+    """More overflows a double (308 digits), then is refused by int() (4300)."""
+    most = "9" * (100 - len(fraction)) + fraction
+    assert (is_num(most), is_num("9" + most)) == (True, False)
+    assert (is_uint("9" * 100), is_uint("9" * 101)) == (True, False)
 
 
 @given(st.integers(-(10**12), 10**12), st.integers(0, 12), st.integers(0, 12))

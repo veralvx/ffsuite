@@ -43,7 +43,7 @@ def ffmetadata_models(draw: st.DrawFn) -> Metadata:
 # a Vorbis name: ASCII 0x20-0x7D but '=' -- a few of each kind, case pairs, a space; and names
 # that begin as a chapter's yet are tags, to ffmpeg's ogm_chapter and to ffman (shorter than 9;
 # no digit for sscanf; longer than 10 and no NAME ending them). The alphabet spells neither
-# "chapter" nor the four names ffmpeg renames (ALBUMARTIST, TRACKNUMBER, DISCNUMBER, DESCRIPTION).
+# "chapter" nor a name ffmpeg renames (fields.RENAMED).
 PLAIN_CHAPTERISH: Final = (
     "CHAPTER", "Chapters", "CHAPTER1", "CHAPTERxyz", "CHAPTER1000", "chapter000artist", "CHAPTER001URLS",
 )  # fmt: skip

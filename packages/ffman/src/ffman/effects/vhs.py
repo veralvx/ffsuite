@@ -52,14 +52,14 @@ def build(graph: Open, _request: Request, frame: Frame, labels: Labels) -> Open:
             (
                 ("c0s", str(luma_s if i < luma_n else 0)),
                 ("c0f", "t+u"),
-                ("c1s", str(chroma_s if i < chroma_n else 0)),
+                ("c1s", str(chroma_s)),
                 ("c1f", "t+u"),
-                ("c2s", str(chroma_s if i < chroma_n else 0)),
+                ("c2s", str(chroma_s)),
                 ("c2f", "t+u"),
                 ("all_seed", str(i + 1)),
             ),
         )
-        for i in range(max(luma_n, chroma_n))
+        for i in range(chroma_n)  # luma's never more: a lower target through a narrower blur
     ]
     blurs = (
         Filter("gblur", (("sigma", sy), ("sigmaV", sv), ("steps", "3"), ("planes", "1"))),

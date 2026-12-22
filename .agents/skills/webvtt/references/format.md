@@ -127,7 +127,7 @@ A text holding `<` or `&` must write them `&lt;` and `&amp;`; `-->` cannot be he
 
 ## ffmpeg's reading and writing
 
-FFmpeg n8.1.2's `webvtt` demuxer and muxer (`libavformat/webvttdec.c`, `webvttenc.c`) and its
+FFmpeg n9.0.2's `webvtt` demuxer and muxer (`libavformat/webvttdec.c`, `webvttenc.c`) and its
 `webvtt` decoder and encoder (`libavcodec/webvttdec.c`, `webvttenc.c`, `ass_split.c`): not the
 specification's parser. Every use but a stream copy decodes a cue into ASS and encodes it back.
 
@@ -177,19 +177,19 @@ specification's parser. Every use but a stream copy decodes a cue into ASS and e
 
 *Measured* -- the decoder, a cue's text into an ASS event's:
 
-| Cue text                                                     | ASS                                                             |
-| ------------------------------------------------------------ | --------------------------------------------------------------- |
-| `<b>b</b> <i>i</i> <u>u</u>`; `<b.loud>b</b>`                | `{\b1}b{\b0} {\i1}i{\i0} {\u1}u{\u0}`; `{\b1}b{\b0}`            |
-| `<bogus>x</bogus> <image>y</image> <underline>z</underline>` | `{\b1}x{\b0} {\i1}y{\i0} {\u1}z{\u0}`: by first letter          |
-| `<c.yellow>c</c> <v Bob>v</v> <lang en>l</lang>`             | `c v l`: classes, voices (speakers), languages lost             |
-| `<ruby>kanji<rt>reading</rt></ruby>`                         | `kanjireading`                                                  |
-| `one <00:00:01.500>two <00:00:01.800>three`                  | `one two three`: the word times lost                            |
-| `&amp; &lt; &gt; &lrm;&rlm; &nbsp;`                          | `& < >`, U+200E U+200F, `\h`                                    |
-| `&copy; &#38; &#x26; &bogus;`                                | kept as written                                                 |
-| `a < b and c > d`                                            | `a  d`: `< b and c >` read as a tag                             |
-| `before <b ends` (no `>`)                                    | `before `: the rest lost                                        |
-| `{\an8}not an override {x}`; `one\Ntwo \h a\nb\tc`           | `\{{}\` + U+2060 `an8}...`; each `\` + U+2060: shown as written |
-| two lines; leading and trailing spaces                       | `one\Ntwo`; kept                                                |
+| Cue text                                                     | ASS                                                                                                          |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `<b>b</b> <i>i</i> <u>u</u>`; `<b.loud>b</b>`                | `{\b1}b{\b0} {\i1}i{\i0} {\u1}u{\u0}`; `{\b1}b{\b0}`                                                         |
+| `<bogus>x</bogus> <image>y</image> <underline>z</underline>` | `{\b1}x{\b0} {\i1}y{\i0} {\u1}z{\u0}`: by first letter                                                       |
+| `<c.yellow>c</c> <v Bob>v</v> <lang en>l</lang>`             | `c v l`: classes, voices (speakers), languages lost                                                          |
+| `<ruby>kanji<rt>reading</rt></ruby>`                         | `kanjireading`                                                                                               |
+| `one <00:00:01.500>two <00:00:01.800>three`                  | `{\kf50}one {\kf30}two {\kf20}three` (ffmpeg 9; 8.1 dropped the times): a tag inside the cue, after the last |
+| `&amp; &lt; &gt; &lrm;&rlm; &nbsp;`                          | `& < >`, U+200E U+200F, `\h`                                                                                 |
+| `&copy; &#38; &#x26; &bogus;`                                | kept as written                                                                                              |
+| `a < b and c > d`                                            | `a  d`: `< b and c >` read as a tag                                                                          |
+| `before <b ends` (no `>`)                                    | `before `: the rest lost                                                                                     |
+| `{\an8}not an override {x}`; `one\Ntwo \h a\nb\tc`           | `\{{}\` + U+2060 `an8}...`; each `\` + U+2060: shown as written                                              |
+| two lines; leading and trailing spaces                       | `one\Ntwo`; kept                                                                                             |
 
 The decoder's script: ffmpeg's default -- `PlayResX: 384`, `PlayResY: 288`, one `Default`
 style (Arial 16, white, bottom centre, margins 10), as SubRip's.

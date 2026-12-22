@@ -1,7 +1,9 @@
+from dataclasses import replace
 from fractions import Fraction
 
 import ffmeta
 import pytest
+from ffmeta.chapters import ChapterEdits, NewChapter
 from ffmeta.edit import Edits, apply, in_output, in_source, parse
 from ffmeta.fields import key, spelled
 from ffmeta.model import Chapter, Disc, File, Index, Metadata, Tag, Track
@@ -10,7 +12,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 
-def test_a_key_compares_without_case_vorbis_four_as_generic() -> None:
+def test_a_key_compares_without_case_vorbis_names_as_generic() -> None:
     assert [key(n) for n in ("Title", "ALBUMARTIST", "tracknumber", "DESCRIPTION", "My Key")] == [
         "title",
         "album_artist",
@@ -209,3 +211,62 @@ def test_file_names_a_cues_one_media() -> None:
     )
     with pytest.raises(ffmeta.Error, match=r"^--file: a cue over 2 files names 2$"):
         _ = apply(two, Edits(file="x"), "cue")
+
+
+def test_each_edit_is_the_sources_or_the_outputs() -> None:
+    chapters = ChapterEdits(True, frozenset({1}), new=(NewChapter(Fraction(0), None, None, "0"),))  # noqa: FBT003 -- its clear
+    edits = Edits(
+        clear=True,
+        unset=("a",),
+        set=(Tag("b", "1"),),
+        add=(Tag("c", "2"),),
+        chapters=chapters,
+        file="x",
+    )
+    assert in_source(edits) == Edits(clear=True, unset=("a",), chapters=replace(chapters, new=()))
+    assert in_output(edits) == Edits(
+        set=edits.set, add=edits.add, chapters=ChapterEdits(new=chapters.new), file="x"
+    )
+
+
+def test_a_new_key_in_ffmetadatas_spelling_one_there_in_its_own() -> None:
+    edits = parse(["ALBUM_ARTIST=B"], ["GENRE=Ska"], [], clear=False)
+    assert apply(Metadata(), edits, "ffmetadata")[0].tags == (
+        Tag("album_artist", "B"),
+        Tag("genre", "Ska"),
+    )
+    again = parse([], ["artist=B"], [], clear=False)
+    assert apply(tags("Artist=A"), again, "vorbis")[0].tags == (
+        Tag("Artist", "A"),
+        Tag("Artist", "B"),
+    )
+
+
+def test_a_cue_of_no_disc_edited_is_one_of_its_tags_alone() -> None:
+    edits = parse(["album=T"], [], [], clear=False)
+    assert apply(Metadata(), edits, "cue")[0].disc == Disc((), (), (Tag("TITLE", "T"),))
+
+
+def test_a_cues_catalog_is_kept_but_by_its_own_edits() -> None:
+    held = disc(catalog="0123456789012")
+    for edits, catalog in (
+        (parse(["album=T"], [], [], clear=False), "0123456789012"),
+        (parse([], [], ["album"], clear=False), "0123456789012"),
+        (parse([], [], ["barcode"], clear=False), None),
+        (parse([], [], [], clear=True), None),
+    ):
+        edited = apply(held, edits, "cue")[0].disc
+        assert edited is not None
+        assert edited.catalog == catalog
+
+
+def test_adding_what_no_cue_holds_is_refused_as_added() -> None:
+    with pytest.raises(ffmeta.Error, match=r"^--add mood: a cue sheet holds no mood "):
+        _ = apply(disc(), parse([], ["mood=x"], [], clear=False), "cue")
+
+
+@pytest.mark.parametrize(("media", "name"), [(("a.flac",), "a.flac"), ((), "")])
+def test_a_cues_first_track_makes_its_file_the_medias(media: tuple[str, ...], name: str) -> None:
+    edits = Edits(chapters=ChapterEdits(new=(NewChapter(Fraction(0), None, None, "0"),)))
+    made = apply(Metadata(), edits, "cue", *media)[0].disc
+    assert made == Disc((File(name, "WAVE"),), (Track(1, "AUDIO", (Index(1, 0, 0),)),))

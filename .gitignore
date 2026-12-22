@@ -16,3 +16,4 @@ dist/
 .hypothesis/
 .coverage
 .coverage.*
+mutants/

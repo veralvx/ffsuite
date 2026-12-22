@@ -7,9 +7,9 @@ end, a quote in a cue string): those are its notes, not repeated here.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
-from itertools import pairwise
+from itertools import accumulate, pairwise
 from typing import Final
 
 from ffmeta._errors import refuse, shown
@@ -85,7 +85,7 @@ def convert(
 
 
 def _between_tags(meta: Metadata, target: Format) -> Converted:
-    """Between ffmetadata and Vorbis (table 1): ffmpeg's four names, a chapter's title.
+    """Between ffmetadata and Vorbis (table 1): the names ffmpeg renames, a chapter's title.
 
     A name repeated is joined with ';' for ffmetadata, as ffmpeg does -- noted.
     """
@@ -110,7 +110,7 @@ def _between_tags(meta: Metadata, target: Format) -> Converted:
             else:
                 held.append(Tag(title.get(folded(tag.name), tag.name), tag.value))
         chapters.append(Chapter(chapter.start, chapter.end, tuple(held)))
-    return Converted(Metadata(tags, meta.streams, tuple(chapters), meta.disc), tuple(notes))
+    return Converted(replace(meta, tags=tags, chapters=tuple(chapters)), tuple(notes))
 
 
 def _from_cue(meta: Metadata, target: Format, durations: Sequence[Fraction]) -> Converted:
@@ -149,10 +149,7 @@ def _offsets(disc: Disc, durations: Sequence[Fraction]) -> list[Fraction]:
             f"a cue sheet over {len(disc.files)} files: its tracks are placed by the durations"
             + f" of the first {len(disc.files) - 1}, {len(durations)} given"
         )
-    offsets = [Fraction(0)]
-    for duration in durations[: len(disc.files) - 1]:
-        offsets.append(offsets[-1] + duration)
-    return offsets
+    return list(accumulate(durations, initial=Fraction(0)))
 
 
 def _fields(
@@ -211,8 +208,7 @@ def _cue_only(disc: Disc) -> list[str]:
         for kind, tracks in kinds.items()
         if tracks
     ]
-    first = disc.tracks[0].number if disc.tracks else 1
-    if first != 1:
+    if disc.tracks and (first := disc.tracks[0].number) != 1:
         notes.append(
             left_out("the track numbers", f"chapters count from 1, these from {first:02d}")
         )

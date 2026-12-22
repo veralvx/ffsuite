@@ -367,3 +367,119 @@ def test_a_track_past_a_cues_last_time_is_refused() -> None:
     done, _ = edit_chapters(Metadata(), edits(("4499999999f",)), "cue", "x")  # the last: held
     assert done.disc is not None
     assert done.disc.tracks[0].start_index.frames == 4499999999
+
+
+# --- at each bound, and each option's grammar
+
+
+def test_no_edit_given_is_none() -> None:
+    assert parse_chapters(ChapterText()) == ChapterEdits()
+
+
+def test_a_value_is_past_the_first_mark_whatever_it_holds() -> None:
+    made = edits(retitles=("1=a=b",), sets=("2:url=c=d:e",))
+    assert made.set == ((1, Tag("title", "a=b")), (2, Tag("url", "c=d:e")))
+
+
+@pytest.mark.parametrize(
+    ("given", "message"),
+    [
+        (ChapterText(sets=("1:x",)), "--chapter-set needs N:KEY=VALUE: 1:x"),
+        (ChapterText(flags=("1=PRE=x",)), "FLAGS are DCP, 4CH, PRE, SCMS, each once: PRE=x"),
+        (
+            ChapterText(pregaps=("1=0=1",)),
+            "a time is SECONDS, M:SS or H:MM:SS (each with a .fraction) or FRAMESf: 0=1",
+        ),
+    ],
+)
+def test_a_malformed_edit_is_named_by_its_value(given: ChapterText, message: str) -> None:
+    with pytest.raises(ffmeta.Error, match=f"^{re.escape(message)}$"):
+        _ = parse_chapters(given)
+
+
+def test_a_chapter_of_no_length_after_one_of_its_start() -> None:
+    done, _ = edit_chapters(chapters(0, 60), edits(("0..0=New",)), "ffmetadata", "")
+    assert [(c.start, c.end, c.tags) for c in done.chapters] == [
+        (Fraction(0), None, (Tag("title", "c1"),)),
+        (Fraction(0), Fraction(0), (Tag("title", "New"),)),
+        (Fraction(60), None, (Tag("title", "c2"),)),
+    ]
+
+
+def test_every_chapter_cleared_leaves_the_new_alone() -> None:
+    made = edits(("30",), clear=True)
+    assert edit_chapters(chapters(0, 60), made, "vorbis", "")[0].chapters == (
+        Chapter(Fraction(30), None),
+    )
+    done = edit_chapters(sheet(track(3, (1, 0))), made, "cue", "")[0].disc
+    assert done is not None
+    assert [(t.number, t.start_index.frames, t.cdtext) for t in done.tracks] == [(3, 2250, ())]
+
+
+def test_vorbis_a_chapters_name_set_where_its_title_stood_else_as_name() -> None:
+    bare = Metadata(chapters=(Chapter(Fraction(0), None),))
+    held = Metadata(chapters=(Chapter(Fraction(0), None, (Tag("Name", "a"), Tag("URL", "u"))),))
+    made = edits(sets=("1:name=b",))
+    assert edit_chapters(bare, made, "vorbis", "")[0].chapters[0].tags == (Tag("NAME", "b"),)
+    assert edit_chapters(held, made, "vorbis", "")[0].chapters[0].tags == (
+        Tag("Name", "b"),
+        Tag("URL", "u"),
+    )
+
+
+def test_vorbis_name_then_title_is_one_set_twice() -> None:
+    twice = edits(sets=("1:NAME=a", "1:title=b"))
+    with pytest.raises(ffmeta.Error, match=r"^chapter 1's title set twice$"):
+        _ = edit_chapters(chapters(0), twice, "vorbis", "")
+
+
+def test_a_pregap_needs_a_cue_input_by_its_name() -> None:
+    gapped = parse_chapters(ChapterText(pregaps=("1=0",)))
+    with pytest.raises(ffmeta.Error, match=r"^--pregap edits a cue's tracks: "):
+        _ = edit_chapters(chapters(0), gapped, "vorbis", "")
+
+
+def test_a_cues_second_track_edited_the_first_as_it_was() -> None:
+    meta = sheet(track(1, (1, 0), title="One"), track(2, (1, 75), title="Two"))
+    done = edit_chapters(meta, edits(sets=("2:title=2", "2:REPLAYGAIN_TRACK_PEAK=1")), "cue", "")[
+        0
+    ].disc
+    assert done is not None
+    assert [(t.cdtext, t.rems) for t in done.tracks] == [
+        ((Tag("TITLE", "One"),), ()),
+        ((Tag("TITLE", "2"),), ("REPLAYGAIN_TRACK_PEAK 1",)),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("pregap", "indexes"),
+    [
+        ("1=10f", ((0, 10), (1, 75))),  # on a frame: no note; the first track has none before it
+        ("1=75f", ((0, 75), (1, 75))),  # at its INDEX 01
+        ("2=75f", ((0, 75), (1, 150))),  # at the INDEX 01 of the track before
+    ],
+)
+def test_a_pregap_at_its_bounds(pregap: str, indexes: tuple[tuple[int, int], ...]) -> None:
+    meta = sheet(track(1, (1, 75)), track(2, (1, 150)))
+    gapped = parse_chapters(ChapterText(pregaps=(pregap,)))
+    done, notes = edit_chapters(meta, gapped, "cue", "")
+    assert done.disc is not None
+    held = done.disc.tracks[int(pregap[0]) - 1].indexes
+    assert (tuple((i.number, i.frames) for i in held), notes) == (indexes, ())
+
+
+@pytest.mark.parametrize(
+    ("new", "laid"),
+    [
+        # before a first track holding the time from 0: the new one's now
+        ("75f", [((0, 0), (1, 75)), ((1, 150),), ((0, 225), (1, 300))]),
+        ("150f", [((0, 0), (1, 150)), ((1, 150),), ((0, 225), (1, 300))]),  # after its equal
+        ("225f", [((0, 0), (1, 150)), ((1, 225),), ((0, 225), (1, 300))]),  # at a pregap's start
+    ],
+)
+def test_a_new_track_at_its_bounds(new: str, laid: list[tuple[tuple[int, int], ...]]) -> None:
+    meta = sheet(track(1, (0, 0), (1, 150)), track(2, (0, 225), (1, 300)))
+    done = edit_chapters(meta, edits((new,)), "cue", "")[0].disc
+    assert done is not None
+    assert [tuple((i.number, i.frames) for i in t.indexes) for t in done.tracks] == laid
+    assert all(t.cdtext == () for t in done.tracks)

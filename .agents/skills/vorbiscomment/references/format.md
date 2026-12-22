@@ -12,7 +12,7 @@ Sources, each at the version this repository's nixpkgs pins or as fetched on
   15985).
 - MusicBrainz Picard's tag mapping (`picard-docs`, `appendices/tag_mapping.rst`,
   master): the names in use, as RFC 9639 Section 8.6.1 suggests.
-- FFmpeg n8.1.2: `libavformat/vorbiscomment.c`, `oggparsevorbis.c`,
+- FFmpeg n9.0.2: `libavformat/vorbiscomment.c`, `oggparsevorbis.c`,
   `oggenc.c`, `flacenc.c`, `flacdec.c`, `replaygain.c`; FFmpeg master
   (`vorbiscomment.c`, 2026-10-03) for the chapter writer.
 - vorbis-tools 1.4.3 (`vorbiscomment/vcomment.c`, built against libogg 1.3.6
@@ -107,7 +107,7 @@ tags. Chapters are written for Opus alone: FLAC's muxer passes none, Ogg's only
 to Opus headers.
 
 **The mapping** (`ff_vorbiscomment_metadata_conv`, both ways): `ALBUMARTIST`
-album_artist, `TRACKNUMBER` track, `DISCNUMBER` disc, `DESCRIPTION` comment.
+album_artist, `TRACKNUMBER` track, `DISCNUMBER` disc, `DISCSUBTITLE` disc_subtitle (ffmpeg 9), `DESCRIPTION` comment.
 Every other key passes by name, written as given (lower-case `title` stays
 lower-case; `encoded_by` is not Picard's `ENCODEDBY`; Picard's `COMMENT` is not
 ffmpeg's `comment`).
@@ -125,24 +125,24 @@ ffmpeg's `comment`).
 **The reader** (`ff_vorbis_comment`, used by Ogg and FLAC), measured on crafted
 comments:
 
-| Comments                                               | ffmpeg's reading                                               |
-| ------------------------------------------------------ | -------------------------------------------------------------- |
-| `ARTIST=A`, `ARTIST=B`                                 | `ARTIST=A;B`: repeated names joined with `;`                   |
-| `ARTIST=A`, `artist=B`                                 | `artist=A;B`: matched without case, the later name's case kept |
-| `ARTIST=A;B`                                           | the same as two: the join cannot be told apart                 |
-| `EMPTY=`, `=v`, `justtext`                             | each dropped (the specification allows an empty value)         |
-| `A~B=x`, `Title=x`, `LYRICS=one`LF`two`                | kept as they are                                               |
-| `ALBUMARTIST` `TRACKNUMBER` `DISCNUMBER` `DESCRIPTION` | album_artist, track, disc, comment                             |
-| `CHAPTER000=00:00:01.5`                                | 1005 ms: the fraction read as milliseconds (`%03d`)            |
-| `CHAPTER000=00:05:00` (no fraction)                    | no chapter: the comment (and its `NAME`) kept as plain tags    |
-| `CHAPTER000=1:02:03.004`                               | 3723004 ms                                                     |
-| `CHAPTER000=100:00:00.000`                             | no chapter (hours `%02d`): a plain tag                         |
-| `CHAPTER01=...` / `CHAPTER1=...`                       | a chapter / a plain tag (two digits or three)                  |
-| `chapter002=...`, `chapter002name=...`                 | a chapter: matched without case                                |
-| `CHAPTER003NAME` before `CHAPTER003`                   | the chapter untitled; the `NAME` kept as a plain tag           |
-| `CHAPTER004URL=...`                                    | a plain tag                                                    |
-| `METADATA_BLOCK_PICTURE=` (valid)                      | a cover (attached picture)                                     |
-| `METADATA_BLOCK_PICTURE=AAAA`                          | dropped, with a warning                                        |
+| Comments                                                              | ffmpeg's reading                                               |
+| --------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `ARTIST=A`, `ARTIST=B`                                                | `ARTIST=A;B`: repeated names joined with `;`                   |
+| `ARTIST=A`, `artist=B`                                                | `artist=A;B`: matched without case, the later name's case kept |
+| `ARTIST=A;B`                                                          | the same as two: the join cannot be told apart                 |
+| `EMPTY=`, `=v`, `justtext`                                            | each dropped (the specification allows an empty value)         |
+| `A~B=x`, `Title=x`, `LYRICS=one`LF`two`                               | kept as they are                                               |
+| `ALBUMARTIST` `TRACKNUMBER` `DISCNUMBER` `DISCSUBTITLE` `DESCRIPTION` | album_artist, track, disc, disc_subtitle, comment              |
+| `CHAPTER000=00:00:01.5`                                               | 1005 ms: the fraction read as milliseconds (`%03d`)            |
+| `CHAPTER000=00:05:00` (no fraction)                                   | no chapter: the comment (and its `NAME`) kept as plain tags    |
+| `CHAPTER000=1:02:03.004`                                              | 3723004 ms                                                     |
+| `CHAPTER000=100:00:00.000`                                            | no chapter (hours `%02d`): a plain tag                         |
+| `CHAPTER01=...` / `CHAPTER1=...`                                      | a chapter / a plain tag (two digits or three)                  |
+| `chapter002=...`, `chapter002name=...`                                | a chapter: matched without case                                |
+| `CHAPTER003NAME` before `CHAPTER003`                                  | the chapter untitled; the `NAME` kept as a plain tag           |
+| `CHAPTER004URL=...`                                                   | a plain tag                                                    |
+| `METADATA_BLOCK_PICTURE=` (valid)                                     | a cover (attached picture)                                     |
+| `METADATA_BLOCK_PICTURE=AAAA`                                         | dropped, with a warning                                        |
 
 `REPLAYGAIN_TRACK_GAIN`, `_TRACK_PEAK`, `_ALBUM_GAIN`, `_ALBUM_PEAK` become
 ReplayGain side data as well (FLAC, Ogg Vorbis: `replaygain.c`); Opus's

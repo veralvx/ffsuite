@@ -41,6 +41,7 @@ classifiers = [
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Multimedia :: Graphics :: Graphics Conversion",
     "Topic :: Multimedia :: Sound/Audio :: Conversion",
     "Topic :: Multimedia :: Video :: Conversion",
@@ -72,7 +73,13 @@ subverter = { workspace = true }
 # workspace) and the outcome harness with its test (it compares the repository's revisions,
 # each run on its own sources)
 only-include = ["src", "tests", "CHANGELOG.md"]
-exclude = ["tests/test_workspace.py", "tests/test_outcome.py", "tests/outcome"]
+exclude = [
+    "tests/test_workspace.py",
+    "tests/test_mutation.py",
+    "tests/mutation",
+    "tests/test_outcome.py",
+    "tests/outcome",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ffman"]
@@ -87,6 +94,41 @@ strict = true # the root's, as each rule here (test_workspace)
 filterwarnings = ["error"]
 timeout = 600
 markers = [
-    "ffmpeg: needs a pinned tool, ffmpeg 8.1 or metaflac 1.5 (integration)",
+    "ffmpeg: needs a pinned tool, ffmpeg 9.0 or metaflac 1.5 (integration)",
     "slow: the combination matrix",
+    "heavy: half a second or more: not the mutation run's",
+]
+
+[tool.mutmut]
+# `just mutation ffman` (tests/mutation, ffman's): run from here, on a copy of it in mutants/
+source_paths = ["src/"]
+also_copy = ["README.md"]
+# one seed: a mutant's verdict is the same each run
+pytest_add_cli_args = ["--hypothesis-seed=0", "-p", "no:cacheprovider"]
+# the quick tests: not what takes half a second or more (``heavy``, ``tests/suite``:
+# 170 s a function, measured, so days for a run); nor what reads the source as written, which
+# mutmut's is not; nor the repository's own
+pytest_add_cli_args_test_selection = [
+    "tests/",
+    "--ignore=tests/suite",
+    "--ignore=tests/test_architecture.py",
+    "--ignore=tests/test_mutation.py",
+    "--ignore=tests/test_outcome.py",
+    "--ignore=tests/test_workspace.py",
+    "-m",
+    "not heavy",
+]
+# the unmutated runs, on every core; each mutant's on one. mutmut's own plugin for them is imported
+# before pytest names it: a warning, which `filterwarnings` would make a failure
+pytest_add_cli_args_clean_run = [
+    "-n",
+    "auto",
+    "-W",
+    "ignore:Module already imported:pytest.PytestAssertRewriteWarning",
+]
+pytest_add_cli_args_stats_run = [
+    "-n",
+    "auto",
+    "-W",
+    "ignore:Module already imported:pytest.PytestAssertRewriteWarning",
 ]

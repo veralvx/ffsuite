@@ -1,3 +1,4 @@
+import io
 import os
 import runpy
 import signal
@@ -5,12 +6,13 @@ import subprocess
 import sys
 from importlib.metadata import PackageNotFoundError
 from pathlib import Path
-from typing import NoReturn
+from typing import NoReturn, override
 
 import pytest
 
 import ffman
 from ffman import __version__
+from ffman.__main__ import main as installed
 from ffman.cli import COMMANDS, OLD_COMMANDS, main
 from ffman.errors import refuse
 from ffman.media.run import SIGNALS, Interrupted, note
@@ -80,6 +82,7 @@ def test_convert_help(capsys: pytest.CaptureFixture[str]) -> None:
 
 def test_python_dash_m(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setattr(sys, "argv", ["ffman", "--version"])
+    monkeypatch.delitem(sys.modules, "ffman.__main__")  # as in a fresh Python: runpy warns else
     with pytest.raises(SystemExit) as exit_info:
         _ = runpy.run_module("ffman", run_name="__main__", alter_sys=True)
     assert exit_info.value.code == 0
@@ -93,10 +96,21 @@ def test_windows_is_refused(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.delitem(sys.modules, "ffman.__main__")  # as in a fresh Python: runpy warns else
     with pytest.raises(SystemExit) as exit_info:
         _ = runpy.run_module("ffman", run_name="__main__", alter_sys=True)
     assert exit_info.value.code == 1
     assert capsys.readouterr().err == WINDOWS
+
+
+def test_the_platform_alone_decides(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["ffman", "--version"])
+    assert installed() == 0
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert installed() == 1
+    assert capsys.readouterr() == (f"ffman {__version__}\n", WINDOWS)
 
 
 # Windows as Python shows it to ffman: none of the POSIX names ffman's tool handling uses
@@ -186,15 +200,19 @@ def test_effects_refusals(
 def test_a_signal_is_its_status_silently_and_the_handlers_come_back(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    before = {sig: signal.getsignal(sig) for sig in SIGNALS}
-
     def stopped(_argv: list[str]) -> int:
         raise Interrupted(signal.SIGTERM)
 
     monkeypatch.setitem(COMMANDS, "convert", stopped)
-    assert main(["convert"]) == 143
-    assert capsys.readouterr() == ("", "")
-    assert {sig: signal.getsignal(sig) for sig in SIGNALS} == before
+    # the caller's: a handler no run of ffman leaves
+    before = {sig: signal.signal(sig, signal.SIG_IGN) for sig in SIGNALS}
+    try:
+        assert main(["convert"]) == 143
+        assert capsys.readouterr() == ("", "")
+        assert [signal.getsignal(sig) for sig in SIGNALS] == [signal.SIG_IGN] * len(SIGNALS)
+    finally:
+        for sig, handler in before.items():
+            _ = signal.signal(sig, handler)
 
 
 def test_a_handler_python_did_not_install_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -204,8 +222,10 @@ def test_a_handler_python_did_not_install_is_left_alone(monkeypatch: pytest.Monk
     def getsignal(sig: int) -> object:
         return None if sig == signal.SIGHUP else real(sig)
 
+    held = real(signal.SIGHUP)
     monkeypatch.setattr(signal, "getsignal", getsignal)
     assert main(["--version"]) == 0
+    assert signal.signal(signal.SIGHUP, held) != held  # ffman's, not put back: the test does
 
 
 # A real broken pipe: stdout is a pipe whose reader is already gone, so the
@@ -289,3 +309,53 @@ def test_a_control_character_reaches_no_terminal(
     assert capsys.readouterr().err == "ffman: error: Permission denied: /a/\\x1b]0;t\\x07.vtt\n"
     note("a\x9bb")
     assert capsys.readouterr().err == "ffman: a\\x9bb\n"
+
+
+class Gone(io.StringIO):
+    """A stdout whose reader left: on ``fd``, or, its descriptor refused, ``without`` one."""
+
+    def __init__(self, fd: int, without: Exception | None = None) -> None:
+        super().__init__()
+        self.fd: int = fd
+        self.without: Exception | None = without
+
+    @override
+    def flush(self) -> None:
+        raise BrokenPipeError
+
+    @override
+    def fileno(self) -> int:
+        if self.without is not None:
+            raise self.without
+        return self.fd
+
+
+def test_a_reader_gone_leaves_stdout_on_devnull(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """So that Python's own flush, at the exit, has where to write (the signal module's recipe)."""
+    with (tmp_path / "out").open("wb") as out:
+        monkeypatch.setattr(sys, "stdout", Gone(out.fileno()))
+        assert main(["--version"]) == 128 + signal.SIGPIPE
+        assert os.fstat(out.fileno()).st_rdev == Path(os.devnull).stat().st_rdev
+        assert os.write(out.fileno(), b"x") == 1
+
+
+@pytest.mark.parametrize("error", [OSError(), ValueError("I/O operation on closed file")])
+def test_a_reader_gone_and_no_descriptor_is_no_crash(
+    monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    monkeypatch.setattr(sys, "stdout", Gone(-1, error))
+    assert main(["--version"]) == 128 + signal.SIGPIPE
+
+
+def test_an_environment_error_without_its_number_is_its_text(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def odd(_argv: list[str]) -> int:
+        msg = "an odd one"
+        raise OSError(msg)
+
+    monkeypatch.setitem(COMMANDS, "convert", odd)
+    assert main(["convert"]) == 1
+    assert capsys.readouterr().err == "ffman: error: an odd one\n"

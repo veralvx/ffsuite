@@ -29,7 +29,9 @@ Python 3.13 or later; the standard library alone.
 
 ```pycon
 >>> import subverter
->>> reading = subverter.read("srt", b"1\n00:00:01,000 --> 00:00:02,500\nHello <i>there</i>\n", "talk.srt")
+>>> reading = subverter.read(
+...     "srt", b"1\n00:00:01,000 --> 00:00:02,500\nHello <i>there</i>\n", "talk.srt"
+... )
 >>> reading.cues
 (Cue(start=1000, end=2500, text='Hello <i>there</i>', segment='', lead=''),)
 >>> reading.markup is subverter.Markup.SUBRIP

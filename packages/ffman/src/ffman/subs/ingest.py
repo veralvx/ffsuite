@@ -3,9 +3,9 @@
 The format's reader (``readers``) gives cues; the normalisers (``normalize``)
 make them chunks and, where the source times words, words. U+FFFE (valid UTF-8,
 rejected by ffmpeg's subtitle decoders) reads as U+FFFD, noted. ASS and SSA pass
-through: burned and attached as they are, from ffman's copy -- UTF-8, NUL and
-U+FFFE as U+FFFD (``passed``) -- if both ffmpeg's reader and libass take it
-(``_script``).
+through, no cue of ffman's: burned and attached from its copy -- UTF-8, NUL and
+U+FFFE as U+FFFD (``passed``), its events as libass reads them (``subs/script.py``) --
+if both ffmpeg's reader and libass take it (``_script``).
 """
 
 import codecs
@@ -21,10 +21,10 @@ from subverter.transcript import Chunk, Cue, Transcript, Word
 
 from ffman.errors import refuse, shown
 from ffman.media.paths import ext_of
-from ffman.subs import normalize
+from ffman.subs import normalize, script
 from ffman.subs.markup import hidden
 
-# the formats ffman parses none of: burned and attached as they are, from its copy (``passed``)
+# the formats kept as scripts, no cue of ffman's: burned and attached from its copy (``passed``)
 PASSED_THROUGH: Final = ("ass", "ssa")
 _FFFD: Final = "\ufffd"
 _FFFD_BYTES: Final = _FFFD.encode()
@@ -156,6 +156,18 @@ def _dropped(texts: Sequence[str], how: str) -> list[str]:
     return [f"{len(texts)} cues dropped: {how}, {_first(texts)}"] if texts else []
 
 
+def _undrawn(found: script.Script) -> list[str]:
+    """The notes of a script's events drawn otherwise than written, or not at all."""
+    notes: list[str] = []
+    if commas := found.commas:
+        what = "events timed with a comma, read as its point"
+        notes.append(f"{len(commas)} {what} (libass reads none): {_first(commas)}")
+    notes += _dropped(found.reversed, "ending before they begin")
+    if stray := found.stray:
+        notes.append(f"{len(stray)} events outside [Events]: not drawn: {_first(stray)}")
+    return notes
+
+
 def _noncharacters(
     chunks: tuple[Chunk, ...], words: tuple[Word, ...]
 ) -> tuple[tuple[Chunk, ...], tuple[Word, ...], list[str]]:
@@ -207,6 +219,10 @@ def ingest(name: str, data: bytes) -> Transcript:
     if fmt in PASSED_THROUGH:
         copy, notes = passed(data, name)
         _script(copy, fmt, name, notes)
+        found = script.read(copy)
+        notes = (*notes, *_undrawn(found))
+        if not found.drawn:
+            refuse(f"no timed text found in: {name}", notes)
         return Transcript(fmt, f".{fmt}", has_words=False, chunks=(), words=(), notes=notes)
     found = readers.read(fmt, data, name)
     markup = found.markup

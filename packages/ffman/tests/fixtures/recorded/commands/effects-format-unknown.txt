@@ -1,0 +1,3 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:unformatted.mp4
+ffman: error: the source's pixel format is unknown: the effects cannot give it back
+exit 1

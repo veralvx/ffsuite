@@ -1,0 +1,4 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:v.webm
+? ffmpeg -hide_banner -encoders
+ffman: error: missing ffmpeg-normalize preset youtube-aac in none
+exit 1

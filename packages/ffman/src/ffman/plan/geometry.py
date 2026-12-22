@@ -9,16 +9,15 @@ became 1939, then the even 1940, not the nearest 1938 -- and refused sizes exact
 comparison accepts a difference only where bash's answer is the wrong one.
 """
 
-import re
 from fractions import Fraction
 from typing import Final
 
 from ffman.errors import refuse
 from ffman.graph.sizes import Displayed, Target
 from ffman.media.probe import Video
-from ffman.values import round_half_up
+from ffman.values import is_num, round_half_up
 
-_ASPECT: Final = re.compile(r"([0-9]+(?:\.[0-9]+)?):([0-9]+(?:\.[0-9]+)?)")
+_SIDES: Final = 2  # a ratio's numbers: W:H
 
 
 def _sized(video: Video | None, path: str) -> tuple[Video, int, int]:
@@ -51,10 +50,10 @@ def displayed(video: Video | None, path: str) -> Displayed:
 
 def parse_aspect(text: str) -> tuple[Fraction, Fraction]:
     """An --aspect-ratio's two parts, with bash's refusals (its ``plan_dimensions``)."""
-    match = _ASPECT.fullmatch(text)
-    if match is None:
+    parts = text.split(":")
+    if len(parts) != _SIDES or not all(map(is_num, parts)):
         refuse(f"--aspect-ratio must look like 16:9 or 2.39:1: {text}")
-    a, b = Fraction(match[1]), Fraction(match[2])
+    a, b = map(Fraction, parts)
     if a <= 0 or b <= 0:
         refuse(f"--aspect-ratio parts must be positive: {text}")
     return a, b

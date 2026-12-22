@@ -147,7 +147,12 @@ def test_sigterm_leaves_nothing(here: Path, ffmpeg: str, tmp_path: Path) -> None
             stdout=subprocess.DEVNULL,
             stderr=stderr,
         )
-        time.sleep(2)
+        # its partial file, the encode begun: 2 s, once waited here, ended before a loaded macOS
+        # builder's Python had ffman's handlers in place (nix.yml, 2026-12: -15, not 143)
+        deadline = time.monotonic() + 60
+        while not list(here.rglob(".ffman.*")) and time.monotonic() < deadline:
+            assert job.poll() is None, log.read_text()[-2000:]
+            time.sleep(0.05)
         job.send_signal(signal.SIGTERM)
         status = job.wait(timeout=30)
     time.sleep(0.5)

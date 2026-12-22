@@ -86,6 +86,7 @@ RENAMED: Final = (
     ("album_artist", "ALBUMARTIST"),
     ("track", "TRACKNUMBER"),
     ("disc", "DISCNUMBER"),
+    ("disc_subtitle", "DISCSUBTITLE"),  # ffmpeg 9
     ("comment", "DESCRIPTION"),
 )
 DISC_BY_CUE: Final = {field.cue: field for field in DISC.fields}
@@ -149,8 +150,9 @@ def rem_text(field: Field, tag: Tag, notes: list[str]) -> str | None:
 GENERIC: Final = frozenset(
     (
         "album", "album_artist", "artist", "comment", "composer", "copyright", "creation_time",
-        "date", "disc", "encoder", "encoded_by", "filename", "genre", "language", "performer",
-        "publisher", "service_name", "service_provider", "title", "track", "variant_bitrate",
+        "date", "disc", "disc_subtitle", "encoder", "encoded_by", "filename", "genre", "language",
+        "performer", "publisher", "service_name", "service_provider", "title", "track",
+        "variant_bitrate",
     )
 )  # fmt: skip
 _FROM_VORBIS: Final = {folded(vorbis): generic for generic, vorbis in RENAMED}
@@ -158,7 +160,7 @@ _TO_VORBIS: Final = dict(RENAMED)
 
 
 def key(name: str) -> str:
-    """A key as ffman compares it: without case, Vorbis' four as ffmpeg's generic ones."""
+    """A key as ffman compares it: without case, the names ffmpeg renames as its generic ones."""
     name = folded(name)
     return _FROM_VORBIS.get(name, name)
 

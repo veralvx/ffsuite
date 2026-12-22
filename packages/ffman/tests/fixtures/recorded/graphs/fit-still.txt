@@ -1,0 +1,1 @@
+[0:v:0]scale=240:426:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_int,pad=240:426:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]

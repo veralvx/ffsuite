@@ -1,0 +1,6 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:inter.mp4
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:inter.mp4 -map '0:V?' -c:v copy -map '0:a?' -c:a libopus -b:a 1536k -vbr on -compression_level 10 -application audio -ar 48000 -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.mkv
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:inter.mp4 -map '0:V?' -c:v copy -map '0:a?' -c:a libopus -b:a 1536k -vbr on -compression_level 10 -application audio -ar 48000 -map_metadata 0 -map_chapters 0 $HERE/.ffman.PARTIAL.mkv
+x.mkv
+exit 0

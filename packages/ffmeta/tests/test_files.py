@@ -88,3 +88,14 @@ def test_a_line_before_the_first_is_a_callers_mistake() -> None:
     # lines count from 1 (the GNU form, SOURCE:LINE:): 0 is no line, not a refusal
     with pytest.raises(ValueError, match=r"^lines count from 1, not 0$"):
         refuse_at("a.cue", 0, "x")
+
+
+def test_read_dispatches_by_format_and_write_a_cue() -> None:
+    assert files.read("TITLE=A\n", "vorbis", "a.txt").tags == (ffmeta.Tag("TITLE", "A"),)
+    text = 'FILE "a" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n'
+    assert files.write(files.read(text, "cue", "a.cue"), "cue").text == text
+
+
+def test_write_ends_ffmetadatas_last_chapter_at_the_duration() -> None:
+    meta = ffmeta.Metadata(chapters=(ffmeta.Chapter(Fraction(0), None),))
+    assert "END=9000\n" in files.write(meta, "ffmetadata", Fraction(9)).text

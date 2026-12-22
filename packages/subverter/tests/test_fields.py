@@ -1,12 +1,14 @@
 """readers.fields: a decimal read exactly, in bounded work; a time in whole milliseconds."""
 
+import math
+import sys
 import time
 from fractions import Fraction
 
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from subverter.readers.fields import exact, ms, number
+from subverter.readers.fields import exact, json_number, ms, number
 
 
 @pytest.mark.parametrize(
@@ -104,3 +106,27 @@ def test_a_number_is_a_json_number_or_a_decimal_string() -> None:
 def test_a_decimal_is_wholly_one(text: str, value: Fraction | None) -> None:
     """jq's and awk's decimal, blanks round it: a text holding more, no number."""
     assert exact(text) == value
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("0." + "0" * 99999 + "1e100000", Fraction(1)),  # an exponent of 6 digits is read
+        ("1e-400", Fraction(1, 10**400)),  # the least first digit read; one under it is zero
+        ("9e-401", Fraction(0)),
+        ("1." + "0" * 500, Fraction(1)),  # digits past the 400th, all zeros: none is sticky
+    ],
+    ids=["exponent of 6 digits", "1e-400", "9e-401", "zeros past the 400th digit"],
+)
+def test_exact_at_its_bounds(text: str, value: Fraction) -> None:
+    assert exact(text) == value
+
+
+def test_a_time_of_a_doubles_largest_is_read_one_past_it_is_none() -> None:
+    largest = Fraction(sys.float_info.max)
+    assert ms(largest, 1) == largest
+    assert ms(largest + 1, 1) is None
+
+
+def test_a_json_number_past_a_double_is_the_float_json_gives() -> None:
+    assert json_number("1e400") == math.inf

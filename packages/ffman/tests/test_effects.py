@@ -37,6 +37,8 @@ def test_the_grammar(spec: str, values: dict[str, str]) -> None:
             "--vfx blur: only the first value may go without a name: blur:sigma=2,3",
         ),
         ("blur:radius=2", "--vfx blur: unknown parameter: radius (sigma)"),
+        ("blur:sigma=2=3", "--vfx blur: must be auto or a sigma above 0, up to 1024: 2=3"),
+        ("camcorder:x=1", "--vfx camcorder: unknown parameter: x (date, time)"),
         ("halation:x=1", "--vfx halation: unknown parameter: x (none)"),
         ("blur:8,sigma=9", "--vfx blur: sigma given twice"),
         ("blur:", "--vfx blur: must be auto or a sigma above 0, up to 1024: "),

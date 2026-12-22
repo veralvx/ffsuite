@@ -92,7 +92,7 @@ def words(
 
     ``markup``: the texts' (``clean``).
     """
-    window = {c.segment: (c.start, c.end) for c in chunks if c.segment != ""}
+    window = {c.segment: (c.start, c.end) for c in chunks if c.segment}
     kept = [
         Timing(t.segment, t.start, t.end, text)
         for t in raw
@@ -147,12 +147,12 @@ def _place(run: list[Timing], lo: int, hi: int) -> _Spans | None:
         return None
     texts = [t.text for t in run]
     anchors = list(at)
-    begins: list[int] = [0] * len(run)
+    begins: list[int] = []
     tied: set[int] = set()
     group, group_start = anchors[0], at[anchors[0]]
     if group > 0:
         if group_start > lo:
-            begins[:group] = _share(texts[:group], lo, group_start)
+            begins = _share(texts[:group], lo, group_start)
         else:
             group, group_start = 0, lo
     for k, m in zip(anchors, [*anchors[1:], len(run)], strict=True):
@@ -162,19 +162,16 @@ def _place(run: list[Timing], lo: int, hi: int) -> _Spans | None:
         own = run[k].end
         alone = group == k and m > k + 1 and k not in tied
         if alone and own is not None and group_start < own < stop:
-            begins[k] = group_start
-            begins[k + 1 : m] = _share(texts[k + 1 : m], own, stop)
+            begins += [group_start, *_share(texts[k + 1 : m], own, stop)]
         else:
-            begins[group:m] = _share(texts[group:m], group_start, stop)
+            begins += _share(texts[group:m], group_start, stop)
         group, group_start = m, stop
     times: list[tuple[int, int]] = []
     for k, t in enumerate(run):
         nxt = begins[k + 1] if k + 1 < len(run) else hi
-        end = t.end
-        if end is not None and k in at and k not in tied and begins[k] < end <= nxt:
-            times.append((begins[k], end))
-        else:
-            times.append((begins[k], nxt))
+        if t.end is not None and k in at and k not in tied and begins[k] < t.end:
+            nxt = min(t.end, nxt)
+        times.append((begins[k], nxt))
     return _Spans(times, len(run) - len(at))
 
 
@@ -202,7 +199,7 @@ def _share(texts: list[str], start: int, stop: int) -> list[int]:
     Each word ``_STEP`` first (less where there is no room), the rest by characters.
     """
     count, total = len(texts), sum(len(t) for t in texts)
-    base = min(max((stop - start) // count, 0), _STEP)
+    base = min((stop - start) // count, _STEP)
     rest = (stop - start) - base * count
     starts: list[int] = []
     done = 0  # characters before this word

@@ -6,6 +6,7 @@ from typing import Final
 import pytest
 import subverter
 from subverter import Cue
+from subverter._errors import shown
 
 _LONG: Final = "x" * 100  # past 60 characters
 _LONG_QUOTED: Final = "x" * 57 + "..."  # its first 57, then the cut's mark
@@ -80,3 +81,18 @@ def test_a_short_text_is_quoted_whole() -> None:
     reading = subverter.read("srt", f"1\n{_T1}\na\n\nshort\n".encode(), "a.srt")
     assert reading.cues == (Cue(1000, 2000, "a\nshort"),)
     assert reading.notes[0].endswith("the first, short on line 5")
+
+
+@pytest.mark.parametrize(
+    ("text", "quoted"),
+    [
+        ("x" * 60, "x" * 60),  # 60 characters, the most shown: whole
+        ("x" * 61, "x" * 57 + "..."),
+        (r"a\b'c", r"a\b'c"),  # what prints is as written: no backslash doubled, no quote escaped
+    ],
+    ids=["60", "61", "printable"],
+)
+def test_a_quote_is_cut_past_60_characters_and_escapes_only_what_prints_nothing(
+    text: str, quoted: str
+) -> None:
+    assert shown(text) == quoted

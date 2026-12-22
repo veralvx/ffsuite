@@ -2,9 +2,10 @@
 
 ffman holds to behaviour of the tools nixpkgs pins -- whisper-cli's, OpenAI whisper's and WhisperX's
 outputs, ffmpeg's filters and encoders, libass, mpv's defaults -- each read in its source or
-measured, then held by the suite. `flake.lock` holds nixpkgs alone, at nixos-config's node: its
-`ffsuite` input follows that nixpkgs, so the system builds ffman on its channel, and ffsuite tests
-the same. The two move together, a tool ffsuite needs sooner included; here,
+measured, then held by the suite. `flake.lock` holds nixpkgs alone, on the
+rolling `nixos-unstable`: `nix flake update` moves it. nixos-config's `ffsuite` input follows its
+own nixpkgs: on another rev it builds ffman on tools the suite never ran, and on another ffmpeg the
+suite there refuses (the conftests' pins), so take the same rev there -- or here,
 `nix flake lock --override-input nixpkgs github:NixOS/nixpkgs/<its rev>`. At every bump, re-check
 these, then run the checks: `nix flake check` (the suite, the matrix, the installed binary, on each
 Python). nixos-config builds the same checks on its own channel, the system's Python alone and
@@ -20,7 +21,7 @@ Moved from that run-book; nixos-config's own couplings stay there.
 5. `yuvj444p` is still accepted by the mjpeg encoder.
 6. libass `fontsdir` still non-recursive, and the pinned IBM Plex Sans still ships `.otf`.
 7. x264 still embeds its settings string, which the suite reads.
-8. colour tags: 8.1.2 ignores `-color_primaries`/`-color_trc` as encoder options, so `convert`
+8. colour tags: 8.1.2 ignored `-color_primaries`/`-color_trc` as encoder options, so `convert`
    tags frames with `setparams` -- keep that even if a release honours the options again, since
    it works on both.
 9. `-enc_time_base:v demux` and `-movflags negative_cts_offsets` still exist (the former needs
@@ -62,13 +63,14 @@ Moved from that run-book; nixos-config's own couplings stay there.
     FDK ffmpeg, from source), then a conversion in it (ffman's README); `.#image-free`, by
     `image.yml` run by hand (built and run on both architectures, nothing pushed).
 24. ffmpeg's or FLAC's version moved: the conftests hold both (their pin checks); the `ffmpeg`
-    marker's text and the documents name them (`git grep -niE '8\.1\.2|ffmpeg 8\.1|flac 1\.5'`); the
+    marker's text and the documents name them (`git grep -niE '9\.0\.2|ffmpeg 9|flac 1\.5'`); the
     skills' tables were measured on them, and ffmeta's tests read them as oracles -- re-measure
-    each (`.agents/skills/*/scripts/measure.py`).
+    each (`.agents/skills/*/scripts/`), the old ffmpeg's output beside the new. Its generic keys'
+    Vorbis names (`fields.RENAMED`) are held to the pin by `test_metaflac.py`.
 25. ffmpeg's `whisper` filter's `format=json` still one `av_asprintf` a segment,
     `{"start":S,"end":E,"text":"T"}` and an LF, `S` and `E` by `PRId64`, the text unescaped
-    (`af_whisper.c`): subverter reads it by that form (`readers/whisper_filter.py`). Master's
-    `split_on_word` (after 8.1) splits a segment at words alone with `max_len`.
+    (`af_whisper.c`): subverter reads it by that form (`readers/whisper_filter.py`). Since 9,
+    `max_len` splits a segment at words alone (`split_on_word`).
 26. OpenAI whisper's JSON still holds the result's top-level `text`, and WhisperX's none: subverter
     names each by it (`readers/whisper.py`). OpenAI whisper is not pinned either: when its
     writers change, write the `openai*` fixtures' results again with them.
@@ -85,3 +87,6 @@ Moved from that run-book; nixos-config's own couplings stay there.
 30. ffmpeg's subtitle decoder check (`libavcodec/decode.c`, `utf8_check`) still rejects `U+FFFE`
     (`0xFFFE`), dropping the cue or failing the job: ffman replaces `U+FFFE` with `U+FFFD`, noted
     (`subs/ingest.py`, `_noncharacters` and `passed`).
+31. nixpkgs' `python3` reached 3.15: the default Python, named by hand while it is ahead of it, is
+    `python3Packages` again (`nix/packages.nix`, `nix/shell.nix`; `nix/checks.nix`: `pins`, and
+    `py315` without `untested315`).

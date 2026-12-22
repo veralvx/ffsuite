@@ -14,7 +14,7 @@ from ffmeta.model import Metadata, Tag, folded
 from ffman.errors import refuse
 from ffman.media.paths import ext_of, file_url, partial_output, read_file
 from ffman.media.probe import read as probe
-from ffman.media.run import Runner, note, put
+from ffman.media.run import Runner, first_line, note, put
 
 # ffmpeg's ffmetadata export: +bitexact, or ffmpeg adds its own encoder (mux.c) to the tags
 _EXPORT = ("-fflags", "+bitexact", "-f", "ffmetadata", "-")
@@ -55,7 +55,7 @@ def write_output(
     if runner.dry_run:
         return
     with partial_output(target) as partial:
-        _ = partial.write_text(text, encoding="utf-8")
+        _ = partial.write_bytes(text.encode())
     put(str(target))
 
 
@@ -77,30 +77,37 @@ def _tell(notes: Iterable[str]) -> None:
 
 def read_input(path: str, runner: Runner) -> tuple[Metadata, Format]:
     """The input's metadata and its format: a metadata file read, a media file's exported."""
-    ext = ext_of(path)
-    if is_metadata(ext):
-        raw = read_file(path)
-        try:
-            text = raw.decode("utf-8")
-        except UnicodeDecodeError as error:
-            refuse(f"not UTF-8: {path} (byte {error.start})")
-        fmt = format_in(ext, text)
-        return read(text, fmt, path), fmt
+    if is_metadata(ext_of(path)):
+        return _read_text(path)
     media = probe(path, runner)  # the probe's refusals, as every flow's: no such file, not media
-    exported = runner.capture(["ffmpeg", "-v", "error", "-i", file_url(path), *_EXPORT]).stdout
-    meta = read(exported, "ffmetadata", f"{path} (ffmpeg's ffmetadata of it)")
+    done = runner.capture(["ffmpeg", "-v", "error", "-i", file_url(path), *_EXPORT])
+    if done.returncode != 0:
+        refuse(f"ffmpeg cannot read the metadata of {path}: {first_line(done.stderr)}")
+    meta = read(done.stdout, "ffmetadata", f"{path} (ffmpeg's ffmetadata of it)")
     return _with_dropped(meta, media.tags), "ffmetadata"
+
+
+def _read_text(path: str) -> tuple[Metadata, Format]:
+    """A metadata file's metadata and its format; refused unless UTF-8."""
+    raw = read_file(path)
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as error:
+        refuse(f"not UTF-8: {path} (byte {error.start})")
+    fmt = format_in(ext_of(path), text)
+    return read(text, fmt, path), fmt
 
 
 def _with_dropped(meta: Metadata, tags: tuple[tuple[str, str], ...]) -> Metadata:
     """``meta`` with the source's tags ffmpeg's export drops, as the probe read them.
 
     ffmpeg deletes ``creation_time``, ``company_name``, ``product_name``, ``product_version``
-    in its default copy (``ffmpeg_mux_init.c``), and ``encoder`` in its muxer (``mux.c``).
+    in its default copy (``ffmpeg_mux_init.c``), and ``encoder`` in its muxer (``mux.c``); an
+    Ogg's are a stream's, none of them exported.
     """
     exported = {folded(tag.name) for tag in meta.tags}
     dropped = [Tag(name, value) for name, value in tags if folded(name) not in exported]
-    return Metadata((*meta.tags, *dropped), meta.streams, meta.chapters, meta.disc)
+    return replace(meta, tags=(*meta.tags, *dropped))
 
 
 def applied(path: str, runner: Runner, duration: Fraction | None) -> tuple[Path, tuple[str, ...]]:
@@ -114,7 +121,7 @@ def applied(path: str, runner: Runner, duration: Fraction | None) -> tuple[Path,
         refuse(
             f"--metadata takes a metadata file ({', '.join('.' + e for e in EXTENSIONS)}): {path}"
         )
-    meta, source = read_input(path, runner)
+    meta, source = _read_text(path)
     if meta.disc is not None and len(meta.disc.files) > 1:
         count = len(meta.disc.files)
         refuse(f"--metadata: a cue over {count} files describes {count} media")
@@ -122,5 +129,5 @@ def applied(path: str, runner: Runner, duration: Fraction | None) -> tuple[Path,
     converted = convert(replace(meta, streams=()), source, "ffmetadata")
     written = write(converted.meta, "ffmetadata", duration)
     file = runner.workdir / "applied.ffmeta"
-    _ = file.write_text(written.text, encoding="utf-8")
+    _ = file.write_bytes(written.text.encode())
     return file, (*(streams if meta.streams else ()), *converted.notes, *written.notes)

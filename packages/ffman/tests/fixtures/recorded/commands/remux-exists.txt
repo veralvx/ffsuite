@@ -1,0 +1,2 @@
+ffman: error: output exists: exists.mp4 (use --overwrite to replace it)
+exit 1

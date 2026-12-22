@@ -16,10 +16,12 @@ def font(
     fmt: int = 4,
     metrics: int | None = None,
     by_array: bool = False,
+    records: tuple[tuple[int, int], ...] = (),
     drop: str = "",
 ) -> bytes:
     """A font mapping each character to its advance; ``metrics``: hmtx's entries (default
-    all), ``by_array``: format 4 through its glyph array, ``drop``: a table left out."""
+    all), ``by_array``: format 4 through its glyph array, ``records``: the
+    cmap's before the character's own, each a format 6's, ``drop``: a table left out."""
     chars = sorted(advances)
     count = len(chars) + 1 if metrics is None else metrics
     widths = [0, *(advances[c] for c in chars)][:count]
@@ -29,7 +31,7 @@ def font(
         "hmtx": b"".join(struct.pack(">Hh", w, 0) for w in widths)
         + bytes(2 * (len(chars) + 1 - count)),
         "OS/2": bytes(74) + struct.pack(">HH", ascent, descent),
-        "cmap": _cmap([ord(c) for c in chars], fmt, by_array=by_array),
+        "cmap": _cmap([ord(c) for c in chars], fmt, records, by_array=by_array),
         "maxp": struct.pack(">IH", 0x00005000, len(chars) + 1),  # every font has one (numGlyphs)
     }
     _ = tables.pop(drop, None)  # the table a test leaves out
@@ -46,7 +48,9 @@ def _sfnt(tables: dict[str, bytes]) -> bytes:
     return head + records + body
 
 
-def _cmap(points: list[int], fmt: int, *, by_array: bool) -> bytes:
+def _cmap(
+    points: list[int], fmt: int, records: tuple[tuple[int, int], ...], *, by_array: bool
+) -> bytes:
     if fmt == 12:
         groups = b"".join(struct.pack(">III", p, p, g) for g, p in enumerate(points, 1))
         sub = struct.pack(">HHIII", 12, 0, 16 + len(groups), 0, len(points)) + groups
@@ -57,7 +61,11 @@ def _cmap(points: list[int], fmt: int, *, by_array: bool) -> bytes:
     else:  # a format subs.metrics does not read
         sub = struct.pack(">HHH", fmt, 6, 0)
         platform = (3, 1)
-    return struct.pack(">HHHHI", 0, 1, *platform, 12) + sub
+    other = struct.pack(">HHH", 6, 6, 0)
+    first = 4 + 8 * (len(records) + 1)
+    listed = b"".join(struct.pack(">HHI", *record, first) for record in records)
+    own = struct.pack(">HHI", *platform, first + len(other))
+    return struct.pack(">HH", 0, len(records) + 1) + listed + own + other + sub
 
 
 def _format4(points: list[int], *, by_array: bool) -> bytes:
@@ -66,10 +74,10 @@ def _format4(points: list[int], *, by_array: bool) -> bytes:
     n = len(segments)
     ends = b"".join(struct.pack(">H", p) for p in segments)
     starts = ends
-    if by_array:  # idDelta 0; segment k's glyph at array[k]: &offsets[k] + 2n reaches it
-        deltas = b"".join(struct.pack(">h", 0) for _ in segments)
+    if by_array:  # idDelta -1, an entry one more than its glyph; segment k's glyph at array[k]: &offsets[k] + 2n reaches it
+        deltas = b"".join(struct.pack(">h", -1) for _ in segments)
         offsets = struct.pack(">H", 2 * n) * len(points) + b"\0\0"
-        array = b"".join(struct.pack(">H", g) for g in range(1, len(points) + 1))
+        array = b"".join(struct.pack(">H", g + 1) for g in range(1, len(points) + 1))
     else:
         signed = (((g - p + 0x8000) % 0x10000) - 0x8000 for g, p in enumerate(points, 1))
         deltas = b"".join(struct.pack(">h", d) for d in signed)  # g - p, wrapping as 16 bits

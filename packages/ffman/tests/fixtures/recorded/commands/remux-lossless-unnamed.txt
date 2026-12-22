@@ -1,0 +1,4 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:a.m4a
+? ffmpeg -hide_banner -encoders
+ffman: error: no lossless encoder for video codec ''; choose --video-codec h264, hevc, vp9, av1 or ffv1
+exit 1

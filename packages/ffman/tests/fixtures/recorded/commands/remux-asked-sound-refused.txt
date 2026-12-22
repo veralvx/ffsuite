@@ -1,0 +1,7 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -map '0:V?' -c:v copy -map '0:a?' -c:a flac -compression_level 10 -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.webm
+? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -map '0:V?' -c:v copy -t 0 -y $TRIAL/trial.webm
+? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -map '0:a?' -c:a flac -compression_level 10 -t 0 -y $TRIAL/trial.webm
+ffman: error: --audio-codec flac: a .webm holds no flac
+exit 1

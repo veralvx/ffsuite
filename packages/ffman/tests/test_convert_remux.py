@@ -56,6 +56,7 @@ def convert(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, str]:
     return status, capsys.readouterr().err
 
 
+@pytest.mark.heavy
 def test_another_container_copies(
     capsys: pytest.CaptureFixture[str], sources: dict[str, Path], ffprobe: str, tmp_path: Path
 ) -> None:
@@ -64,6 +65,7 @@ def test_another_container_copies(
     assert codecs(ffprobe, out) == ["vp9", "opus"]  # nothing encoded again
 
 
+@pytest.mark.heavy
 def test_a_codec_alone_encodes_that_kind(
     capsys: pytest.CaptureFixture[str], sources: dict[str, Path], ffprobe: str, tmp_path: Path
 ) -> None:
@@ -96,6 +98,7 @@ def test_a_codec_alone_encodes_that_kind(
         ),
     ],
 )
+@pytest.mark.heavy
 def test_what_a_webm_cannot_hold_is_refused_before_any_work(
     capsys: pytest.CaptureFixture[str],
     sources: dict[str, Path],
@@ -111,6 +114,7 @@ def test_what_a_webm_cannot_hold_is_refused_before_any_work(
     assert not out.exists()
 
 
+@pytest.mark.heavy
 def test_what_it_holds_once_asked(
     capsys: pytest.CaptureFixture[str], sources: dict[str, Path], ffprobe: str, tmp_path: Path
 ) -> None:
@@ -175,6 +179,7 @@ def test_no_picture_no_slices(ffmpeg: str, tmp_path: Path) -> None:
         assert output.source_slices(runner, read(str(flac), runner)) is None
 
 
+@pytest.mark.heavy
 def test_into_its_own_container_copied_whole(
     capsys: pytest.CaptureFixture[str],
     sources: dict[str, Path],
@@ -242,6 +247,7 @@ def attached(sources: dict[str, Path], ffmpeg: str, tmp_path: Path) -> Path:
     return path
 
 
+@pytest.mark.heavy
 def test_attachments_carried_within_one_family_noted_across(
     capsys: pytest.CaptureFixture[str], attached: Path, ffprobe: str, tmp_path: Path
 ) -> None:
@@ -272,6 +278,7 @@ def test_add_subs_notes_attachments_too(
     ) == (0, True)
 
 
+@pytest.mark.heavy
 def test_into_flac_the_picture_noted(
     capsys: pytest.CaptureFixture[str], sources: dict[str, Path], ffprobe: str, tmp_path: Path
 ) -> None:

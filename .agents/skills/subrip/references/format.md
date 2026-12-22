@@ -4,7 +4,7 @@ SubRip (`.srt`) has no specification: SubRip, the program that named it, publish
 definition here is ffmpeg's -- the `srt` demuxer and muxer, the `subrip` decoder and encoder --
 because ffmpeg converts and muxes it, mpv reads it through ffmpeg, and libass draws ASS alone;
 ffman's own reading closes the record (VLC's, by source: the skill). Researched at FFmpeg
-n8.1.2: `libavformat/srtdec.c`, `srtenc.c`, `subtitles.c`; `libavcodec/srtdec.c`, `srtenc.c`,
+n9.0.2: `libavformat/srtdec.c`, `srtenc.c`, `subtitles.c`; `libavcodec/srtdec.c`, `srtenc.c`,
 `htmlsubtitles.c`, `ass_split.c`. Measured by `../scripts/measure.py` (its output is the tables
 marked *measured*). The writers in use (whisper.cpp, OpenAI whisper, WhisperX): the
 `whisper-transcripts` skill's record.

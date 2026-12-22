@@ -2,13 +2,14 @@
 
 from pathlib import Path
 
-from ffman.jobs.convert import covers, output, tagging
+from ffman.jobs.convert import covers, output, subtitles, tagging
 from ffman.media.paths import ext_of, file_url, read_file, resolve_output
 from ffman.media.probe import read
 from ffman.media.run import Runner, note
 from ffman.plan.encode import container_flags
 from ffman.plan.request import ConvertOptions
 from ffman.plan.streams import attach_streams, attachments, kept_metadata, subtitle_codec
+from ffman.subs import script
 from ffman.subs.ingest import PASSED_THROUGH, ingest, passed
 from ffman.subs.srt import srt
 
@@ -30,15 +31,27 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     codec = subtitle_codec(out_ext, transcript.fmt)  # an ASS stays styled where it can (Matroska)
     if transcript.fmt in PASSED_THROUGH:
         track = str(runner.workdir / f"subs.{transcript.fmt}")
-        _ = Path(track).write_bytes(passed(data, subs).data)  # UTF-8, NUL and U+FFFE as U+FFFD
+        copy = passed(data, subs).data
+        if codec in PASSED_THROUGH:
+            copy = script.attached(copy, media.duration)
+        else:
+            copy, left = script.converted(copy, media.duration, codec, muxed=False)
+            note(f"{subs}: converted to {codec}, which holds no layout or effect of it: left out")
+            if left:
+                note(script.crowded(left))
+        _ = Path(track).write_bytes(copy)
+        empty = not script.shows(copy)
     else:
         track = str(runner.workdir / "subs.srt")
         # each text for the track's codec; UTF-8: ffmpeg drops a cue that is not (decode.c)
         written = srt(transcript.chunks, media.duration, codec=codec)
-        _ = Path(track).write_text(written, encoding="utf-8")
+        _ = Path(track).write_bytes(written.encode())
+        empty = not written
+    if empty:
+        note(f"{subs}: no text of it before the media's end: its track is empty")
     n = len(media.subtitles)  # the new track's index among the subtitles
     tagged = [f"-metadata:s:s:{n}", f"language={language}"] if language else []
-    maps, copied = attach_streams(ext_of(o.input), out_ext, codec, n)
+    maps, copied = attach_streams(ext_of(o.input), out_ext, codec, media.subtitles)
     # an ASS's demuxer named: ffmpeg's probe reads a file's first MiB alone (PROBE_BUF_MAX), a
     # script after blank lines past it misread or none (measured, 8.1.2)
     named = ["-f", "ass"] if transcript.fmt in PASSED_THROUGH else []
@@ -62,4 +75,5 @@ def run(o: ConvertOptions, runner: Runner) -> None:
         *labelled.notes,
     ):
         note(line)
-    output.write(runner, target, [*args, *cover.args, *labelled.args])
+    args = [*args, *cover.args, *labelled.args]
+    output.write(runner, target, subtitles.read_first(runner, media, file_url(o.input), args))

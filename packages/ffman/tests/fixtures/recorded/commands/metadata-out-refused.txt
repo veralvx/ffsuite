@@ -1,0 +1,4 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:tagged.mp4
+? ffmpeg -v error -i file:tagged.mp4 -fflags +bitexact -f ffmetadata -
+ffman: error: ffmpeg cannot read the metadata of tagged.mp4: refused by the case
+exit 1

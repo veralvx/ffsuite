@@ -1,0 +1,2 @@
+ffman: error: ffprobe not found: install ffmpeg (https://ffmpeg.org)
+exit 1

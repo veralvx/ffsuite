@@ -1,0 +1,35 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -movflags +faststart -t 0 -y $TRIAL/trial.mp4
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 1 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 2 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 3 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 4 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 5 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 6 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 7 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -filter_complex '[0:v:0]ass=filename=$WORK/subs.ass:fontsdir=fonts[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -movflags +faststart $HERE/.ffman.PARTIAL.mp4
+| [Script Info]
+| ScriptType: v4.00+
+| PlayResX: 1920
+| PlayResY: 1080
+| WrapStyle: 2
+| ScaledBorderAndShadow: yes
+| Kerning: yes
+| YCbCr Matrix: None
+| 
+| [V4+ Styles]
+| Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+| Style: Default,DejaVu Sans,80,&H000000FF,&H000000FF,&H00FC84C0,&H80000000,-1,0,0,0,100,100,0,0,1,5,1.9047619047619047,2,96,96,60,-1
+| Style: Box,DejaVu Sans,80,&H00FC84C0,&H000000FF,&H000000FF,&H80000000,-1,0,0,0,100,100,0,0,3,5,0,2,96,96,60,-1
+| 
+| [Events]
+| Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+| Dialogue: 0,0:00:00.00,0:00:00.50,Default,,0,0,0,,{\an5\pos(960,972)}{\alpha&HFF&}Hello{\alpha&H00&} {\1c&H0000FF00&\t(0,167,\1c&H00FFFF00&)\t(167,333,\1c&H00FF0000&)\t(333,500,\1c&H00FF00FF&)}t{\1c&H000000FF&\t(0,167,\1c&H0000FFFF&)\t(167,333,\1c&H0000FF00&)\t(333,500,\1c&H00FFFF00&)}h{\1c&H00FF0000&\t(0,167,\1c&H00FF00FF&)\t(167,333,\1c&H000000FF&)\t(333,500,\1c&H0000FFFF&)}e{\1c&H0000FF00&\t(0,167,\1c&H00FFFF00&)\t(167,333,\1c&H00FF0000&)\t(333,500,\1c&H00FF00FF&)}r{\1c&H000000FF&\t(0,167,\1c&H0000FFFF&)\t(167,333,\1c&H0000FF00&)\t(333,500,\1c&H00FFFF00&)}e
+| Dialogue: 1,0:00:00.00,0:00:00.50,Box,,0,0,0,,{\an5\pos(960,972)\alpha&HFF&}{\alpha&H00&\bord3.5\t(0,90,0.5,\bord6)\t(90,240,1.5,\bord3.5)}{\1c&H00FC84C0&\3c&H000000FF&\t(0,167,\3c&H0000FFFF&)\t(167,333,\3c&H0000FF00&)\t(333,500,\3c&H00FFFF00&)}H{\1c&H00FC84C0&\3c&H00FF0000&\t(0,167,\3c&H00FF00FF&)\t(167,333,\3c&H000000FF&)\t(333,500,\3c&H0000FFFF&)}e{\1c&H00FC84C0&\3c&H0000FF00&\t(0,167,\3c&H00FFFF00&)\t(167,333,\3c&H00FF0000&)\t(333,500,\3c&H00FF00FF&)}l{\1c&H00FC84C0&\3c&H000000FF&\t(0,167,\3c&H0000FFFF&)\t(167,333,\3c&H0000FF00&)\t(333,500,\3c&H00FFFF00&)}l{\1c&H00FC84C0&\3c&H00FF0000&\t(0,167,\3c&H00FF00FF&)\t(167,333,\3c&H000000FF&)\t(333,500,\3c&H0000FFFF&)}o{\r\alpha&HFF&} there
+| Dialogue: 0,0:00:00.50,0:00:01.00,Default,,0,0,0,,{\an5\pos(960,972)}{\1c&H00FFFF00&\t(0,167,\1c&H00FF0000&)\t(167,333,\1c&H00FF00FF&)\t(333,500,\1c&H000000FF&)}H{\1c&H0000FFFF&\t(0,167,\1c&H0000FF00&)\t(167,333,\1c&H00FFFF00&)\t(333,500,\1c&H00FF0000&)}e{\1c&H00FF00FF&\t(0,167,\1c&H000000FF&)\t(167,333,\1c&H0000FFFF&)\t(333,500,\1c&H0000FF00&)}l{\1c&H00FFFF00&\t(0,167,\1c&H00FF0000&)\t(167,333,\1c&H00FF00FF&)\t(333,500,\1c&H000000FF&)}l{\1c&H0000FFFF&\t(0,167,\1c&H0000FF00&)\t(167,333,\1c&H00FFFF00&)\t(333,500,\1c&H00FF0000&)}o {\alpha&HFF&}there{\alpha&H00&}
+| Dialogue: 1,0:00:00.50,0:00:01.00,Box,,0,0,0,,{\an5\pos(960,972)\alpha&HFF&}Hello {\alpha&H00&\bord3.5\t(0,90,0.5,\bord6)\t(90,240,1.5,\bord3.5)}{\1c&H00FC84C0&\3c&H00FF00FF&\t(0,167,\3c&H000000FF&)\t(167,333,\3c&H0000FFFF&)\t(333,500,\3c&H0000FF00&)}t{\1c&H00FC84C0&\3c&H00FFFF00&\t(0,167,\3c&H00FF0000&)\t(167,333,\3c&H00FF00FF&)\t(333,500,\3c&H000000FF&)}h{\1c&H00FC84C0&\3c&H0000FFFF&\t(0,167,\3c&H0000FF00&)\t(167,333,\3c&H00FFFF00&)\t(333,500,\3c&H00FF0000&)}e{\1c&H00FC84C0&\3c&H00FF00FF&\t(0,167,\3c&H000000FF&)\t(167,333,\3c&H0000FFFF&)\t(333,500,\3c&H0000FF00&)}r{\1c&H00FC84C0&\3c&H00FFFF00&\t(0,167,\3c&H00FF0000&)\t(167,333,\3c&H00FF00FF&)\t(333,500,\3c&H000000FF&)}e{\r\alpha&HFF&}
+| Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,{\an5\pos(960,972)}{\alpha&HFF&}you{\alpha&H00&}
+| Dialogue: 1,0:00:01.00,0:00:02.00,Box,,0,0,0,,{\an5\pos(960,972)\alpha&HFF&}{\alpha&H00&\bord3.5\t(0,90,0.5,\bord6)\t(90,240,1.5,\bord3.5)}{\1c&H00FC84C0&\3c&H000000FF&\t(0,167,\3c&H0000FFFF&)\t(167,333,\3c&H0000FF00&)\t(333,500,\3c&H00FFFF00&)\t(500,667,\3c&H00FF0000&)\t(667,833,\3c&H00FF00FF&)\t(833,1000,\3c&H000000FF&)}y{\1c&H00FC84C0&\3c&H00FF0000&\t(0,167,\3c&H00FF00FF&)\t(167,333,\3c&H000000FF&)\t(333,500,\3c&H0000FFFF&)\t(500,667,\3c&H0000FF00&)\t(667,833,\3c&H00FFFF00&)\t(833,1000,\3c&H00FF0000&)}o{\1c&H00FC84C0&\3c&H0000FF00&\t(0,167,\3c&H00FFFF00&)\t(167,333,\3c&H00FF0000&)\t(333,500,\3c&H00FF00FF&)\t(500,667,\3c&H000000FF&)\t(667,833,\3c&H0000FFFF&)\t(833,1000,\3c&H0000FF00&)}u{\r\alpha&HFF&}
+v.ffman.mp4
+exit 0

@@ -11,6 +11,7 @@ from fractions import Fraction
 from importlib import resources
 from pathlib import Path
 from typing import Final, cast
+from unittest.mock import Mock
 
 import pytest
 
@@ -23,6 +24,7 @@ from ffman.jobs.convert.output import encoders
 from ffman.media.probe import Video
 from ffman.media.run import Runner, note
 from ffman.options import CONVERT, parse
+from ffman.subs import script
 from ffman.subs.ass import FONT_FILES, Style
 from ffman.subs.layout import CROPDETECT
 from tests.support.fonts import font
@@ -80,6 +82,7 @@ def clip(tmp_path: Path, ffmpeg: str) -> Path:
     return path
 
 
+@pytest.mark.heavy
 def test_a_resize_writes_the_output_and_says_where(
     clip: Path, ffprobe: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -99,6 +102,7 @@ def test_a_resize_writes_the_output_and_says_where(
     assert not list(clip.parent.glob(".ffman.*"))  # no partial left
 
 
+@pytest.mark.heavy
 def test_the_notes_of_a_resize(clip: Path, capsys: pytest.CaptureFixture[str]) -> None:
     out = str(clip.with_name("o.mp4"))
     assert (
@@ -111,6 +115,7 @@ def test_the_notes_of_a_resize(clip: Path, capsys: pytest.CaptureFixture[str]) -
     )  # kept, as MP4's text (3.12)
 
 
+@pytest.mark.heavy
 def test_a_dry_run_writes_nothing(clip: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["convert", "-i", str(clip), "-w", "320", "--dry-run"]) == 0
     out = capsys.readouterr().out
@@ -133,6 +138,7 @@ def count(ffprobe: str, path: Path) -> str:
 
 
 @pytest.mark.parametrize("loop", [[], ["--loop"], ["--loop-reverse"]])
+@pytest.mark.heavy
 def test_a_gif(
     clip: Path, ffprobe: str, loop: list[str], capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -145,6 +151,7 @@ def test_a_gif(
 
 
 @pytest.mark.parametrize(("ext", "codec"), [("png", "png"), ("jpg", "mjpeg"), ("webp", "webp")])
+@pytest.mark.heavy
 def test_an_image(tmp_path: Path, ffmpeg: str, ffprobe: str, ext: str, codec: str) -> None:
     png = tmp_path / "a.png"
     make(ffmpeg, "-f", "lavfi", "-i", "testsrc2=s=64x64", "-frames:v", "1", str(png))
@@ -170,6 +177,7 @@ def test_an_image_format_ffman_cannot_write(
     )
 
 
+@pytest.mark.heavy
 def test_a_failing_optimiser_ends_the_job(
     tmp_path: Path, ffmpeg: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -186,6 +194,7 @@ def test_a_failing_optimiser_ends_the_job(
     assert sorted(p.name for p in tmp_path.iterdir()) == ["a.png", "bin"]  # no output, no partial
 
 
+@pytest.mark.heavy
 def test_the_written_path_to_a_terminal_escapes_its_control_characters(
     clip: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -225,6 +234,7 @@ def test_a_dry_run_prints_the_optimiser_too(clip: Path, capsys: pytest.CaptureFi
         (["-w", "160", "--vfx", "vhs", "--vfx", "invert"], "gif"),
     ],
 )
+@pytest.mark.heavy
 def test_effects_render(clip: Path, ffprobe: str, argv: list[str], ext: str) -> None:
     out = clip.with_name(f"fx.{ext}")
     assert main(["convert", "-i", str(clip), *argv, "-o", str(out), "-y"]) == 0
@@ -246,6 +256,7 @@ def test_note(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 @pytest.mark.parametrize("spec", ["datamosh:0.5", "camcorder:date=2020-02-29,time=23:59:30"])
+@pytest.mark.heavy
 def test_mosh_and_camcorder_render(tmp_path: Path, ffmpeg: str, ffprobe: str, spec: str) -> None:
     # a cut at 1 s (black to bars), so the mosh has something to melt
     cut = tmp_path / "cut.mkv"
@@ -341,6 +352,10 @@ def test_the_bar_is_found_on_the_picture_as_ffmpeg_reads_it(ffmpeg: str, extra: 
 
 
 SRT = str(Path(__file__).parent / "fixtures" / "transcripts" / "regular.srt")
+OWN: Final = (  # one's own script: an event, for none is refused
+    "[Script Info]\nScriptType: v4.00+\n[Events]\n"
+    "Dialogue: 0,0:00:00.00,0:00:00.50,Default,,0,0,0,,Hi\n"
+)
 
 
 @pytest.mark.parametrize(
@@ -354,6 +369,7 @@ SRT = str(Path(__file__).parent / "fixtures" / "transcripts" / "regular.srt")
         (["--font-size", "1000"], "wrap past the top of the frame at --font-size 1000"),
     ],
 )
+@pytest.mark.heavy
 def test_a_burn_says_what_it_did(
     clip: Path, capsys: pytest.CaptureFixture[str], extra: list[str], said: str
 ) -> None:
@@ -367,7 +383,7 @@ def test_a_burn_says_what_it_did(
 
 def test_a_burn_of_ones_own_ass(clip: Path, capsys: pytest.CaptureFixture[str]) -> None:
     own = clip.with_name("own.ass")
-    _ = own.write_text("[Script Info]\nScriptType: v4.00+\n")
+    _ = own.write_text(OWN)
     out = clip.with_name("b.mkv")
     assert (
         main(["convert", "-i", str(clip), "--burn-subs", str(own), "-o", str(out), "--dry-run"])
@@ -378,6 +394,7 @@ def test_a_burn_of_ones_own_ass(clip: Path, capsys: pytest.CaptureFixture[str]) 
     assert "black bar" not in printed.err  # its own placement: no detection
 
 
+@pytest.mark.heavy
 def test_a_burn_refuses(
     clip: Path,
     tmp_path: Path,
@@ -442,6 +459,7 @@ def test_a_highlighted_cue_a_word_is_word_level_to_chunk_word(
     assert said in capsys.readouterr().err
 
 
+@pytest.mark.heavy
 def test_openai_api_verbose_json_burns_in_word_modes(
     clip: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -510,6 +528,7 @@ def test_openai_api_verbose_json_burns_in_word_modes(
 @pytest.mark.parametrize(
     "text", ["今日は良い天気で", "今日は良\nい天気で"], ids=["one line", "wrapped"]
 )
+@pytest.mark.heavy
 def test_a_cjk_cue_is_one_word_to_word_mode_wrapped_or_not(
     clip: Path, tmp_path: Path, text: str
 ) -> None:
@@ -527,6 +546,7 @@ _FFMAN: Final = "import sys; from ffman.cli import main; sys.exit(main(sys.argv[
 
 
 @pytest.mark.parametrize("flag", ["--burn-subs", "--add-subs"])
+@pytest.mark.heavy
 def test_the_ass_and_srt_ffman_writes_are_utf8_whatever_the_locale(clip: Path, flag: str) -> None:
     # libass and ffmpeg read UTF-8: in the C locale, without UTF-8 mode, the locale's is ASCII
     srt = clip.with_name("s.srt")
@@ -557,13 +577,51 @@ def test_a_track_is_added(
 ) -> None:
     if track == "own.ass":
         own = clip.with_name("own.ass")
-        _ = own.write_text("[Script Info]\nScriptType: v4.00+\n")
+        _ = own.write_text(OWN)
         track = str(own)
     out = clip.with_name(f"t.{out_ext}")
     assert main(["convert", "-i", str(clip), "--add-subs", track, "-o", str(out), "--dry-run"]) == 0
     printed = capsys.readouterr().out
     assert " ".join(copied) in printed
     assert "-map 1:s:0" in printed
+
+
+def test_a_scripts_own_order_is_its_header_s(clip: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    subs = clip.with_name("s.ass")
+    _ = subs.write_text(OWN)
+    made = Mock(wraps=script.converted)
+    monkeypatch.setattr("ffman.subs.script.converted", made)
+    argv = ["convert", "-i", str(clip), "--add-subs", str(subs), "-o", str(clip.with_name("n.mp4"))]
+    assert main([*argv, "--dry-run"]) == 0
+    assert made.call_args.kwargs == {"muxed": False}  # no track ffmpeg copied out
+
+
+def test_texts_past_an_mp4s_most_are_told(clip: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    subs = clip.with_name("s.ass")
+    _ = subs.write_text(OWN.replace("Hi", "x" * 65535) + OWN.splitlines()[-1] + "\n")
+    argv = ["convert", "-i", str(clip), "--add-subs", str(subs), "-o", str(clip.with_name("n.mp4"))]
+    assert main([*argv, "--dry-run"]) == 0
+    assert "ffman: 1 texts shown with others past that: " in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("name", "ext"), [("s.srt", "mkv"), ("s.srt", "mp4"), ("s.ass", "mkv"), ("s.ass", "mp4")]
+)
+def test_a_track_of_nothing_shown_is_told(
+    clip: Path, capsys: pytest.CaptureFixture[str], name: str, ext: str
+) -> None:
+    subs = clip.with_name(name)
+    late = "1\n01:00:00,000 --> 01:00:01,000\nHi\n"
+    for text, told in (
+        (OWN.replace("0:00:00.", "1:00:00."), True) if name == "s.ass" else (late, True),
+        (OWN if name == "s.ass" else late.replace("01:", "00:"), False),
+    ):
+        _ = subs.write_text(text)
+        out = str(clip.with_name(f"n.{ext}"))
+        argv = ["convert", "-i", str(clip), "--add-subs", str(subs), "-o", out, "--dry-run"]
+        assert main(argv) == 0
+        why = f"ffman: {subs}: no text of it before the media's end: its track is empty\n"
+        assert (why in capsys.readouterr().err) is told
 
 
 @pytest.fixture(params=["utf-8", "utf-16"])  # UTF-16's: recoded, its U+0000 a NUL then
@@ -580,6 +638,7 @@ def nul_ass(request: pytest.FixtureRequest, tmp_path: Path, ffmpeg: str) -> tupl
 _ASS_NUL_NOTE: Final = "ffman: 1 NULs read as U+FFFD, as the W3C reads them: the first in line 12"
 
 
+@pytest.mark.heavy
 def test_an_ass_nul_is_burned_as_u_fffd_every_event_drawn(
     nul_ass: tuple[Path, Path], ffmpeg: str, ffprobe: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -593,6 +652,7 @@ def test_an_ass_nul_is_burned_as_u_fffd_every_event_drawn(
     assert all(lit), lit  # libass read on: kept, the NUL ended its script -- the second none
 
 
+@pytest.mark.heavy
 def test_an_ass_nul_is_attached_as_u_fffd(
     nul_ass: tuple[Path, Path], ffmpeg: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -627,6 +687,7 @@ _FFFE_ASS_NOTE: Final = (
         ("webm", ("-c:v", "libvpx-vp9")),
     ],
 )
+@pytest.mark.heavy
 def test_u_fffe_srt_is_attached_as_u_fffd_every_cue_kept(
     tmp_path: Path,
     ffmpeg: str,
@@ -646,6 +707,7 @@ def test_u_fffe_srt_is_attached_as_u_fffd_every_cue_kept(
     assert "a\ufffdb" in back  # before: utf8_check dropped the second cue silently
 
 
+@pytest.mark.heavy
 def test_single_cue_u_fffe_srt_is_attached_as_u_fffd(
     clip: Path, ffmpeg: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -667,6 +729,7 @@ def test_single_cue_u_fffe_srt_is_attached_as_u_fffd(
         ("webm", ("-c:v", "libvpx-vp9")),
     ],
 )
+@pytest.mark.heavy
 def test_u_fffe_ass_is_attached_as_u_fffd_every_event_kept(
     tmp_path: Path,
     ffmpeg: str,
@@ -688,6 +751,7 @@ def test_u_fffe_ass_is_attached_as_u_fffd_every_event_kept(
     assert "a\ufffdb" in back
 
 
+@pytest.mark.heavy
 def test_u_fffe_in_ass_style_name_is_attached_as_u_fffd(
     tmp_path: Path, ffmpeg: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -715,6 +779,7 @@ def test_u_fffe_in_ass_style_name_is_attached_as_u_fffd(
     ("name", "expected_note"),
     [("fffe.srt", _FFFE_SRT_NOTE), ("fffe.ass", _FFFE_ASS_NOTE)],
 )
+@pytest.mark.heavy
 def test_u_fffe_is_burned_as_u_fffd_every_event_drawn(
     tmp_path: Path,
     ffmpeg: str,
@@ -769,6 +834,7 @@ def test_an_ass_that_is_no_script_is_refused_burned_or_attached(
     assert f"ffman: error: not an ASS file: {own} ({why})" in capsys.readouterr().err
 
 
+@pytest.mark.heavy
 def test_an_ass_after_a_mib_of_blank_lines_is_attached_with_its_events(
     tmp_path: Path, ffmpeg: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -863,6 +929,7 @@ def test_youtube_copies_compliant_audio(
     assert "-c:a copy" in second
 
 
+@pytest.mark.heavy
 def test_youtube_normalises_other_audio(
     compliant: Path,
     tmp_path: Path,
@@ -944,6 +1011,7 @@ def test_normalisation_without_ffmpeg_normalize_is_refused_as_today(
     assert not out.exists()  # left as it is used today: re-assessed at NixOS 26.11
 
 
+@pytest.mark.heavy
 def test_youtube_without_sound_and_its_container(
     tmp_path: Path, ffmpeg: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -971,6 +1039,7 @@ def test_youtube_without_sound_and_its_container(
     assert "YouTube's container is MP4: --output must end in .mp4" in capsys.readouterr().err
 
 
+@pytest.mark.heavy
 def test_a_youtube_upload_is_made(compliant: Path, ffprobe: str) -> None:
     out = compliant.with_name("up.mp4")
     assert main(["convert", "-i", str(compliant), "-p", "yt", "-o", str(out)]) == 0
@@ -1065,6 +1134,7 @@ DECIDING: Final = ("ffprobe ", "ffmpeg -hide_banner -encoders")  # what a decisi
         ("attach-exists", "output exists"),
     ],
 )
+@pytest.mark.heavy
 def test_a_refusal_comes_before_any_work(
     case: str,
     message: str,
@@ -1184,6 +1254,7 @@ def test_youtube_notes_a_tag_mp4_holds_not(
 
 
 @pytest.mark.usefixtures("youtube_home")  # FFMAN_NORMALIZE_HOME set
+@pytest.mark.heavy
 def test_youtube_carries_subtitles(
     compliant: Path,
     ffmpeg: str,

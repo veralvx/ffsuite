@@ -62,6 +62,20 @@ def test_burn_defaults_and_percent_margin() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("given", "margin"),
+    [
+        ("12.3456789%", "0.123456789"),  # to six digits before: 0.123457
+        ("0.00001%", "0.0000001"),  # refused before, as 1e-07
+        ("99.99999999%", "0.9999999999"),  # refused before, as 1
+        ("0%", "0"),
+        ("0.5", "0.5"),
+    ],
+)
+def test_a_margin_is_read_exactly(given: str, margin: str) -> None:
+    assert v("--burn-subs", "s.srt", "--margin-bottom", given).margin_bottom == Fraction(margin)
+
+
 def test_preset_alias_and_tracks() -> None:
     o = v("-p", "YT", "--normalize")
     assert (o.preset, o.normalize) == ("youtube", True)
@@ -124,7 +138,7 @@ def test_preset_alias_and_tracks() -> None:
         (["--burn-subs", "s", "--font", "A,B"], "--font must not contain a comma: A,B"),
         (
             ["--burn-subs", "s", "--margin-bottom", "150%"],
-            "--margin-bottom must be a fraction in [0, 1) or a percentage: 1.5",
+            "--margin-bottom must be a fraction in [0, 1) or a percentage: 150%",
         ),
         (
             ["--burn-subs", "s", "--margin-bottom", "1"],
@@ -132,7 +146,7 @@ def test_preset_alias_and_tracks() -> None:
         ),
         (
             ["--burn-subs", "s", "--margin-bottom", "100%"],
-            "--margin-bottom must be a fraction in [0, 1) or a percentage: 1",
+            "--margin-bottom must be a fraction in [0, 1) or a percentage: 100%",
         ),
         (
             ["--add-subs", "a", "--add-subs", "b"],
@@ -150,6 +164,10 @@ def test_preset_alias_and_tracks() -> None:
         (
             ["-p", "yt", "--lossless"],
             "--preset youtube sets the codecs: --lossless cannot be added",
+        ),
+        (
+            ["-p", "yt", "--video-codec", "h264"],
+            "--preset youtube sets the codecs: --video-codec cannot be added",
         ),
         (
             ["-p", "yt", "--audio-codec", "aac"],
@@ -172,6 +190,28 @@ def test_refusals(argv: list[str], message: str) -> None:
     with pytest.raises(FfmanError) as error:
         _ = v(*argv)
     assert str(error.value) == message
+
+
+@pytest.mark.parametrize("digits", [101, 5000])
+@pytest.mark.parametrize(
+    ("option", "tail", "message"),
+    [
+        ("-w", "", "--width must be a positive integer: "),
+        ("-H", "", "--height must be a positive integer: "),
+        ("-a", ":1", "--aspect-ratio must look like 16:9 or 2.39:1: "),
+        ("-b", "", "--bblur must be auto or a number from 0 to 1024: "),
+        ("--font-size", "", "--font-size must be a positive number: "),
+        ("--margin-bottom", "", "--margin-bottom must be a fraction in [0, 1) or a percentage: "),
+        ("--margin-bottom", "%", "--margin-bottom must be a fraction in [0, 1) or a percentage: "),
+    ],
+)
+def test_a_number_past_100_digits_is_refused_as_none(
+    option: str, tail: str, message: str, digits: int
+) -> None:
+    text = "9" * digits + tail
+    with pytest.raises(FfmanError) as error:
+        _ = v("--burn-subs", "s.srt", option, text)
+    assert str(error.value) == message + text
 
 
 def test_input_is_required() -> None:
@@ -280,3 +320,28 @@ def test_the_rectangle_is_the_highlight_s_alone() -> None:
     assert v(*burn, "--highlight-colorize", "Rectangle").highlight_colorize is RECTANGLE
     with pytest.raises(FfmanError, match="--font-color must be"):
         _ = v(*burn, "--font-color", "rectangle")
+
+
+@pytest.mark.parametrize(
+    ("argv", "text"),
+    [((), None), (("-p", "youtube"), None), (("-p", "vorbiscomment"), "vorbiscomment")],
+)
+def test_the_text_preset_is_a_text_file_s(argv: tuple[str, ...], text: str | None) -> None:
+    assert validate(parse("convert", CONVERT, ["-i", "a.mp4", *argv])).text_preset == text
+
+
+@pytest.mark.parametrize(
+    ("text", "on"), [("0", False), ("0.5", True), ("1", True), ("1024", True), ("auto", True)]
+)
+def test_a_bar_blur_up_to_the_specs_bound(text: str, on: bool) -> None:
+    assert v("-b", text).bblur_on is on
+
+
+def test_a_font_size_under_a_point() -> None:
+    assert v("--font-size", "0.5", "--burn-subs", "a.srt").font_size == Fraction(1, 2)
+
+
+def test_the_options_after_an_empty_or_an_optional_value() -> None:
+    """An empty one is as if not given, those after it read; --bblur's own value taken, or not."""
+    o = v("-w", "", "-b", "20", "-H", "200", "--loop")
+    assert (o.width, o.bblur, o.height, o.loop) == (None, Fraction(20), 200, "loop")

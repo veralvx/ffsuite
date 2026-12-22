@@ -40,3 +40,8 @@ def test_the_tables_are_python_3_13_s() -> None:
         assert is_mark(c) == unicodedata.category(c).startswith("M"), hex(ord(c))
         assert is_wide(c) == (unicodedata.east_asian_width(c) in ("W", "F")), hex(ord(c))
         assert (c in ucd.VIRAMAS) == (unicodedata.combining(c) == 9), hex(ord(c))
+
+
+def test_a_table_is_its_spans_ends_in() -> None:
+    assert ucd.points((0x61, 0x63), (0x66, 0x66)) == frozenset("abcf")
+    assert ucd.points() == frozenset()

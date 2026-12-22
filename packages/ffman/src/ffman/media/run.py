@@ -21,10 +21,10 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
 from pathlib import Path
 from types import FrameType, TracebackType
-from typing import Final, Self
+from typing import Final, Self, final
 
 from ffman.errors import PROG, escaped, refuse
 from ffman.values import is_safe_path
@@ -77,7 +77,37 @@ def install_signal_handlers() -> None:
 def _on_signal(signum: int, _frame: FrameType | None) -> None:
     for sig in SIGNALS:
         _ = signal.signal(sig, signal.SIG_DFL)
+    if _held.on:
+        _held.signum = signum
+        return
     raise Interrupted(signum)
+
+
+@final
+class _Held:
+    """Whether a signal waits, and the one that does."""
+
+    on: bool = False
+    signum: int | None = None
+
+
+_held: Final = _Held()
+
+
+@contextlib.contextmanager
+def held() -> Generator[None]:
+    """A signal waits for this block's end, then is raised: what the block makes has its owner.
+
+    Raised within ``Popen`` or ``mkstemp``, it left the tool running or the file there, neither
+    returned yet (macOS CI, 2026-12). The first alone: a second acts at once, as ever.
+    """
+    _held.on, _held.signum = True, None
+    try:
+        yield
+    finally:
+        _held.on = False
+        if _held.signum is not None:
+            raise Interrupted(_held.signum)
 
 
 def cores() -> int:
@@ -92,7 +122,7 @@ def cores() -> int:
     PYTHON_CPU_COUNT; 1 if even that is unknown.
     """
     try:
-        result = subprocess.run(["nproc"], capture_output=True, text=True, check=True)  # noqa: S607 -- PATH is the package's own
+        result = subprocess.run(["nproc"], capture_output=True, check=True)  # noqa: S607 -- PATH is the package's own
         return int(result.stdout)
     except FileNotFoundError:
         why = missing("nproc")
@@ -166,7 +196,8 @@ class Runner:
         if self._workdir is None:
             base = os.environ.get("TMPDIR") or _TMP
             safe = base if is_safe_path(base) else _TMP
-            self._workdir = Path(tempfile.mkdtemp(prefix="ffman.", dir=safe))
+            with held():
+                self._workdir = Path(tempfile.mkdtemp(prefix="ffman.", dir=safe))
         return self._workdir
 
     def ffmpeg(self, args: Sequence[str]) -> None:
@@ -197,6 +228,11 @@ def missing(tool: str) -> str:
     return f"{tool} not found" + (f": install {provider}" if provider else "")
 
 
+def first_line(stderr: str) -> str:
+    """Why ffmpeg failed: the first line it says anything in."""
+    return next((line.strip() for line in stderr.splitlines() if line.strip()), "ffmpeg failed")
+
+
 def require(*tools: str) -> None:
     """Refused, before any work, unless each of ``tools`` is on ``PATH``."""
     for tool in tools:
@@ -207,24 +243,26 @@ def require(*tools: str) -> None:
 def _child(argv: Sequence[str], *, capture: bool) -> subprocess.CompletedProcess[str]:
     """Run ``argv`` in its own process group; on any exception, stop the whole tree first."""
     pipe = subprocess.PIPE if capture else None
+    process: subprocess.Popen[str] | None = None
     try:
-        process = subprocess.Popen(  # noqa: S603 -- argv, never a shell
-            argv,
-            stdin=subprocess.DEVNULL,
-            stdout=pipe,
-            stderr=pipe,
-            encoding="utf-8",
-            errors="replace",  # as jq read it: a stray byte is U+FFFD, not a crash
-            process_group=0,
-        )
+        with held():
+            process = subprocess.Popen(  # noqa: S603 -- argv, never a shell
+                argv,
+                stdin=subprocess.DEVNULL,
+                stdout=pipe,
+                stderr=pipe,
+                encoding="utf-8",
+                errors="replace",  # as jq read it: a stray byte is U+FFFD, not a crash
+                process_group=0,
+            )
+        out, err = process.communicate()
     except FileNotFoundError:
         if shutil.which(argv[0]) is not None:  # another file than the tool: the environment's
             raise
         refuse(missing(argv[0]))
-    try:
-        out, err = process.communicate()
     except BaseException:
-        _stop(process)
+        if process is not None:
+            _stop(process)
         raise
     return subprocess.CompletedProcess(argv, process.returncode, out, err)
 

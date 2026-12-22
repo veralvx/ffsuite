@@ -51,6 +51,10 @@ all):
   (`option --opt requires a value`), as is a missing value (`option --opt
   requires a value`). An unknown option: `convert: unknown option: X (see ffman
   convert --help)`; a flag given a value (`--overwrite=1`) is unknown as a whole.
+- **Numbers** (a size, a ratio's side, a sigma, an effect's number) are of 100 characters at
+  most; a longer one is refused as any that is not one, by its option's message (New).
+- **Text** (any value but a file's name, which may be any bytes) is UTF-8, else refused: `option
+  --opt: not UTF-8: VALUE` (New).
 - **Optional values** (`-b/--bblur` only, now that the effects are specs):
   bare means `auto`. The next token is taken as the value unless it starts
   with `-` followed by a letter or `-`. So `-1` is a value, and a bad one,
@@ -88,7 +92,7 @@ all):
 On a signal, ffman sends TERM to the tool's process group, polls every 0.3 s
 for up to 3 s, then sends KILL. On any exit it removes the partial output
 and the work directory. The first signal resets the handlers, so a second one
-acts at once. A signal exits silently (bash printed nothing).
+acts at once. One that comes as a tool starts waits until it has, then stops it. A signal exits silently (bash printed nothing).
 
 ## 3. `convert`
 
@@ -122,8 +126,8 @@ acts at once. A signal exits silently (bash printed nothing).
 | `-r/--resize-mode M`    | `fit` (default), `cover`, `stretch`               | `--resize-mode must be stretch, cover or fit: X`                                                                                                                                                                    |
 | `-b/--bblur [SIGMA]`    | `auto`, or a number 0–1024 (0 = off)              | `--bblur must be auto or a number from 0 to 1024: X`; only with `fit`: `--bblur only applies to --resize-mode fit (the only mode with borders); got --resize-mode M`                                                |
 
-With burned subtitles, `--bblur` or `--resize-mode` needs a size or a
-ratio: `--bblur and --resize-mode need a size or a ratio to resize to (-w, -H
+Without a size or a ratio, `--bblur` and a `--resize-mode` but `fit` are refused in
+every job (New: bash refused them with burned subtitles alone, else ignored them): `--bblur and --resize-mode need a size or a ratio to resize to (-w, -H
 or -a)`.
 
 A video cannot become an image (`a video cannot be resized into an image
@@ -270,8 +274,8 @@ camcorder:date=D,time=T`.
   counted by no other note (New).
 - A transcript of no timed text is refused, `no timed text found in: FILE`, after its notes -- the
   lines, cues and text blocks noted as dropped, the texts noted as hidden; a cue of no text or of
-  no length, which no player shows, is dropped unnoted. An ASS or SSA, passed through unread, is
-  refused only as no script, after its notes (New).
+  no length, which no player shows, is dropped unnoted. An ASS or SSA of no event
+  drawn is refused alike (New).
 - A note quotes a transcript's text, or a metadata file's name or value, as a refusal quotes
   input: on one line, each character visible, 60 characters at most (New). Every line ffman writes on stderr, a note or a refusal,
   writes each control character as Python does -- an ESC `\x1b`, a tab `\t`, a name's byte
@@ -290,6 +294,17 @@ camcorder:date=D,time=T`.
   section, or `ScriptType: v4.00+` or `v4.00`), as ffmpeg detects one and libass needs. Else:
   `not an ASS file: FILE (its first line is not [Script Info])`, or
   `not an ASS file: FILE (no [V4+ Styles] or [V4 Styles] section, nor ScriptType v4.00+ or v4.00)` -- `not an SSA file` for one (New).
+- An ASS's or SSA's events are read as libass draws them, burned or attached alike: by the
+  `Format:` line's order, each line ended by LF, CR LF or CR. A comma before a time's fraction, which
+  libass reads not, is its point, noted: `1 events timed with a comma, read as its point (libass
+  reads none): the first, Hello`. One ending before it begins is noted as another format's; one
+  outside `[Events]`, `1 events outside [Events]: not drawn: the first, Dialogue: ...`. Attached,
+  none outlasts the media, as another format's, its fades and moves timed as before the cut. Into MP4 and WebM it is converted: its text as
+  drawn -- no `{comment}` nor drawing's commands, a `{` that opens no block, `\h`, `\{` and `\}` as
+  they are shown -- in a style the script has, else libass's own `Default`; into MP4, which shows one text at a time, those shown together are one, a line each; noted: `FILE: converted to
+  mov_text, which holds no layout or effect of it: left out` (New).
+- A transcript of which nothing is text before the media's end is attached, noted: `FILE: no text of
+  it before the media's end: its track is empty` (New).
 - An ASS or SSA is burned in its own styles: a burn's look -- `--font`, `--font-size`,
   `--font-color`, `--outline-color`, `--margin-bottom` -- is refused with one: `--font-size does not apply to an .ass file: it is burned in its own
   styles`; ffman's font is not noted missing from the fonts folder, the script naming its own (New).
@@ -388,7 +403,8 @@ what crosses between them `metadata-mappings`' (`packages/ffmeta/src/ffmeta`).
   A `.ffmeta` or `.cue` output takes none: `--preset P: a .EXT output is FORMAT`;
   a `.txt` preset with a media output: `--preset P is for a .txt output`.
 - **The file.** UTF-8 (a cue's BOM skipped): else `not UTF-8: FILE (byte N)`. A
-  line the format refuses: `FILE:LINE: MESSAGE` (the readers', 6.6.3).
+  line the format refuses: `FILE:LINE: MESSAGE` (the readers', 6.6.3). A media file whose
+  export fails: `ffmpeg cannot read the metadata of FILE: MESSAGE`, ffmpeg's first line.
 - **A cue sheet.** A chapter past a cue's last time (`999999:59:74`, MM:SS:FF's
   last) left out, noted. Written from media, its `FILE` names the input; from
   another metadata file, which names no media, the input's stem, noted: `the
@@ -501,7 +517,8 @@ ASS and WebVTT as they are; the MP4 family takes `mov_text`, WebM `webvtt`. An
 image subtitle passes the copy alone -- no conversion makes text of a picture
 -- so it is kept where held. Each conversion noted (it loses what the target
 cannot say: ASS's styles into `mov_text`): `subtitle track N (LANGUAGE,
-TITLE): CODEC converted to TARGET`; each left out noted: `subtitle track N
+TITLE): CODEC converted to TARGET`, an ASS or SSA into `mov_text`
+or `webvtt` read by ffman first, as one attached is (New); each left out noted: `subtitle track N
 (LANGUAGE, TITLE): CODEC -- a .EXT holds it neither as it is nor as text: left
 out`. Attachments, in every video flow (`--add-subs` and `--preset
 youtube` too): 3.3's family rule, its note.
@@ -516,15 +533,28 @@ Every video or sound output keeps the input's tags and chapters (or
   them not: left out` -- the MP4 family keeps iTunes' set (`movenc.c`'s
   `ilst`: title, artist, album, date, genre...), not `use_metadata_tags`'s
   `mdta`, which would drop iTunes' atoms for every tag (the owner's choice). A
-  trial ffprobe cannot read back (Matroska, WebM, Ogg, FLAC hold any key) is
-  taken as holding them all.
+  trial ffprobe cannot read back (Matroska and WebM hold any key) is
+  taken as holding them all. A FLAC's is read, its names compared as ffmpeg
+  renames Vorbis' (`DISCSUBTITLE` is `disc_subtitle`). An MP4's of sound alone is a
+  second long: without a track, ffprobe reads few of its tags. An empty tag is no loss.
+- **An Ogg's tags** (`.ogg`, `.oga`, `.ogv`, `.spx`, `.opus`), which ffmpeg reads as each
+  stream's, are its sound's, then its picture's, the first of a name (covers apart; not the
+  `DURATION` a remux from Matroska leaves): given to a file of another kind as its own by
+  `-metadata`, but the encoder's, each stream's kept beside; `meta` reads them the same. Its
+  language stays its stream's, noted where MP4 holds it not (`en`).
+- **Tags into an Ogg**, whose streams' own ffmpeg keeps over the file's: `--metadata`'s go on
+  each stream, in place of an Ogg's old ones (its language kept); the media's go on a lone stream; else, the trial's streams
+  read back, those none holds are noted: `the tags K1: the .EXT's streams have their own: left
+  out` (New).
 - **Chapters** into Ogg (`.ogg`, `.oga`, `.ogv`, `.spx`, `.opus`) and FLAC,
   where ffmpeg's muxers write none (and its Opus one writes starts a second
   late), as `CHAPTERxxx` comments -- 6.6.3's converter, its notes -- by
   `-metadata`, ffmpeg's chapters off (`-map_chapters -1`). `encoder` is
   removed first: ffmpeg's dictionary moves its last entry into the slot of one
   replaced (`dict.c`), and the muxer replaces `encoder` -- else the last
-  chapter's title would move ahead of its time, and be lost.
+  chapter's title would move ahead of its time, and be lost. A tag of a name they are written by
+  (`CHAPTER001`) gives way, noted: `the tags CHAPTER001: the chapters are written by these names:
+  left out` (New).
   The chapters a FLAC source holds are read from its own comment block,
   byte-exact (`media/flac.py`): ffmpeg reads a FLAC with a CUESHEET block merged
   with the block's tracks, titles lost; and a text export (`metaflac
@@ -604,9 +634,9 @@ required: `meta: --output is required without --input`. The output, `-p`,
 **Keys** are ffmpeg's generic ones (`avformat.h`: `title`, `artist`, `album`,
 `album_artist`, `date`, `genre`, `track`, `disc`, `comment`, `composer`...),
 any case, or Vorbis' own (`ALBUMARTIST`, `TRACKNUMBER`, `DISCNUMBER`,
-`DESCRIPTION`). Each is written in the output's spelling, from the field table
+`DISCSUBTITLE`, `DESCRIPTION`). Each is written in the output's spelling, from the field table
 the converter maps by (`packages/ffmeta/src/ffmeta/fields.py`): ffmetadata's generic key,
-Vorbis' name (its four, else upper case), a cue's command. Another key is
+Vorbis' name (its own, else upper case), a cue's command. Another key is
 written as given -- a cue has none: `--set K: a cue sheet holds no K (it
 holds: FIELDS)`.
 

@@ -1,0 +1,5 @@
+Usage: ffman effects [video] [NAME]
+
+The effects --vfx takes, in the order they run, with what each value means
+when left out. NAME shows one.
+exit 0

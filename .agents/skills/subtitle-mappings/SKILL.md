@@ -1,17 +1,17 @@
 ---
 name: subtitle-mappings
-description: Element-by-element mappings between SubRip (.srt), WebVTT (.vtt), ASS/SSA (.ass, .ssa), LRC (.lrc), CSV, TSV, whisper JSON (whisper-cli, OpenAI whisper, OpenAI API verbose_json, WhisperX, ffmpeg whisper filter) and plain text - every direction, what crosses and what is lost (times, centisecond rounding, ends, escapes, line breaks, inline styles, colours, positions, speakers, identifiers, comments, titles, word timings); what FFmpeg n8.1.2's conversions through ASS keep and break; how libass and Chromium draw karaoke, timestamps, styles and positions; and what ffman and subverter read back. Use whenever converting subtitles or transcripts between formats, explaining markup, escapes, positions, speakers or word timings lost or shifted by ffmpeg or a player, choosing a target for word-level subtitles, or working on subverter or ffman's subtitle converters. Each format's own syntax is its own skill's.
+description: Element-by-element mappings between SubRip (.srt), WebVTT (.vtt), ASS/SSA (.ass, .ssa), LRC (.lrc), CSV, TSV, whisper JSON (whisper-cli, OpenAI whisper, OpenAI API verbose_json, WhisperX, ffmpeg whisper filter) and plain text - every direction, what crosses and what is lost (times, centisecond rounding, ends, escapes, line breaks, inline styles, colours, positions, speakers, identifiers, comments, titles, word timings); what FFmpeg n9.0.2's conversions through ASS keep and break; how libass and Chromium draw karaoke, timestamps, styles and positions; and what ffman and subverter read back. Use whenever converting subtitles or transcripts between formats, explaining markup, escapes, positions, speakers or word timings lost or shifted by ffmpeg or a player, choosing a target for word-level subtitles, or working on subverter or ffman's subtitle converters. Each format's own syntax is its own skill's.
 ---
 
 # SubRip, WebVTT, ASS, LRC, tables, whisper JSON, plain text: the mappings
 
 How each subtitle and transcript format's elements map to the others', every direction, what FFmpeg
-n8.1.2's conversions keep and lose, and what ffman and subverter read back. The formats themselves
+n9.0.2's conversions keep and lose, and what ffman and subverter read back. The formats themselves
 are their skills' -- [subrip](../subrip/SKILL.md), [webvtt](../webvtt/SKILL.md),
 [ass](../ass/SKILL.md), [lrc](../lrc/SKILL.md),
 [whisper-transcripts](../whisper-transcripts/SKILL.md): read by one, map by this one, write by the
 other. Everything here is read in the readers' and writers' sources or measured at ffsuite's pins
-(FFmpeg n8.1.2, libass 0.17.1 and 0.17.4, Chromium 141.0.7390.37, openai-whisper v20250625,
+(FFmpeg n9.0.2, libass 0.17.1, 0.17.4 and 0.17.5, Chromium 141.0.7390.37, openai-whisper v20250625,
 WhisperX v3.8.5, whisper.cpp v1.8.4).
 
 The full measured tables live in three references:
@@ -61,11 +61,12 @@ as LRC with 0 cues).
   independently to centiseconds and adds them for the end. Adjacent cues `1.006 -> 2.004` and
   `2.004 -> 3.000` become `1.01 -> 2.01` and `2.00 -> 3.00`, creating a 10 ms overlap.
 - **10-hour ASS cap**: `assenc.c` clamps times at `9:59:59.99`, collapsing any event at or past 10 h
-  to zero length (`9:59:59.99 -> 9:59:59.99`).
+  to zero length (`9:59:59.99 -> 9:59:59.99`), which its demuxer then reads as no event.
 - **Markup and metadata lost**:
   - From **SubRip** to WebVTT: `<s>`, `<font color/face/size>`, `{\an8}` and coordinates dropped.
   - From **WebVTT** to any (including WebVTT): identifiers, `NOTE`, `STYLE`, classes (`<c.red>`),
-    `<v Bob>`, settings (`line`, `align`, `position`), and inline timestamps dropped.
+    `<v Bob>`, settings (`line`, `align`, `position`), and inline timestamps dropped -- but into
+    ASS, where ffmpeg 9 makes each timestamp a `\kf` (8.1 dropped them).
   - From **ASS** to SubRip/WebVTT: `\pos`, `\move`, `Name`, `Title`, `Comment:`, karaoke (`\k`)
     dropped; into WebVTT, `\s`, `\c`, `\fn`, `\fs`, `{\an8}` dropped too.
   - Into **LRC**: all end times are lost, multi-line cues become repeated start lines, and SubRip
@@ -86,7 +87,8 @@ as LRC with 0 cues).
 - **Ends and empty cues**: LRC has no end time -- each line ends at the next start (ffmpeg ends the
   last line at its own start; ffman's `subverter` extends it 3 s). An empty timed line `[mm:ss.xx]`
   at a cue's end marks a gap's start. Reversed cues (`end < start`) are dropped by ffman (noted);
-  zero-length cues (`end == start`) are kept by ffmpeg and dropped by ffman's `normalize.cues`.
+  zero-length cues (`end == start`) are kept by ffmpeg
+  (from ASS, neither is an event since ffmpeg 9) and dropped by ffman's `normalize.cues`.
 - **Escaping by target**:
   - **WebVTT**: escape `&` as `&amp;` and `<` as `&lt;` (and `-->` never in cue text); decode HTML
     character references when leaving WebVTT (`subverter.decoded`).
@@ -117,7 +119,7 @@ as LRC with 0 cues).
   `[SPEAKER_00]: ` (`Cue.lead`), matching their own SubRip writers; `ffman`'s `chunk-word` draws the
   lead before the sentence's words without highlighting it.
 - **Headers and offsets**: LRC `[offset:+500]` moves every line 500 ms sooner (`+` sooner) in
-  `subverter` (noted), whereas FFmpeg n8.1.2 moves only the lines after the tag and reads the value
+  `subverter` (noted), whereas FFmpeg n9.0.2 moves only the lines after the tag and reads the value
   in microseconds (0.5 ms sooner). WebVTT `NOTE`, ASS `Comment:`, WebVTT titles, ASS `Title` and LRC
   `[ti:]` are all dropped by ffmpeg conversions.
 
@@ -189,7 +191,7 @@ same chunk `(1000, 2000, "one two three")` and the same three word timings `(100
 
 ## Sources
 
-FFmpeg n8.1.2 (`libavformat/{srt,webvtt,ass,lrc}{dec,enc}.c`,
+FFmpeg n9.0.2 (`libavformat/{srt,webvtt,ass,lrc}{dec,enc}.c`,
 `libavcodec/{srt,webvtt,ass,text}{dec,enc}.c`, `libavcodec/decode.c`, `libavcodec/ass.c`); libass
 0.17.1 and 0.17.4 (`ass_parse.c`, `ass_render.c`); Chromium 141.0.7390.37 (`vtt_cue.cc`,
 `mediaControls.css`); W3C WebVTT; openai-whisper v20250625 (`utils.py`, `timing.py`); WhisperX

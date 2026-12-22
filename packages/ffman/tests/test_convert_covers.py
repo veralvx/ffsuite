@@ -69,6 +69,7 @@ def streams(ffprobe: str, path: Path) -> list[str]:
         ("ogg", "vorbis", ["vorbis,0"], "ffman: the cover (png): a .ogg holds none: left out"),
     ],
 )
+@pytest.mark.heavy
 def test_a_cover_as_each_output_keeps_one(
     capsys: pytest.CaptureFixture[str],
     covered: tuple[Path, Path],
@@ -87,6 +88,7 @@ def test_a_cover_as_each_output_keeps_one(
     assert (notes, streams(ffprobe, out)) == ([note] if note else [], kept)
 
 
+@pytest.mark.heavy
 def test_matroskas_cover_byte_exact_and_back(
     capsys: pytest.CaptureFixture[str],
     covered: tuple[Path, Path],
@@ -151,6 +153,7 @@ def test_what_a_cover_cannot_be_is_noted(monkeypatch: pytest.MonkeyPatch) -> Non
         ("96x48", "jpg", "cover_land.jpg"),  # JPEG: Matroska's other cover format, image/jpeg
     ],
 )
+@pytest.mark.heavy
 def test_matroskas_cover_named_by_its_orientation(
     capsys: pytest.CaptureFixture[str],
     ffmpeg: str,
@@ -204,6 +207,7 @@ def test_matroskas_cover_named_by_its_orientation(
     assert streams(ffprobe, back) == ["aac,0", f"{codec},1"]
 
 
+@pytest.mark.heavy
 def test_add_subs_places_the_cover_as_every_flow(
     capsys: pytest.CaptureFixture[str], covered: tuple[Path, Path], ffprobe: str, tmp_path: Path
 ) -> None:

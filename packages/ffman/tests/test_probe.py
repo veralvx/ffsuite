@@ -9,7 +9,17 @@ from typing import Literal, final
 import pytest
 
 from ffman.errors import FfmanError
-from ffman.media.probe import Audio, Media, Rational, Subtitle, Video, parse, read, tag_names
+from ffman.media.probe import (
+    Audio,
+    Media,
+    Rational,
+    Subtitle,
+    Video,
+    parse,
+    read,
+    stream_tags,
+    tag_names,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "probe"
 
@@ -275,6 +285,62 @@ def test_format_tag_names_are_lower_cased_none_where_not_ffprobes_shape() -> Non
     assert tag_names('{"format": {"tags": {"TITLE": "x", "Artist": "y"}}}') == {"title", "artist"}
     assert tag_names('{"format": {}}') == frozenset()  # tagless
     assert tag_names("{}") == frozenset()
-    assert tag_names("[]") is None
+    for text in ("", "no JSON", "[]"):
+        assert tag_names(text) is None
     assert tag_names('{"format": null}') is None
     assert tag_names('{"format": {"tags": ["title"]}}') is None
+
+
+@pytest.mark.parametrize(
+    ("rate", "seconds"),
+    [
+        (Rational(1, 1), Fraction(1)),
+        (Rational(2, 3), Fraction(3, 2)),
+        (Rational(0, 1), None),
+        (Rational(1, 0), None),
+        (Rational(-1, 1), None),
+        (Rational(1, -1), None),
+    ],
+)
+def test_a_frame_time_needs_a_positive_rate(rate: Rational, seconds: Fraction | None) -> None:
+    v = replace(video("h264_aac.mp4"), avg_frame_rate=rate, r_frame_rate=rate)
+    assert v.frame_time() == seconds
+
+
+def test_a_subtitles_other_tags_are_kept() -> None:
+    tags = {"LANGUAGE": "por", "title": "T", "FOO": "bar"}
+    track = stream(codec_type="subtitle", codec_name="ass", tags=tags)
+    assert probed(track).subtitles == (Subtitle("ass", "por", "T", (), (("FOO", "bar"),)),)
+
+
+def test_a_subtitles_marks_are_its_dispositions_set() -> None:
+    marks = {"default": 1, "forced": 0, "comment": 1}
+    track = stream(codec_type="subtitle", codec_name="ass", disposition=marks)
+    assert probed(track).subtitles == (Subtitle("ass", None, None, ("default", "comment")),)
+
+
+def test_an_oggs_tags_are_its_first_streams_covers_apart() -> None:
+    cover = stream(disposition={"attached_pic": 1}, tags={"comment": "Cover (front)"})
+    sound = stream(codec_type="audio", tags={"title": "T", "creation_time": "2020"})
+    other = stream(codec_type="audio", tags={"title": "U"})
+    ogg = probed(cover, sound, other, fmt={"format_name": "ogg"})
+    assert (ogg.tags, ogg.tags_on_stream) == ((("title", "T"), ("creation_time", "2020")), True)
+    assert ogg.creation_time == "2020"
+    flac = probed(sound, fmt={"format_name": "flac", "tags": {"title": "F"}})
+    assert (flac.tags, flac.tags_on_stream) == ((("title", "F"),), False)
+    assert probed(cover, fmt={"format_name": "ogg"}).tags == ()
+
+
+def test_an_oggs_tags_are_every_streams_the_first_of_a_name() -> None:
+    skeleton = stream(codec_type="data")  # an Ogg Skeleton's: no tags, first in its file
+    picture = stream(codec_type="video", tags={"encoder": "x", "title": "Seen"})
+    one = stream(codec_type="audio", tags={"Title": "One", "DURATION": "00:00:03.008000000"})
+    two = stream(codec_type="audio", tags={"TITLE": "Two", "album": "A", "DURATION": "3 s"})
+    ogg = probed(skeleton, picture, one, two, fmt={"format_name": "ogg"})
+    assert ogg.tags == (("Title", "One"), ("album", "A"), ("DURATION", "3 s"), ("encoder", "x"))
+
+
+def test_each_streams_tags_in_a_trial() -> None:
+    text = '{"streams": [{"tags": {"Title": "T", "MOOD": "m"}}, {}], "format": {}}'
+    assert stream_tags(text) == (frozenset({("title", "T"), ("mood", "m")}), frozenset())
+    assert stream_tags("{}") == ()

@@ -19,10 +19,8 @@ def awk_print(x: float) -> str:
     in full; 9223372036854775807 as the double it rounds to, ...808), and the
     non-finite as +inf, -inf, +nan, -nan -- probed.
     """
-    if math.isinf(x):
-        return "+inf" if x > 0 else "-inf"
-    if math.isnan(x):  # gawk shows the sign: log(-1) is -nan
-        return "-nan" if math.copysign(1.0, x) < 0 else "+nan"
+    if not math.isfinite(x):  # gawk shows a NaN's sign too: log(-1) is -nan
+        return f"{'-' if math.copysign(1, x) < 0 else '+'}{abs(x)}"
     if x.is_integer():
         return str(int(x))
     return format(x, ".6g")

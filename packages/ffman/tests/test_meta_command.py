@@ -3,11 +3,17 @@
 import io
 import sys
 from pathlib import Path
+from subprocess import CompletedProcess
+from unittest.mock import Mock
 
+import ffmeta
 import pytest
 
 from ffman.cli import main
 from ffman.errors import shown
+from ffman.jobs.meta.io import read_input
+from ffman.media.probe import Media
+from ffman.media.run import Runner
 from tests.support.terminal import Terminal
 
 SHEET = 'REM GENRE Ska\nTITLE "Old"\nFILE "album.flac" WAVE\n  TRACK 01 AUDIO\n    TITLE "One"\n    INDEX 01 00:00:00\n'
@@ -33,6 +39,18 @@ def test_a_new_vorbis_file(capsys: pytest.CaptureFixture[str], tmp_path: Path) -
     )
     assert meta(capsys, "-o", str(out), "-p", "vorbiscomment", *edits) == (0, f"{out}\n", "")
     assert out.read_text() == "TITLE=Song\nALBUMARTIST=Band\nARTIST=A\nARTIST=B\n"
+
+
+def test_a_malformed_export_names_the_media_and_whose_text_it_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    media = Media(None, None, (), (), None, None)
+    monkeypatch.setattr("ffman.jobs.meta.io.probe", Mock(return_value=media))
+    exported = CompletedProcess((), 0, stdout=";FFMETADATA1\na=b\\", stderr="")
+    with pytest.raises(ffmeta.Error) as refused:
+        _ = read_input("a.mka", Mock(spec=Runner, capture=Mock(return_value=exported)))
+    where = "a.mka (ffmpeg's ffmetadata of it):2"
+    assert str(refused.value) == f"{where}: a '\\' ending the file: it escapes nothing"
 
 
 def test_an_edit_in_place_keeps_what_it_does_not_touch(
@@ -292,3 +310,50 @@ def test_a_printed_path_to_a_terminal_escapes_its_control_characters(
     assert main(["meta", "-o", str(out), "-p", "vorbiscomment", "--set", "title=x"]) == 0
     assert terminal.getvalue() == f"{tmp_path}/n\\x1b[31m.txt\n"
     assert out.read_text() == "TITLE=x\n"  # the file its own name
+
+
+def test_what_is_there_is_cleared_when_asked(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """--clear, the tags; --clear-chapters, the chapters: each alone."""
+    source = tmp_path / "a.ffmeta"
+    chapter = "[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=One\n"
+    _ = source.write_text(f";FFMETADATA1\ntitle=T\n{chapter}")
+    cleared = [
+        meta(capsys, "-i", str(source), "-o", "-", *flag)[1]
+        for flag in (["--clear"], ["--clear-chapters"])
+    ]
+    assert cleared == [f";FFMETADATA1\n{chapter}", ";FFMETADATA1\ntitle=T\n"]
+
+
+def test_an_output_there_is_overwritten_when_asked(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    out = tmp_path / "a.txt"
+    _ = out.write_text("mine")
+    edit = ("-o", str(out), "-p", "vorbiscomment", "--set", "title=x")
+    assert meta(capsys, *edit)[0] == 1
+    assert out.read_text() == "mine"
+    assert meta(capsys, *edit, "-y")[0] == 0
+    assert out.read_text() == "TITLE=x\n"
+    other = tmp_path / "b.txt"
+    _ = other.write_text("mine")
+    copied = ("-i", str(out), "-o", str(other), "-p", "vorbiscomment")  # an input's too
+    assert meta(capsys, *copied)[0] == 1
+    assert meta(capsys, *copied, "-y")[0] == 0
+    assert other.read_text() == "TITLE=x\n"
+
+
+def test_an_unknown_option_names_meta(capsys: pytest.CaptureFixture[str]) -> None:
+    assert meta(capsys, "--bogus")[2].startswith("ffman: error: meta: unknown option: --bogus")
+
+
+def test_the_metadata_follows_what_was_printed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It goes to stdout's bytes, past its text: what an in-process caller printed goes first."""
+    raw = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(raw, encoding="utf-8"))
+    _ = sys.stdout.write("before\n")
+    assert main(["meta", "-o", "-", "--set", "title=T"]) == 0
+    assert raw.getvalue() == b"before\n;FFMETADATA1\ntitle=T\n"

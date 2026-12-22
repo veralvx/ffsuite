@@ -59,7 +59,7 @@ def _metadata_only(o: ConvertOptions, output_ext: str, others: list[str]) -> Non
     ]
     if given:
         refuse(f"a metadata file is a job of its own: {given[0]} cannot be added")
-    check_output(output_ext, o.preset if o.preset != "youtube" else None)
+    check_output(output_ext, o.text_preset)
 
 
 def select_flow(o: ConvertOptions) -> Flow:
@@ -86,7 +86,7 @@ def select_flow(o: ConvertOptions) -> Flow:
             )
         return Flow.TRACKS
     sized = o.width is not None or o.height is not None or o.aspect is not None
-    if o.burn_subs is not None and not sized and (o.bblur_on or o.resize_mode != "fit"):
+    if not sized and (o.bblur_on or o.resize_mode != "fit"):
         refuse("--bblur and --resize-mode need a size or a ratio to resize to (-w, -H or -a)")
     if not (sized or o.effects or o.burn_subs is not None):
         if output_ext != ext_of(o.input) or _codec_options(o) or o.metadata is not None:

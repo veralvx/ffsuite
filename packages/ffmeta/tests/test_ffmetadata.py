@@ -406,3 +406,55 @@ def test_ffmpeg_reads_a_line_after_an_escaped_backslash_into_it(
     path = tmp_path / "x.ffmeta"
     _ = path.write_text(";FFMETADATA1\nk=x\\\\\nnext=1\n", encoding="utf-8", newline="")
     assert metadata_seen(ffprobe, str(path))[0] == {"k": "x\\\nnext=1"}
+
+
+# --- at each bound
+
+_INT32 = 2**31 - 1
+_INT64 = 2**63 - 1
+
+
+def test_a_chapter_of_the_largest_times_ffmpeg_reads() -> None:
+    text = f"[CHAPTER]\nTIMEBASE={_INT32}/{_INT32}\nSTART=0\nEND={_INT64}\n"
+    assert read(f";FFMETADATA1\n{text}").chapters == (Chapter(Fraction(0), Fraction(_INT64)),)
+    seconds = "[CHAPTER]\nTIMEBASE=1/1\nSTART=1\nEND=2\n"  # its least denominator
+    assert read(f";FFMETADATA1\n{seconds}").chapters == (Chapter(Fraction(1), Fraction(2)),)
+
+
+@pytest.mark.parametrize(
+    ("body", "line", "message"),
+    [
+        (
+            "[CHAPTER]\nTIMEBASE=1/0\nSTART=0\nEND=1",
+            3,
+            f"TIMEBASE's terms run 1 to {_INT32}: TIMEBASE=1/0",
+        ),
+        ("[CHAPTER]\nTIMEBASE=1/1000", 2, "[CHAPTER] (line 2) needs START= here"),
+        ("a=1\nb\0=2\nc\0=3", 3, "a NUL: ffmpeg ends the line there"),  # the first's line
+        ("[x", 2, "no '=': not a tag (ffmpeg drops the line): [x"),
+    ],
+    ids=["a denominator of 0", "a time base ending the file", "two NULs", "a bracket not closed"],
+)
+def test_what_is_refused_by_its_line(body: str, line: int, message: str) -> None:
+    refused(f";FFMETADATA1\n{body}\n", line, message)
+
+
+def test_a_last_chapter_starting_at_the_duration_ends_there() -> None:
+    meta = Metadata(chapters=(Chapter(Fraction(2), None),))
+    assert ffmetadata.write(meta, Fraction(2)) == Written(
+        ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=2000\nEND=2000\n"
+    )
+
+
+def test_the_largest_times_written_exactly() -> None:
+    base = Fraction(1, _INT32)  # the least time base ffmpeg's int holds
+    exact = ffmetadata.write(Metadata(chapters=(Chapter(base, 2 * base),)))
+    assert exact == Written(f";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/{_INT32}\nSTART=1\nEND=2\n")
+    last = ffmetadata.write(Metadata(chapters=(Chapter(Fraction(0), Fraction(_INT64, 1000)),)))
+    assert last == Written(f";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND={_INT64}\n")
+
+
+def test_a_time_rounded_to_nanoseconds_is_the_nearest_both_ends() -> None:
+    start, end = Fraction(1, 3) + 1, Fraction(2, 3 * _INT32) + 2
+    text = ffmetadata.write(Metadata(chapters=(Chapter(start, end),))).text
+    assert "START=1333333333\nEND=2000000000\n" in text

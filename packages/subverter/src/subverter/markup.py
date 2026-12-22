@@ -156,8 +156,8 @@ def _tag(text: str, found: re.Match[str]) -> tuple[str, int]:
     """
     at, closing, tag = found.start(), found[1], found[2]
     after = at + 1 + len(closing) + len(tag) + 1  # past its ">"
-    name = tag.lstrip(" ").split(" ", 1)[0]
-    lower = name.lower() if name.isascii() else ""
+    name = tag.lstrip(" ").partition(" ")[0]
+    lower = name.lower()  # K, the Kelvin sign, alone lowers to ASCII from outside it: none of these
     alone = text[at - 1 : at] != "<" or closing != ""
     likely = alone and tag[:1] != " " and _LIKELY.fullmatch(name) is not None
     if lower in _BREAKS:

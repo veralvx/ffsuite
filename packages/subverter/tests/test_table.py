@@ -13,7 +13,7 @@ import pytest
 import subverter
 from hypothesis import given
 from hypothesis import strategies as st
-from subverter import Cue
+from subverter import Cue, Markup, Reading
 
 # --- CSV and TSV: start, end, text in ms; a header names start and end, any order
 
@@ -257,3 +257,27 @@ def test_a_csv_nul_note_names_the_first_in_the_file() -> None:
     assert found.notes == ("2 NULs read as U+FFFD, as the W3C reads them: the first in line 2",)
     with pytest.raises(subverter.Error, match=r"^not UTF-8: a\.csv \(line 2\)$"):
         _ = subverter.read("csv", b"start,end,speaker,text\n0,1,\xe4\xbd,a\n1,2,\xa0,b\n", "a.csv")
+
+
+@pytest.mark.parametrize(("fmt", "tab"), [("csv", ","), ("tsv", "\t")])
+def test_a_reading_whole(fmt: str, tab: str) -> None:
+    data = tab.join(("0", "1000", "a")).encode()
+    assert subverter.read(fmt, data, f"a.{fmt}") == Reading(
+        f".{fmt}", has_words=False, cues=(Cue(0, 1000, "a"),), markup=Markup.PLAIN
+    )
+
+
+def test_csv_a_record_naming_one_time_alone_is_no_header() -> None:
+    assert subverter.read("csv", b"start,1000,x\n", "a.csv").cues == (Cue(None, 1000, "x"),)
+
+
+def test_csv_the_first_records_line_is_1() -> None:
+    with pytest.raises(subverter.Error, match=re.escape("not UTF-8: a.csv (line 1)")):
+        _ = subverter.read("csv", b"0,1000,\xff\n", "a.csv")
+
+
+def test_csv_the_first_nul_named_is_the_files_first_not_the_least_many() -> None:
+    data = b"speaker,start,end,text\nA\0\0,0,1,a\nB\0,1,2,b\n"  # a speaker is read alone
+    assert subverter.read("csv", data, "a.csv").notes == (
+        "3 NULs read as U+FFFD, as the W3C reads them: the first in line 2",
+    )

@@ -10,7 +10,7 @@ formal specification: CDRWIN's guide (its Appendix A) is the original, and
 readers disagree about almost everything past it. Everything here is read in
 GNU ccd2cue's rendering of that guide, Hydrogenaudio's account of practice, RFC
 9639 and the readers' sources, and measured with the versions this repository
-pins (libcue 2.3.0, metaflac 1.5.0, ffmpeg 8.1.3; mpv 0.41.0 by source). The full
+pins (libcue 2.3.0, metaflac 1.5.0, ffmpeg 9.0.2; mpv 0.41.0 by source). The full
 tables are in [references/format.md](references/format.md);
 [scripts/measure.py](scripts/measure.py) re-measures them
 (`python3 scripts/measure.py FFMPEG METAFLAC CUEDUMP`, with
@@ -162,5 +162,5 @@ GNU ccd2cue 0.5 manual, Appendices A and C (CDRWIN's guide, on the Internet
 Archive only, through it and its quotations); Hydrogenaudio Knowledgebase, "Cue
 sheet"; RFC 9639, Section 8.7; FLAC 1.5.0 (`grabbag/cuesheet.c`, `format.h`,
 `format.c`, `metaflac`); libcue 2.3.0 (`cue_scanner.l`, `cue_parser.y`,
-`libcue.h`); mpv 0.41.0 (`demux/cue.c`, `demux/demux.c`); FFmpeg n8.1.2
+`libcue.h`); mpv 0.41.0 (`demux/cue.c`, `demux/demux.c`); FFmpeg n9.0.2
 (`flacdec.c`, `flacenc.c`). Measurements: `scripts/measure.py`.

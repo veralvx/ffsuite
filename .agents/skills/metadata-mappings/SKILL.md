@@ -10,7 +10,7 @@ what cannot cross. The formats themselves are their skills' --
 [ffmetadata](../ffmetadata/SKILL.md), [vorbiscomment](../vorbiscomment/SKILL.md),
 [cue](../cue/SKILL.md): read by one, map by this one, write by the other.
 Everything here is read in the readers' and writers' sources or measured with
-the versions ffsuite pins (FFmpeg n8.1.3, metaflac 1.5.0, vorbis-tools 1.4.3,
+the versions ffsuite pins (FFmpeg n9.0.2, metaflac 1.5.0, vorbis-tools 1.4.3,
 cuetools 1.4.1, libcue 2.3.0; mpv 0.41.0 and Kodi 21.2 by source). The full
 tables, a row per element with its source, are in
 [references/mappings.md](references/mappings.md) -- read it for a row's source or
@@ -78,17 +78,19 @@ which its tests hold this one to:
 
 ## ffmetadata and Vorbis: ffmpeg's renames
 
-ffmpeg renames four of its generic keys into Vorbis' names and back
+ffmpeg renames five of its generic keys into Vorbis' names and back
 (`ff_vorbiscomment_metadata_conv`); every other key crosses as written, its case
 kept -- `title=T` stays lower case in Vorbis, `ARTIST` upper case in ffmetadata.
 
-| ffmetadata     | Vorbis        |
-| -------------- | ------------- |
-| `album_artist` | `ALBUMARTIST` |
-| `track`        | `TRACKNUMBER` |
-| `disc`         | `DISCNUMBER`  |
-| `comment`      | `DESCRIPTION` |
+| ffmetadata      | Vorbis         |
+| --------------- | -------------- |
+| `album_artist`  | `ALBUMARTIST`  |
+| `track`         | `TRACKNUMBER`  |
+| `disc`          | `DISCNUMBER`   |
+| `disc_subtitle` | `DISCSUBTITLE` |
+| `comment`       | `DESCRIPTION`  |
 
+- `disc_subtitle` is ffmpeg 9's: 8.1 wrote it as given, and read `DISCSUBTITLE` as is.
 - A Vorbis name repeated (`ARTIST=A`, `ARTIST=B`) is one ffmetadata key,
   joined: `ARTIST=A\;B` -- a `;` in a value and two values then read alike.
 - `COMMENT` with `DESCRIPTION`: ffmpeg keeps the first in order, drops the other;
@@ -301,7 +303,7 @@ Lost: `artist` and `comment` (no cue field) and the last chapter's end; track
 
 ## Sources
 
-FFmpeg n8.1.2 (`vorbiscomment.c`, `oggparsevorbis.c`, `oggenc.c`, `flacenc.c`,
+FFmpeg n9.0.2 (`vorbiscomment.c`, `oggparsevorbis.c`, `oggenc.c`, `flacenc.c`,
 `metadata.c`, `fftools/ffmpeg_mux_init.c`); mpv 0.41.0 (`demux/cue.c`,
 `demux/demux_cue.c`, `demux/demux.c`, `misc/charset_conv.c`); Kodi 21.2
 (`xbmc/CueDocument.cpp`);

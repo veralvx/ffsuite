@@ -154,52 +154,53 @@ fade fad org t clip c 1c 2c 3c 4c 1a 2a 3a 4a r be b i kt kf K ko k shad s u pbo
 
 ## ffmpeg's reading and writing
 
-FFmpeg n8.1.2's `ass` demuxer and muxer (`libavformat/assdec.c`, `assenc.c`) and its `ass`
+FFmpeg n9.0.2's `ass` demuxer and muxer (`libavformat/assdec.c`, `assenc.c`) and its `ass`
 decoder and encoder (`libavcodec/assdec.c`, `assenc.c`): a script's events pass as they are;
 everything else is the header, written back verbatim.
 
-| Rule                                                                                                                                                                                                                                                                                                                                                              | Source                         |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| Detection: `[Script Info]`, its 13 bytes, in its case, after a UTF-8 BOM and CRs and LFs alone -- else not ASS: a space or a comment first, no reader; `[script info]`, the LRC one (measured)                                                                                                                                                                    | `ass_probe`                    |
-| A UTF-16 BOM (LE or BE): the text recoded to UTF-8 as it is read; a lone surrogate read as a NUL, an odd last byte as a character                                                                                                                                                                                                                                 | `ff_text_r8` (`subtitles.c`)   |
-| The decoder drops an event not UTF-8, its style's name included ("Invalid UTF-8 in decoded subtitles text"): a transcoding loses it, a stream copy keeps its bytes; the header passes as it is                                                                                                                                                                    | `utf8_check` (`decode.c`)      |
-| An event: a line `Dialogue: <layer>,%d:%d:%d<any>%d,%d:%d:%d<any>%d,` -- the standard order whatever the `Format:` line, the fraction an integer of **centiseconds**, any width, after any one character; the packet `ReadOrder,Layer,` and the rest of the line. Every other line -- `Comment:`, a `Dialogue:` it cannot read, every section -- joins the header | `read_dialogue`                |
-| Times in centiseconds (time base 1/100); sorted by start, a negative duration becomes the gap to the next start; duplicates kept                                                                                                                                                                                                                                  | `ff_subtitles_queue_finalize`  |
-| The decoder and encoder pass each event's text through untouched: the header is the decoder's script, the encoder's too                                                                                                                                                                                                                                           | `ass_decode_frame`             |
-| The muxer: the header up to the `[Events]` `Format:` line, then the events in their ReadOrder (the file's order), then the rest of the header; times `h:mm:ss.cc`, **9:59:59.99 at most**; SSA (no `[V4+ Styles]` line) gets `Marked=`                                                                                                                            | `write_packet`, `write_header` |
+| Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Source                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| Detection: `[Script Info]`, its 13 bytes, in its case, after a UTF-8 BOM and CRs and LFs alone -- else not ASS: a space or a comment first, no reader; `[script info]`, the LRC one (measured)                                                                                                                                                                                                                                                                                                                                          | `ass_probe`                    |
+| A UTF-16 BOM (LE or BE): the text recoded to UTF-8 as it is read; a lone surrogate read as a NUL, an odd last byte as a character                                                                                                                                                                                                                                                                                                                                                                                                       | `ff_text_r8` (`subtitles.c`)   |
+| The decoder drops an event not UTF-8, its style's name included ("Invalid UTF-8 in decoded subtitles text"): a transcoding loses it, a stream copy keeps its bytes; the header passes as it is                                                                                                                                                                                                                                                                                                                                          | `utf8_check` (`decode.c`)      |
+| An event: a line `Dialogue: <layer>,%d:%d:%d<any>%d,%d:%d:%d<any>%d,` -- the standard order whatever the `Format:` line, the fraction an integer of **centiseconds**, any width, after any one character; the packet `ReadOrder,Layer,` and the rest of the line. **An event with no length or ending before it starts is none** (ffmpeg 9; 8.1 kept the first and ran the second to the next start): never drawn by libass either. Every other line -- it, `Comment:`, a `Dialogue:` it cannot read, every section -- joins the header | `read_dialogue`                |
+| Times in centiseconds (time base 1/100); sorted by start, duplicates kept                                                                                                                                                                                                                                                                                                                                                                                                                                                               | `ff_subtitles_queue_finalize`  |
+| The decoder and encoder pass each event's text through untouched: the header is the decoder's script, the encoder's too                                                                                                                                                                                                                                                                                                                                                                                                                 | `ass_decode_frame`             |
+| The muxer: the header up to the `[Events]` `Format:` line, then the events in their ReadOrder (the file's order), then the rest of the header; times `h:mm:ss.cc`, **9:59:59.99 at most**; SSA (no `[V4+ Styles]` line) gets `Marked=`                                                                                                                                                                                                                                                                                                  | `write_packet`, `write_header` |
 
 *Measured* -- read, then written back by a stream copy and by a transcoding (alike unless said):
 
-| Script                                                        | ffmpeg's reading and writing                                                                                        |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `0:00:01.00` to `0:00:02.00`, `Hello\Nworld`                  | 100, 100 cs; written back as read                                                                                   |
-| `0:00:01.5`; `0:00:01.500`                                    | 1.05 s; 6 s: centiseconds whatever the digits, as libass                                                            |
-| a last event ending before it starts (`0:00:06.00` -> `2.00`) | copied as read; transcoded, its end `9:59:59.99`                                                                    |
-| `10:00:00.00`                                                 | read; written `9:59:59.99` to `9:59:59.99`: no length, never shown (libass draws an event while start <= now < end) |
-| layers 0 and 5; commas in the text                            | kept                                                                                                                |
-| events out of order; overlapping; two identical               | written in the file's order; kept; both kept                                                                        |
-| an event ending before it starts, another after               | its end the next one's start (`3.00 -> 5.00`)                                                                       |
-| zero duration; empty text                                     | kept                                                                                                                |
-| a `Comment:` between events                                   | moved after every `Dialogue:` (the header's rest)                                                                   |
-| `[Fonts]` after the events                                    | kept, at the end                                                                                                    |
-| `Dialogue: 0,0:00:01.00,0:00:02.00` (no more fields)          | no event: moved to the end, as header text                                                                          |
-| `[Events]` without its `Format:` line                         | read; written without one                                                                                           |
-| CRLF; a UTF-8 BOM; blank lines first                          | read alike; written LF                                                                                              |
-| SSA v4 (`[V4 Styles]`, `Marked=0`)                            | read (`Marked=0` layer 0); written back as SSA, `Marked=0`                                                          |
-| `v4.00++` (`[V4++ Styles]`)                                   | read; written with `Marked=0` under a `Layer` Format line: taken for SSA                                            |
-| a NUL in a text (`fi` NUL `rst`, then `next`)                 | the event cut, `fi`; the rest, `rst`, a header line (written after the events); `next` kept                         |
-| two NULs in a text (`fi` NUL NUL `rst`, then `next`)          | the event `fi`; the reading ends there: `next` lost                                                                 |
-| a NUL first in a line (`first`, NUL `; x`, then `next`)       | `first` read; the reading ends at the NUL: `next` lost                                                              |
-| UTF-16, LE or BE (its BOM), `café`                            | read as UTF-8; written UTF-8                                                                                        |
-| UTF-16, a lone surrogate (`fi` U+D800 `rst`, then `next`)     | the surrogate and the unit after it a NUL: the event `fi`, `st` a header line; `next` kept                          |
-| UTF-16, an odd byte (`x`) last                                | the events read; `x` a header line                                                                                  |
-| CP1252, an event's text (`café ’x’`, then `next`)             | copied as read; transcoded, the event dropped, `next` kept                                                          |
-| CP1252, a header's comment (`; é`)                            | kept as read, its bytes                                                                                             |
-| `[script info]`, lower-cased                                  | no ASS: the LRC reader takes it (a `[` first), no event; an empty track                                             |
-| `Format: Start, End, Style, Text` (another order)             | no event: each `Dialogue:` line a header line ("Output file is empty"): converted, no cue                           |
-| a comma before a fraction (`0:00:01,00`)                      | read: 1.00 s, any one character before the fraction                                                                 |
-| CR line ends alone                                            | no event: the script one line, the header ("Output file is empty"): converted, no cue                               |
-| a comment, or spaces, before `[Script Info]`                  | no reader: "Invalid data found when processing input"                                                               |
+| Script                                                        | ffmpeg's reading and writing                                                                                                  |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `0:00:01.00` to `0:00:02.00`, `Hello\Nworld`                  | 100, 100 cs; written back as read                                                                                             |
+| `0:00:01.5`; `0:00:01.500`                                    | 1.05 s; 6 s: centiseconds whatever the digits, as libass -- past an end of `0:00:02.000` (2 s), so no event                   |
+| a last event ending before it starts (`0:00:06.00` -> `2.00`) | no event: written back as header text, after the events                                                                       |
+| `10:00:00.00`                                                 | read; written `9:59:59.99` to `9:59:59.99`: no length, so no event read back (libass draws an event while start <= now < end) |
+| layers 0 and 5; commas in the text                            | kept                                                                                                                          |
+| events out of order; overlapping; two identical               | written in the file's order; kept; both kept                                                                                  |
+| an event ending before it starts, another after               | the other alone; it written after, as header text                                                                             |
+| zero duration                                                 | no event, as the last                                                                                                         |
+| empty text                                                    | kept                                                                                                                          |
+| a `Comment:` between events                                   | moved after every `Dialogue:` (the header's rest)                                                                             |
+| `[Fonts]` after the events                                    | kept, at the end                                                                                                              |
+| `Dialogue: 0,0:00:01.00,0:00:02.00` (no more fields)          | no event: moved to the end, as header text                                                                                    |
+| `[Events]` without its `Format:` line                         | read; written without one                                                                                                     |
+| CRLF; a UTF-8 BOM; blank lines first                          | read alike; written LF                                                                                                        |
+| SSA v4 (`[V4 Styles]`, `Marked=0`)                            | read (`Marked=0` layer 0); written back as SSA, `Marked=0`                                                                    |
+| `v4.00++` (`[V4++ Styles]`)                                   | read; written with `Marked=0` under a `Layer` Format line: taken for SSA                                                      |
+| a NUL in a text (`fi` NUL `rst`, then `next`)                 | the event cut, `fi`; the rest, `rst`, a header line (written after the events); `next` kept                                   |
+| two NULs in a text (`fi` NUL NUL `rst`, then `next`)          | the event `fi`; the reading ends there: `next` lost                                                                           |
+| a NUL first in a line (`first`, NUL `; x`, then `next`)       | `first` read; the reading ends at the NUL: `next` lost                                                                        |
+| UTF-16, LE or BE (its BOM), `café`                            | read as UTF-8; written UTF-8                                                                                                  |
+| UTF-16, a lone surrogate (`fi` U+D800 `rst`, then `next`)     | the surrogate and the unit after it a NUL: the event `fi`, `st` a header line; `next` kept                                    |
+| UTF-16, an odd byte (`x`) last                                | the events read; `x` a header line                                                                                            |
+| CP1252, an event's text (`café ’x’`, then `next`)             | copied as read; transcoded, the event dropped, `next` kept                                                                    |
+| CP1252, a header's comment (`; é`)                            | kept as read, its bytes                                                                                                       |
+| `[script info]`, lower-cased                                  | no ASS: the LRC reader takes it (a `[` first), no event; an empty track                                                       |
+| `Format: Start, End, Style, Text` (another order)             | no event: each `Dialogue:` line a header line ("Output file is empty"): converted, no cue                                     |
+| a comma before a fraction (`0:00:01,00`)                      | read: 1.00 s, any one character before the fraction                                                                           |
+| CR line ends alone                                            | no event: the script one line, the header ("Output file is empty"): converted, no cue                                         |
+| a comment, or spaces, before `[Script Info]`                  | no reader: "Invalid data found when processing input"                                                                         |
 
 *Measured* -- libass alone (ffmpeg's `ass` filter: `ass_read_file`; ffman's burn) against
 libass given ffmpeg's reading (the `subtitles` filter: the demuxer's header to
@@ -279,8 +280,8 @@ field's end: a margin not a number), the file not opened; a time's fraction a de
 
 ## ffman's reading
 
-ffman passes an ASS or SSA through, unread: its burn draws ffman's copy with the `ass` filter
-(libass alone), `--add-subs` gives the copy to ffmpeg (its reading). The copy: UTF-8, a UTF-16
+ffman reads an ASS or SSA as libass does (`subs/script.py`): its burn draws ffman's copy with the `ass` filter
+(libass alone), `--add-subs` gives ffmpeg one written so that it reads the same. The copy: UTF-8, a UTF-16
 script (its BOM) recoded, each NUL and U+FFFE as U+FFFD, noted; refused unless `[Script Info]` is first (ffmpeg's
 detection, though its attach names the demuxer) and the script has a type (libass's) --
 `subs/ingest.py`. *Measured* (`../scripts/measure_ffmpeg.py` with a PYTHON), the scripts of the
@@ -291,9 +292,9 @@ table above:
 | canonical                                             | burned; attached, 1 cue                                                                 |
 | `[script info]`, lower-cased; a comment first         | refused: "not an ASS file: x.ass (its first line is not [Script Info])"                 |
 | no type; `v4.00++`                                    | refused: "... (no [V4+ Styles] or [V4 Styles] section, nor ScriptType v4.00+ or v4.00)" |
-| `Format: Start, End, Style, Text`; CR line ends alone | burned; attached, no cue -- unnoted                                                     |
-| a comma before the start's fraction                   | not burned; attached, 1 cue -- unnoted                                                  |
-| 3 s to 1 s, then 5 s to 6 s                           | burned, the second alone; attached, both (the first to the next start) -- unnoted       |
+| `Format: Start, End, Style, Text`; CR line ends alone | burned; attached, 1 cue                                                                 |
+| a comma before the start's fraction                   | its point, noted: burned; attached, 1 cue                                               |
+| 3 s to 1 s, then 5 s to 6 s                           | the first never drawn, noted; the second burned; attached, 1 cue                        |
 | a NUL in a text, another event                        | U+FFFD, noted; burned and attached, both                                                |
 | UTF-16LE, its BOM                                     | recoded: burned; attached, 1 cue                                                        |
 | CP1252, an event's text                               | refused: "not UTF-8: x.ass (line 12)"                                                   |

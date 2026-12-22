@@ -37,6 +37,7 @@ def test_ext_of_is_bashs(name: str, ext: str) -> None:
         ("a.b.mkv", None, "a.b.ffman.mkv"),
         ("x.mov", "mp4", "x.ffman.mp4"),
         ("/abs.mp4", None, "/abs.ffman.mp4"),
+        ("a.b/noext", "mp4", "a.b/noext.ffman.mp4"),
     ],
 )
 def test_default_name(given: str, default_ext: str | None, expected: str) -> None:
@@ -76,18 +77,27 @@ def test_the_input_only_with_in_place(tmp_path: Path) -> None:
     assert resolve_output(str(link), None, in_place=True, overwrite=False) == real
 
 
-def test_partial_becomes_the_new_output_with_the_umask(tmp_path: Path) -> None:
+def test_partial_becomes_the_new_output(tmp_path: Path) -> None:
     target = tmp_path / "new" / "deep" / "out.mp4"
     with partial_output(target) as partial:
         assert partial.parent == target.parent
         assert partial.name.startswith(".ffman.")
         assert partial.name.endswith(".mp4")
         _ = partial.write_bytes(b"data")
-    mask = os.umask(0)
-    _ = os.umask(mask)
     assert target.read_bytes() == b"data"
-    assert stat.S_IMODE(target.stat().st_mode) == 0o666 & ~mask
     assert leftovers(target.parent) == []
+
+
+@pytest.mark.parametrize(("mask", "mode"), [(0o022, 0o644), (0o027, 0o640)])
+def test_a_new_output_takes_the_umask_and_leaves_it(tmp_path: Path, mask: int, mode: int) -> None:
+    held = os.umask(mask)
+    try:
+        with partial_output(tmp_path / "out.mp4") as partial:
+            _ = partial.write_bytes(b"data")
+    finally:
+        left = os.umask(held)
+    assert left == mask
+    assert stat.S_IMODE((tmp_path / "out.mp4").stat().st_mode) == mode
 
 
 def test_partial_takes_the_replaced_files_permissions(tmp_path: Path) -> None:
@@ -142,6 +152,7 @@ def test_a_file_url_is_the_path_behind_file() -> None:
 
 
 @pytest.mark.ffmpeg
+@pytest.mark.heavy
 def test_ffmpeg_reads_a_colon_name_as_a_protocol_but_for_file(
     ffmpeg: str, ffprobe: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

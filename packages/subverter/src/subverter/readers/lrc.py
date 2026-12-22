@@ -168,7 +168,7 @@ def _rows(lines: list[str], name: str, offset: int) -> tuple[list[Cue], Nuls, _L
     for (starts, i, body, _), text in zip(stamped, whole.texts, strict=True):
         shown_as = _BLANK_RUN.sub(" ", unstamped(text)).strip(" ")  # once a line, not a stamp
         timed += [(s, i, body, text, shown_as) for s in starts]
-    timed.sort(key=lambda t: t[0])  # stable, as sort -s: the file's order within a start
+    timed.sort()  # by start, then line: the file's order within a start
     cues = _cues(timed, odd)
     odd.shared = sorted(set(odd.shared))  # a line once, by the file's order
     return cues, whole.nuls, odd

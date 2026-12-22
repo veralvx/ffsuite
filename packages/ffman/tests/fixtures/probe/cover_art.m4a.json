@@ -14,7 +14,7 @@
             "channels": 1,
             "channel_layout": "mono",
             "bits_per_sample": 0,
-            "initial_padding": 0,
+            "initial_padding": 1024,
             "id": "0x1",
             "r_frame_rate": "0/0",
             "avg_frame_rate": "0/0",
@@ -23,7 +23,7 @@
             "start_time": "0.000000",
             "duration_ts": 44100,
             "duration": "1.000000",
-            "bit_rate": "70248",
+            "bit_rate": "70342",
             "nb_frames": "45",
             "extradata_size": 5,
             "disposition": {
@@ -110,14 +110,14 @@
         "format_long_name": "QuickTime / MOV",
         "start_time": "0.000000",
         "duration": "1.000000",
-        "size": "10170",
-        "bit_rate": "81360",
+        "size": "10181",
+        "bit_rate": "81448",
         "probe_score": 100,
         "tags": {
             "major_brand": "M4A ",
             "minor_version": "512",
             "compatible_brands": "M4A isomiso2",
-            "encoder": "Lavf62.12.103"
+            "encoder": "Lavf63.1.102"
         }
     }
 }

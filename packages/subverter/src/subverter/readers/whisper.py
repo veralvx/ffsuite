@@ -156,7 +156,6 @@ def _whisper_cli(doc: dict[str, object], source: Source) -> Reading:
         [_text(e.get("text")) for e in entries],
         source,
         lambda k: f".transcription[{k}].text",
-        lambda k: (k, 0),
     )
     # -di: its SubRip's, `.txt`'s and `.lrc`'s `(speaker 0)` and the text (cli.cpp)
     leads, said = _leads(
@@ -215,8 +214,8 @@ def _tokens(
         ws = _token_words(tokens, no_spaces=no_spaces)
         # t_dtw: in 10 ms units
         dtws = [ms(w.dtw, 10) if w.dtw is not None and w.dtw >= 0 else None for w in ws]
-        has = bool(dtws) and all(t is not None for t in dtws)
-        times = [t for t in dtws if t is not None] if has else []
+        times = [t for t in dtws if t is not None]
+        has = bool(times) and len(times) == len(ws)
         inside = has and a is not None and z is not None and all(a <= t < z for t in times)
         dtw_ok = inside and all(times[i] > times[i - 1] for i in range(1, len(times)))
         for k, w in enumerate(ws):
@@ -226,7 +225,7 @@ def _tokens(
                 )
             else:
                 words.append(Timing(str(key), w.start, w.end, w.text))
-        if ws and has and a is not None and z is not None and max(a, 0) < z:
+        if has and a is not None and z is not None and max(a, 0) < z:
             timed.add(key)
             if not dtw_ok:
                 fallback.add(key)
@@ -266,7 +265,7 @@ def _sentences(entries: list[dict[str, object]], source: Source) -> tuple[list[l
         [text for _, _, text, _ in found],
         source,
         lambda n: f".transcription[{found[n][0]}].tokens[{found[n][1]}].text",
-        lambda n: (found[n][0], 1, found[n][1]),
+        lambda n: (found[n][0], 1),
     )
     sentences: list[list[_Token]] = [[] for _ in entries]
     for (key, _, raw, t), text in zip(found, texts.texts, strict=True):
@@ -314,7 +313,6 @@ def _segments(doc: dict[str, object], source: Source) -> Reading:
         [_text(s.get("text")) for s in segments],
         source,
         lambda k: f".segments[{k}].text",
-        lambda k: (k, 0),
     )
     # --diarize: WhisperX's SubRip's, WebVTT's and `.txt`'s `[SPEAKER_00]: ` before the text
     # (utils.py); a segment no speaker turn meets has none (diarize.py)
@@ -342,7 +340,7 @@ def _segments(doc: dict[str, object], source: Source) -> Reading:
             [_text(w.get("word")) for _, _, w in found],
             source,
             lambda n: f".segments[{found[n][0]}].words[{found[n][1]}].word",
-            lambda n: (found[n][0], 1, found[n][1]),
+            lambda n: (found[n][0], 1),
         )
         words = tuple(
             Timing(str(key), time_ms(w.get("start"), 1000), time_ms(w.get("end"), 1000), text)
@@ -371,15 +369,18 @@ def _segments(doc: dict[str, object], source: Source) -> Reading:
 
 
 def _read_top_words(
-    raw: list[object], source: Source, place: Callable[[int], tuple[int, ...]]
+    raw: list[object], source: Source, after: int = 0
 ) -> tuple[list[tuple[int | None, int | None, str]], Nuls]:
-    """Top-level ``.words[]`` entries: ``(start, end, text)`` in ms, UTF-8 joined, NULs noted."""
+    """Top-level ``.words[]`` entries: ``(start, end, text)`` in ms, UTF-8 joined; their NULs.
+
+    ``after``: the segments they stand after in the file, for the first NUL's place.
+    """
     found = [(j, cast("dict[str, object]", w)) for j, w in enumerate(raw) if isinstance(w, dict)]
     spoken = joined(
         [_text(w.get("word")) for _, w in found],
         source,
         lambda n: f".words[{found[n][0]}].word",
-        lambda n: place(found[n][0]),
+        lambda _: (after,),
     )
     items = [
         (time_ms(w.get("start"), 1000), time_ms(w.get("end"), 1000), text)
@@ -390,7 +391,7 @@ def _read_top_words(
 
 def _words_only(raw: list[object], source: Source) -> Reading:
     """OpenAI API ``verbose_json`` with top-level ``words`` alone (no ``segments``)."""
-    items, nuls = _read_top_words(raw, source, lambda j: (j,))
+    items, nuls = _read_top_words(raw, source)
     cues = tuple(Cue(a, z, text, str(k)) for k, (a, z, text) in enumerate(items))
     words = tuple(Timing(str(k), a, z, text) for k, (a, z, text) in enumerate(items))
     return Reading(
@@ -407,12 +408,14 @@ def _top_words(
     cues: tuple[Cue, ...], raw: list[object], source: Source
 ) -> tuple[tuple[Timing, ...], Nuls]:
     """Assign top-level ``.words[]`` to timed ``cues`` by midpoint, grouped by segment."""
-    items, nuls = _read_top_words(raw, source, lambda j: (len(cues), j))
-    by_start = {
-        max(c.start, 0): (max(c.start, 0), c.end, k)
-        for k, c in enumerate(cues)
-        if c.start is not None and c.end is not None and max(c.start, 0) < c.end and c.text.strip()
-    }
+    items, nuls = _read_top_words(raw, source, len(cues))
+    by_start: dict[int, tuple[int, int, int]] = {}
+    for k, c in enumerate(cues):
+        if c.start is None or c.end is None or not c.text.strip():
+            continue
+        start = max(c.start, 0)
+        if start < c.end:
+            by_start[start] = (start, c.end, k)
     timed = [by_start[start] for start in sorted(by_start)]
     if not timed:
         return (), nuls

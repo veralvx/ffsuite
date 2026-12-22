@@ -1,0 +1,4 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:tagged.mp4
+? ffmpeg -v error -i file:tagged.mp4 -fflags +bitexact -f ffmetadata -
+x.ffmeta
+exit 0

@@ -50,6 +50,11 @@ def test_what_it_finds() -> None:
     assert bar_rows(printed(("1079", "0"), ("0", "900"))) == 900  # black, then the picture
     assert bar_rows("") is None  # nothing printed: ffmpeg failed (bash: || true)
     assert bar_rows(printed(("0", "x9"), ("0", "-5"))) is None  # not rows: skipped, never a crash
+    assert bar_rows(printed(("7", "7"))) == 7  # a row alone
+    assert bar_rows("frame:0\nlavfi.cropdetect.y2=9\n" + printed(("0", "8"))) == 8  # one unsaid
+    assert bar_rows("frame:0\nlavfi.cropdetect.y1=9\n") is None
+    # a file's own tag forged as a row (a PNG's text: metadata=print writes each frame's all)
+    assert bar_rows(printed(("0", "9")) + "lavfi.cropdetect.y1=5=6\n") is None
     stray = "lavfi.cropdetect.y2=5\n" + printed(("0", "900"))
     assert bar_rows(stray) == 900  # a line before any frame's: no frame's, ignored
     assert bar_centre(1080, 998, Fraction(57)) == Bar(

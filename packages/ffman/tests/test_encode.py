@@ -21,6 +21,8 @@ from ffman.plan.encode import (
         ("1/12800", "1/12800"),
         ("1001/30000", "1001/30000"),
         ("0/1", "demux"),
+        ("1/0", "demux"),
+        ("1/1", "1/1"),
         ("01/25", "demux"),
         (None, "demux"),
         ("N/A", "demux"),
@@ -39,6 +41,10 @@ def test_enc_time_base(time_base: str | None, expected: str) -> None:
         (8, (1920, 1080), 8),  # 2x4
         (16, (1920, 1080), 16),  # 4x4 (3 rows take at most 6 across: 18)
         (8, (40, 40), None),  # no slice fits 32 px twice
+        (6, (64, 640), None),  # tall enough, but two across alone
+        (8, (128, 64), 8),  # 32 px each, exactly
+        (10, (4096, 64), None),  # two rows take at most 4 across
+        (2049, (8192, 8192), None),  # 32 rows at most, 64 across: 2048
     ],
 )
 def test_ffv1_slices(cores: int, size: tuple[int, int], slices: int | None) -> None:
@@ -123,6 +129,15 @@ def test_lossless_args() -> None:
                 "48000",
             ],
         ),
+        (
+            "opus",
+            "libopus",
+            3,  # past stereo: 256 kbps a channel, uncapped
+            [
+                *("-c:a", "libopus", "-b:a", "768k", "-vbr", "on"),
+                *("-compression_level", "10", "-application", "audio", "-ar", "48000"),
+            ],
+        ),
         ("flac", "flac", 2, ["-c:a", "flac", "-compression_level", "10"]),
         ("pcm", "pcm_s24le", 2, ["-c:a", "pcm_s24le"]),
     ],
@@ -143,6 +158,7 @@ def test_the_rest() -> None:
     assert all(
         option.endswith(":v:0") for option in youtube[::2]
     )  # the picture's alone: a cover copied
+    assert optimizer("jpg", "p.jpg") == ["jpegoptim", "-q", "--auto-mode", "--", "p.jpg"]
     assert optimizer("jpeg", "p.jpeg") == ["jpegoptim", "-q", "--auto-mode", "--", "p.jpeg"]
     assert optimizer("png", "p.png") == ["oxipng", "-q", "-o", "max", "--", "p.png"]
     assert optimizer("gif", "p.gif") == ["gifsicle", "-b", "-O3", "--", "p.gif"]

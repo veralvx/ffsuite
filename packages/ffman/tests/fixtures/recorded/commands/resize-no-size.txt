@@ -1,0 +1,3 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:unsized.mkv
+ffman: error: no picture stream in: unsized.mkv
+exit 1

@@ -1,0 +1,120 @@
+"""The effects' graphs, the resize's and the GIF's: a chain a line.
+
+Every size an effect reads is met at its least, in between and past a rounding.
+"""
+
+from collections.abc import Callable
+from fractions import Fraction
+from functools import partial
+from typing import Final
+
+from ffman.effects import parse_specs
+from ffman.effects.dither import palette_graph
+from ffman.effects.frame import Frame, Stamp
+from ffman.effects.stages import Effects, before_dither, chain
+from ffman.graph import Filter, Graph, Labels, Open
+from ffman.graph.gif import gif_tail
+from ffman.graph.resize import BBlur, Picture, ResizeMode, head
+from ffman.graph.sizes import Displayed, Target
+from ffman.media.probe import Video
+
+VIDEO: Final = Video(
+    "h264", 320, 180, None, None, None, None, None, None, "yuv420p", None, None, None, None, None
+)
+SMALL: Final = (320, 180)
+TINY: Final = (40, 30)  # every auto size at its least
+HD: Final = (1920, 1080)
+TALL: Final = (720, 1280)
+OFF: Final = Fraction(0)  # --bblur 0
+SQUARE: Final = Displayed(320, 180, 320, 180, Fraction(1))
+ANAMORPHIC: Final = Displayed(853, 480, 720, 480, Fraction(32, 27))
+START: Final = Open(("0:v:0",))
+
+
+def _effects(size: tuple[int, int], *specs: str, sar: Fraction | None = None) -> Graph:
+    """The effects over a frame: after a resize, or the source's own of pixels ``sar``."""
+    frame = Frame.resized(*size, VIDEO) if sar is None else Frame(*size, sar, VIDEO)
+    return chain(Effects(parse_specs(list(specs)), frame, Labels()), START, restore=False).close(
+        "v"
+    )
+
+
+def _all() -> Graph:
+    """Every effect, its stages in order: the subtitles after the tape, the format given back."""
+    stamp = Stamp("cam.ass", "fonts")
+    frame = Frame(*SMALL, Fraction(1), VIDEO, stamp, squared=True)
+    names = ("crt", "dither", "vhs", "camcorder", "halation", "chromatic-aberration")
+    specs = parse_specs([*names, "invert", "pixelate", "blur"])
+    fx = Effects(specs, frame, Labels(), Filter("ass", ("subs.ass",)))
+    return chain(fx, START, restore=True, palette="1:v").close("v")
+
+
+def _palette() -> Graph:
+    """The dither's own pass: the picture as the dither sees it, its palette made."""
+    fx = Effects(parse_specs(["dither"]), Frame.resized(*SMALL, VIDEO), Labels())
+    return palette_graph(before_dither(fx, START), "16")
+
+
+def _resized(
+    mode: ResizeMode,
+    bblur: BBlur = OFF,
+    *,
+    source: Displayed = SQUARE,
+    moving: bool = True,
+    measure: bool = False,
+) -> Graph:
+    picture = Picture(source, Target(240, 426, None), VIDEO, moving)
+    return head(mode, bblur, picture, Labels(), measure=measure)[0].close("v")
+
+
+_GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
+    "blur": lambda: _effects(SMALL, "blur"),
+    "blur-given": lambda: _effects(SMALL, "blur:2.5"),
+    "blur-anamorphic": lambda: _effects((720, 480), "blur", sar=Fraction(32, 27)),
+    "blur-anamorphic-tall": lambda: _effects((480, 720), "blur", sar=Fraction(32, 27)),
+    "pixelate": lambda: _effects(SMALL, "pixelate"),
+    "pixelate-tiny": lambda: _effects(TINY, "pixelate"),
+    "pixelate-hd": lambda: _effects(HD, "pixelate"),
+    "pixelate-given": lambda: _effects(SMALL, "pixelate:9"),
+    "invert": lambda: _effects(SMALL, "invert"),
+    "chromatic-aberration": lambda: _effects(SMALL, "chromatic-aberration"),
+    "chromatic-aberration-tiny": lambda: _effects(TINY, "chromatic-aberration"),
+    "chromatic-aberration-hd": lambda: _effects(HD, "chromatic-aberration"),
+    "chromatic-aberration-given": lambda: _effects(TALL, "chromatic-aberration:5"),
+    "chromatic-aberration-anamorphic": lambda: _effects(
+        (720, 480), "chromatic-aberration", sar=Fraction(32, 27)
+    ),
+    "halation": lambda: _effects(SMALL, "halation"),
+    "halation-tall": lambda: _effects(TALL, "halation"),
+    "vhs": lambda: _effects(SMALL, "vhs"),
+    "vhs-tiny": lambda: _effects(TINY, "vhs"),
+    "vhs-tall": lambda: _effects(TALL, "vhs"),
+    "vhs-hd": lambda: _effects(HD, "vhs"),
+    "vhs-4k": lambda: _effects((3840, 2160), "vhs"),
+    # where the noise's strength turns on its rule's last digits: its kernel's radius, its rounding
+    **{f"vhs-{h}": partial(_effects, (640, h), "vhs") for h in (38, 78, 364, 1169, 1226, 4312)},
+    "crt": lambda: _effects(SMALL, "crt"),
+    "crt-720": lambda: _effects((960, 720), "crt"),
+    "crt-hd": lambda: _effects(HD, "crt"),
+    "every-effect": _all,
+    "dither-palette": _palette,
+    "gif-once": lambda: gif_tail(START, "once", Labels()).close("v"),
+    "gif-loop": lambda: gif_tail(START, "loop", Labels()).close("v"),
+    "gif-reverse": lambda: gif_tail(START, "reverse", Labels()).close("v"),
+    "stretch": lambda: _resized("stretch"),
+    "cover": lambda: _resized("cover"),
+    "fit": lambda: _resized("fit"),
+    "fit-still": lambda: _resized("fit", moving=False),
+    "fit-anamorphic": lambda: _resized("fit", source=ANAMORPHIC),
+    "fit-blurred": lambda: _resized("fit", "auto"),
+    "fit-blurred-still": lambda: _resized("fit", Fraction(5, 2), moving=False),
+    "fit-blurred-anamorphic": lambda: _resized("fit", "auto", source=ANAMORPHIC),
+    "fit-measured": lambda: _resized("fit", "auto", measure=True),
+}
+
+
+def _text(graph: Callable[[], Graph]) -> str:
+    return "".join(f"{chained.render()}\n" for chained in graph().chains)
+
+
+CASES: Final = {name: partial(_text, graph) for name, graph in _GRAPHS.items()}

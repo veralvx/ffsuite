@@ -10,7 +10,7 @@ under LC_ALL=C: English names, whatever the locale.
 import math
 import re
 import time
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from fractions import Fraction
 from typing import Final
 
@@ -33,7 +33,7 @@ def _real_date(text: str) -> bool:
     if match is None or match[2] != match[4]:
         return False
     try:
-        _ = datetime(int(match[1]), int(match[3]), int(match[5]), tzinfo=UTC)  # real, or ValueError
+        _ = date(int(match[1]), int(match[3]), int(match[5]))  # real, or ValueError
     except ValueError:
         return False
     return True

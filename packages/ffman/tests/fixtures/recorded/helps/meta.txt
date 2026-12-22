@@ -1,0 +1,33 @@
+Usage: ffman meta [-i INPUT] (-o OUTPUT | -o - | --in-place) [--set K=V ...] [options]
+
+Write or edit a metadata file: ffmetadata, Vorbis comments, a cue sheet.
+
+Input and output:
+  -i, --input FILE               a metadata file or a media file (default: none -- a new file)
+  -o, --output FILE              the output: .ffmeta, .txt or .cue; - for stdout (default: STEM.ffman.EXT)
+  --in-place                     replace the input
+  -p, --preset NAME              a .txt's format: ffmetadata (default), vorbiscomment; for -o -, cue too
+
+Tags:
+  --set KEY=VALUE                KEY's one value: ffmpeg's generic keys (title, artist, album_artist...), any case
+  --add KEY=VALUE                one more value for KEY
+  --unset KEY                    KEY's every value gone
+  --clear                        every tag gone (before the others)
+
+Chapters:
+  --chapter TIME[..END][=TITLE]  one more chapter (a cue's track); TIME: SECONDS, M:SS, H:MM:SS (.fraction) or FRAMESf
+  --retitle N=TITLE              the input's chapter N's title
+  --chapter-set N:KEY=VALUE      a tag of the input's chapter N
+  --drop-chapter N               the input's chapter N gone
+  --clear-chapters               every chapter gone
+
+A cue sheet's own:
+  --flags N=FLAGS                the input cue's track N's: DCP, 4CH, PRE, SCMS, comma-separated (empty: none)
+  --pregap N=TIME                the input cue's track N's INDEX 00, its pregap in the file (empty: none)
+  --file NAME                    the media the cue's FILE names
+
+Common:
+  -h, --help                     show this help
+  -y, --overwrite                replace an existing output
+  --dry-run                      print the plan and the ffmpeg commands; write nothing
+exit 0

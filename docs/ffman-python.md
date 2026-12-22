@@ -297,7 +297,7 @@ Principles:
 |---|---|---|
 | **ruff** 0.15 | lint and format; blocks | `select = ["ALL"]` (pydocstyle `convention = "google"`: docstrings on public modules, classes and functions, short, per this repo's rule), minus what conflicts with the formatter (`COM812`, `ISC001`) and justified per-file ignores (`T201` in `cli.py`; `S603`/`S607` in `run.py`, where subprocess is the point). The pin controls upgrades, so `ALL` cannot drift |
 | **basedpyright** 1.39 | type checker; **blocks** | `typeCheckingMode = "all"` (every rule an error; verified against 1.39.3), `failOnWarnings`, no `# type: ignore` without an error code and a reason |
-| **ty** 0.0.38 | type checker; **advisory** | run in the dev shell and CI, never failing the build. It is beta with no stable diagnostics ("breaking changes … between any two versions"), and the pin lags upstream (0.0.80+). Promote it when 1.0 is in the pin and it runs clean |
+| **ty** 0.0.38 | type checker; **advisory** | run in the dev shell and CI, never failing the build. It is beta with no stable diagnostics ("breaking changes … between any two versions"), and the pin lags upstream (0.0.80+). Promote it when 1.0 is in the pin and it runs clean. *Promoted: 1.4.0 in the pin, clean; it blocks as basedpyright does* |
 | pytest 9, pytest-xdist, pytest-timeout | test runner | `--strict-markers`, markers `slow`, `ffmpeg`, `equivalence`; a timeout per test |
 | hypothesis 6.151 | property tests | replaces `fuzz.py` |
 | pytest-cov / coverage | branch coverage | ≥ 95% on `src/ffman`; every `# pragma: no cover` has a reason |

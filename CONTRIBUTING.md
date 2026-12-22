@@ -5,13 +5,13 @@ Thank you for considering contributing to ffsuite: ffman, ffmeta and subverter.
 ## Prerequisites
 
 - **Nix** with flakes. `nix develop` gives every tool at the flake's pin: Python, uv, ruff,
-  basedpyright, just, dprint, cocogitto, pre-commit, and ffman's runtime (ffmpeg 8.1, FLAC
+  basedpyright, just, dprint, cocogitto, pre-commit, and ffman's runtime (ffmpeg 9.0, FLAC
   1.5, which the tests hold it to). Run the checks in it. On NixOS, the wheels' executables
   (ruff, ty, basedpyright's node) need `programs.nix-ld.enable`; numpy's libraries come from the
   shell.
-- **Without Nix**: uv 0.11.21 (`pyproject.toml`'s `required-version`: nixpkgs', as every pin
+- **Without Nix**: uv 0.13.13 (`pyproject.toml`'s `required-version`: nixpkgs', as every pin
   here), just, dprint, cocogitto and pre-commit on your `PATH`. The tests marked
-  `ffmpeg` need ffmpeg 8.1 and metaflac 1.5, which `just checks` runs. Without them, run the
+  `ffmpeg` need ffmpeg 9.0 and metaflac 1.5, which `just checks` runs. Without them, run the
   suite as GitHub's `checks.yml` does: `uv run pytest -m "not ffmpeg and not slow"`. `just
   checks` ends with the flake's checks, so without Nix it stops there, every other check passed.
 
@@ -38,6 +38,8 @@ that ffman's behaviour is its contract.
 - **Regressions:** a bug fix comes with a test that reproduces the failure.
 - **The outcome report:** a change to ffman's behaviour shows in
   `uv run python -m tests.outcome compare HEAD`, run from `packages/ffman` (AGENTS.md).
+- **Mutation testing:** `just mutation <package>` changes the code a little at a time; a change
+  no test notices is a test to write (AGENTS.md).
 
 ## Development Workflow
 
@@ -51,7 +53,7 @@ that ffman's behaviour is its contract.
 
 ```sh
 just checks   # the lock, ruff, types, dead code, the suite and the matrix, dprint, cog, pip-audit,
-              # then `just nix`
+              # mutation testing (the longest: some 30 minutes of 4 cores), then `just nix`
 just nix      # the flake's checks alone, as nix.yml: git's files only -- `git add` a new one
 just format   # ruff and dprint, in place
 just build    # each package's sdist and wheel, into dist/ (the root itself is no package)

@@ -12,10 +12,11 @@ import os
 import stat
 import tempfile
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 from ffman.errors import refuse
+from ffman.media.run import held
 
 
 def file_url(path: str | os.PathLike[str]) -> str:
@@ -40,7 +41,7 @@ def read_file(path: str) -> bytes:
 
 def ext_of(path: str) -> str:
     """The extension of ``path``'s file name, lowercased; "" when it has none (bash ``ext_of``)."""
-    name = path.rsplit("/", 1)[-1]
+    name = path.rpartition("/")[2]
     return name.rsplit(".", 1)[1].lower() if "." in name else ""
 
 
@@ -65,7 +66,7 @@ def resolve_output(
         return target
     if output is None:
         folder, slash, name = input_path.rpartition("/")  # "/x.mp4" keeps its "/"
-        stem = name.rsplit(".", 1)[0] if "." in name else name
+        stem = name.rsplit(".", 1)[0]
         ext = default_ext if default_ext is not None else ext_of(input_path)
         output = f"{folder}{slash}{stem}.ffman.{ext}"
     _extension(output)
@@ -101,19 +102,19 @@ def partial_output(target: Path) -> Generator[Path]:
     replaced file's permissions, or 0666 less the umask for a new one.
     """
     target.parent.mkdir(parents=True, exist_ok=True)
-    handle, name = tempfile.mkstemp(
-        prefix=".ffman.", suffix=f".{ext_of(str(target))}", dir=target.parent
-    )
-    os.close(handle)
-    partial = Path(name)
-    try:
+    with ExitStack() as made:
+        with held():
+            handle, name = tempfile.mkstemp(
+                prefix=".ffman.", suffix=f".{ext_of(str(target))}", dir=target.parent
+            )
+            partial = Path(name)
+            _ = made.callback(partial.unlink, missing_ok=True)
+        os.close(handle)
         yield partial
         if partial.stat().st_size == 0:
             refuse("ffmpeg produced no output")
         partial.chmod(stat.S_IMODE(target.stat().st_mode) if target.exists() else 0o666 & ~_umask())
         _ = partial.replace(target)
-    finally:
-        partial.unlink(missing_ok=True)
 
 
 def _umask() -> int:

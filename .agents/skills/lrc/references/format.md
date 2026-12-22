@@ -3,7 +3,7 @@
 LRC (`.lrc`, lyrics) has no specification. Its conventions -- `[mm:ss.xx]` line stamps, `[ti:]`
 and the other ID tags, "Enhanced LRC"'s `<mm:ss.xx>` word stamps (A2 Media Player) -- are
 described by Wikipedia's "LRC (file format)". Its readers here: ffmpeg's `lrc` demuxer, muxer and
-`text` decoder (FFmpeg n8.1.2: `libavformat/lrcdec.c`, `lrcenc.c`, `lrc.c`;
+`text` decoder (FFmpeg n9.0.2: `libavformat/lrcdec.c`, `lrcenc.c`, `lrc.c`;
 `libavcodec/textdec.c`, `ass.c`), so mpv 0.41.0's (`demux/demux_lavf.c`, `sub/sd_ass.c`);
 Navidrome 0.64.2's (`model/lyrics_lrc.go`, `lyrics_parse.go`, `core/lyrics/sources.go`,
 `utils/ioutils/ioutils.go`); Jellyfin 12.2's (`MediaBrowser.Providers/Lyric/LrcLyricParser.cs`,

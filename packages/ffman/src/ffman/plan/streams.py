@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ffman.errors import refuse
-from ffman.media.probe import Media
+from ffman.media.probe import Media, Subtitle
 from ffman.plan.encode import AUDIO_ENCODERS, FDK_AAC, VIDEO_ALIASES, VIDEO_ENCODERS, family
 from ffman.plan.request import ConvertOptions
 from ffman.subs.ingest import PASSED_THROUGH
@@ -28,12 +28,13 @@ class Sound:
     """The audio streams: copied, dropped, or encoded (all of them, as bash's 0:a?).
 
     ``codec`` is --audio-codec's value -- ``copy`` (copied), ``none`` (dropped),
-    or a codec (encoded, by ``encoder``): what encode.audio_args takes.
+    or a codec (encoded, by ``encoder``): what encode.audio_args takes. ``channels``: stereo
+    where the source's are unknown.
     """
 
     codec: str
     encoder: str | None = None
-    channels: int | None = None
+    channels: int = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,23 +100,27 @@ def subtitle_codec(out_ext: str, subtitle_format: str) -> str:
 
 
 def attach_streams(
-    in_ext: str, out_ext: str, codec: str, index: int
+    in_ext: str, out_ext: str, codec: str, tracks: tuple[Subtitle, ...]
 ) -> tuple[list[str], list[str]]:
     """An attach job's maps and subtitle codecs (bash's attach: its maps and scopy).
 
-    Within a family everything is copied, the new track (subtitle stream ``index``)
+    Within a family everything is copied, the new track (after the source's ``tracks``)
     in ``codec``. Across, only what the target holds (measured in bash: an ASS
     track or a font attachment failed into .mp4) -- the picture, the sound and the
     subtitles; into Matroska the attachments too, the subtitles there as SRT and
-    the new track in ``codec``; elsewhere every subtitle in ``codec``.
+    the new track in ``codec``; elsewhere every subtitle in ``codec``,
+    each mapped by itself: an ASS among them is read first (``subtitles.read_first``).
     """
+    index = len(tracks)
     if family(in_ext) == family(out_ext):  # all but covers (``0:V``): covers.kept's (3.15)
         whole = ["-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?", "-map", "0:d?"]
         return whole, [f"-c:s:{index}", codec]
-    maps = ["-map", "0:V?", "-map", "0:a?", "-map", "0:s?"]
+    maps = ["-map", "0:V?", "-map", "0:a?"]
     if family(out_ext) == "matroska":
-        return [*maps, "-map", "0:t?"], ["-c:s", "srt", f"-c:s:{index}", codec]
-    return maps, ["-c:s", codec]
+        maps += ["-map", "0:s?", "-map", "0:t?"]
+        return maps, ["-c:s", "srt", f"-c:s:{index}", codec]
+    each = [arg for n in range(index) for arg in ("-map", f"0:s:{n}", f"-c:s:{n}", codec)]
+    return [*maps, *each], ["-c:s", codec]  # again: after the job's -c copy, the last wins
 
 
 def kept_metadata(inputs: list[str], applied: Path | None) -> tuple[list[str], list[str]]:

@@ -8,7 +8,7 @@ description: WebVTT subtitles (.vtt) - the W3C format as its readers take it - a
 A text file of timed cues, the W3C's "WebVTT: The Web Video Text Tracks Format" (the Candidate
 Recommendation Draft of 2026-05-20). Browsers implement its parser; the other readers have their
 own, and they disagree at the edges. Everything here is read in their sources and measured --
-Chromium 141, ffmpeg n8.1.2 and ffman measured, VLC 3.0.24 and mpv 0.41.0 by source. The full
+Chromium 141, ffmpeg n9.0.2 and ffman measured, VLC 3.0.24 and mpv 0.41.0 by source. The full
 tables -- the specification's rules, Chromium's, ffmpeg's and ffman's readings -- are in
 [references/format.md](references/format.md); [scripts/measure.py](scripts/measure.py)
 re-measures Chromium (`python3 scripts/measure.py`, Playwright's Chromium), and
@@ -64,7 +64,7 @@ it itself. **ffman** reads it with subverter (`readers/webvtt.py`, its cue block
 | Cues out of order; two identical                    | listed by start; both                                                | sorted; one                                                                           | sorted; both                                                                      | sorted; one, each cut at the next start          |
 | `<b> <i> <u>`                                       | bold, italic, underline                                              | the same -- and any tag whose name starts with `b`, `i` or `u`                        | the same                                                                          | removed                                          |
 | `<c.yellow>`, `<v Bob>`, `<lang>`, `<ruby>`         | classes (CSS), a speaker, a language, ruby                           | dropped, their text kept (ruby's `<rt>` run on)                                       | the 8 colour classes and `bg_` ones; a voice coloured by its name; others ignored | removed, their text kept (ruby's run on)         |
-| `<00:00:01.500>` (a timestamp)                      | the text after it current then (`:past`, `:future`)                  | dropped                                                                               | read, drawn only through a `STYLE` rule                                           | removed                                          |
+| `<00:00:01.500>` (a timestamp)                      | the text after it current then (`:past`, `:future`)                  | karaoke, `{\kf}`, swept (ffmpeg 9; 8.1 dropped it)                                    | read, drawn only through a `STYLE` rule                                           | removed                                          |
 | A `<` as text (`before <b ends`, `a < b and c > d`) | a tag: `before `, the rest of the cue lost; `a  d`                   | the same                                                                              | a tag only with a `>` after it: `before <b ends`; `a  d`                          | as Chromium, noted: `before`; `a d`              |
 | References                                          | HTML's, every one; `&amp` without `;` too                            | six, by name amp, lt, gt, lrm, rlm and nbsp; others as written                        | 124 named ones (nbsp, not lrm or rlm), `;` needed, and numeric ones               | HTML's, every one                                |
 | `{\an8}`, `\N` typed in the text                    | as written                                                           | as written                                                                            | as written                                                                        | as written                                       |
@@ -115,7 +115,7 @@ with `--highlight_words`, write a cue per word span, the word in `<u>`. Their de
    as written) -- write the character itself.
 7. Markup only `<b> <i> <u>`, each closed, nested not crossed. Classes, voices, `lang`, ruby,
    timestamps, settings, `STYLE` and `REGION` only for a browser (VLC honours some, the table
-   says which); ffmpeg, mpv and ffman drop them all, a tag's text kept.
+   says which); ffmpeg, mpv and ffman drop them all but the timestamps into ASS (above), a tag's text kept.
 
 ## Reading one correctly
 
@@ -171,7 +171,7 @@ road north, at night`, `CLOSED` and `Fish & chips < 2 €`.
 ## Sources
 
 The W3C's WebVTT, the Candidate Recommendation Draft of 2026-05-20 (`w3c/webvtt` `index.bs` at
-`0648025`); Chromium 141.0.7390.37; FFmpeg n8.1.2 (`libavformat/webvttdec.c`, `webvttenc.c`,
+`0648025`); Chromium 141.0.7390.37; FFmpeg n9.0.2 (`libavformat/webvttdec.c`, `webvttenc.c`,
 `subtitles.c`; `libavcodec/webvttdec.c`, `webvttenc.c`, `ass_split.c`, `decode.c`); VLC 3.0.24
 (`modules/demux/webvtt.c`, `modules/codec/webvtt/webvtt.c`, `subsvtt.c`, `src/input/stream.c`,
 `src/text/strings.c`); mpv 0.41.0 (`demux/demux_lavf.c`, `sub/lavc_conv.c`); whisper.cpp's,

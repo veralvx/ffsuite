@@ -137,24 +137,24 @@ def red(ffmpeg: str, ffprobe: str, path: str) -> tuple[int, int, int]:
 
 
 def _mean(values: "Image") -> float:
-    """All the values' mean (numpy 2.4's stubs type it Any; a float64 is a float)."""
-    return cast("float", values.mean())
+    """All the values' mean (a float64 is a float)."""
+    return values.mean()
 
 
 def _std(values: "Image") -> float:
-    return cast("float", values.std())
+    return values.std()
 
 
 def _sum(values: "Image") -> float:
-    return cast("float", values.sum())
+    return values.sum()
 
 
 def _max(values: "Image") -> float:
-    return cast("float", values.max())
+    return values.max()
 
 
 def _min(values: "Image") -> float:
-    return cast("float", values.min())
+    return values.min()
 
 
 def _rgb_frames(ffmpeg: str, ffprobe: str, path: str, count: int) -> "Image":
@@ -182,18 +182,16 @@ def effect_property(ffmpeg: str, ffprobe: str, name: str, out: str, ref: str) ->
 
     20 frames of a still picture, averaged (noise the effects add cancels). The
     source is black with a white box from x=200: a sharp edge, a highlight.
-    numpy's stubs (2.4, the pin's) type a reduction along an axis as Any: each
-    is cast where it is made; the whole-array ones go through _mean, _max, _min.
     """
     a, b = _rgb_frames(ffmpeg, ffprobe, out, 20), _rgb_frames(ffmpeg, ffprobe, ref, 20)
     if a.shape != b.shape:
         return False, f"shape {a.shape} vs {b.shape}"
-    am, bm = cast("Image", a.mean(0)), cast("Image", b.mean(0))
+    am, bm = a.mean(0), b.mean(0)
     height, width, _ = cast("tuple[int, int, int]", am.shape)  # an averaged RGB frame
     if name == "pixelate":  # 8 px blocks
         h, w = (height // 8) * 8, (width // 8) * 8
         blocks = am[:h, :w].reshape(h // 8, 8, w // 8, 8, 3)
-        spread = _max(cast("Image", blocks.max((1, 3))) - cast("Image", blocks.min((1, 3))))
+        spread = _max(blocks.max((1, 3)) - blocks.min((1, 3)))
         return spread <= 2, f"largest spread inside a block {spread:.1f}"
     if name == "invert":
         err = _mean(np.abs(am - (255 - bm)))
@@ -201,14 +199,14 @@ def effect_property(ffmpeg: str, ffprobe: str, name: str, out: str, ref: str) ->
     row = slice(height // 2 - 20, height // 2 + 20)
 
     def edge(channel: "Image") -> float:  # the first column past half height, sub-pixel
-        p = cast("Image", channel[row].mean(0))
+        p = channel[row].mean(0)
         past: NDArray[np.bool_] = p > 128
         i = int(np.argmax(past))
         v = cast("list[float]", p.tolist())  # a float64 profile
         return i - 1 + (128 - v[i - 1]) / (v[i] - v[i - 1])
 
     def rise(channel: "Image") -> float:  # the edge's 10-90% width, px
-        p = cast("Image", channel[row].mean(0))
+        p = channel[row].mean(0)
         return float(np.argmax(p > 229.5) - np.argmax(p > 25.5))
 
     if name == "ca":  # radial, blue outermost; 4:2:0 halves colour: sign and size (exact on a PNG)
@@ -221,15 +219,15 @@ def effect_property(ffmpeg: str, ffprobe: str, name: str, out: str, ref: str) ->
         d1 = _mean(am[ring][..., 0]) - _mean(am[ring][..., 2])
         return d1 > d0 + 3, f"R-B just outside the highlight {d0:.1f} -> {d1:.1f}"
     if name == "blur":  # a sharp edge widens
-        r0, r1 = rise(cast("Image", bm.mean(-1))), rise(cast("Image", am.mean(-1)))
+        r0, r1 = rise(bm.mean(-1)), rise(am.mean(-1))
         return r1 > r0 + 3, f"edge rise {r0:.0f} -> {r1:.0f} px"
     if name == "vhs":  # tape noise (its bandwidth is measured at 1080 lines)
-        noise = _mean(cast("Image", a.std(0)))
+        noise = _mean(a.std(0))
         return noise > 2, f"frame-to-frame noise {noise:.2f}"
     if name == "crt":  # no geometry (televisions corrected it): the box's edge stays at x=200
 
         def column(rows: slice) -> float:
-            p = cast("Image", am[rows].mean((0, 2)))
+            p = am[rows].mean((0, 2))
             half = (_min(p) + _max(p)) / 2
             past: NDArray[np.bool_] = p > half
             i = int(np.argmax(past))
@@ -282,7 +280,7 @@ def frames_of(
 
 
 def _row(values: "Image", index: int) -> "Image":
-    """One row along the first axis -- a frame of frames, a line of a frame (numpy 2.4's stubs: Any)."""
+    """One row along the first axis -- a frame of frames, a line of a frame (numpy 2.5's stubs: Any)."""
     return cast("Image", values[index])
 
 
@@ -292,14 +290,14 @@ def halation_tint(ffmpeg: str, out: str, source: str) -> tuple[float, float, flo
     glow = _row(frames_of(ffmpeg, out, "rgb24", shape), 0) - _row(
         frames_of(ffmpeg, source, "rgb24", shape), 0
     )
-    r, g, b = cast("list[float]", cast("Image", glow[170:190, 370:380].mean((0, 1))).tolist())
+    r, g, b = cast("list[float]", glow[170:190, 370:380].mean((0, 1)).tolist())
     return r, g, b
 
 
 def lateral_shift(ffmpeg: str, path: str) -> tuple[float, float]:
     """run.sh's: R less B, each line's centroid -- at the centre (x 280-360), and 280 px out (x 0-90)."""
     rows = _row(frames_of(ffmpeg, path, "rgb24", (360, 640, 3)), 0)[150:210]
-    a = cast("Image", rows.mean(0))
+    a = rows.mean(0)
 
     def centroid(channel: int, lo: int, hi: int) -> float:
         weights = a[lo:hi, channel]
@@ -314,7 +312,7 @@ def crt_line(ffmpeg: str, out: str, source: str) -> tuple[int, float, float]:
     shape = (1080, 640)
     o = (_row(frames_of(ffmpeg, out, "gray16le", shape), 0) / 65535) ** 2.4  # linear light
     i = (_row(frames_of(ffmpeg, source, "gray16le", shape), 0) / 65535) ** 2.4
-    profile = cast("Image", o[:, 100:540].mean(1))
+    profile = o[:, 100:540].mean(1)
     spectrum = np.abs(np.fft.rfft(profile - _mean(profile)))
     middle = profile[200:880]
     frequency = int(np.argmax(spectrum[1:])) + 1
@@ -330,7 +328,7 @@ def vhs_response(ffmpeg: str, out: str, source: str, plane: int) -> float:
 
     def amplitude(path: str) -> float:
         planes = frames_of(ffmpeg, path, "yuv444p", (3, 1080, 1920), 10)
-        a = cast("Image", cast("Image", planes[:, plane].mean(0))[520:560].mean(0))[60:-60]
+        a = planes[:, plane].mean(0)[520:560].mean(0)[60:-60]
         return (_max(a) - _min(a)) / 2
 
     return amplitude(out) / amplitude(source)
@@ -339,7 +337,7 @@ def vhs_response(ffmpeg: str, out: str, source: str, plane: int) -> float:
 def edge_width(ffmpeg: str, path: str) -> int:
     """run.sh's edgew: the 10-90% width, in light, of the edge in a 360x640 bar-blurred border."""
     linear = (_row(frames_of(ffmpeg, path, "rgb48le", (640, 360, 3), 1), 0) / 65535) ** 2.4
-    p = cast("Image", linear[20:120].mean(0))  # (360, 3): a profile a channel
+    p = linear[20:120].mean(0)  # (360, 3): a profile a channel
     c = int(np.argmax(np.abs(_row(p, -1) - _row(p, 0))))  # the channel the edge is in
     rising = cast("float", p[-1, c]) > cast("float", p[0, c])
     q = p[:, c] if rising else -p[:, c]
@@ -356,8 +354,8 @@ def vhs_noise(ffmpeg: str, path: str, width: int, height: int) -> tuple[float, f
 
 def colour_edge(ffmpeg: str, path: str) -> float:
     """run.sh's droop measure: the row, sub-pixel, where a horizontal Cb edge crosses its middle."""
-    cb = cast("Image", frames_of(ffmpeg, path, "yuv444p", (3, 1080, 1920), 4)[:, 1].mean(0))
-    p = cast("Image", cb[:, 400:1500].mean(1))
+    cb = frames_of(ffmpeg, path, "yuv444p", (3, 1080, 1920), 4)[:, 1].mean(0)
+    p = cb[:, 400:1500].mean(1)
     v = cast("list[float]", p.tolist())
     m = (v[300] + v[800]) / 2
     past: NDArray[np.bool_] = p > m
@@ -367,7 +365,7 @@ def colour_edge(ffmpeg: str, path: str) -> float:
 
 def head_switching(ffmpeg: str, path: str) -> tuple[int, int]:
     """run.sh's: of the bottom 40 rows, how many have the bar's edge at x 938 (moved), how many at 900."""
-    grey = cast("Image", frames_of(ffmpeg, path, "gray", (1080, 1920), 4).mean(0))
+    grey = frames_of(ffmpeg, path, "gray", (1080, 1920), 4).mean(0)
     edges = [int(np.argmax(_row(grey, r) > 128)) for r in range(1040, 1080)]
     return sum(1 for x in edges if x == 938), sum(1 for x in edges if x == 900)
 
@@ -427,8 +425,8 @@ def border_detail(ffmpeg: str, path: str) -> float:
 
 
 def _extent(values: "NDArray[np.intp]") -> tuple[int, int]:
-    """The least and the greatest, as Python ints (numpy 2.4's stubs type each Any)."""
-    return int(cast("int", values.min())), int(cast("int", values.max()))
+    """The least and the greatest, as Python ints."""
+    return int(values.min()), int(values.max())
 
 
 def pop(ffmpeg: str, ffprobe: str, path: str, peak: float, settled: float) -> tuple[bool, str]:
@@ -583,8 +581,8 @@ def text_band(ffmpeg: str, ffprobe: str, path: str, ref: str, t: float, what: st
         frame = cast("NDArray[np.uint8]", np.frombuffer(data, np.uint8).reshape(-1, h, w, 3)[i])
         return frame.astype(np.int64)
 
-    changed = cast("NDArray[np.bool_]", np.abs(rgb(path) - rgb(ref)).max(axis=2) > 60)
-    counts = cast("NDArray[np.int64]", changed.sum(axis=1))  # a row's changed pixels
+    changed = np.abs(rgb(path) - rgb(ref)).max(axis=2) > 60
+    counts = changed.sum(axis=1)  # a row's changed pixels
     rows = np.nonzero(counts > 2)[0]
     if rows.size == 0:
         return None

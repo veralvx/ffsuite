@@ -1,0 +1,224 @@
+# subverter's equivalent mutants, each with why no input tells it from its source (../judge.py)
+
+[[equivalent]]
+in = "subverter._errors.shown"
+from = "head = text[: _SHOWN + 1]"
+to = "head = text[: _SHOWN + 2]"
+why = "each character is shown as one or more: 61 of them already pass the 60 shown"
+
+[[equivalent]]
+in = "subverter.markup._bounded"
+from = "digits = match[1].lstrip(\"0\") or \"0\""
+to = "digits = match[1].lstrip(\"XX0XX\") or \"0\""
+why = "the text is digits alone: no X to strip"
+
+[[equivalent]]
+in = "subverter.markup._passed"
+from = "end = max(braces, text.rfind(\">\") + 1)"
+to = "end = max(braces, text.rfind(\">\") + 2)"
+why = "the character past the last \">\" opens nothing: a \"{\" there is past the last \"}\", a \"<\" has no \">\""
+
+[[equivalent]]
+in = "subverter.markup._passed"
+from = "found = _OPENER.search(text, 0, end)"
+to = "found = _OPENER.search(text, 0, )"
+why = "past the end nothing opens (no \"}\", no \">\"): the bound saves the scan alone"
+
+[[equivalent]]
+in = "subverter.markup._passed"
+from = "found = (_OPENER if at < braces else _TAG_OPENERS).search(text, at, end)"
+to = "found = (_OPENER if at < braces else _TAG_OPENERS).search(text, at, )"
+why = "past the end nothing opens (no \"}\", no \">\"): the bound saves the scan alone"
+
+[[equivalent]]
+in = "subverter.markup._passed"
+from = "elif start < braces:"
+to = "elif start <= braces:"
+why = "one is a \"{\"'s place, the other a \"}\"'s: never equal"
+
+[[equivalent]]
+in = "subverter.markup._passed"
+from = "found = (_OPENER if at < braces else _TAG_OPENERS).search(text, at, end)"
+to = "found = (_OPENER if (at < braces) or True else _TAG_OPENERS).search(text, at, end)"
+why = "past the last \"}\" a \"{\" found drops nothing: the narrower pattern saves the search alone"
+
+[[equivalent]]
+in = "subverter.markup._passed"
+from = "found = (_OPENER if at < braces else _TAG_OPENERS).search(text, at, end)"
+to = "found = (_OPENER if at <= braces else _TAG_OPENERS).search(text, at, end)"
+why = "past the last \"}\" a \"{\" opens nothing: found or not, it is text"
+
+[[equivalent]]
+in = "subverter.readers.lrc._offset"
+from = "way = \"sooner\" if offset > 0 else \"later\""
+to = "way = \"sooner\" if offset >= 0 else \"later\""
+why = "read for an offset not 0 alone"
+
+[[equivalent]]
+in = "subverter.readers.webvtt.read"
+from = "return read_cues([\"\", *lines[1:]], name, _DIALECT)  # blank: the lines keep their numbers"
+to = "return read_cues([\"XXXX\", *lines[1:]], name, _DIALECT)  # blank: the lines keep their numbers"
+why = "the line is before the first cue: no cue's, and no stray line's"
+
+[[equivalent]]
+in = "subverter.readers.subrip._in_seconds"
+from = "return f\"{sign}{size // 1000}.{size % 1000:03d}\".rstrip(\"0\").rstrip(\".\")"
+to = "return f\"{sign}{size // 1000}.{size % 1000:03d}\".rstrip(\"XX0XX\").rstrip(\".\")"
+why = "the text is a sign, digits and a point alone: no X to strip"
+
+[[equivalent]]
+in = "subverter.readers.subrip._in_seconds"
+from = "return f\"{sign}{size // 1000}.{size % 1000:03d}\".rstrip(\"0\").rstrip(\".\")"
+to = "return f\"{sign}{size // 1000}.{size % 1000:03d}\".rstrip(\"0\").rstrip(\"XX.XX\")"
+why = "the text is a sign, digits and a point alone: no X to strip"
+
+[[equivalent]]
+in = "subverter.readers.cues._rows"
+from = "is_open = False"
+to = "is_open = None"
+times = 2
+why = "read for its truth alone"
+
+[[equivalent]]
+in = "subverter.readers.cues._strays"
+from = "if first < arrow or lines[first - 1]:"
+to = "if first <= arrow or lines[first - 1]:"
+why = "the run is of lines no cue holds, the arrow's line none of them: never equal"
+
+[[equivalent]]
+in = "subverter.readers.cues._highlighted"
+from = "current, text, lead, cs, ce, last, sid = \"\", \"\", \"\", None, None, -1, -1"
+to = "current, text, lead, cs, ce, last, sid = \"\", \"XXXX\", \"\", None, None, -1, -1"
+why = "set again at the first cue of any text, before it is read"
+
+[[equivalent]]
+in = "subverter.readers.cues._highlighted"
+from = "current, text, lead, cs, ce, last, sid = \"\", \"\", \"\", None, None, -1, -1"
+to = "current, text, lead, cs, ce, last, sid = \"\", \"\", \"XXXX\", None, None, -1, -1"
+why = "set again at the first cue of any text, before it is read"
+
+[[equivalent]]
+in = "subverter.readers.cues._highlighted"
+from = "current, text, lead, cs, ce, last, sid = \"\", \"\", \"\", None, None, -1, -1"
+to = "current, text, lead, cs, ce, last, sid = \"\", \"\", \"\", None, None, -2, -1"
+why = "below every word's place, 0 and up, as -1 is"
+
+[[equivalent]]
+in = "subverter.readers.cues._highlighted"
+from = "shown = \"\"  # a highlighted cue's text without its underline: its words, each where it stands"
+to = "shown = None  # a highlighted cue's text without its underline: its words, each where it stands"
+why = "set again at the first cue of any text, before it is read"
+
+[[equivalent]]
+in = "subverter.readers.cues._highlighted"
+from = "shown = \"\"  # a highlighted cue's text without its underline: its words, each where it stands"
+to = "shown = \"XXXX\"  # a highlighted cue's text without its underline: its words, each where it stands"
+why = "set again at the first cue of any text, before it is read"
+
+[[equivalent]]
+in = "subverter.readers.cues._highlighted"
+from = "offset = len(_plain(cue.text[: underline.start()])) if underline else -1"
+to = "offset = len(_plain(cue.text[: underline.start()])) if underline else +1"
+why = "read where an underline is alone"
+
+[[equivalent]]
+in = "subverter.readers.cues._highlighted"
+from = "offset = len(_plain(cue.text[: underline.start()])) if underline else -1"
+to = "offset = len(_plain(cue.text[: underline.start()])) if underline else -2"
+why = "read where an underline is alone"
+
+[[equivalent]]
+in = "subverter.readers.cues._highlighted"
+from = "sid, current, cs, last, lit, shown = sid + 1, key, cue.start, -1, [], \"\""
+to = "sid, current, cs, last, lit, shown = sid + 1, key, cue.start, -2, [], \"\""
+why = "below every offset, which is 0 or more, as -1 is"
+
+[[equivalent]]
+in = "subverter.readers.cues._words"
+from = "group = [part] if part else []"
+to = "group = [part] if (part) or True else []"
+why = "the last turn's: the loop ends, and group is not read again"
+
+[[equivalent]]
+in = "subverter.readers.fields.exact"
+from = "significant = digits.lstrip(\"0\")"
+to = "significant = digits.lstrip(\"XX0XX\")"
+why = "the text is digits alone: no X to strip"
+
+[[equivalent]]
+in = "subverter.readers.fields.exact"
+from = "if significant[_DIGITS:].strip(\"0\"):"
+to = "if significant[_DIGITS:].strip(\"XX0XX\"):"
+why = "the text is digits alone: no X to strip"
+
+[[equivalent]]
+in = "subverter.readers.table._rows"
+from = "pi = 0  # whisper-cli's -di speaker column, if the header names one: no TSV writer's"
+to = "pi = None  # whisper-cli's -di speaker column, if the header names one: no TSV writer's"
+why = "read for its truth alone"
+
+[[equivalent]]
+in = "subverter.readers.table._rows"
+from = "at_text = False  # the last record ended at its text, the last column: as WriteTSV writes one"
+to = "at_text = None  # the last record ended at its text, the last column: as WriteTSV writes one"
+why = "read for its truth alone"
+
+[[equivalent]]
+in = "subverter.readers.table._rows"
+from = "header_due = False"
+to = "header_due = None"
+why = "read for its truth alone"
+
+[[equivalent]]
+in = "subverter.readers.utf8.joined"
+from = "bad = k if started is None or e.start >= pending else started"
+to = "bad = k if started is None or e.start > pending else started"
+why = "the unfinished character takes a byte of this text: an error within it is before pending, one after it past it"
+
+[[equivalent]]
+in = "subverter.readers.utf8.apart"
+from = "first = min(found, key=lambda n: n.at, default=Nuls(0, None))"
+to = "first = min(found, key=lambda n: n.at, default=Nuls(None, None))"
+why = "the default's total is not read: the sum is"
+
+[[equivalent]]
+in = "subverter.readers.utf8.apart"
+from = "first = min(found, key=lambda n: n.at, default=Nuls(0, None))"
+to = "first = min(found, key=lambda n: n.at, default=Nuls(1, None))"
+why = "the default's total is not read: the sum is"
+
+[[equivalent]]
+in = "subverter.readers.whisper._loads"
+from = "return json.loads(data, parse_float=json_number, strict=False), \"strict\""
+to = "return json.loads(data, parse_float=json_number, strict=None), \"strict\""
+why = "json reads strict for its truth alone"
+
+[[equivalent]]
+in = "subverter.readers.whisper._loads"
+from = "return json.loads(text, parse_float=json_number, strict=False), \"surrogateescape\""
+to = "return json.loads(text, parse_float=json_number, strict=None), \"surrogateescape\""
+why = "json reads strict for its truth alone"
+
+[[equivalent]]
+in = "subverter.readers.whisper._text"
+from = "return json.dumps(value, separators=(\",\", \":\"), ensure_ascii=False, default=float)"
+to = "return json.dumps(value, separators=(\",\", \":\"), ensure_ascii=None, default=float)"
+why = "json reads ensure_ascii for its truth alone"
+
+[[equivalent]]
+in = "subverter.readers.whisper._leads"
+from = "lambda k: (k, 2),  # after its text and words or tokens, as its writer writes them"
+to = "lambda k: (k, 3),  # after its text and words or tokens, as its writer writes them"
+why = "after 0 and 1, the text's and the words': the third in order, whatever its number"
+
+[[equivalent]]
+in = "subverter.readers.whisper._read_top_words"
+from = "raw: list[object], source: Source, after: int = 0"
+to = "raw: list[object], source: Source, after: int = 1"
+why = "the default is the words' alone, no segment's place to compare"
+
+[[equivalent]]
+in = "subverter.readers.whisper._segment_for"
+from = "if mid2 < ends2[i] or i + 1 == len(timed):"
+to = "if mid2 <= ends2[i] or i + 1 == len(timed):"
+why = "at a segment's end itself the gap's rule gives it too: nearer by 0"

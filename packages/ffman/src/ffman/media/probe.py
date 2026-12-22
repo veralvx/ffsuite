@@ -31,6 +31,10 @@ from ffman.media.paths import file_url
 
 _SECONDS: Final = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")  # %f, or any decimal (as awk read them)
 _COUNT: Final = re.compile(r"0|[1-9][0-9]*")  # %d, unsigned: no leading zero
+_NAMED: Final = frozenset(
+    {"language", "title", "encoder", "duration"}
+)  # a track's tags read apart, or its tool's
+_STATISTIC: Final = re.compile(r"[0-9]+:[0-9]{2}:[0-9]{2}\.[0-9]{9}")  # matroskaenc.c's, a track's
 _INTEGER: Final = re.compile(r"0|-?[1-9][0-9]*")  # %d: no leading zero, no "-0"
 
 
@@ -121,6 +125,8 @@ class Subtitle:
     codec: str | None
     language: str | None
     title: str | None
+    marks: tuple[str, ...] = ()  # its dispositions set: default, forced
+    others: tuple[tuple[str, str], ...] = ()  # its other tags
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,7 +156,8 @@ class Media:
     attachments: tuple[Attachment, ...]  # each attachment stream, in order
     duration: Fraction | None
     creation_time: str | None
-    tags: tuple[tuple[str, str], ...] = ()  # the format's, as ffprobe reads them, in order
+    tags: tuple[tuple[str, str], ...] = ()  # the file's, as ffprobe reads them, in order
+    tags_on_stream: bool = False  # an Ogg's: ffmpeg reads its comments as a stream's tags
     covers: tuple[Cover, ...] = ()  # pictures marked attached_pic (a Matroska cover.* too)
     pictures: int = 0  # the video streams not covers: a cover's place in an output comes after
 
@@ -165,17 +172,44 @@ def parse(text: str) -> Media:
     video = next((s for s in streams if _kind(s) == "video" and _attached_pic(s) == 0), None)
     audio = next((s for s in streams if _kind(s) == "audio"), None)
     videos = [s for s in streams if _kind(s) == "video"]
-    tags = _object(_object(root.get("format")).get("tags"))
+    shape = _object(root.get("format"))
+    ogg = shape.get("format_name") == "ogg"
+    tags = _comments(streams) if ogg else _object(shape.get("tags"))
     return Media(
         video=_video(video) if video is not None else None,
         audio=_audio(audio) if audio is not None else None,
         subtitles=tuple(_subtitle(s) for s in streams if _kind(s) == "subtitle"),
         attachments=tuple(_attachment(s) for s in streams if _kind(s) == "attachment"),
-        duration=_seconds(_object(root.get("format")).get("duration")),
+        duration=_seconds(shape.get("duration")),
         creation_time=_text(tags.get("creation_time")),
         tags=tuple((name, value) for name, value in tags.items() if isinstance(value, str)),
+        tags_on_stream=ogg,
         covers=tuple(_cover(i, s) for i, s in enumerate(videos) if _attached_pic(s) != 0),
         pictures=sum(1 for s in videos if _attached_pic(s) == 0),
+    )
+
+
+def _comments(streams: list[_Json]) -> _Json:
+    """An Ogg's tags: its sound's comments, then its picture's, the first of a name (covers apart).
+
+    Not Matroska's DURATION, which a remux leaves on a stream: no user's word, and soon false.
+    """
+    found: _Json = {}
+    pictures = [s for s in streams if _kind(s) == "video" and _attached_pic(s) == 0]
+    for stream in (*(s for s in streams if _kind(s) == "audio"), *pictures):
+        for name, value in _object(stream.get("tags")).items():
+            timed = name.upper() == "DURATION" and _STATISTIC.fullmatch(str(value))
+            if not timed and name.lower() not in {held.lower() for held in found}:
+                found[name] = value
+    return found
+
+
+def stream_tags(text: str) -> tuple[frozenset[tuple[str, str]], ...]:
+    """Each stream's tags, their names lower-cased: ffprobe's ``stream_tags``, in the same JSON."""
+    root = _object(cast("object", json.loads(text)))
+    return tuple(
+        frozenset((name.lower(), str(value)) for name, value in _object(tags).items())
+        for tags in (_object(s).get("tags") for s in _list(root.get("streams")))
     )
 
 
@@ -184,7 +218,10 @@ def tag_names(text: str) -> frozenset[str] | None:
 
     None where the text is not that shape (unreadable, not tagless).
     """
-    root = _dict(cast("object", json.loads(text)))
+    try:
+        root = _dict(cast("object", json.loads(text)))
+    except ValueError:  # no JSON
+        return None
     found = _dict(root.get("format", {})) if root is not None else None
     tags = _dict(found.get("tags", {})) if found is not None else None
     return None if tags is None else frozenset(name.lower() for name in tags)
@@ -244,8 +281,18 @@ def _rotation(s: _Json) -> str | None:
 
 def _subtitle(s: _Json) -> Subtitle:
     tags = _object(s.get("tags"))
+    named = {name.lower(): value for name, value in tags.items()}  # a Matroska tag's in capitals
+    marks = _object(s.get("disposition"))
     return Subtitle(
-        _text(s.get("codec_name")), _text(tags.get("language")), _text(tags.get("title"))
+        _text(s.get("codec_name")),
+        _text(named.get("language")),
+        _text(named.get("title")),
+        tuple(name for name, value in marks.items() if value == 1),
+        tuple(
+            (name, value)
+            for name, value in tags.items()
+            if isinstance(value, str) and name.lower() not in _NAMED
+        ),
     )
 
 

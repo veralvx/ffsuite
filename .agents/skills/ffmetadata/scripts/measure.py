@@ -14,11 +14,12 @@ from pathlib import Path
 FFMPEG = sys.argv[1] if len(sys.argv) > 1 else "ffmpeg"
 FFPROBE = str(Path(FFMPEG).with_name("ffprobe")) if "/" in FFMPEG else "ffprobe"
 
-# avformat.h's generic keys (n8.1.2), each a value naming itself; two modifiers; a custom key
+# avformat.h's generic keys (n9.0.2), each a value naming itself; two modifiers; a custom key
 GENERIC = (
     "album", "album_artist", "artist", "comment", "composer", "copyright", "creation_time",
-    "date", "disc", "encoder", "encoded_by", "filename", "genre", "language", "performer",
-    "publisher", "service_name", "service_provider", "title", "track", "variant_bitrate",
+    "date", "disc", "disc_subtitle", "encoder", "encoded_by", "filename", "genre", "language",
+    "performer", "publisher", "service_name", "service_provider", "title", "track",
+    "variant_bitrate",
 )  # fmt: skip
 VALUES = {k: f"v-{k}" for k in GENERIC} | {
     "creation_time": "2026-10-03T12:00:00.000000Z",

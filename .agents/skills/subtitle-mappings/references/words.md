@@ -3,7 +3,7 @@
 The same words in every form -- `one` 1.0-1.5 s, `two` 1.5-1.8, `three` 1.8-2.0, a sentence; `four`
 3.0-3.4, a 200 ms gap, `five` 3.6-4.0, another -- read back by ffman (subverter's readers, then
 `ffman.subs.ingest`; measured again once a sentence of no words was counted), ASS's karaoke drawn by
-libass 0.17.1 (FFmpeg n8.1.2's `ass` filter, a frame at each millisecond asked) and WebVTT's
+libass 0.17.5 (FFmpeg n9.0.2's `ass` filter, a frame at each millisecond asked) and WebVTT's
 timestamps by Chromium 141.0.7390.37 (a `<track>`, its frames read by colour). Measured by
 `../scripts/words.py` (its output is the tables marked *measured*), which checks its SubRip and
 WebVTT cues equal to OpenAI whisper's own (`WriteSRT`, `WriteVTT`, v20250625). Each format alone:
@@ -80,7 +80,7 @@ pixels (SecondaryColour), %, through an event from 1 s:
 | A `\k` argument is centiseconds read as a decimal, made ms by `* 10` and truncated (`dtoi32`); none, 100                                                              | `ass_parse.c`                    |
 | `\k`: the syllable in SecondaryColour, then PrimaryColour at once at its start -- the first at the event's start. `\kf` (`\K`): swept left to right over its duration | `ass_process_karaoke_effects`    |
 | `\ko`: as `\k`, its outline not drawn before its start                                                                                                                | `ass_render.c` (`EF_KARAOKE_KO`) |
-| Alike in 0.17.1 (ffmpeg's here) and 0.17.4                                                                                                                            | the two tags' diff               |
+| Alike in 0.17.1 and 0.17.4; the same measured in 0.17.5 (ffmpeg's here)                                                                                               | the two tags' diff               |
 
 *Measured* -- Chromium: each word's colour at 1.2, 1.6 and 1.9 s (`::cue(:past)` red,
 `::cue(:future)` blue; neither, white):
@@ -98,19 +98,19 @@ pixels (SecondaryColour), %, through an event from 1 s:
 | Chromium: an element is `:past` unless a timestamp past the current time precedes it -- the word being spoken is `:past` (the specification: neither); its own FIXME notes it | `VTTCue::UpdatePastAndFutureNodes`                                          |
 | With no CSS, Chromium greys what is to come: its own `video::cue(:future) { color: gray; }`                                                                                   | `mediaControls.css`                                                         |
 | A file's `STYLE` block styles them as the page's CSS                                                                                                                          | measured                                                                    |
-| ffmpeg's decoder drops every timestamp                                                                                                                                        | `ffmpeg.md`                                                                 |
+| ffmpeg's decoder makes each timestamp `{\kf}` in ASS, so libass sweeps the words (ffmpeg 9, `webvttdec.c`: one inside the cue and after the last; 8.1 dropped all)            | `ffmpeg.md`                                                                 |
 
 ## What a by-word output is, in each
 
-| Target     | A cue a word                                                                                            | Timed within the chunk                                                                                                          |
-| ---------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| SubRip     | `--highlight_words`' cues: the sentence, the word in `<u>` -- read back exactly                         | none: SubRip has no time inside a cue                                                                                           |
-| WebVTT     | the same                                                                                                | timestamps before each word, each word in `<c>`: starts alone (a gap lost); Chromium greys the words to come; ffmpeg drops them |
-| ASS        | an event a word (ffman's own burn draws its words so)                                                   | `\k` (`\kf`, `\ko`): durations, a gap its own tag -- every time kept, to the cs; libass draws them                              |
-| LRC        | a line a word: starts alone, no sentence                                                                | Enhanced LRC: starts alone, cs; Navidrome and Jellyfin read them, ffmpeg, libass and ffman none                                 |
-| CSV, TSV   | a row a word: no sentence                                                                               | none                                                                                                                            |
-| JSON       | a segment a word (whisper-cli `-ml 1 -sow -oj`) or OpenAI API `verbose_json` `words` alone: no sentence | whisper-cli's tokens, WhisperX's/OpenAI's per-segment `words`, OpenAI API `verbose_json` `segments` + `words`: all read back    |
-| Plain text | none                                                                                                    | none                                                                                                                            |
+| Target     | A cue a word                                                                                            | Timed within the chunk                                                                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SubRip     | `--highlight_words`' cues: the sentence, the word in `<u>` -- read back exactly                         | none: SubRip has no time inside a cue                                                                                                                            |
+| WebVTT     | the same                                                                                                | timestamps before each word, each word in `<c>`: starts alone (a gap lost); Chromium greys the words to come; ffmpeg 9 makes them `\kf` in ASS, 8.1 dropped them |
+| ASS        | an event a word (ffman's own burn draws its words so)                                                   | `\k` (`\kf`, `\ko`): durations, a gap its own tag -- every time kept, to the cs; libass draws them                                                               |
+| LRC        | a line a word: starts alone, no sentence                                                                | Enhanced LRC: starts alone, cs; Navidrome and Jellyfin read them, ffmpeg, libass and ffman none                                                                  |
+| CSV, TSV   | a row a word: no sentence                                                                               | none                                                                                                                                                             |
+| JSON       | a segment a word (whisper-cli `-ml 1 -sow -oj`) or OpenAI API `verbose_json` `words` alone: no sentence | whisper-cli's tokens, WhisperX's/OpenAI's per-segment `words`, OpenAI API `verbose_json` `segments` + `words`: all read back                                     |
+| Plain text | none                                                                                                    | none                                                                                                                                                             |
 
 What ffman reads today keeps every word only from the JSON forms and the highlighted cues;
 WebVTT's timestamps, ASS's `\k` and Enhanced LRC's tags hold word times its readers drop.

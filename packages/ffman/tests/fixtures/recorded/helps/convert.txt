@@ -1,0 +1,51 @@
+Usage: ffman convert -i INPUT [options]
+
+Transform one media file: resize, effects, subtitles, encoding.
+
+Input and output:
+  -i, --input FILE             the source (required)
+  -o, --output FILE            the output; its extension picks the container (default: STEM.ffman.EXT)
+  --in-place                   replace the input
+
+Picture:
+  -w, -W, --width N            target width
+  -H, --height N               target height
+  -a, --aspect-ratio A:B       target shape, e.g. 16:9, 9:16, 2.39:1
+  -r, --resize-mode MODE       fit (default: borders), cover (crop), stretch
+  -b, --bblur [SIGMA]          fill fit's borders with the picture, blurred (default sigma: auto)
+
+Effects:
+  --vfx SPEC                   a video effect, NAME[:VALUE]; repeatable (see ffman effects)
+
+Burned subtitles:
+  --burn-subs FILE             burn in a transcript: srt vtt lrc csv tsv json ass ssa
+  --overlay-mode MODE          plain (default), chunk-word, word, word-highlight
+  --highlight-mode MODE        plain (default) or pop; with chunk-word or word-highlight
+  --highlight-colorize COLOUR  gold (default), a colour name, #RRGGBB, rainbow, lsd, iridescent or rectangle; with chunk-word or word-highlight
+  --font-color COLOUR          the text's colour: white (default), a colour name, #RRGGBB, rainbow, lsd or iridescent
+  --outline-color COLOUR       its outline's: black or white, whichever contrasts more (default), a colour name, #RRGGBB, rainbow, lsd or iridescent
+  -f, --font NAME              font family (default: IBM Plex Sans)
+  --font-size N                points on a 1080-line frame (default: 57 plain, else 64)
+  --margin-bottom M            text bottom to frame bottom: 0.05 or 5%
+
+Subtitle tracks:
+  --metadata FILE              a metadata file's tags and chapters, applied: .ffmeta, .txt, .cue
+  --add-subs FILE              add a transcript as a subtitle track
+  --language CODE              its ISO 639-2 code (eng, por, ...), one per --add-subs
+
+Encoding:
+  -p, --preset NAME            youtube (alias: yt); a .txt output's format: ffmetadata (default), vorbiscomment
+  --video-codec C              h264, hevc, vp9, av1 or ffv1, lossless (default: a remux copies; a resize, the source's)
+  --audio-codec C              copy (default), none, flac, aac, opus, mp3, vorbis, alac, pcm
+  --lossless                   re-encode losslessly (the default for now)
+  --normalize                  normalise the audio even when it already complies (with --preset)
+
+GIF:
+  --loop                       play forever
+  --loop-reverse               play forward, then backward, forever
+
+Common:
+  -h, --help                   show this help
+  -y, --overwrite              replace an existing output
+  --dry-run                    print the plan and the ffmpeg commands; write nothing
+exit 0

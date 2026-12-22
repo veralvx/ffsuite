@@ -18,7 +18,7 @@ def about(root: Path = _ROOT) -> tuple[str, str]:
     try:
         found = metadata("ffman")
     except PackageNotFoundError:
-        pyproject = tomllib.loads((root / "pyproject.toml").read_text())
+        pyproject = tomllib.loads((root / "pyproject.toml").read_bytes().decode())
         project = cast("dict[str, str]", pyproject["project"])
         return project["version"], project["description"]
     return found["Version"], found["Summary"]

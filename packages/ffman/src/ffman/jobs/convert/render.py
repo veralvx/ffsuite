@@ -92,7 +92,7 @@ def encoding(
         ),
         output.Held(
             "audio",
-            ["-map", "0:a?", *audio_args(audio.codec, audio.encoder, audio.channels or 2)],
+            ["-map", "0:a?", *audio_args(audio.codec, audio.encoder, audio.channels)],
             output.named(o.audio_codec, media.audio),
             o.audio_codec != "copy",
         ),
@@ -119,7 +119,7 @@ class Render:
 def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
     """The last pass, as bash's resize and overlay both ended: GIF, image, or the video."""
     inputs = ["-i", file_url(o.input), *r.passes.inputs]
-    extra, kept = kept_metadata(inputs, r.applied.path)  # a GIF, an image: refused one (spec 3.10)
+    extra, kept = kept_metadata(inputs, r.applied.path)  # a GIF, an image: none (3.10)
     match r.encoding:
         case GifEncoding():
             frames = gif_tail(r.passes.graph, o.loop, r.fx.labels)
@@ -158,11 +158,12 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
                 *kept,
                 *tagged.args,  # after kept: its chapters, theirs
                 *lossless_args(picture.codec, time_base=r.video.time_base, slices=slices),
-                *audio_args(audio.codec, audio.encoder, audio.channels or 2),
+                *audio_args(audio.codec, audio.encoder, audio.channels),
                 *cover.args,  # after the encoder: its -c:v:1 copy the cover's alone
                 *container_flags(ext_of(str(r.target))),
                 *r.passes.output,
             ]
+            args = subtitles.read_first(runner, r.media, file_url(o.input), args)
     output.write(runner, r.target, args)
 
 

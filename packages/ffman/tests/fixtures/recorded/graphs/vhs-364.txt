@@ -1,0 +1,3 @@
+[0:v:0]format=yuv444p,noise=c0s=5:c0f=t+u:c1s=45:c1f=t+u:c2s=45:c2f=t+u:all_seed=1,gblur=sigma=0.401766:sigmaV=0.200994:steps=3:planes=1,gblur=sigma=3.21555:sigmaV=0.803887:steps=3:planes=6,chromashift=cbh=2:crh=2:cbv=1:crv=1,split[va][vb]
+[vb]crop=iw:5:0:ih-5,pad=iw+13:5:13:0,crop=iw-13:5:0:0[vc]
+[va][vc]overlay=0:main_h-overlay_h[v]

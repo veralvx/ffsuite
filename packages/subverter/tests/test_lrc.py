@@ -11,7 +11,7 @@ from typing import Final
 
 import pytest
 import subverter
-from subverter import Cue
+from subverter import Cue, Markup, Reading
 
 
 def test_lrc_lines_sorted_each_ending_at_the_next_the_last_3_s_later() -> None:
@@ -310,3 +310,44 @@ def test_an_lrc_in_utf16_by_its_bom_reads_as_in_utf8(codec: str) -> None:
 def test_an_lrcs_unit_not_utf16_is_refused_by_its_line(data: bytes, line: int) -> None:
     with pytest.raises(subverter.Error, match=re.escape(f"not UTF-16: a.lrc (line {line})")):
         _ = subverter.read("lrc", data, "a.lrc")
+
+
+def test_lrc_a_reading_whole() -> None:
+    assert subverter.read("lrc", b"[00:01.00]a\n", "a.lrc") == Reading(
+        ".lrc", has_words=False, cues=(Cue(1000, 4000, "a"),), markup=Markup.LRC
+    )
+
+
+def test_lrc_of_no_line_timed_has_no_cue() -> None:
+    assert subverter.read("lrc", b"[ti:x]\n", "a.lrc").cues == ()
+
+
+def test_lrc_a_line_of_60_seconds_is_read_whatever_its_digits() -> None:  # past 60 alone, two
+    assert subverter.read("lrc", b"[00:060.00]a\n", "a.lrc").cues == (Cue(60000, 63000, "a"),)
+
+
+def test_lrc_an_offset_of_1_ms_is_sooner() -> None:
+    found = subverter.read("lrc", b"[offset:+1]\n[00:01.00]a\n", "a.lrc")
+    assert found.cues == (Cue(999, 3999, "a"),)
+    assert found.notes == ("LRC offset on line 1 applied: every line 1 ms sooner",)
+
+
+def test_lrc_an_offset_within_a_doubles_range_is_applied() -> None:
+    size = 10**308  # a double's largest is under twice it
+    found = subverter.read("lrc", f"[offset:-{size}]\n[00:00.00]a\n".encode(), "a.lrc")
+    assert found.cues == (Cue(size, size + 3000, "a"),)
+
+
+def test_lrc_an_offset_after_a_no_break_space_is_none() -> None:  # a blank: a space or a tab
+    found = subverter.read("lrc", "\xa0[offset:500]\n[00:01.00]a\n".encode(), "a.lrc")
+    assert found.cues == (Cue(1000, 4000, "a"),)
+    assert found.notes == (
+        "1 LRC lines dropped, opened by no stamp ffman reads nor a tag: "
+        + "the first, \\xa0[offset:500] on line 1",
+    )
+
+
+@pytest.mark.parametrize("text", ["X", "\xa0"], ids=["X", "a no-break space"])
+def test_lrc_a_line_of_any_text_but_blanks_joins_its_starts_cue(text: str) -> None:
+    found = subverter.read("lrc", f"[00:01.00]{text}\n[00:01.00]a\n".encode(), "a.lrc")
+    assert found.cues == (Cue(1000, 4000, f"{text}\na"),)

@@ -345,6 +345,17 @@ def test_eacs_index_00_in_the_file_before_is_left_out() -> None:
     )
 
 
+def test_a_first_index_00_left_out_leaves_the_file_of_what_follows() -> None:
+    """Its first index written is then in the second file: named, for no TRACK is before a FILE."""
+    found = disc(
+        'FILE "a.wav" WAVE\n  TRACK 01 AUDIO\n    INDEX 00 00:00:00\nFILE "b.wav" WAVE\n    INDEX 01 00:00:00\n'
+    )
+    assert (
+        cue.write(Metadata(disc=found)).text
+        == 'FILE "b.wav" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n'
+    )
+
+
 _UNQUOTED = "the FILE '{}': unquoted, for a quote or a final '\\' in it: {}"
 
 
@@ -423,3 +434,55 @@ def test_what_the_writer_writes_the_reader_reads_back_exactly(meta: Metadata) ->
     assert written.notes == ()
     assert read(written.text) == meta
     assert cue.write(read(written.text)).text == written.text
+
+
+# --- at each bound, and after what is left out
+
+
+@pytest.mark.parametrize(
+    ("text", "line", "message"),
+    [
+        ("X\n", 1, "not a cue command: X"),
+        ("REM a\n\nX\n", 3, "not a cue command: X"),  # a blank line ends nothing
+        ('CDTEXTFILE "a\n', 1, "CDTEXTFILE's quote not closed: \"a"),
+        ('FILE "" WAVE\n', 1, 'FILE is a name and a type: "" WAVE'),
+        ('FILE "a\n', 1, "FILE's quote not closed: \"a"),
+        (one("PREGAP 1"), 3, "a time is mm:ss:ff: 1"),
+        (one() + "    POSTGAP 1\n", 4, "a time is mm:ss:ff: 1"),
+        (one('TITLE "a" "b"'), 3, 'TITLE: text after its quoted value: "a" "b"'),
+        (one('TITLE "a"b'), 3, 'TITLE: text after its quoted value: "a"b'),
+        (one('TITLE "'), 3, "TITLE's quote not closed: \""),
+    ],
+)
+def test_a_line_refused_by_its_number(text: str, line: int, message: str) -> None:
+    refused(text, line, message)
+
+
+def test_a_files_name_is_to_the_next_quote_its_type_after_it_a_space_or_not() -> None:
+    rest = "\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n"
+    assert disc(f'FILE "a" "b"{rest}').files == (File("a", '"B"'),)
+    assert disc(f'FILE "a"WAVE{rest}').files == (File("a", "WAVE"),)
+    assert disc(one('TITLE ""')).tracks[0].cdtext == (Tag("TITLE", ""),)
+
+
+def test_a_value_of_80_characters_is_kept_unnoted() -> None:
+    tags, track = (Tag("TITLE", "x" * 80),), Track(1, "AUDIO", (Index(1, 0, 0),))
+    assert cue.write(Metadata(disc=Disc((File("a", "WAVE"),), (track,), tags))).notes == ()
+
+
+def test_each_rem_is_written_after_one_left_out_its_blanks_alone_trimmed() -> None:
+    rems = ("a\nb", "", "X y X", "\xa0z")
+    track = Track(1, "AUDIO", (Index(1, 0, 0),))
+    text, notes = _parts(cue.write(Metadata(disc=Disc((File("a", "WAVE"),), (track,), (), rems))))
+    assert text.splitlines()[:3] == ["REM", "REM X y X", "REM \xa0z"]
+    assert notes == ("the disc's REM 'a\\nb': a line break or a NUL: left out",)
+
+
+def test_a_cues_last_time_is_written() -> None:
+    track = Track(1, "AUDIO", (Index(1, cue.LAST_FRAME, 0),))
+    text, _ = _parts(cue.write(Metadata(disc=Disc((File("a", "WAVE"),), (track,)))))
+    assert text.endswith(f"INDEX 01 {cue.LAST_TIME}\n")
+
+
+def _parts(written: Written) -> tuple[str, tuple[str, ...]]:
+    return written.text, written.notes

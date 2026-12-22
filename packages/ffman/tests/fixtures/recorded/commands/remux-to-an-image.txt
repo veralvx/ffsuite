@@ -1,0 +1,2 @@
+ffman: error: a video cannot be resized into an image (.jpg)
+exit 1

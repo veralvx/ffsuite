@@ -1,0 +1,8 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:square.mp4
+? ffmpeg -hide_banner -encoders
+? ffmpeg -v error -nostdin -y -i file:square.mp4 -map 0:v:1 -c copy -frames:v 1 -f image2 $WORK/cover.jpg
+? ffmpeg -hide_banner -nostdin -v error -i file:square.mp4 -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.mkv
+ffman: the cover (mjpeg): ffmpeg extracted none: left out
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:square.mp4 -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 $HERE/.ffman.PARTIAL.mkv
+x.mkv
+exit 0

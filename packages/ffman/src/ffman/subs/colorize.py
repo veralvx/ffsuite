@@ -132,7 +132,7 @@ def parse(text: str) -> Colorize | None:
 
 
 def keyframes(  # noqa: PLR0913 -- the motion, the letter among its letters, and when
-    motion: Motion, letter: int, letters: int, fade: int, end: int, start: int = 0
+    motion: Motion, letter: int, letters: int, *, fade: int, end: int, start: int = 0
 ) -> list[tuple[int, Colour]]:
     r"""A letter's colours from ``fade`` (ms into its event) on: there, then each sixth of a turn.
 
@@ -192,14 +192,11 @@ def outline_for(paint: Colorize) -> Colour:
     """The outline that contrasts most: black or white -- never under sqrt(21), 4.58:1.
 
     For a motion, the one whose worst over its turn is best (a flip between them would flash):
-    its extremes are its six keyframes, each segment moving one channel, one way.
+    black, whatever its saturation -- its blue 2.44:1 at least, white's yellow 1.07 at most.
     """
-    fills = (
-        [paint]
-        if isinstance(paint, Colour)
-        else [_hue(Fraction(k, 6), paint.saturation) for k in range(6)]
-    )
-    return max((BLACK, WHITE), key=lambda outline: min(contrast(fill, outline) for fill in fills))
+    if not isinstance(paint, Colour):
+        return BLACK
+    return max((BLACK, WHITE), key=lambda outline: contrast(paint, outline))
 
 
 _SRGB_KNEE: Final = 0.04045  # WCAG 2.2's (0.03928 before May 2021)

@@ -20,6 +20,7 @@ from ffman.media.run import Runner, ffmpeg_args, note
 from ffman.plan.geometry import displayed, picture_stream, target_size
 from ffman.plan.outputs import Output, check_burn_source, output_kind
 from ffman.plan.request import ConvertOptions
+from ffman.subs import script
 from ffman.subs.ass import FONT, FONT_FILES, Style, bold
 from ffman.subs.ass import script as ass_script
 from ffman.subs.ingest import PASSED_THROUGH, ingest, passed
@@ -87,7 +88,9 @@ def run(o: ConvertOptions, subs: str, runner: Runner) -> None:
         outline=o.outline_color,
     )
     frame = video.frame_time()
-    subtitles = _subtitles(subs, data, runner, transcript, shown, style, fonts, frame=frame)
+    subtitles = _subtitles(
+        subs, data, runner, transcript, shown=shown, style=style, fonts=fonts, frame=frame
+    )
     fx = replace(fx, subtitles=subtitles)
     prepared = passes.effects(o, runner, fx, headed, restore=restore)
     render.run(o, runner, render.Render(target, encoded, media, video, fx, prepared, tags))
@@ -127,7 +130,12 @@ def _bar(
     """
     blurred = picture is not None and blurred_fit(o.resize_mode, o.bblur)
     bar = _detected(
-        o, runner, media, detection_chain(o, picture), height, "blurred" if blurred else "black"
+        o,
+        runner,
+        media,
+        detection_chain(o, picture),
+        height=height,
+        kind="blurred" if blurred else "black",
     )
     if bar is not None:
         note(bar.note)
@@ -135,17 +143,17 @@ def _bar(
 
 
 def _detected(  # noqa: PLR0913 -- the job, its media, the chain, the frame's height, its bar's kind
-    o: ConvertOptions, runner: Runner, media: Media, chain: str, height: int, kind: BarKind
+    o: ConvertOptions, runner: Runner, media: Media, chain: str, *, height: int, kind: BarKind
 ) -> Bar | None:
     """What is black under the picture, sampled through ``chain``: the lowest row with picture."""
     duration = media.duration
     if duration is None and media.video is not None:
         duration = media.video.duration
     times, frames = bar_times(duration)
-    printed = ""
-    for at in times:  # a sample that fails prints nothing (bash: || true)
-        args = ffmpeg_args(bar_args(o.input, at, frames, chain), runner.cores)
-        printed += runner.capture(["ffmpeg", "-hide_banner", "-nostdin", *args]).stdout
+    samples = [ffmpeg_args(bar_args(o.input, at, frames, chain), runner.cores) for at in times]
+    ffmpeg = ("ffmpeg", "-hide_banner", "-nostdin")
+    # a sample that fails prints nothing (bash: || true)
+    printed = "".join(runner.capture([*ffmpeg, *args]).stdout for args in samples)
     lowest = bar_rows(printed)
     return bar_centre(height, lowest, o.font_size, kind) if lowest is not None else None
 
@@ -175,7 +183,7 @@ def font_metrics(fonts: str, style: Style) -> Metrics | None:
 
     None for another font (libass finds it, ffman cannot) or a font file missing or unreadable.
     """
-    if not fonts or style.font.lower() != FONT.lower():  # libass: ass_strcasecmp
+    if style.font.lower() != FONT.lower():  # libass: ass_strcasecmp
         return None
     try:
         return parse((Path(fonts) / FONT_FILES[bold(style)]).read_bytes())
@@ -188,21 +196,21 @@ def _subtitles(  # noqa: PLR0913 -- the subtitles, where, what, how big, how, wi
     data: bytes,
     runner: Runner,
     t: Transcript,
+    *,
     shown: tuple[int, int],
     style: Style,
     fonts: str,
-    *,
     frame: Fraction | None,
 ) -> Filter:
     """The ASS to burn -- written, or the user's own copied -- and its filter, fonts and all."""
     if t.fmt in PASSED_THROUGH:
         path = runner.workdir / f"subs.{t.fmt}"
-        _ = path.write_bytes(passed(data, subs).data)  # UTF-8, NUL and U+FFFE as U+FFFD
+        _ = path.write_bytes(script.burned(passed(data, subs).data))
     else:
         # the source's frames: a burn keeps them, so its words' animations end a frame early
         text, notes = ass_script(t, *shown, style, frame=frame, metrics=font_metrics(fonts, style))
         path = runner.workdir / "subs.ass"
-        _ = path.write_text(text, encoding="utf-8")  # libass reads UTF-8, whatever the locale
+        _ = path.write_bytes(text.encode())  # libass reads UTF-8, whatever the locale
         for said in notes:
             note(said)
-    return Filter("ass", (("filename", str(path)), *((("fontsdir", fonts),) if fonts else ())))
+    return Filter("ass", (("filename", str(path)), ("fontsdir", fonts)))
