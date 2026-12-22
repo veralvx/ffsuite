@@ -1,0 +1,7 @@
+ffman: the cue's FILE: tags, the media a metadata file does not name -- check it
+ffman: the tag 'title': no cue field: left out
+ffman: the tag 'MOOD': no cue field: left out
+ffman: streams' tags: a cue sheet holds the disc's and its tracks': left out
+ffman: chapter 2's end: a cue's last track ends with its media: left out
+x.cue
+exit 0

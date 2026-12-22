@@ -278,3 +278,19 @@ def test_format_tag_names_are_lower_cased_none_where_not_ffprobes_shape() -> Non
     assert tag_names("[]") is None
     assert tag_names('{"format": null}') is None
     assert tag_names('{"format": {"tags": ["title"]}}') is None
+
+
+@pytest.mark.parametrize(
+    ("rate", "seconds"),
+    [
+        (Rational(1, 1), Fraction(1)),
+        (Rational(2, 3), Fraction(3, 2)),
+        (Rational(0, 1), None),
+        (Rational(1, 0), None),
+        (Rational(-1, 1), None),
+        (Rational(1, -1), None),
+    ],
+)
+def test_a_frame_time_needs_a_positive_rate(rate: Rational, seconds: Fraction | None) -> None:
+    v = replace(video("h264_aac.mp4"), avg_frame_rate=rate, r_frame_rate=rate)
+    assert v.frame_time() == seconds

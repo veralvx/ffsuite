@@ -1,0 +1,6 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:unsized.mkv
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:unsized.mkv -map '0:V?' -c:v ffv1 -level 3 -g 1 -slicecrc 1 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.mkv
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -filter_threads 33 -filter_complex_threads 33 -threads 33 -i file:unsized.mkv -map '0:V?' -c:v ffv1 -level 3 -g 1 -slicecrc 1 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -threads 33 $HERE/.ffman.PARTIAL.mkv
+x.mkv
+exit 0

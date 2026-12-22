@@ -32,6 +32,7 @@ def indexes(metaflac: str, path: Path) -> list[str]:
     return [line.strip() for line in shown.splitlines() if "INDEX" in line]
 
 
+@pytest.mark.heavy
 def test_the_block_carried(
     capsys: pytest.CaptureFixture[str], blocked: Path, metaflac: str, tmp_path: Path
 ) -> None:
@@ -41,6 +42,7 @@ def test_the_block_carried(
     assert indexes(metaflac, out) == indexes(metaflac, blocked) == ["INDEX 01 0", "INDEX 01 81600"]
 
 
+@pytest.mark.heavy
 def test_metadatas_chapters_replace_it(
     capsys: pytest.CaptureFixture[str], blocked: Path, metaflac: str, tmp_path: Path
 ) -> None:
@@ -57,6 +59,7 @@ def test_metadatas_chapters_replace_it(
     )  # metaflac's no block: left out
 
 
+@pytest.mark.heavy
 def test_dry_run_tells_it_only_when_there_is_one(
     capsys: pytest.CaptureFixture[str], blocked: Path, cd_flac: Path
 ) -> None:

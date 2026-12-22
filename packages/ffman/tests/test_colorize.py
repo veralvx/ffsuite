@@ -13,6 +13,7 @@ from ffman.subs.colorize import (
     RECTANGLE,
     WHITE,
     Colour,
+    colour_at,
     contrast,
     keyframes,
     outline_for,
@@ -137,6 +138,7 @@ def _flashes(track: list[tuple[float, float, float]]) -> tuple[int, int]:
 
 
 @pytest.mark.parametrize("name", ["rainbow", "lsd", "iridescent"])
+@pytest.mark.heavy
 def test_no_more_than_three_flashes_a_second(name: str) -> None:
     """Every letter of words of 1 to 8 letters, 0.3 to 4 s, faded in or at once: <= 3 a second."""
     worst = (0, 0)
@@ -155,6 +157,7 @@ def test_no_more_than_three_flashes_a_second(name: str) -> None:
 
 
 @pytest.mark.parametrize("letters", [667, 701, 1001])
+@pytest.mark.heavy
 def test_the_keyframes_never_meet(letters: int) -> None:
     """A boundary within half a ms of the last rounds onto it: moved a ms on, never \\t(0,0) --
     libass runs that to the event's end (its first form gave one letter [0, 0, 334])."""
@@ -216,13 +219,18 @@ def test_the_outline_never_under_sqrt_21() -> None:
 @pytest.mark.parametrize("name", ["rainbow", "lsd", "iridescent"])
 def test_a_motion_s_outline_is_one(name: str) -> None:
     """The best worst over its turn -- black, for all three (rainbow's blue: 2.44 against 1.07)."""
-    assert outline_for(MOTIONS[name]) == BLACK
+    motion = MOTIONS[name]
+    assert outline_for(motion) == BLACK
+    turn = [colour_at(motion, 0, 1, round(motion.period * k / 60)) for k in range(60)]
+    assert min(contrast(c, BLACK) for c in turn) > 2 * min(contrast(c, WHITE) for c in turn)
 
 
 def test_contrast_is_wcag_s() -> None:
     assert abs(contrast(WHITE, BLACK) - 21) < 1e-9
     assert abs(contrast(GOLD, BLACK) - 14.97) < 0.005
     assert contrast(BLACK, GOLD) == contrast(GOLD, BLACK)
+    # 10/255 is under the knee: linear, a 12.92th
+    assert abs(contrast(Colour(0x0A0A0A), BLACK) - (10 / 255 / 12.92 + 0.05) / 0.05) < 1e-9
 
 
 def test_white_and_black_by_name() -> None:
@@ -237,3 +245,16 @@ def test_the_rectangle_is_a_highlight(text: str) -> None:
 
 def test_a_highlight_is_parse_s_too() -> None:
     assert (parse_highlight("teal"), parse_highlight("lsd")) == (NAMES["teal"], MOTIONS["lsd"])
+
+
+def test_a_letter_lags_the_one_before_by_its_motion_s_spread() -> None:
+    """lsd's third of a turn, however many letters; the rainbow's, the spectrum across them."""
+    assert colour_at(MOTIONS["lsd"], 1, 2, 0) == Colour(0x0000FF)
+    assert colour_at(MOTIONS["rainbow"], 1, 2, 0) == Colour(0x00FFFF)
+
+
+def test_a_keyframe_on_the_last_is_a_ms_past_it() -> None:
+    """The rainbow's boundaries, 333 1/3 ms apart; letter 1 of 6,000 lags the first by 1/3 ms:
+    red at 1/3 ms, which rounds onto 0."""
+    frames = keyframes(MOTIONS["rainbow"], 1, 6000, fade=0, end=400)
+    assert [at for at, _ in frames] == [0, 1, 334, 667]

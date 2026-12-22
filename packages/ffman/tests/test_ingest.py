@@ -403,7 +403,8 @@ def test_u_fffe_srt_reads_as_u_fffd_noted(tmp_path: Path) -> None:
 
 def test_u_fffe_ass_reads_as_u_fffd_noted(tmp_path: Path) -> None:
     t = ingested(put(tmp_path, "fffe.ass", HOSTILE["fffe.ass"]))
-    assert (t.fmt, t.chunks, t.notes) == ("ass", (), (ASS_FFFE_NOTE.format(n=1, line=13),))
+    assert (t.fmt, t.source) == ("ass", ".ass")
+    assert (t.chunks, t.notes) == ((), (ASS_FFFE_NOTE.format(n=1, line=13),))
 
 
 @pytest.mark.parametrize(
@@ -487,7 +488,9 @@ def test_u_fffe_in_words_and_speaker_not_double_counted(tmp_path: Path) -> None:
     }
     t = ingested(put(tmp_path, "wx.json", json.dumps(doc)))
     assert [(c.text, c.lead) for c in t.chunks] == [("[SP\ufffd]: a\ufffdb world", "[SP\ufffd]:")]
-    assert [w.text for w in t.words] == ["a\ufffdb", "world"]
+    words = [(w.segment, w.start, w.end, w.text) for w in t.words]
+    held = t.chunks[0].segment
+    assert words == [(held, 0, 1000, "a\ufffdb"), (held, 1000, 2000, "world")]
     assert t.notes == (FFFE_NOTE.format(n=2, text=r"[SP\ufffe]: a\ufffeb world"),)
 
 
@@ -709,6 +712,13 @@ def test_an_ass_refused_as_no_script_after_its_u_fffe_notes(tmp_path: Path) -> N
     assert refused.value.notes == (ASS_FFFE_NOTE.format(n=1, line=1),)
 
 
+def test_an_ass_of_no_type_is_refused_after_its_notes(tmp_path: Path) -> None:
+    path = put(tmp_path, "a.ass", "[Script Info]\nTitle: \ufffe\n")
+    with pytest.raises(FfmanError, match=re.escape(f"not an ASS file: {path} ({TYPE})")) as refused:
+        _ = ingested(path)
+    assert refused.value.notes == (ASS_FFFE_NOTE.format(n=1, line=2),)
+
+
 def test_an_ass_refused_as_no_script_after_its_nul_notes(tmp_path: Path) -> None:
     path = put(tmp_path, "a.ass", b"\0[Script Info]\nScriptType: v4.00+\n")
     why = "its first line is not [Script Info]"
@@ -756,6 +766,7 @@ TYPE: Final = "no [V4+ Styles] or [V4 Styles] section, nor ScriptType v4.00+ or 
     [
         ("a.ass", "", SIGNATURE),
         ("a.ass", "hello\n", SIGNATURE),
+        ("a.ass", "X[Script Info]\n[V4+ Styles]\n", SIGNATURE),
         ("a.ass", "; by hand\n[Script Info]\nScriptType: v4.00+\n", SIGNATURE),
         ("a.ass", "  [Script Info]\nScriptType: v4.00+\n", SIGNATURE),  # ffmpeg's: no space
         ("a.ass", "[script info]\nScriptType: v4.00+\n", SIGNATURE),  # ffmpeg's: its case
@@ -1195,6 +1206,7 @@ def test_braces_and_backslashes_are_drawn_as_written(tmp_path: Path) -> None:
             id="hidden",
         ),
         pytest.param("a{\\an8} { \\i1}b", "a b", (), id="tags alone"),
+        pytest.param("a {\\an8\\i1}b", "a b", (), id="two tags alone"),
         pytest.param(  # ffmpeg's decoder drops ASS's tags first: a block once they are off
             "x {a{\\i1}b}c",
             "x c",

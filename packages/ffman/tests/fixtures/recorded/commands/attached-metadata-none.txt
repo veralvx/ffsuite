@@ -1,0 +1,15 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:described.mkv
+? ffmpeg -hide_banner -encoders
+? ffmpeg -v error -nostdin -y -dump_attachment:t:0 $WORK/attached0.cue -i described.mkv
+? ffmpeg -v error -nostdin -y -dump_attachment:t:1 $WORK/attached1.ffmeta -i described.mkv
+? ffmpeg -v error -nostdin -y -dump_attachment:t:2 $WORK/attached2.ffmeta -i described.mkv
+? ffmpeg -hide_banner -nostdin -v error -i file:described.mkv -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -movflags +faststart -t 0 -y $TRIAL/trial.mp4
+? ffmpeg -hide_banner -nostdin -v error -i file:described.mkv -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -movflags +faststart -t 0 -y $TRIAL/trial.mp4
+? ffprobe -v error -show_entries format_tags -of json $TRIAL/trial.mp4
+ffman: the attached bad.cue: ffmpeg extracted none: left out
+ffman: the attached tags.ffmeta: ffmpeg extracted none: left out
+ffman: the attached more.ffmeta: ffmpeg extracted none: left out
+ffman: attachments are not carried into .mp4 (another container family)
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:described.mkv -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -movflags +faststart $HERE/.ffman.PARTIAL.mp4
+x.mp4
+exit 0

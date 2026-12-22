@@ -1,0 +1,18 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:subs.mkv
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:subs.mkv -map 0:s:0 -c:s copy -t 0 -y $TRIAL/trial.webm
+? ffmpeg -hide_banner -nostdin -v error -i file:subs.mkv -map 0:s:0 -c:s mov_text -t 0 -y $TRIAL/trial.webm
+? ffmpeg -hide_banner -nostdin -v error -i file:subs.mkv -map 0:s:0 -c:s webvtt -t 0 -y $TRIAL/trial.webm
+? ffmpeg -hide_banner -nostdin -v error -i file:subs.mkv -map 0:s:1 -c:s copy -t 0 -y $TRIAL/trial.webm
+? ffmpeg -hide_banner -nostdin -v error -i file:subs.mkv -map 0:s:1 -c:s mov_text -t 0 -y $TRIAL/trial.webm
+? ffmpeg -hide_banner -nostdin -v error -i file:subs.mkv -map 0:s:1 -c:s webvtt -t 0 -y $TRIAL/trial.webm
+? ffmpeg -hide_banner -nostdin -v error -i file:subs.mkv -map 0:s:1 -c:s srt -t 0 -y $TRIAL/trial.webm
+? ffmpeg -hide_banner -nostdin -v error -i file:subs.mkv -map 0:s:1 -c:s ass -t 0 -y $TRIAL/trial.webm
+? ffmpeg -hide_banner -nostdin -v error -i file:subs.mkv -map '0:V?' -c:v libvpx-vp9 -lossless 1 -deadline good -cpu-used 0 -row-mt 1 -enc_time_base:v 1/12800 -map '0:a?' -c:a libopus -b:a 510k -vbr on -compression_level 10 -application audio -ar 48000 -map 0:s:0 -c:s:0 webvtt -map 0:s:2 -c:s:1 webvtt -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.webm
+ffman: subtitle track 1 (eng, Full): subrip converted to webvtt
+ffman: subtitle track 2 (por): hdmv_pgs_subtitle -- a .webm holds it neither as it is nor as text: left out
+ffman: subtitle track 3: subrip converted to webvtt
+ffman: attachments are not carried into .webm (another container family)
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:subs.mkv -map '0:V?' -c:v libvpx-vp9 -lossless 1 -deadline good -cpu-used 0 -row-mt 1 -enc_time_base:v 1/12800 -map '0:a?' -c:a libopus -b:a 510k -vbr on -compression_level 10 -application audio -ar 48000 -map 0:s:0 -c:s:0 webvtt -map 0:s:2 -c:s:1 webvtt -map_metadata 0 -map_chapters 0 $HERE/.ffman.PARTIAL.webm
+x.webm
+exit 0

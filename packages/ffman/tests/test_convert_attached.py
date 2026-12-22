@@ -46,6 +46,7 @@ def convert(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, list[s
     ]
 
 
+@pytest.mark.heavy
 def test_into_mp4_the_first_that_applies_the_rest_noted(
     capsys: pytest.CaptureFixture[str], attached: Path, ffprobe: str, tmp_path: Path
 ) -> None:
@@ -69,6 +70,7 @@ def test_into_mp4_the_first_that_applies_the_rest_noted(
     assert (album, titles) == ("Live set", ["Opening"])
 
 
+@pytest.mark.heavy
 def test_one_refused_the_next_tried(
     capsys: pytest.CaptureFixture[str], ffmpeg: str, tmp_path: Path
 ) -> None:
@@ -101,6 +103,7 @@ def test_one_refused_the_next_tried(
     )  # tried next, applied
 
 
+@pytest.mark.heavy
 def test_into_matroska_carried_as_they_are(
     capsys: pytest.CaptureFixture[str], attached: Path, ffprobe: str, tmp_path: Path
 ) -> None:
@@ -113,6 +116,7 @@ def test_into_matroska_carried_as_they_are(
     assert kinds.count("attachment") == 4
 
 
+@pytest.mark.heavy
 def test_metadata_given_wins(
     capsys: pytest.CaptureFixture[str], attached: Path, tmp_path: Path
 ) -> None:
@@ -133,6 +137,7 @@ def test_metadata_given_wins(
     assert not any("the attached" in note for note in notes)
 
 
+@pytest.mark.heavy
 def test_a_dump_that_writes_nothing_is_noted(
     capsys: pytest.CaptureFixture[str],
     attached: Path,
@@ -156,6 +161,7 @@ def test_a_dump_that_writes_nothing_is_noted(
     assert "ffman: the attached set.cue: ffmpeg extracted none: left out" in notes
 
 
+@pytest.mark.heavy
 def test_a_refused_job_claims_nothing_applied(
     capsys: pytest.CaptureFixture[str], ffmpeg: str, tmp_path: Path
 ) -> None:

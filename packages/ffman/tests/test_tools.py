@@ -112,6 +112,7 @@ def test_a_tool_missing_at_launch_is_refused_by_the_runner(
 @pytest.mark.parametrize(
     ("ext", "optimiser"), [("png", "oxipng"), ("jpg", "jpegoptim"), ("gif", "gifsicle")]
 )
+@pytest.mark.heavy
 def test_an_optimiser_missing_is_noted_the_output_kept(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,

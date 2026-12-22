@@ -1,0 +1,4 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:tagged.mp4
+? ffmpeg -v error -i file:tagged.mp4 -fflags +bitexact -f ffmetadata -
+ffman: error: tagged.mp4 (ffmpeg's ffmetadata of it):1: not ffmetadata: the first line must begin ;FFMETADATA: an empty file
+exit 1

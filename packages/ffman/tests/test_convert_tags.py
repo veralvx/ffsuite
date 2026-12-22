@@ -71,6 +71,7 @@ def test_metadata_alone_is_a_job_of_its_own(extra: tuple[str, ...], flow: Flow) 
     assert select_flow(o) is flow
 
 
+@pytest.mark.heavy
 def test_vorbis_comments_applied_alone(
     capsys: pytest.CaptureFixture[str], film: Path, ffprobe: str, tmp_path: Path
 ) -> None:
@@ -91,6 +92,7 @@ def test_vorbis_comments_applied_alone(
     assert streams[1].get("language") == "fra"  # each stream's own tags kept
 
 
+@pytest.mark.heavy
 def test_a_cues_last_track_ends_with_the_media(
     capsys: pytest.CaptureFixture[str], film: Path, ffprobe: str, tmp_path: Path
 ) -> None:
@@ -107,6 +109,7 @@ def test_a_cues_last_track_ends_with_the_media(
     assert chapters[-1][1] >= Fraction(2)  # the media's end: the cue holds none
 
 
+@pytest.mark.heavy
 def test_applied_with_a_resize(
     capsys: pytest.CaptureFixture[str], film: Path, ffprobe: str, tmp_path: Path
 ) -> None:
@@ -170,6 +173,7 @@ def test_a_metadata_job_takes_no_metadata(
     )
 
 
+@pytest.mark.heavy
 def test_a_files_stream_sections_are_noted_not_applied(
     capsys: pytest.CaptureFixture[str], film: Path, ffprobe: str, tmp_path: Path
 ) -> None:

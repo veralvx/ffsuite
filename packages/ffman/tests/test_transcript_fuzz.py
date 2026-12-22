@@ -14,6 +14,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Final
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from subverter.transcript import Transcript
@@ -260,6 +261,7 @@ LOOKS: Final = (
 
 @SETTINGS
 @given(st.one_of(hostile_whisperx(), hostile_whisper_cli()), *LOOKS)
+@pytest.mark.heavy
 def test_hostile_timing_breaks_no_invariant(
     doc: Doc, mode: str, frame: tuple[int, int], size: int, bar: str | None
 ) -> None:  # S158
@@ -268,6 +270,7 @@ def test_hostile_timing_breaks_no_invariant(
 
 @SETTINGS
 @given(plausible_whisperx(), *LOOKS)
+@pytest.mark.heavy
 def test_plausible_whisperx_breaks_no_invariant(
     doc: Doc, mode: str, frame: tuple[int, int], size: int, bar: str | None
 ) -> None:  # S159

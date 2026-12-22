@@ -75,6 +75,7 @@ def test_a_copy_the_filters_split_is_written_safe(
     with Runner(dry_run=False) as runner:
         folder = Path(fonts.fonts_dir(runner, FONT))
         assert folder.parent == runner.workdir  # the work directory's path: safe
+        assert fonts.fonts_dir(runner, FONT) == str(folder)  # found once: not copied again
         for name in (*FONT_FILES.values(), STAMP_FILE):
             assert (folder / name).read_bytes() == (OWN / name).read_bytes()
 
@@ -94,6 +95,7 @@ def test_a_folder_without_the_font_noted_once_a_job(
     assert capsys.readouterr().err == said  # a new job: told again
 
 
+@pytest.mark.heavy
 def test_the_camcorder_refuses_a_split_folder_as_a_burn_does(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, ffmpeg: str, tmp_path: Path
 ) -> None:
@@ -118,6 +120,7 @@ def test_the_camcorder_refuses_a_split_folder_as_a_burn_does(
     assert capsys.readouterr().err == said
 
 
+@pytest.mark.heavy
 def test_an_ass_burn_notes_no_font_of_ffmans(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, ffmpeg: str, tmp_path: Path
 ) -> None:
@@ -194,6 +197,7 @@ def test_the_stamp_font_is_the_scripts() -> None:
     assert f"Style: Cam,{STAMP_FONT}," in script(1577934245, Fraction(1), 64)  # its Style names it
 
 
+@pytest.mark.heavy
 def test_the_camcorder_tells_of_plex_mono_alone(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, ffmpeg: str, tmp_path: Path
 ) -> None:

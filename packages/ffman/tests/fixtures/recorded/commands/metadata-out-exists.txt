@@ -1,0 +1,2 @@
+ffman: error: output exists: tags.ffmeta (use --overwrite to replace it)
+exit 1

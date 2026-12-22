@@ -1,0 +1,29 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 1 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 2 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 3 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 4 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 5 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 6 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 7 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -filter_complex '[0:v:0]ass=filename=$WORK/subs.ass:fontsdir=fonts,split[ga][gb];[ga]palettegen=stats_mode=single:reserve_transparent=0[gp];[gb][gp]paletteuse=new=1[v]' -map '[v]' -c:v gif -loop 0 -an $HERE/.ffman.PARTIAL.gif
+| [Script Info]
+| ScriptType: v4.00+
+| PlayResX: 1920
+| PlayResY: 1080
+| WrapStyle: 2
+| ScaledBorderAndShadow: yes
+| Kerning: yes
+| YCbCr Matrix: None
+| 
+| [V4+ Styles]
+| Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+| Style: Default,IBM Plex Sans,57,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.475,0,2,96,96,60,-1
+| 
+| [Events]
+| Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+| Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hello there
+| Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,you
+$ gifsicle -b -O3 -- $HERE/.ffman.PARTIAL.gif
+x.gif
+exit 0

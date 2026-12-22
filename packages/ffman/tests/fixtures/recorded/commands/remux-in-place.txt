@@ -1,0 +1,6 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -map '0:V?' -map '0:d?' -c:d copy -c:v copy -map '0:a?' -c:a flac -compression_level 10 -map_metadata 0 -map_chapters 0 -movflags +faststart -t 0 -y $TRIAL/trial.mp4
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -map '0:V?' -map '0:d?' -c:d copy -c:v copy -map '0:a?' -c:a flac -compression_level 10 -map_metadata 0 -map_chapters 0 -movflags +faststart $HERE/.ffman.PARTIAL.mp4
+$HERE/v.mp4
+exit 0

@@ -1,0 +1,3 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+ffman: error: FFMAN_FONTS_DIR has characters ffmpeg's filter syntax would split on: a b,c
+exit 1

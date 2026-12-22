@@ -1,0 +1,10 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -f ass -i file:$WORK/subs.ass -map '0:V?' -map '0:a?' -map '0:s?' -map '0:t?' -map '0:d?' -map 1:s:0 -map_metadata 0 -map_chapters 0 -c copy -c:s:0 mov_text -movflags +faststart $HERE/.ffman.PARTIAL.mp4
+| [Script Info]
+| ScriptType: v4.00+
+| 
+| [Events]
+| Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+| Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,styled
+v.ffman.mp4
+exit 0

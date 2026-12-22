@@ -1,0 +1,3 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+ffman: error: an .ass file can only be burned with --overlay-mode plain
+exit 1

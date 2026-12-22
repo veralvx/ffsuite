@@ -152,6 +152,10 @@ def test_preset_alias_and_tracks() -> None:
             "--preset youtube sets the codecs: --lossless cannot be added",
         ),
         (
+            ["-p", "yt", "--video-codec", "h264"],
+            "--preset youtube sets the codecs: --video-codec cannot be added",
+        ),
+        (
             ["-p", "yt", "--audio-codec", "aac"],
             "--preset youtube sets the codecs: --audio-codec cannot be added",
         ),
@@ -280,3 +284,28 @@ def test_the_rectangle_is_the_highlight_s_alone() -> None:
     assert v(*burn, "--highlight-colorize", "Rectangle").highlight_colorize is RECTANGLE
     with pytest.raises(FfmanError, match="--font-color must be"):
         _ = v(*burn, "--font-color", "rectangle")
+
+
+@pytest.mark.parametrize(
+    ("argv", "text"),
+    [((), None), (("-p", "youtube"), None), (("-p", "vorbiscomment"), "vorbiscomment")],
+)
+def test_the_text_preset_is_a_text_file_s(argv: tuple[str, ...], text: str | None) -> None:
+    assert validate(parse("convert", CONVERT, ["-i", "a.mp4", *argv])).text_preset == text
+
+
+@pytest.mark.parametrize(
+    ("text", "on"), [("0", False), ("0.5", True), ("1", True), ("1024", True), ("auto", True)]
+)
+def test_a_bar_blur_up_to_the_specs_bound(text: str, on: bool) -> None:
+    assert v("-b", text).bblur_on is on
+
+
+def test_a_font_size_under_a_point() -> None:
+    assert v("--font-size", "0.5", "--burn-subs", "a.srt").font_size == Fraction(1, 2)
+
+
+def test_the_options_after_an_empty_or_an_optional_value() -> None:
+    """An empty one is as if not given, those after it read; --bblur's own value taken, or not."""
+    o = v("-w", "", "-b", "20", "-H", "200", "--loop")
+    assert (o.width, o.bblur, o.height, o.loop) == (None, Fraction(20), 200, "loop")

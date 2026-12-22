@@ -1,0 +1,3 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:p.png
+ffman: error: convert needs a video, not an image: p.png
+exit 1

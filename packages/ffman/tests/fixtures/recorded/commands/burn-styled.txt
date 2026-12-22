@@ -1,0 +1,2 @@
+ffman: error: --outline-color must be #RRGGBB, a colour name, rainbow, lsd or iridescent: navy
+exit 1

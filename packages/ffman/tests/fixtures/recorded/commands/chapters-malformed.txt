@@ -1,0 +1,9 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:malformed.flac
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:malformed.flac -map '0:V?' -c:v copy -map '0:a?' -c:a libvorbis -q:a 10 -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.ogg
+? ffprobe -v error -show_streams -show_format -of json -- file:malformed.flac
+? ffmpeg -v error -i file:malformed.flac -fflags +bitexact -f ffmetadata -
+ffman: the source's chapter comments: malformed.flac:1: a chapter's time is HH:MM:SS.mmm: never: read as ffmpeg reads them
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:malformed.flac -map '0:V?' -c:v copy -map '0:a?' -c:a libvorbis -q:a 10 -map_metadata 0 -map_chapters 0 $HERE/.ffman.PARTIAL.ogg
+x.ogg
+exit 0

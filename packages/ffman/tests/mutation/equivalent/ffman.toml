@@ -1,0 +1,391 @@
+# ffman's equivalent mutants, each with why no input tells it from its source (../judge.py)
+
+[[equivalent]]
+in = "ffman.about"
+from = "found = metadata(\"ffman\")"
+to = "found = metadata(\"FFMAN\")"
+why = "the distribution's name is found normalized: its case is no part of it (PEP 503)"
+
+[[equivalent]]
+in = "ffman.about"
+from = "return found[\"Version\"], found[\"Summary\"]"
+to = "return found[\"version\"], found[\"Summary\"]"
+why = "metadata's fields are an email message's: found in any case"
+
+[[equivalent]]
+in = "ffman.about"
+from = "return found[\"Version\"], found[\"Summary\"]"
+to = "return found[\"VERSION\"], found[\"Summary\"]"
+why = "metadata's fields are an email message's: found in any case"
+
+[[equivalent]]
+in = "ffman.about"
+from = "return found[\"Version\"], found[\"Summary\"]"
+to = "return found[\"Version\"], found[\"summary\"]"
+why = "metadata's fields are an email message's: found in any case"
+
+[[equivalent]]
+in = "ffman.about"
+from = "return found[\"Version\"], found[\"Summary\"]"
+to = "return found[\"Version\"], found[\"SUMMARY\"]"
+why = "metadata's fields are an email message's: found in any case"
+
+[[equivalent]]
+in = "ffman.fmt.awk_print"
+from = "return f\"{'-' if math.copysign(1, x) < 0 else '+'}{abs(x)}\""
+to = "return f\"{'-' if math.copysign(2, x) < 0 else '+'}{abs(x)}\""
+why = "the sign alone is read: of 2 or of 1, the same"
+
+[[equivalent]]
+in = "ffman.fmt.awk_print"
+from = "return f\"{'-' if math.copysign(1, x) < 0 else '+'}{abs(x)}\""
+to = "return f\"{'-' if math.copysign(1, x) <= 0 else '+'}{abs(x)}\""
+why = "copysign's of 1 is 1 or -1: neither 0 nor between 0 and 1"
+
+[[equivalent]]
+in = "ffman.fmt.awk_print"
+from = "return f\"{'-' if math.copysign(1, x) < 0 else '+'}{abs(x)}\""
+to = "return f\"{'-' if math.copysign(1, x) < 1 else '+'}{abs(x)}\""
+why = "copysign's of 1 is 1 or -1: neither 0 nor between 0 and 1"
+
+[[equivalent]]
+in = "ffman.options.parse"
+from = "token.partition(\"=\") if token.startswith(\"--\") else (token, \"\", \"\")"
+to = "token.partition(\"=\") if token.startswith(\"--\") else (token, \"\", \"XXXX\")"
+why = "the attached value is read where there is an =: here there is none"
+
+[[equivalent]]
+in = "ffman.subs.normalize._anchors"
+from = "last = -1  # below any start: starts are at least the window's, and windows at least 0"
+to = "last = -2  # below any start: starts are at least the window's, and windows at least 0"
+why = "a start is 0 at least: -1 and -2 are both below any"
+
+[[equivalent]]
+in = "ffman.subs.metrics._int"
+from = "return int.from_bytes(data[at : at + size], \"big\")"
+to = "return int.from_bytes(data[at : at + size], )"
+why = "int.from_bytes' default is big (3.11)"
+
+[[equivalent]]
+in = "ffman.subs.ingest._script"
+from = "info = False"
+to = "info = None"
+why = "the first line, the signature held just above, is [Script Info]: it sets it"
+
+[[equivalent]]
+in = "ffman.subs.ingest._script"
+from = "info = False"
+to = "info = True"
+why = "the first line, the signature held just above, is [Script Info]: it sets it"
+
+[[equivalent]]
+in = "ffman.subs.ass._Events._at"
+from = "if (text := self._y_text.get(y)) is None:"
+to = "if (text := self._y_text.get(None)) is None:"
+why = "the cache alone: each line's position is made again, the same"
+
+[[equivalent]]
+in = "ffman.subs.ass._Events._box"
+from = "tags = self.paint.lit(up) + f\"\\\\bord{_number(pad)}\""
+to = "tags = self.paint.lit(None) + f\"\\\\bord{_number(pad)}\""
+why = "the rectangle's colours come at once: lit reads no duration for it"
+
+[[equivalent]]
+in = "ffman.subs.ass._Events._hl_tags"
+from = "pk = _number(min(100 + _GROWTH / max(chars, 1), _PEAK))"
+to = "pk = _number(min(100 + _GROWTH / max(chars, 2), _PEAK))"
+why = "a letter alone: 100 + 45 / 2 is past the peak, as 100 + 45 is"
+
+[[equivalent]]
+in = "ffman.subs.ass._Events._block"
+from = "self._ev(0, s, e, f\"{{{self._at(y)}}}{self._line(lines, n, k, top=False, s=s, e=e)}\")"
+to = "self._ev(0, s, e, f\"{{{self._at(y)}}}{self._line(lines, n, k, top=None, s=s, e=e)}\")"
+why = "top is asked for its truth alone"
+
+[[equivalent]]
+in = "ffman.subs.ass._Events._word"
+from = "end = after if after is not None and e < after < e + 400 else e"
+to = "end = after if after is not None and e <= after < e + 400 else e"
+why = "an after equal to e is e"
+
+[[equivalent]]
+in = "ffman.subs.ass._Events._word"
+from = "tags = self._hl_tags(end - s, 0)"
+to = "tags = self._hl_tags(end - s, 1)"
+why = "no letters count as one (max)"
+
+[[equivalent]]
+in = "ffman.subs.colorize._linear"
+from = "return channel / 12.92 if channel <= _SRGB_KNEE else ((channel + 0.055) / 1.055) ** 2.4"
+to = "return channel / 12.92 if channel < _SRGB_KNEE else ((channel + 0.055) / 1.055) ** 2.4"
+why = "no 8-bit channel is the knee itself, 0.04045: it is no n / 255"
+
+[[equivalent]]
+in = "ffman.subs.layout.bar_rows"
+from = "key, _, value = line.partition(\"=\")"
+to = "key, _, value = line.rpartition(\"=\")"
+why = "no line metadata=print writes for cropdetect holds two ="
+
+[[equivalent]]
+in = "ffman.subs.layout._last_row"
+from = "y1, y2 = frame.get(_Y1, \"\"), frame.get(_Y2, \"\")"
+to = "y1, y2 = frame.get(_Y1, \"XXXX\"), frame.get(_Y2, \"\")"
+why = "no row, as the empty text: neither is digits"
+
+[[equivalent]]
+in = "ffman.subs.layout._last_row"
+from = "y1, y2 = frame.get(_Y1, \"\"), frame.get(_Y2, \"\")"
+to = "y1, y2 = frame.get(_Y1, \"\"), frame.get(_Y2, \"XXXX\")"
+why = "no row, as the empty text: neither is digits"
+
+[[equivalent]]
+in = "ffman.subs.breaks.segments"
+from = "blank = False  # the unit so far is what libass skips alone: it takes the next character"
+to = "blank = None  # the unit so far is what libass skips alone: it takes the next character"
+why = "read from a word's second character on: its first sets it"
+
+[[equivalent]]
+in = "ffman.subs.breaks.segments"
+from = "blank = False  # the unit so far is what libass skips alone: it takes the next character"
+to = "blank = True  # the unit so far is what libass skips alone: it takes the next character"
+why = "read from a word's second character on: its first sets it"
+
+[[equivalent]]
+in = "ffman.subs.paint.solid"
+from = "return paint if isinstance(paint, Colour) else colour_at(paint, 0, 1, 0)"
+to = "return paint if isinstance(paint, Colour) else colour_at(paint, 0, None, 0)"
+why = "the first letter lags nothing, among however many"
+
+[[equivalent]]
+in = "ffman.subs.paint.solid"
+from = "return paint if isinstance(paint, Colour) else colour_at(paint, 0, 1, 0)"
+to = "return paint if isinstance(paint, Colour) else colour_at(paint, 0, 2, 0)"
+why = "the first letter lags nothing, among however many"
+
+[[equivalent]]
+in = "ffman.subs.paint.Painter.__init__"
+from = "self.outline if isinstance(highlight, Rectangle) else outline or outline_for(highlight)"
+to = "self.outline if (isinstance(highlight, Rectangle)) and False else outline or outline_for(highlight)"
+why = "a rectangle's is never read: the lit word's fade is a colour's or a motion's"
+
+[[equivalent]]
+in = "ffman.effects.camcorder.clock"
+from = "day, _, hour = start.partition(\" \")"
+to = "day, _, hour = start.rpartition(\" \")"
+why = "a date, one space, a time"
+
+[[equivalent]]
+in = "ffman.effects.vhs._vhs_noise"
+from = "if s < 0.3:  # noqa: PLR2004 -- bash's: no blur to speak of"
+to = "if s <= 0.3:  # noqa: PLR2004 -- bash's: no blur to speak of"
+why = "the blurs of heights 1 to 16384: none meets the bound (measured)"
+
+[[equivalent]]
+in = "ffman.effects.vhs._vhs_noise"
+from = "while math.sqrt(v / n) > 99:  # noqa: PLR2004 -- noise's highest odd strength (0-100), bash's"
+to = "while math.sqrt(v / n) >= 99:  # noqa: PLR2004 -- noise's highest odd strength (0-100), bash's"
+why = "the blurs of heights 1 to 16384: none meets the bound (measured)"
+
+[[equivalent]]
+in = "ffman.effects.vhs._vhs_noise"
+from = "a += g"
+to = "a -= g"
+why = "the sum is squared: its sign is lost"
+
+[[equivalent]]
+in = "ffman.jobs.convert.remux.run"
+from = "if output_kind(o, burn=False, moving=True, out_ext=ext) is not Output.VIDEO:"
+to = "if output_kind(o, burn=None, moving=True, out_ext=ext) is not Output.VIDEO:"
+why = "burn is asked for its truth alone"
+
+[[equivalent]]
+in = "ffman.jobs.convert.attach.run"
+from = "_ = subtitle_codec(out_ext, \"srt\")  # the container takes text subtitles: before reading them"
+to = "_ = subtitle_codec(out_ext, None)  # the container takes text subtitles: before reading them"
+why = "whether the container takes text is asked, its refusal alone: the codec is unused"
+
+[[equivalent]]
+in = "ffman.jobs.convert.attach.run"
+from = "_ = subtitle_codec(out_ext, \"srt\")  # the container takes text subtitles: before reading them"
+to = "_ = subtitle_codec(out_ext, \"XXsrtXX\")  # the container takes text subtitles: before reading them"
+why = "whether the container takes text is asked, its refusal alone: the codec is unused"
+
+[[equivalent]]
+in = "ffman.jobs.convert.attach.run"
+from = "_ = subtitle_codec(out_ext, \"srt\")  # the container takes text subtitles: before reading them"
+to = "_ = subtitle_codec(out_ext, \"SRT\")  # the container takes text subtitles: before reading them"
+why = "whether the container takes text is asked, its refusal alone: the codec is unused"
+
+[[equivalent]]
+in = "ffman.jobs.convert.attach.run"
+from = "_ = Path(track).write_bytes(passed(data, subs).data)  # UTF-8, NUL and U+FFFE as U+FFFD"
+to = "_ = Path(track).write_bytes(passed(data, None).data)  # UTF-8, NUL and U+FFFE as U+FFFD"
+why = "the name is for a refusal ingest made already"
+
+[[equivalent]]
+in = "ffman.jobs.convert.attach.run"
+from = "labelled = tagging.tagging(runner, tagging.Given(media, o.input, tags.path), args, out_ext)"
+to = "labelled = tagging.tagging(runner, tagging.Given(media, None, tags.path), args, out_ext)"
+why = "read for a container of Vorbis comments alone: attach writes none"
+
+[[equivalent]]
+in = "ffman.jobs.convert.resize.run"
+from = "source = displayed(video, o.input)"
+to = "source = displayed(video, None)"
+why = "the path is for a refusal picture_stream made already"
+
+[[equivalent]]
+in = "ffman.jobs.convert.resize.run"
+from = "kind = output_kind(o, burn=False, moving=moving, out_ext=out_ext)"
+to = "kind = output_kind(o, burn=None, moving=moving, out_ext=out_ext)"
+why = "burn is asked for its truth alone"
+
+[[equivalent]]
+in = "ffman.jobs.convert.metadata.run"
+from = "media, guessed = cue_media(o.input, source, fmt, target)"
+to = "media, guessed = cue_media(o.input, source, fmt, None)"
+why = "the fallback is for no path: the input is one"
+
+[[equivalent]]
+in = "ffman.jobs.convert.passes.effects"
+from = "palette = None"
+to = "palette = \"\""
+why = "unread without a dither, which sets it"
+
+[[equivalent]]
+in = "ffman.jobs.convert.youtube.run"
+from = "o, runner, media, \"mp4\""
+to = "o, runner, media, None"
+why = "asked alone whether it is Matroska's family: an mp4 is not"
+
+[[equivalent]]
+in = "ffman.jobs.convert.youtube.run"
+from = "o, runner, media, \"mp4\""
+to = "o, runner, media, \"XXmp4XX\""
+why = "asked alone whether it is Matroska's family: an mp4 is not"
+
+[[equivalent]]
+in = "ffman.jobs.convert.youtube.run"
+from = "o, runner, media, \"mp4\""
+to = "o, runner, media, \"MP4\""
+why = "asked alone whether it is Matroska's family: an mp4 is not"
+
+[[equivalent]]
+in = "ffman.jobs.convert.youtube.run"
+from = "time_base = media.video.time_base if media.video else None"
+to = "time_base = media.video.time_base if (media.video) or True else None"
+why = "the picture is there: check_youtube_source refused a source without"
+
+[[equivalent]]
+in = "ffman.jobs.convert.youtube.run"
+from = "labelled = tagging.tagging(runner, tagging.Given(media, o.input, tags.path), trial, \"mp4\")"
+to = "labelled = tagging.tagging(runner, tagging.Given(media, None, tags.path), trial, \"mp4\")"
+why = "read for a container of Vorbis comments alone: an mp4 is none"
+
+[[equivalent]]
+in = "ffman.jobs.convert.youtube.run"
+from = "cover = covers.kept(runner, media, \"mp4\", covers.Job(file_url(o.input), tuple(trial), 1))"
+to = "cover = covers.kept(runner, media, \"mp4\", covers.Job(None, tuple(trial), 1))"
+why = "the source is for a cover Matroska attaches: an mp4's is copied"
+
+[[equivalent]]
+in = "ffman.jobs.convert.tagging.tagging"
+from = "meta = read_input(str(given.applied), runner)[0] if given.applied is not None else None"
+to = "meta = read_input(str(given.applied), None)[0] if given.applied is not None else None"
+why = "a metadata file, read without a tool"
+
+[[equivalent]]
+in = "ffman.jobs.convert.tagging.tagging"
+from = "(meta.chapters, \"ffmetadata\", ()) if meta else _media_chapters(runner, given.source)"
+to = "(meta.chapters, \"XXffmetadataXX\", ()) if meta else _media_chapters(runner, given.source)"
+why = "convert asks whether the source is a cue or the target's own format: neither"
+
+[[equivalent]]
+in = "ffman.jobs.convert.tagging.tagging"
+from = "(meta.chapters, \"ffmetadata\", ()) if meta else _media_chapters(runner, given.source)"
+to = "(meta.chapters, \"FFMETADATA\", ()) if meta else _media_chapters(runner, given.source)"
+why = "convert asks whether the source is a cue or the target's own format: neither"
+
+[[equivalent]]
+in = "ffman.jobs.convert.burn.run"
+from = "source = displayed(video, o.input)"
+to = "source = displayed(video, None)"
+why = "the path is for a refusal picture_stream made already"
+
+[[equivalent]]
+in = "ffman.jobs.convert.burn.run"
+from = "subs, data, runner, transcript, shown=shown, style=style, fonts=fonts, frame=frame"
+to = "None, data, runner, transcript, shown=shown, style=style, fonts=fonts, frame=frame"
+why = "the name is for a refusal ingest made already"
+
+[[equivalent]]
+in = "ffman.jobs.convert.burn._subtitles"
+from = "_ = path.write_bytes(passed(data, subs).data)  # UTF-8, NUL and U+FFFE as U+FFFD"
+to = "_ = path.write_bytes(passed(data, None).data)  # UTF-8, NUL and U+FFFE as U+FFFD"
+why = "the name is for a refusal ingest made already"
+
+[[equivalent]]
+in = "ffman.jobs.convert.options._encoding"
+from = "audio_codec = parsed.value(\"audio_codec\", \"copy\").lower()"
+to = "audio_codec = parsed.value(\"audio_codec\", \"COPY\").lower()"
+why = "lowered at once"
+
+[[equivalent]]
+in = "ffman.graph.Filter.__post_init__"
+from = "keyed = False"
+to = "keyed = None"
+why = "asked for its truth alone"
+
+[[equivalent]]
+in = "ffman.graph.resize._blurred_bars"
+from = "note = None"
+to = "note = \"\""
+why = "the note is asked for its truth: none, or empty"
+
+[[equivalent]]
+in = "ffman.plan.encode.ffv1_slices"
+from = "for v in range(2, 33)"
+to = "for v in range(33)"
+why = "v is 2 at least where v * k >= cores: under 2 the product is 2 at most, cores 5 at least"
+
+[[equivalent]]
+in = "ffman.plan.encode.optimizer"
+from = "case _:\nreturn None"
+to = ""
+why = "no case matched: None, as a function's end is"
+
+[[equivalent]]
+in = "ffman.plan.youtube._to_bt709"
+from = "if matrix == \"gbr\" or (pix_fmt or \"\").startswith(_RGB_FORMATS):"
+to = "if matrix == \"gbr\" or (pix_fmt or \"XXXX\").startswith(_RGB_FORMATS):"
+why = "no RGB format's name either"
+
+[[equivalent]]
+in = "ffman.media.paths._umask"
+from = "mask = os.umask(0)"
+to = "mask = os.umask(1)"
+why = "the mask read is the old one, whichever is set for the moment"
+
+[[equivalent]]
+in = "ffman.media.flac._block"
+from = "size = int.from_bytes(header[1:], \"big\")"
+to = "size = int.from_bytes(header[1:], )"
+why = "int.from_bytes' default is big (3.11)"
+
+[[equivalent]]
+in = "ffman.media.run.ffmpeg_args"
+from = "out[-1:-1] = [\"-threads\", str(n)]"
+to = "out[-1:+1] = [\"-threads\", str(n)]"
+why = "a slice whose stop is before its start is empty, at its start: the arguments are two at least"
+
+[[equivalent]]
+in = "ffman.media.run.ffmpeg_args"
+from = "out[-1:-1] = [\"-threads\", str(n)]"
+to = "out[-1:-2] = [\"-threads\", str(n)]"
+why = "a slice whose stop is before its start is empty, at its start"
+
+[[equivalent]]
+in = "ffman.media.run.Runner.run"
+from = "return _child(argv, capture=False).returncode"
+to = "return _child(argv, capture=None).returncode"
+why = "capture is asked for its truth alone"

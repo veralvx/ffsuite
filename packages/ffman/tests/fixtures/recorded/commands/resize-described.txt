@@ -1,0 +1,29 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:described.mkv
+? ffmpeg -v error -nostdin -y -dump_attachment:t:0 $WORK/attached0.cue -i described.mkv
+? ffmpeg -v error -nostdin -y -dump_attachment:t:1 $WORK/attached1.ffmeta -i described.mkv
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:described.mkv -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -movflags +faststart -t 0 -y $TRIAL/trial.mp4
+? ffmpeg -hide_banner -nostdin -v error -i file:described.mkv -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -map_metadata 1 -map_chapters 1 -movflags +faststart -t 0 -y $TRIAL/trial.mp4
+| ;FFMETADATA1
+| title=Applied
+| MOOD=calm
+| [CHAPTER]
+| TIMEBASE=1/1000
+| START=0
+| END=3000
+| title=One
+| [CHAPTER]
+| TIMEBASE=1/1000
+| START=3000
+| END=7999
+| title=Two
+? ffprobe -v error -show_entries format_tags -of json $TRIAL/trial.mp4
+ffman: the attached bad.cue: $WORK/attached0.cue:1: not a cue command: nonsense: left out
+ffman: the attached tags.ffmeta: its tags and chapters applied, in place of the media's
+ffman: the file's stream sections: not applied -- each stream keeps its own tags
+ffman: the attached more.ffmeta: tags.ffmeta applied already: left out
+ffman: attachments are not carried into .mp4 (another container family)
+ffman: the tags MOOD: a .mp4 holds them not: left out
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:described.mkv -f ffmetadata -i $WORK/applied.ffmeta -filter_complex '[0:v:0]scale=160:90:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=160:90:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]' -map '[v]' -map '0:a?' -map_metadata 1 -map_chapters 1 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -movflags +faststart $HERE/.ffman.PARTIAL.mp4
+x.mp4
+exit 0

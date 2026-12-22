@@ -23,18 +23,20 @@ def written(tmp_path: Path, data: bytes) -> str:
 
 
 def test_the_comments_exact_a_block_skipped_to_them(tmp_path: Path) -> None:
-    body = comments(b"NAME=line\none", "TITLE=café".encode(), b"no equals sign")
-    data = b"fLaC" + block(0, b"\x00" * 34) + block(4, body, last=True)
+    body = comments(b"NAME=line\none", "TITLE=café".encode(), b"no equals sign", b"SUM=1=1")
+    # its size past 16 bits, its second byte's top bit set: a header's 24 bits, big-endian
+    data = b"fLaC" + block(0, b"\xff" * 0x80_0022) + block(4, body, last=True)
     assert flac.comments(written(tmp_path, data)) == (
         ("NAME", "line\none"),
         ("TITLE", "café"),
+        ("SUM", "1=1"),
     )  # line break kept
 
 
 @pytest.mark.parametrize(
     "data",
     [
-        b"OggS",  # not a FLAC
+        b"OggS" + block(4, comments(b"A=b"), last=True),  # not a FLAC
         b"fLaC\x00\x00",  # a header cut short
         b"fLaC" + block(0, b"\x00" * 34, last=True),  # no comment block
         b"fLaC" + block(4, b"\x01\x00"),  # its vendor length cut short
@@ -45,6 +47,7 @@ def test_the_comments_exact_a_block_skipped_to_them(tmp_path: Path) -> None:
             4, b"\x01\x00\x00\x00v\x01\x00\x00\x00\x09\x00\x00\x00ab"
         ),  # a comment past the block
         b"fLaC" + block(4, comments(b"NAME=\xff\xfe")),  # not UTF-8
+        b"fLaC" + block(4, comments(b"A=b")[:-1]) + b"b",  # a comment past the block, not the file
     ],
 )
 def test_not_a_flacs_comments_is_none(tmp_path: Path, data: bytes) -> None:
@@ -75,3 +78,7 @@ def test_a_cuesheet_block_found_by_its_type(tmp_path: Path, data: bytes, held: b
 
 def test_no_file_holds_no_cuesheet(tmp_path: Path) -> None:
     assert flac.has_cuesheet(str(tmp_path / "missing.flac")) is False
+
+
+def test_a_block_that_ends_with_its_count_holds_no_comment(tmp_path: Path) -> None:
+    assert flac.comments(written(tmp_path, b"fLaC" + block(4, comments()))) == ()

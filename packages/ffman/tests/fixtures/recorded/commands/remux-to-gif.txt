@@ -1,0 +1,2 @@
+ffman: error: convert: a .gif is a picture made anew: give a size (-w, -H, -a) or an effect
+exit 1

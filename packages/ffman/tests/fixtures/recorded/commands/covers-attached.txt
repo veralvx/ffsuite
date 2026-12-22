@@ -1,0 +1,2 @@
+ffman: error: convert: nothing to do: give a size (-w, -H, -a), an effect (--vfx), subtitles (--burn-subs, --add-subs), another container, a codec or --preset
+exit 1

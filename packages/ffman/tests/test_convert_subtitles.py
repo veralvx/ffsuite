@@ -67,6 +67,7 @@ def codecs(ffprobe: str, path: Path) -> list[str]:
         ),
     ],
 )
+@pytest.mark.heavy
 def test_each_track_as_the_output_holds_it(
     capsys: pytest.CaptureFixture[str],
     two: Path,

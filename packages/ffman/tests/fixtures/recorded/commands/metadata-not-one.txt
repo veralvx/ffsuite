@@ -1,0 +1,4 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+? ffmpeg -hide_banner -encoders
+ffman: error: --metadata takes a metadata file (.ffmeta, .txt, .cue): cues.srt
+exit 1

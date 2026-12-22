@@ -1,0 +1,8 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:tagged.mp4
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:tagged.mp4 -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.mkv
+? ffmpeg -hide_banner -nostdin -v error -i file:tagged.mp4 -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.mkv
+? ffprobe -v error -show_entries format_tags -of json $TRIAL/trial.mkv
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:tagged.mp4 -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 $HERE/.ffman.PARTIAL.mkv
+x.mkv
+exit 0

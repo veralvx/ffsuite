@@ -1,0 +1,5 @@
+[0:v:0]format=gbrp,extractplanes=g+b+r[cg][cb][cr]
+[cg]scale=41:31:flags=bicubic,crop=40:30,setsar=1[cg2]
+[cb]scale=42:32:flags=bicubic,crop=40:30,setsar=1[cb2]
+[cr]setsar=1[cr2]
+[cg2][cb2][cr2]mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:format=gbrp[v]

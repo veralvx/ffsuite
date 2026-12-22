@@ -2,9 +2,17 @@ import re
 
 import pytest
 
-from ffman.effects import parse_spec
+from ffman.effects import VIDEO, parse_spec
 from ffman.errors import FfmanError
-from ffman.options import COMMON, CONVERT, MIGRATED, Parsed, format_help, parse
+from ffman.options import (
+    COMMON,
+    CONVERT,
+    MIGRATED,
+    Parsed,
+    effect_migration,
+    format_help,
+    parse,
+)
 
 
 def p(*argv: str) -> Parsed:
@@ -113,3 +121,12 @@ def test_every_suggested_vfx_form_is_accepted(old: str) -> None:
     for form in forms:
         filled = re.sub(r"\b(VALUE|D|T)\b", lambda m: FILLED[m[1]], form)
         assert parse_spec(filled).effect.name == filled.partition(":")[0]
+
+
+def test_an_effect_s_old_flag_names_the_form_it_takes() -> None:
+    told = {effect.name: effect_migration(effect) for effect in VIDEO}
+    assert told["invert"] == "--invert is now --vfx invert"  # no value
+    assert told["blur"] == "--blur is now --vfx blur (a value: --vfx blur:VALUE)"
+    stamp = "--vfx camcorder:date=D,time=T"
+    assert told["camcorder"] == f"--camcorder is now --vfx camcorder (its values: {stamp})"
+    assert all(MIGRATED[f"--{name}"] == text for name, text in told.items())

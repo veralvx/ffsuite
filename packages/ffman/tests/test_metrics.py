@@ -1,5 +1,6 @@
 """subs.metrics: a font's advances and height, as libass scales it; anything else refused."""
 
+import re
 from fractions import Fraction
 from importlib import resources
 from pathlib import Path
@@ -20,7 +21,14 @@ def test_the_bmp_by_delta_and_by_array(*, by_array: bool) -> None:
 
 def test_past_the_bmp_by_groups() -> None:
     wide = {**CHARS, "\U0001f600": 1100}  # format 12 maps past U+FFFF
-    assert parse(font(wide, fmt=12)).advances[0x1F600] == 1100
+    assert parse(font(wide, fmt=12)).advances == {ord(c): a for c, a in wide.items()}
+
+
+def test_a_group_past_unicode_s_end_is_cut_there() -> None:
+    data = bytearray(font({"a": 500}, fmt=12))
+    at = data.index(b"\x00\x0c\x00\x00")  # the format 12 subtable: its one group's first, last
+    data[at + 16 : at + 24] = (0x10FFFE).to_bytes(4, "big") + (0xFFFFFFFF).to_bytes(4, "big")
+    assert parse(bytes(data)).advances == {0x10FFFE: 500, 0x10FFFF: 500}
 
 
 def test_a_glyph_past_the_metrics_takes_the_last_advance() -> None:
@@ -32,34 +40,69 @@ def test_a_width_in_sizes_a_missing_character_as_given() -> None:
     m = parse(font(CHARS))  # 1300 units a size
     assert m.width("ab", Fraction(13), Fraction(1)) == Fraction(1100, 100)  # (500 + 600) / 100
     assert m.width("a?", Fraction(13), Fraction(1)) == 5 + 13  # ? is not in it: a size
+    assert m.width("a?!", Fraction(13), Fraction(1, 2)) == 5 + 13  # half a size each
 
 
 @pytest.mark.parametrize(
     ("data", "said"),
     [
-        (font(CHARS, drop="cmap"), "without its cmap table"),
-        (font(CHARS, drop="OS/2"), "without its OS/2 table"),
-        (font(CHARS, metrics=0), "no horizontal metrics"),
-        (font(CHARS, ascent=0, descent=0), "no height"),
-        (font(CHARS, fmt=6), "without a Unicode cmap"),  # a format it does not read
+        (font(CHARS, drop="cmap"), "a font without its cmap table"),
+        (font(CHARS, drop="OS/2"), "a font without its OS/2 table"),
+        (font(CHARS, metrics=0), "a font with no horizontal metrics"),
+        (
+            font(CHARS, ascent=0, descent=0),
+            "a font with no height (usWinAscent + usWinDescent is 0)",
+        ),
+        (
+            font(CHARS, fmt=6),
+            "a font without a Unicode cmap (format 4 or 12)",
+        ),  # a format it does not read
         (font(CHARS)[:200], "not a readable font"),  # truncated
         (b"not a font", "not a readable font"),
     ],
 )
 def test_anything_else_is_refused(data: bytes, said: str) -> None:
-    with pytest.raises(ValueError, match=said):
+    with pytest.raises(ValueError, match=f"^{re.escape(said)}"):
         _ = parse(data)
 
 
-def test_a_cmap_mapping_more_than_unicode_is_refused() -> None:
-    """Two groups of all Unicode: refused before the second is built (a hostile font)."""
-    data = bytearray(font({"a": 500}, fmt=12))
-    at = data.index(b"\x00\x0c\x00\x00")  # the format 12 subtable
-    every = (0).to_bytes(4, "big") + (0xFFFFFFFF).to_bytes(4, "big") + (1).to_bytes(4, "big")
-    data[at + 12 : at + 16] = (2).to_bytes(4, "big")
-    data[at + 16 : at + 40] = every * 2  # contiguous: over the maxp after it, which is not read
-    with pytest.raises(ValueError, match="more than Unicode"):
-        _ = parse(bytes(data))
+def groups(*spans: tuple[int, int, int]) -> bytes:
+    """A font of a glyph, its format 12's groups these: first, last, glyph."""
+    data = font({"a": 500}, fmt=12)
+    at = data.index(b"\x00\x0c\x00\x00") + 12  # the format 12 subtable's count, its groups after
+    written = len(spans).to_bytes(4, "big")
+    written += b"".join(n.to_bytes(4, "big") for span in spans for n in span)
+    return data[:at] + written  # what is after them is not read
+
+
+def test_a_cmap_maps_unicode_at_most() -> None:
+    """Each code point once is a font; one more, refused -- before it is built (a hostile font)."""
+    every = (0, 0xFFFFFFFF, 1)
+    assert len(parse(groups(every)).advances) == 0x110000
+    for more in ((0, 0, 1), every):
+        with pytest.raises(ValueError, match=r"^a cmap mapping more than Unicode's code points$"):
+            _ = parse(groups(every, more))
+
+
+def test_the_unicode_subtable_is_found_past_the_others() -> None:
+    held = font(CHARS, records=((0, 1), (1, 0), (3, 0)))
+    assert parse(held) == parse(font(CHARS))
+
+
+def test_a_character_mapped_to_no_glyph_is_missing() -> None:
+    """Glyph 0 (.notdef): by a group, or an array's entry, whatever its segment's delta."""
+    assert parse(groups((0x61, 0x61, 1), (0x62, 0x62, 0))).advances == {0x61: 500}
+    data = font(CHARS, by_array=True)
+    array = b"".join(n.to_bytes(2, "big") for n in range(2, 6))  # a's first: glyph 1, written 2
+    unmapped = data.replace(array, b"\x00\x00" + array[2:])
+    assert parse(unmapped).advances.keys() == {ord(c) for c in CHARS} - {ord("a")}
+
+
+def test_a_font_a_byte_short_is_refused() -> None:
+    whole = groups((0x61, 0x61, 1))
+    assert parse(whole).advances == {0x61: 500}
+    with pytest.raises(ValueError, match=r"^not a readable font: 4 bytes at "):
+        _ = parse(whole[:-1])
 
 
 SHIPPED = Path(str(resources.files("ffman") / "fonts")) / "IBMPlexSans-Regular.otf"  # ffman's own

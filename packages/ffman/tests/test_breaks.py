@@ -93,6 +93,16 @@ def test_what_libass_skips_is_no_unit_of_its_own(text: str, units: list[str]) ->
     assert segments(text)[0] == units
 
 
+def test_a_joined_emoji_is_a_unit() -> None:
+    """A zero-width joiner holds the character after it, a virama or no."""
+    assert segments("\U0001f468\u200d\U0001f469a")[0] == ["\U0001f468\u200d\U0001f469", "a"]
+
+
+def test_a_mark_that_attaches_to_nothing_is_in_its_letter_s_unit() -> None:
+    """U+035C, a double breve below: a mark (Mn), yet LB class GL, not CM (LB9's)."""
+    assert segments("a\u035cb")[0] == ["a\u035c", "b"]
+
+
 # libass's is_harfbuzz_ignorable, read in ass_shaper.c (0.17.1, 0.17.4)
 LIBASS = (
     (0x00AD, 0x00AD),

@@ -1,0 +1,4 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:a.flac
+? ffmpeg -hide_banner -encoders
+ffman: error: --metadata: a cue over 2 files describes 2 media
+exit 1

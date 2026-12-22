@@ -1,0 +1,7 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:a.m4a
+? ffmpeg -hide_banner -encoders
+? ffmpeg -v error -nostdin -y -i file:a.m4a -map 0:v:0 -c copy -frames:v 1 -f image2 $WORK/cover.png
+? ffmpeg -hide_banner -nostdin -v error -i file:a.m4a -map '0:V?' -c:v ffv1 -level 3 -g 1 -slicecrc 1 -enc_time_base:v demux -map '0:a?' -c:a copy -attach $WORK/cover.png -metadata:s:t:0 mimetype=image/png -metadata:s:t:0 filename=cover.png -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.mka
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:a.m4a -map '0:V?' -c:v ffv1 -level 3 -g 1 -slicecrc 1 -enc_time_base:v demux -map '0:a?' -c:a copy -attach $WORK/cover.png -metadata:s:t:0 mimetype=image/png -metadata:s:t:0 filename=cover.png -map_metadata 0 -map_chapters 0 $HERE/.ffman.PARTIAL.mka
+x.mka
+exit 0

@@ -63,6 +63,7 @@ def convert(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, list[s
         ("mkv", "flac", []),  # any key: unread, held
     ],
 )
+@pytest.mark.heavy
 def test_a_tag_the_output_holds_not_is_noted(
     capsys: pytest.CaptureFixture[str],
     sound: Path,
@@ -80,6 +81,7 @@ def test_a_tag_the_output_holds_not_is_noted(
 
 
 @pytest.mark.parametrize(("ext", "codec"), [("opus", "opus"), ("ogg", "vorbis"), ("flac", "flac")])
+@pytest.mark.heavy
 def test_chapters_into_ogg_and_flac_as_comments(
     capsys: pytest.CaptureFixture[str],
     sound: Path,
@@ -99,6 +101,7 @@ def test_chapters_into_ogg_and_flac_as_comments(
     ] == CHAPTERS  # none late, none lost
 
 
+@pytest.mark.heavy
 def test_flacs_comments_in_order(
     capsys: pytest.CaptureFixture[str], sound: Path, metaflac: str, tmp_path: Path
 ) -> None:
@@ -119,6 +122,7 @@ def test_flacs_comments_in_order(
     assert names == ["title", "MOOD", *chapters, "encoder"]  # encoder= first: no title moved
 
 
+@pytest.mark.heavy
 def test_an_end_that_says_more_is_noted(
     capsys: pytest.CaptureFixture[str], sound: Path, tmp_path: Path
 ) -> None:
@@ -145,6 +149,7 @@ def test_an_end_that_says_more_is_noted(
     )
 
 
+@pytest.mark.heavy
 def test_no_chapters_no_comments(
     capsys: pytest.CaptureFixture[str], cd_flac: Path, ffprobe: str, tmp_path: Path
 ) -> None:
@@ -153,6 +158,7 @@ def test_no_chapters_no_comments(
     assert metadata_seen(ffprobe, str(out))[2] == []
 
 
+@pytest.mark.heavy
 def test_add_subs_notes_a_tag_too(
     capsys: pytest.CaptureFixture[str], sound: Path, tmp_path: Path
 ) -> None:
@@ -164,6 +170,7 @@ def test_add_subs_notes_a_tag_too(
     assert (status, "ffman: the tags MOOD: a .mp4 holds them not: left out" in notes) == (0, True)
 
 
+@pytest.mark.heavy
 def test_copied_ogg_keeps_its_chapters_unremarked(
     capsys: pytest.CaptureFixture[str], sound: Path, ffprobe: str, tmp_path: Path
 ) -> None:
@@ -180,6 +187,7 @@ def test_copied_ogg_keeps_its_chapters_unremarked(
     ] == CHAPTERS
 
 
+@pytest.mark.heavy
 def test_a_title_arrives_as_it_is(
     capsys: pytest.CaptureFixture[str], sound: Path, metaflac: str, tmp_path: Path
 ) -> None:
@@ -200,6 +208,7 @@ def test_a_title_arrives_as_it_is(
     assert all(f"NAME={title}\n" in raw for title in titles)
 
 
+@pytest.mark.heavy
 def test_malformed_chapter_comments_read_as_ffmpeg_reads_them(
     capsys: pytest.CaptureFixture[str], cd_flac: Path, metaflac: str, tmp_path: Path
 ) -> None:
@@ -216,6 +225,7 @@ def test_malformed_chapter_comments_read_as_ffmpeg_reads_them(
     )
 
 
+@pytest.mark.heavy
 def test_a_title_survives_a_chain_of_conversions(
     capsys: pytest.CaptureFixture[str], sound: Path, tmp_path: Path
 ) -> None:

@@ -1,0 +1,1 @@
+[0:v:0]null,palettegen=max_colors=16:stats_mode=full:reserve_transparent=0[p]

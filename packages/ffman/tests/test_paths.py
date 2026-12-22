@@ -37,6 +37,7 @@ def test_ext_of_is_bashs(name: str, ext: str) -> None:
         ("a.b.mkv", None, "a.b.ffman.mkv"),
         ("x.mov", "mp4", "x.ffman.mp4"),
         ("/abs.mp4", None, "/abs.ffman.mp4"),
+        ("a.b/noext", "mp4", "a.b/noext.ffman.mp4"),
     ],
 )
 def test_default_name(given: str, default_ext: str | None, expected: str) -> None:
@@ -142,6 +143,7 @@ def test_a_file_url_is_the_path_behind_file() -> None:
 
 
 @pytest.mark.ffmpeg
+@pytest.mark.heavy
 def test_ffmpeg_reads_a_colon_name_as_a_protocol_but_for_file(
     ffmpeg: str, ffprobe: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

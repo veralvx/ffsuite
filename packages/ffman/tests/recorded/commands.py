@@ -1,0 +1,793 @@
+"""The jobs' commands: every tool a job asks, in order, what it writes for one and says itself.
+
+ffman's own ``main``, whole; its tools stood in for (``_Tools``): each answers as the case has it,
+so no case needs ffmpeg, and one can meet an ffmpeg that refuses. That ffmpeg takes these commands is
+the suite's to prove; its answers' shapes are held to the real tools' by ``fixtures/probe`` and the
+tests that run them.
+"""
+
+import contextlib
+import io
+import json
+import os
+import re
+import shlex
+import subprocess
+import tempfile
+import zipfile
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, tzinfo
+from functools import partial
+from importlib import resources
+from pathlib import Path
+from typing import Final, Self, cast, override
+from unittest import mock
+
+from ffman.cli import main
+
+type Json = dict[str, object]
+
+V: Final[Json] = {
+    "codec_name": "h264",
+    "codec_type": "video",
+    "width": 320,
+    "height": 180,
+    "sample_aspect_ratio": "1:1",
+    "pix_fmt": "yuv420p",
+    "field_order": "progressive",
+    "r_frame_rate": "25/1",
+    "avg_frame_rate": "25/1",
+    "time_base": "1/12800",
+    "duration": "8.000000",
+}
+A: Final[Json] = {
+    "codec_name": "aac",
+    "profile": "LC",
+    "codec_type": "audio",
+    "sample_rate": "48000",
+    "channels": 2,
+}
+OPUS: Final[Json] = A | {"codec_name": "opus", "profile": "unknown"}
+FLAC: Final[Json] = A | {"codec_name": "flac"}
+
+
+def _subtitle(codec: str, **tags: str) -> Json:
+    return {"codec_name": codec, "codec_type": "subtitle", "tags": tags}
+
+
+def _attachment(filename: str) -> Json:
+    return {"codec_type": "attachment", "tags": {"filename": filename}}
+
+
+def _cover(codec: str, width: int, height: int) -> Json:
+    disposition = {"attached_pic": 1}
+    size = {"width": width, "height": height}
+    return {"codec_name": codec, "codec_type": "video", "disposition": disposition, **size}
+
+
+TAGS: Final = {"title": "A Title", "MOOD": "calm", "major_brand": "isom", "encoder": "Lavf"}
+# each source: its streams, its format's tags
+MEDIA: Final[dict[str, tuple[list[Json], dict[str, str]]]] = {
+    "v.mp4": ([V, A], {}),
+    "mute.mp4": ([V], {}),
+    "tagged.mp4": ([V, A], TAGS),
+    "dated.mp4": ([V, A], {"creation_time": "2001-02-03T11:59:58"}),
+    "film.mp4": ([V | {"avg_frame_rate": "24000/1001"}, A], {}),
+    "coverless.mkv": ([V, A, _cover("png", 32, 32) | {"codec_name": None}], {}),
+    "v.webm": ([V | {"codec_name": "vp9"}, OPUS], {}),
+    "hevc.mov": ([V | {"codec_name": "hevc"}, A], {}),
+    "wide.mkv": ([V | {"sample_aspect_ratio": "4:3", "codec_name": "ffv1"}, FLAC], {}),
+    "inter.mp4": ([V | {"field_order": "tt"}, A | {"channels": 6}], {}),
+    "subs.mkv": (
+        [
+            V,
+            A,
+            _subtitle("subrip", language="eng", title="Full"),
+            _subtitle("hdmv_pgs_subtitle", language="por"),
+            _subtitle("subrip"),
+            _attachment("f.ttf"),
+        ],
+        {},
+    ),
+    "covers.mkv": ([V, A, _cover("png", 64, 32), _cover("mjpeg", 32, 32)], {}),
+    "square.mp4": ([V, A, _cover("mjpeg", 32, 32)], {}),
+    "gifcover.mp4": ([V, A, _cover("gif", 32, 32)], {}),
+    "described.mkv": (
+        [V, A, _attachment("bad.cue"), _attachment("tags.ffmeta"), _attachment("more.ffmeta")],
+        TAGS,
+    ),
+    "a.flac": ([FLAC], TAGS),
+    "chapters.flac": ([FLAC], {}),
+    "malformed.flac": ([FLAC], {}),
+    # Matroska by its streams, another container by its name
+    "misnamed.mp4": ([V, A, _attachment("f.ttf"), _cover("png", 64, 32)], {}),
+    "unformatted.mp4": ([V | {"pix_fmt": None}, A], {}),
+    "uncoded.mp4": ([V | {"codec_name": None}, A], {}),
+    "annotated.mkv": (
+        [V, A, *map(_attachment, ("f.ttf", "tags.ffmeta", "bad.cue", "more.ffmeta"))],
+        {},
+    ),
+    "sheet.mkv": ([V, A, _attachment("album.cue")], {}),
+    "bound.mkv": ([V, A, _attachment("f.ttf"), _cover("png", 64, 32)], {}),
+    "implied.mkv": ([A], {}),
+    "gapped.mkv": ([A], {}),
+    "endless.mkv": ([A], {}),
+    "longer.mkv": ([V | {"duration": "16.0"}, A], {}),
+    "unheard.mkv": ([V, A | {"channels": None}], {}),
+    "timed.mkv": ([V | {"duration": "16.0"}, A], {}),
+    "untimed.mkv": ([V | {"duration": None}, A], {}),
+    "unrated.mkv": ([V | {"r_frame_rate": "0/0", "avg_frame_rate": "0/0"}, A], {}),
+    "unsized.mkv": ([V | {"width": None}, A], {}),
+    "a.m4a": ([A, _cover("png", 32, 32)], {}),
+    "p.png": ([V | {"codec_name": "png", "pix_fmt": "rgb24"}], {}),
+    "g.gif": ([V | {"codec_name": "gif", "pix_fmt": "bgra"}], {}),
+}
+UNTIMED: Final = {"timed.mkv", "untimed.mkv", "endless.mkv"}  # their format's duration unknown
+FFMETA: Final = (
+    ";FFMETADATA1\ntitle=Applied\nMOOD=calm\n[STREAM]\ntitle=s\n"
+    "[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=3000\ntitle=One\n"
+    "[CHAPTER]\nTIMEBASE=1/1000\nSTART=3000\nEND=7999\ntitle=Two\n"
+)
+
+
+def _chapters(*spans: tuple[int, int]) -> str:
+    held = (f"[CHAPTER]\nTIMEBASE=1/10000\nSTART={a}\nEND={b}\ntitle=T\n" for a, b in spans)
+    return ";FFMETADATA1\n" + "".join(held)
+
+
+# what ffmpeg exports of a source: a chapter's end is implied by the next's start, by the media's
+# end (8 s) to under a ms; else it says more
+EXPORTED: Final = {
+    "tagged.mp4": FFMETA,
+    "implied.mkv": _chapters((0, 30000), (30000, 79991)),
+    "gapped.mkv": _chapters((0, 29999), (30000, 80000)),
+    "endless.mkv": _chapters((0, 30000), (30000, 80000)),
+}
+SHEET: Final = (
+    'TITLE "Album"\nFILE "a.flac" WAVE\n  TRACK 01 AUDIO\n    TITLE "One"\n    INDEX 01 00:00:00\n'
+)
+STYLED: Final = (
+    "[Script Info]\nScriptType: v4.00+\n\n[Events]\n"
+    + "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+    + "Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,styled\n"
+)
+CUES: Final = (
+    "1\n00:00:01,000 --> 00:00:02,000\nHello there\n\n2\n00:00:03,000 --> 00:00:04,000\nyou\n"
+)
+
+
+def _worded(*sentences: str) -> bytes:
+    """WhisperX's JSON: a sentence a second, its words timed across it."""
+    segments: list[Json] = []
+    for k, text in enumerate(sentences):
+        held = text.split()
+        step = 1 / len(held)
+        words = [
+            {"word": word, "start": k + step * i, "end": k + step * (i + 1)}
+            for i, word in enumerate(held)
+        ]
+        segments.append({"start": k, "end": k + 1, "text": text, "words": words})
+    return json.dumps({"segments": segments}).encode()
+
+
+def _flac(*blocks: tuple[int, bytes]) -> bytes:
+    """A FLAC's metadata: its STREAMINFO, then ``blocks``, the last flagged."""
+    held = [(0, bytes(34)), *blocks]
+    flags = [kind | (0x80 if k == len(held) - 1 else 0) for k, (kind, _) in enumerate(held)]
+    return b"fLaC" + b"".join(
+        bytes([flag]) + len(body).to_bytes(3, "big") + body
+        for flag, (_, body) in zip(flags, held, strict=True)
+    )
+
+
+def _comments(*texts: str) -> tuple[int, bytes]:
+    encoded = [text.encode() for text in texts]
+    listed = b"".join(len(text).to_bytes(4, "little") + text for text in encoded)
+    return 4, bytes(4) + len(encoded).to_bytes(4, "little") + listed
+
+
+FILES: Final[dict[str, bytes]] = {
+    "a.flac": _flac((5, b"a cue sheet")),
+    "chapters.flac": _flac(
+        _comments("TITLE=T", "CHAPTER001=00:00:00.000", "CHAPTER001NAME=One", "chapter002=00:00:04.000")
+    ),
+    "malformed.flac": _flac(_comments("CHAPTER001=never", "CHAPTER001NAME=One")),
+    "tags.ffmeta": FFMETA.encode(),
+    "album.cue": SHEET.encode(),
+    "two.cue": (SHEET + 'FILE "b.flac" WAVE\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n').encode(),
+    "bad.cue": b"nonsense",
+    "cues.srt": CUES.encode(),
+    "nul.srt": CUES.replace("you", "y\0u").encode(),
+    "late.srt": CUES.replace("00:00:04", "00:00:14").encode(),
+    "words.json": _worded("Hello there", "you"),
+    "fifth.json": _worded("Hello there", "you", "and", "me", "too"),
+    "sixth.json": _worded("Hello there", "you", "and", "me", "too", "yes"),
+    "long.json": _worded("Illicit willful illiterate fillings " * 8),
+    "latin.ffmeta": ";FFMETADATA1\ntitle=Caf\xe9\n".encode("latin-1"),
+    "styled.ass": STYLED.encode(),
+    "exists.mp4": b"",
+}  # fmt: skip
+ATTACHED: Final = {  # by the source and the attachment's index, as ffmpeg dumps it
+    "described.mkv": ("bad.cue", "tags.ffmeta", "tags.ffmeta"),
+    "annotated.mkv": ("", "tags.ffmeta", "bad.cue", "tags.ffmeta"),
+    "sheet.mkv": ("album.cue",),
+}
+ENCODERS: Final = (
+    "libx264", "libx265", "libvpx-vp9", "libsvtav1", "libaom-av1", "ffv1", "png", "mjpeg", "libwebp",
+    "aac", "libfdk_aac", "libopus", "flac", "alac", "libmp3lame", "libvorbis", "pcm_s16le", "pcm_s24le",
+)  # fmt: skip
+_BAR: Final = "frame:0\nlavfi.cropdetect.y1=0\nlavfi.cropdetect.y2={row}\n"
+
+
+@dataclass(frozen=True, slots=True)
+class _Job:
+    """A case: ffman's arguments, and what its tools answer that is not an ordinary yes."""
+
+    args: tuple[str, ...]
+    refused: tuple[str, ...] = ()  # an ffmpeg command holding one of these fails
+    silently: bool = False  # and says nothing
+    tools: tuple[str, ...] = ("ffmpeg", "ffprobe", "metaflac", "oxipng", "jpegoptim", "gifsicle")
+    env: dict[str, str] = field(default_factory=dict[str, str])
+    cores: int = 4
+    lost: tuple[str, ...] = ()  # tags the output holds not
+    cuts: tuple[str, ...] = ()  # scene cuts' times
+    rows: tuple[int, ...] = ()  # each sample's lowest row with picture (a bar under it)
+    zipped: bool = False  # ffman held in a zip: its folders copied out for the tools
+
+
+@dataclass(slots=True)
+class _Tools:
+    """The tools, stood in for: each command told, its work files too, and answered."""
+
+    job: _Job
+    told: io.StringIO
+    work: Path
+    seen: dict[str, str] = field(default_factory=dict[str, str])
+    sampled: int = 0
+
+    def __call__(self, argv: Sequence[str], *, capture: bool) -> subprocess.CompletedProcess[str]:
+        _ = self.told.write(f"{'?' if capture else '$'} {shlex.join(argv)}\n")
+        self._inputs(argv)
+        line = " ".join(argv)
+        refused = argv[0] != "ffprobe" and any(part in line for part in self.job.refused)
+        if refused:
+            said = "\n" if self.job.silently else "\n  refused by the case\nthen more\n"
+            return subprocess.CompletedProcess(argv, 1, "", said)
+        out, err = self._answer(argv, line)
+        return subprocess.CompletedProcess(argv, 0, out, err)
+
+    def _inputs(self, argv: Sequence[str]) -> None:
+        """The text ffman wrote for this command, once: metadata, subtitles, a sheet."""
+        line = " ".join(argv)
+        for path in sorted(self.work.glob("ffman.*/*")):
+            if path.suffix in {".ass", ".cue", ".ffmeta", ".srt"} and path.name in line:
+                text = path.read_text(encoding="utf-8")
+                if self.seen.get(path.name) != text:
+                    self.seen[path.name] = text
+                    _ = self.told.writelines(f"| {held}\n" for held in text.splitlines())
+
+    def _answer(self, argv: Sequence[str], line: str) -> tuple[str, str]:
+        """What the tool prints, and logs; the file it makes, made."""
+        last = argv[-1]
+        out, err = "", ""
+        if argv[0] == "ffprobe":
+            out = self._probed(argv)
+        elif argv[0] == "metaflac":
+            out = SHEET
+        elif last == "-encoders":
+            out = "".join(f" V....D {name}  a name\n" for name in ENCODERS)
+        elif argv[-2:] == ["ffmetadata", "-"]:
+            name = next(arg for arg in argv if arg.startswith("file:")).removeprefix("file:")
+            out = EXPORTED.get(Path(name).name, ";FFMETADATA1\n")
+        elif "scdet" in line:
+            err = "".join(f"lavfi.scd.time: {at}\n" for at in self.job.cuts)
+        elif "cropdetect" in line:
+            row, self.sampled = self.sampled, self.sampled + 1
+            out = _BAR.format(row=self.job.rows[row]) if row < len(self.job.rows) else ""
+        else:
+            self._make(argv)
+        return out, err
+
+    @staticmethod
+    def _make(argv: Sequence[str]) -> None:
+        dumped = next((arg for arg in argv if arg.startswith("-dump_attachment")), None)
+        if dumped is not None:
+            into = Path(argv[argv.index(dumped) + 1])
+            held = ATTACHED[argv[-1].removeprefix("file:")]
+            _ = into.write_bytes(FILES[held[int(dumped.rpartition(":")[2])]])
+        elif Path(argv[-1]).is_absolute() or ".ffman." in argv[-1]:
+            _ = Path(argv[-1]).write_bytes(b"made")
+
+    def _probed(self, argv: Sequence[str]) -> str:
+        if "format_tags" in argv:  # the trial's: every tag, but those the case loses
+            names = [name for name in ("TITLE", "mood") if name.lower() not in self.job.lost]
+            return json.dumps({"format": {"tags": dict.fromkeys(names, "x")}})
+        name = Path(argv[-1].removeprefix("file:")).name
+        streams, tags = MEDIA[name]
+        duration = {} if name in UNTIMED else {"duration": "8.000000"}
+        return json.dumps({"streams": streams, "format": {**duration, "tags": tags}})
+
+
+class _Noon(datetime):
+    """The wall clock, stopped."""
+
+    @classmethod
+    @override
+    def now(cls, tz: tzinfo | None = None) -> Self:
+        return cls(2021, 3, 4, 12, 0, 5, tzinfo=tz)
+
+
+def _world(folder: Path, job: _Job) -> dict[str, str]:
+    """The sources, the fonts and the tools' names in ``folder``; the environment they make."""
+    for name in MEDIA:
+        _ = (folder / name).write_bytes(b"")
+    for name, data in FILES.items():
+        _ = (folder / name).write_bytes(data)
+    for made in ("bin", "none", "work"):
+        (folder / made).mkdir()
+    with resources.as_file(resources.files("ffman") / "fonts") as fonts:
+        (folder / "fonts").symlink_to(fonts)
+    for tool in job.tools:
+        path = folder / "bin" / tool
+        path.touch()
+        path.chmod(0o755)
+    return {
+        "PATH": str(folder / "bin"),
+        "TMPDIR": str(folder / "work"),
+        "FFMAN_FONTS_DIR": "fonts",
+        **job.env,
+    }
+
+
+def _package(folder: Path) -> zipfile.Path:
+    """ffman's fonts and presets as a zip of it holds them."""
+    own = Path(str(resources.files("ffman")))
+    with zipfile.ZipFile(folder / "ffman.zip", "w") as held:
+        for name in ("fonts", "normalize"):
+            for file in sorted((own / name).rglob("*.*")):
+                held.write(file, Path("ffman") / file.relative_to(own))
+    return zipfile.Path(folder / "ffman.zip", "ffman/")
+
+
+def _named(text: str, folder: Path) -> str:
+    """The paths of this run, by name."""
+    text = re.sub(re.escape(str(folder)) + r"/work/ffman\.\w{8}", "$WORK", text)
+    text = re.sub(r"/\S*/ffman-trial\.\w{8}", "$TRIAL", text)  # tempfile's folder, found once
+    text = re.sub(r"\.ffman\.\w{8}\.", ".ffman.PARTIAL.", text)
+    package = str(resources.files("ffman"))
+    return text.replace(str(folder), "$HERE").replace(package, "$FFMAN")
+
+
+def _run(job: _Job) -> str:
+    told = io.StringIO()
+    with tempfile.TemporaryDirectory() as made:
+        folder = Path(made).resolve()
+        env = _world(folder, job)
+        package = _package(folder) if job.zipped else resources.files("ffman")
+        with (
+            contextlib.chdir(folder),
+            contextlib.redirect_stdout(told),
+            contextlib.redirect_stderr(told),
+            mock.patch.dict(os.environ, env, clear=True),
+            mock.patch("ffman.media.run._child", _Tools(job, told, folder / "work")),
+            mock.patch("ffman.media.run.cores", return_value=job.cores),
+            mock.patch("ffman.jobs.convert.passes.datetime", _Noon),
+            mock.patch("importlib.resources.files", return_value=package),
+        ):
+            status = main(["convert", *job.args])
+        return _named(told.getvalue(), folder) + f"exit {status}\n"
+
+
+def _j(*args: str, **answers: object) -> _Job:
+    make = cast("Callable[..., _Job]", _Job)  # its fields, by name
+    return make(args, **answers)
+
+
+SMALL: Final = ("-w", "160")
+JOBS: Final[dict[str, _Job]] = {
+    # a remux: each stream as it is, or as asked
+    "remux": _j("-i", "v.mp4", "-o", "x.mkv"),
+    "remux-same": _j("-i", "v.mp4", "-o", "x.mp4", "--audio-codec", "flac"),
+    "remux-dry": _j("-i", "v.mp4", "-o", "out/x.mkv", "--dry-run"),
+    "remux-lossless": _j("-i", "v.mp4", "-o", "x.mkv", "--video-codec", "ffv1"),
+    "remux-lossless-threads": _j("-i", "v.mp4", "-o", "x.mkv", "--video-codec", "ffv1", cores=32),
+    "remux-many": _j("-i", "subs.mkv", "-o", "x.mp4", refused=("-map 0:s:1",)),
+    "remux-converted": _j(
+        "-i",
+        "subs.mkv",
+        "-o",
+        "x.webm",
+        "--video-codec",
+        "vp9",
+        "--audio-codec",
+        "opus",
+        refused=("-c:s copy", "-c:s mov_text", "-map 0:s:1"),
+    ),
+    "remux-carried": _j("-i", "subs.mkv", "-o", "x.mka"),
+    "remux-picture-refused": _j("-i", "v.mp4", "-o", "x.webm", refused=("0:V?",)),
+    "remux-codec-refused": _j(
+        "-i", "v.mp4", "-o", "x.webm", "--video-codec", "h264", refused=("0:V?",)
+    ),
+    "remux-sound-refused": _j("-i", "v.mp4", "-o", "x.webm", refused=("0:a?",)),
+    "remux-together-refused": _j("-i", "v.mp4", "-o", "x.webm", refused=("0:V? -c:v copy -map",)),
+    "remux-failed": _j("-i", "v.mp4", "-o", "x.mkv", refused=("-stats",)),
+    "remux-to-flac": _j("-i", "v.mp4", "-o", "x.flac", "--audio-codec", "flac"),
+    "remux-to-flac-picture": _j("-i", "v.mp4", "-o", "x.flac", "--video-codec", "h264"),
+    "remux-no-encoder-tools": _j("-i", "v.mp4", "-o", "x.mkv", tools=("ffmpeg",)),
+    "remux-in-place": _j("-i", "v.mp4", "--in-place", "--audio-codec", "flac"),
+    "remux-exists": _j("-i", "v.webm", "-o", "exists.mp4"),
+    "remux-exists-over": _j("-i", "v.webm", "-o", "exists.mp4", "-y"),
+    "remux-to-an-image": _j("-i", "v.mp4", "-o", "x.jpg", "--audio-codec", "flac"),
+    "remux-misnamed": _j("-i", "misnamed.mp4", "-o", "x.mkv"),
+    "remux-misnamed-within": _j("-i", "misnamed.mp4", "-o", "x.mp4", "--audio-codec", "flac"),
+    "remux-to-gif": _j("-i", "v.mp4", "-o", "x.gif", "--audio-codec", "flac"),
+    "remux-aac": _j("-i", "v.webm", "-o", "x.mp4", "--audio-codec", "aac"),
+    "remux-six-channels": _j("-i", "inter.mp4", "-o", "x.mkv", "--audio-codec", "opus"),
+    "remux-unknown-channels": _j("-i", "unheard.mkv", "-o", "x.mka", "--audio-codec", "opus"),
+    "remux-asked-refused": _j(
+        "-i", "v.mp4", "-o", "x.webm", "--video-codec", "h265", refused=("0:V?",)
+    ),
+    "remux-asked-sound-refused": _j(
+        "-i", "v.mp4", "-o", "x.webm", "--audio-codec", "flac", refused=("0:a?",)
+    ),
+    "remux-refused-silently": _j(
+        "-i", "v.mp4", "-o", "x.webm", refused=("0:V? -c:v copy -map",), silently=True
+    ),
+    "remux-asked-refused-mp4": _j(
+        "-i", "v.webm", "-o", "x.mp4", "--video-codec", "ffv1", refused=("0:V?",)
+    ),
+    "remux-uncoded-refused": _j("-i", "uncoded.mp4", "-o", "x.webm", refused=("0:V?",)),
+    "remux-lossless-unsized": _j(
+        "-i", "unsized.mkv", "-o", "x.mkv", "--video-codec", "ffv1", cores=32
+    ),
+    "remux-lossless-unseen": _j("-i", "a.m4a", "-o", "x.mka", "--video-codec", "ffv1"),
+    "remux-lossless-unnamed": _j("-i", "a.m4a", "-o", "x.mka", "--lossless"),
+    # covers
+    "covers-attached": _j("-i", "covers.mkv", "-o", "x.mkv"),
+    "covers-square": _j("-i", "square.mp4", "-o", "x.mkv"),
+    "covers-gif": _j("-i", "gifcover.mp4", "-o", "x.mkv"),
+    "covers-mov": _j("-i", "square.mp4", "-o", "x.mov"),
+    "covers-copied": _j("-i", "covers.mkv", "-o", "x.mp4"),
+    "covers-refused": _j("-i", "square.mp4", "-o", "x.webm", refused=("attached_pic",)),
+    "covers-none-extracted": _j("-i", "square.mp4", "-o", "x.mkv", refused=("image2",)),
+    "cover-uncoded": _j("-i", "coverless.mkv", "-o", "x.mka"),
+    "covers-past-an-attachment": _j("-i", "bound.mkv", "-o", "x.mka"),
+    # tags and chapters
+    "tags": _j("-i", "tagged.mp4", "-o", "x.mkv"),
+    "tags-lost": _j("-i", "tagged.mp4", "-o", "x.webm", lost=("mood",)),
+    "tags-all-lost": _j("-i", "tagged.mp4", "-o", "x.webm", lost=("title", "mood")),
+    "tags-ogg": _j("-i", "tagged.mp4", "-o", "x.ogg", "--audio-codec", "vorbis"),
+    "chapters-flac": _j("-i", "chapters.flac", "-o", "x.opus", "--audio-codec", "opus"),
+    "chapters-malformed": _j("-i", "malformed.flac", "-o", "x.ogg", "--audio-codec", "vorbis"),
+    "chapters-implied": _j("-i", "implied.mkv", "-o", "x.ogg", "--audio-codec", "vorbis"),
+    "chapters-gapped": _j("-i", "gapped.mkv", "-o", "x.ogg", "--audio-codec", "vorbis"),
+    "chapters-endless": _j("-i", "endless.mkv", "-o", "x.ogg", "--audio-codec", "vorbis"),
+    "metadata": _j("-i", "v.mp4", "-o", "x.mkv", "--metadata", "tags.ffmeta"),
+    "metadata-flac": _j(
+        "-i", "a.flac", "-o", "x.flac", "--audio-codec", "flac", "--metadata", "tags.ffmeta"
+    ),
+    "metadata-cue": _j("-i", "a.flac", "-o", "x.mka", "--metadata", "album.cue"),
+    "metadata-cue-of-two": _j("-i", "a.flac", "-o", "x.mka", "--metadata", "two.cue"),
+    "metadata-not-one": _j("-i", "v.mp4", "-o", "x.mkv", "--metadata", "cues.srt"),
+    "attached-metadata": _j("-i", "described.mkv", "-o", "x.mp4"),
+    "attached-metadata-none": _j("-i", "described.mkv", "-o", "x.mp4", refused=("-dump_",)),
+    "attached-metadata-carried": _j("-i", "described.mkv", "-o", "x.mka"),
+    "cuesheet": _j("-i", "a.flac", "-o", "x.flac", "--audio-codec", "flac"),
+    "cuesheet-dry": _j("-i", "a.flac", "-o", "x.flac", "--audio-codec", "flac", "--dry-run"),
+    "cuesheet-unread": _j(
+        "-i", "a.flac", "-o", "x.flac", "--audio-codec", "flac", refused=("--export",)
+    ),
+    "cuesheet-unwritten": _j(
+        "-i", "a.flac", "-o", "x.flac", "--audio-codec", "flac", refused=("--import",)
+    ),
+    "cuesheet-no-metaflac": _j(
+        "-i", "a.flac", "-o", "x.flac", "--audio-codec", "flac", tools=("ffmpeg", "ffprobe")
+    ),
+    "metadata-out": _j("-i", "tagged.mp4", "-o", "x.ffmeta"),
+    "metadata-out-refused": _j("-i", "tagged.mp4", "-o", "x.ffmeta", refused=("ffmetadata",)),
+    "metadata-out-dry": _j("-i", "tagged.mp4", "-o", "x.cue", "--dry-run"),
+    "metadata-out-exists": _j("-i", "tagged.mp4", "-o", "tags.ffmeta"),
+    "metadata-out-exists-over": _j("-i", "tagged.mp4", "-o", "tags.ffmeta", "-y"),
+    "metadata-out-vorbis": _j("-i", "tagged.mp4", "-o", "x.txt", "-p", "vorbiscomment"),
+    "metadata-out-cue": _j("-i", "tagged.mp4", "-o", "x.cue"),
+    "metadata-attached-kept": _j("-i", "described.mkv", "-o", "x.mka"),
+    "metadata-attached-kept-resized": _j("-i", "described.mkv", *SMALL),
+    "metadata-attached-kept-added-to": _j("-i", "described.mkv", "--add-subs", "cues.srt"),
+    "metadata-to-a-cue": _j("-i", "tags.ffmeta", "-o", "x.cue"),
+    "metadata-not-utf-8": _j("-i", "latin.ffmeta", "-o", "x.cue"),
+    "metadata-malformed": _j("-i", "v.mp4", "-o", "x.mkv", "--metadata", "bad.cue"),
+    "metadata-into-an-image": _j("-i", "v.mp4", *SMALL, "-o", "x.jpg", "--metadata", "tags.ffmeta"),
+    # a resize
+    "resize": _j("-i", "v.mp4", *SMALL),
+    "resize-odd": _j("-i", "v.mp4", "-w", "161", "-a", "1:1"),
+    "resize-blurred": _j("-i", "v.mp4", "-w", "108", "-a", "9:16", "-b", "-o", "x.mkv"),
+    "resize-in-place": _j("-i", "v.mp4", *SMALL, "--in-place"),
+    "resize-exists": _j("-i", "v.mp4", *SMALL, "-o", "exists.mp4"),
+    "resize-exists-over": _j("-i", "v.mp4", *SMALL, "-o", "exists.mp4", "-y"),
+    "resize-webm": _j("-i", "v.webm", *SMALL),
+    "resize-hevc": _j("-i", "hevc.mov", *SMALL),
+    "resize-wide": _j("-i", "wide.mkv", *SMALL),
+    "resize-av1": _j("-i", "v.mp4", *SMALL, "--video-codec", "av1", "-o", "x.mkv"),
+    "resize-tracks": _j("-i", "subs.mkv", *SMALL),
+    "resize-tracks-mp4": _j("-i", "subs.mkv", *SMALL, "-o", "x.mp4", refused=("-map 0:s:1",)),
+    "resize-cover": _j("-i", "covers.mkv", *SMALL, "-o", "x.mp4"),
+    "resize-cover-attached": _j("-i", "covers.mkv", *SMALL),
+    "resize-metadata": _j("-i", "tagged.mp4", *SMALL, "--metadata", "tags.ffmeta", "-o", "x.mkv"),
+    "resize-described": _j("-i", "described.mkv", *SMALL, "-o", "x.mp4", lost=("mood",)),
+    "resize-refused": _j("-i", "v.mp4", *SMALL, "-o", "x.webm", refused=("0:V?",)),
+    "resize-threads": _j("-i", "v.mp4", *SMALL, cores=16),
+    "resize-no-fdk": _j("-i", "v.mp4", *SMALL, "--audio-codec", "aac", env={"FFMAN_NO_FDK": "1"}),
+    "resize-fdk": _j("-i", "v.mp4", *SMALL, "--audio-codec", "aac"),
+    "resize-silent": _j("-i", "v.mp4", *SMALL, "--audio-codec", "none"),
+    "png": _j("-i", "p.png", *SMALL),
+    "png-unoptimised": _j("-i", "p.png", *SMALL, tools=("ffmpeg", "ffprobe")),
+    "png-optimiser-failed": _j("-i", "p.png", *SMALL, refused=("oxipng",)),
+    "still": _j("-i", "v.mp4", *SMALL, "-o", "x.jpg"),
+    "gif": _j("-i", "v.mp4", *SMALL, "-o", "x.gif"),
+    "gif-reversed": _j("-i", "v.mp4", *SMALL, "-o", "x.gif", "--loop-reverse"),
+    "resize-tall": _j("-i", "v.mp4", "-H", "90"),
+    "resize-past-an-attachment": _j("-i", "bound.mkv", *SMALL),
+    "resize-misnamed": _j("-i", "misnamed.mp4", *SMALL, "-o", "x.mkv"),
+    "metadata-attached-among-others": _j("-i", "annotated.mkv", *SMALL, "-o", "x.mp4"),
+    "metadata-attached-sheet": _j("-i", "sheet.mkv", *SMALL, "-o", "x.mp4"),
+    "resize-tags-ogg": _j("-i", "tagged.mp4", *SMALL, "-o", "x.ogv"),
+    "resize-metadata-ogg": _j("-i", "v.mp4", *SMALL, "-o", "x.ogv", "--metadata", "tags.ffmeta"),
+    "resize-sound-refused": _j("-i", "v.mp4", *SMALL, "-o", "x.webm", refused=("0:a?",)),
+    "resize-asked-sound-refused": _j(
+        "-i", "v.mp4", *SMALL, "-o", "x.webm", "--audio-codec", "flac", refused=("0:a?",)
+    ),
+    "resize-asked-refused": _j(
+        "-i", "v.mp4", *SMALL, "-o", "x.webm", "--video-codec", "h265", refused=("0:V?",)
+    ),
+    "resize-copied-sound-refused": _j(
+        "-i", "v.mp4", *SMALL, "-o", "x.webm", "--audio-codec", "copy", refused=("0:a?",)
+    ),
+    "resize-six-channels": _j("-i", "inter.mp4", *SMALL, "--audio-codec", "opus", "-o", "x.mkv"),
+    "resize-unknown-channels": _j("-i", "unheard.mkv", *SMALL, "--audio-codec", "opus"),
+    "resize-slices": _j("-i", "wide.mkv", *SMALL, cores=6),
+    "resize-no-picture": _j("-i", "a.m4a", *SMALL),
+    "resize-no-size": _j("-i", "unsized.mkv", *SMALL),
+    # effects, and their passes
+    "effects": _j("-i", "v.mp4", "--vfx", "blur", "--vfx", "vhs"),
+    "effects-gif": _j("-i", "g.gif", "--vfx", "invert"),
+    "dither": _j("-i", "v.mp4", "--vfx", "dither:8"),
+    "mosh": _j("-i", "v.mp4", "--vfx", "datamosh", "--vfx", "invert", cuts=("1.5", "3.25")),
+    "mosh-healed": _j("-i", "v.mp4", "--vfx", "datamosh:0.5", cuts=("1.5",)),
+    "mosh-film": _j("-i", "film.mp4", "--vfx", "datamosh:0.5", cuts=("1.5",)),
+    "mosh-uncut": _j("-i", "v.mp4", "--vfx", "datamosh", *SMALL),
+    "mosh-dithered": _j(
+        "-i",
+        "v.mp4",
+        "--vfx",
+        "datamosh",
+        "--vfx",
+        "dither",
+        "--vfx",
+        "vhs",
+        cuts=("1.5",),
+        cores=32,
+    ),
+    "camcorder": _j("-i", "dated.mp4", "--vfx", "camcorder"),
+    "camcorder-fonts": _j(
+        "-i", "dated.mp4", "--vfx", "camcorder:time=01:02:03", env={"FFMAN_FONTS_DIR": "none"}
+    ),
+    "effects-resized": _j("-i", "v.mp4", "--vfx", "crt", *SMALL),
+    "effects-format-unknown": _j("-i", "unformatted.mp4", "--vfx", "invert"),
+    "resize-format-unknown": _j("-i", "unformatted.mp4", *SMALL),
+    "dither-resized": _j("-i", "v.mp4", "--vfx", "dither:8", *SMALL),
+    "mosh-dithered-resized": _j(
+        "-i",
+        "v.mp4",
+        "--vfx",
+        "blur",
+        "--vfx",
+        "datamosh",
+        "--vfx",
+        "dither",
+        *SMALL,
+        cuts=("1.5",),
+    ),
+    "mosh-auto": _j("-i", "v.mp4", "--vfx", "datamosh:auto", cuts=("1.5",)),
+    "camcorder-given": _j("-i", "dated.mp4", "--vfx", "camcorder:date=1999-12-31,time=23:59:58"),
+    "camcorder-now": _j("-i", "v.mp4", "--vfx", "camcorder"),
+    "effects-no-picture": _j("-i", "a.m4a", "--vfx", "invert"),
+    # subtitles
+    "burn": _j("-i", "v.mp4", "--burn-subs", "cues.srt"),
+    "burn-resized": _j(
+        "-i", "v.mp4", "--burn-subs", "cues.srt", "-w", "180", "-a", "9:16", "-b", rows=(210, 100)
+    ),
+    "burn-over-a-bar": _j("-i", "v.mp4", "--burn-subs", "cues.srt", rows=(139, 90), cores=32),
+    "burn-margin": _j(
+        "-i", "v.mp4", "--burn-subs", "cues.srt", "--margin-bottom", "0.1", rows=(139,)
+    ),
+    "burn-ass": _j("-i", "v.mp4", "--burn-subs", "styled.ass", "--vfx", "invert"),
+    "burn-ass-worded": _j("-i", "v.mp4", "--burn-subs", "styled.ass", "--overlay-mode", "word"),
+    "burn-untimed": _j("-i", "v.mp4", "--burn-subs", "cues.srt", "--overlay-mode", "chunk-word"),
+    "burn-sentences": _j("-i", "v.mp4", "--burn-subs", "cues.srt", "--overlay-mode", "word"),
+    "burn-words": _j("-i", "v.mp4", "--burn-subs", "words.json", "--overlay-mode", "word"),
+    "burn-chunk-word": _j(
+        "-i", "v.mp4", "--burn-subs", "words.json", "--overlay-mode", "chunk-word"
+    ),
+    "burn-chunk-word-a-fifth": _j(
+        "-i", "v.mp4", "--burn-subs", "fifth.json", "--overlay-mode", "chunk-word"
+    ),
+    "burn-chunk-word-under-a-fifth": _j(
+        "-i", "v.mp4", "--burn-subs", "sixth.json", "--overlay-mode", "chunk-word"
+    ),
+    "burn-popped": _j(
+        "-i",
+        "v.mp4",
+        "--burn-subs",
+        "long.json",
+        "--overlay-mode",
+        "chunk-word",
+        "--highlight-mode",
+        "pop",
+    ),
+    "burn-sentences-lit": _j(
+        "-i", "v.mp4", "--burn-subs", "cues.srt", "--overlay-mode", "word-highlight"
+    ),
+    "burn-lit-its-own-colour": _j(
+        "-i",
+        "v.mp4",
+        "--burn-subs",
+        "words.json",
+        "--overlay-mode",
+        "word-highlight",
+        "--font-color",
+        "gold",
+    ),
+    "burn-over-a-fit-s-bar": _j(
+        "-i", "v.mp4", "--burn-subs", "cues.srt", "-w", "180", "-a", "9:16", rows=(210, 100)
+    ),
+    "burn-over-a-cover-s-bar": _j(
+        "-i",
+        "v.mp4",
+        "--burn-subs",
+        "cues.srt",
+        "-w",
+        "180",
+        "-a",
+        "9:16",
+        "--resize-mode",
+        "cover",
+        rows=(210,),
+    ),
+    "burn-timed-by-its-picture": _j("-i", "timed.mkv", "--burn-subs", "cues.srt"),
+    "burn-timed-by-its-format": _j("-i", "longer.mkv", "--burn-subs", "cues.srt"),
+    "burn-styled": _j(
+        "-i",
+        "v.mp4",
+        "--burn-subs",
+        "words.json",
+        "--overlay-mode",
+        "chunk-word",
+        "--highlight-mode",
+        "pop",
+        "--highlight-colorize",
+        "rectangle",
+        "--font-size",
+        "80",
+        "--font",
+        "DejaVu Sans",
+        "--font-color",
+        "lsd",
+        "--outline-color",
+        "navy",
+    ),
+    "burn-boxed": _j(
+        "-i",
+        "v.mp4",
+        "--burn-subs",
+        "words.json",
+        "--overlay-mode",
+        "chunk-word",
+        "--highlight-colorize",
+        "rectangle",
+    ),
+    "burn-wide": _j("-i", "v.mp4", "--burn-subs", "cues.srt", "-w", "161"),
+    "burn-tall": _j("-i", "v.mp4", "--burn-subs", "cues.srt", "-H", "91"),
+    "burn-odd": _j("-i", "v.mp4", "--burn-subs", "cues.srt", "-w", "161", "-a", "1:1"),
+    "burn-in-place": _j("-i", "v.mp4", "--burn-subs", "cues.srt", "--in-place"),
+    "burn-exists": _j("-i", "v.mp4", "--burn-subs", "cues.srt", "-o", "exists.mp4"),
+    "burn-exists-over": _j("-i", "v.mp4", "--burn-subs", "cues.srt", "-o", "exists.mp4", "-y"),
+    "burn-no-picture": _j("-i", "a.m4a", "--burn-subs", "cues.srt"),
+    "burn-no-size": _j("-i", "unsized.mkv", "--burn-subs", "cues.srt"),
+    "burn-image": _j("-i", "p.png", "--burn-subs", "cues.srt", "-o", "x.mp4"),
+    "burn-gif-looped": _j("-i", "v.mp4", "--burn-subs", "cues.srt", "-o", "x.gif", "--loop"),
+    "burn-metadata": _j(
+        "-i", "v.mp4", "--burn-subs", "cues.srt", "--metadata", "tags.ffmeta", lost=("mood",)
+    ),
+    "burn-attached-kept": _j("-i", "described.mkv", "--burn-subs", "cues.srt"),
+    "burn-format-unknown": _j(
+        "-i", "unformatted.mp4", "--burn-subs", "cues.srt", "--vfx", "invert"
+    ),
+    "burn-ass-fonts-missing": _j(
+        "-i", "v.mp4", "--burn-subs", "styled.ass", env={"FFMAN_FONTS_DIR": "none"}
+    ),
+    "burn-noted": _j("-i", "v.mp4", "--burn-subs", "nul.srt"),
+    "burn-camcorder": _j(
+        "-i", "dated.mp4", "--burn-subs", "cues.srt", "--vfx", "camcorder", *SMALL
+    ),
+    "burn-camcorder-tall": _j(
+        "-i",
+        "dated.mp4",
+        "--burn-subs",
+        "cues.srt",
+        "--vfx",
+        "camcorder",
+        "-w",
+        "180",
+        "-a",
+        "9:16",
+    ),
+    "burn-zipped": _j(
+        *("-i", "v.mp4", "--burn-subs", "cues.srt", "--vfx", "camcorder"),
+        env={"FFMAN_FONTS_DIR": ""},
+        zipped=True,
+    ),
+    "burn-dithered": _j("-i", "v.mp4", "--burn-subs", "cues.srt", "--vfx", "dither"),
+    "burn-untimed-media": _j("-i", "untimed.mkv", "--burn-subs", "cues.srt"),
+    "burn-fonts-missing": _j(
+        "-i", "v.mp4", "--burn-subs", "cues.srt", env={"FFMAN_FONTS_DIR": "none"}
+    ),
+    "burn-fonts-split": _j(
+        "-i", "v.mp4", "--burn-subs", "cues.srt", env={"FFMAN_FONTS_DIR": "a b,c"}
+    ),
+    "burn-gif": _j("-i", "v.mp4", "--burn-subs", "cues.srt", "-o", "x.gif"),
+    "add": _j("-i", "v.mp4", "--add-subs", "cues.srt", "--language", "eng"),
+    "add-ass": _j("-i", "subs.mkv", "--add-subs", "styled.ass"),
+    "add-ass-mp4": _j("-i", "v.mp4", "--add-subs", "styled.ass"),
+    "add-late": _j("-i", "v.mp4", "--add-subs", "late.srt"),
+    "add-late-untimed": _j("-i", "untimed.mkv", "--add-subs", "late.srt"),
+    "add-no-container": _j("-i", "v.mp4", "--add-subs", "missing.srt", "-o", "x.avi"),
+    "add-in-place": _j("-i", "v.mp4", "--add-subs", "cues.srt", "--in-place"),
+    "add-exists": _j("-i", "v.mp4", "--add-subs", "cues.srt", "-o", "exists.mp4"),
+    "add-exists-over": _j("-i", "v.mp4", "--add-subs", "cues.srt", "-o", "exists.mp4", "-y"),
+    "add-metadata": _j(
+        "-i", "v.mp4", "--add-subs", "cues.srt", "--metadata", "tags.ffmeta", lost=("mood",)
+    ),
+    "add-cover-mp4": _j("-i", "covers.mkv", "--add-subs", "cues.srt", "-o", "x.mp4"),
+    "add-past-an-attachment": _j("-i", "bound.mkv", "--add-subs", "cues.srt"),
+    "add-misnamed": _j("-i", "misnamed.mp4", "--add-subs", "cues.srt", "-o", "x.mkv"),
+    "add-described": _j(
+        "-i", "described.mkv", "--add-subs", "cues.srt", "-o", "x.mp4", lost=("mood",)
+    ),
+    "add-cover": _j("-i", "covers.mkv", "--add-subs", "cues.srt"),
+    "add-carried": _j("-i", "subs.mkv", "--add-subs", "cues.srt", "-o", "x.mp4"),
+    # YouTube
+    "youtube": _j("-i", "v.mp4", "-p", "youtube", "-o", "x.mp4"),
+    "youtube-silent": _j("-i", "mute.mp4", "-p", "youtube", "-o", "x.mp4"),
+    "youtube-normalised": _j("-i", "v.webm", "-p", "youtube", "-o", "x.mp4"),
+    "youtube-normalised-native": _j(
+        "-i", "v.webm", "-p", "youtube", "-o", "x.mp4", env={"FFMAN_NO_FDK": "1"}
+    ),
+    "youtube-normalised-zipped": _j("-i", "v.webm", "-p", "youtube", "-o", "x.mp4", zipped=True),
+    "youtube-normalise-failed": _j(
+        "-i", "v.webm", "-p", "youtube", "-o", "x.mp4", refused=("ffmpeg-normalize",)
+    ),
+    "youtube-no-preset": _j(
+        "-i", "v.webm", "-p", "youtube", "-o", "x.mp4", env={"FFMAN_NORMALIZE_HOME": "none"}
+    ),
+    "youtube-interlaced": _j("-i", "inter.mp4", "-p", "youtube", "-o", "x.mp4"),
+    "youtube-everything": _j("-i", "described.mkv", "-p", "youtube", "-o", "x.mp4", lost=("mood",)),
+    "youtube-tracks": _j("-i", "subs.mkv", "-p", "youtube", "-o", "x.mp4", refused=("-map 0:s:1",)),
+    "youtube-cover": _j("-i", "covers.mkv", "-p", "youtube", "-o", "x.mp4"),
+    "youtube-default": _j("-i", "v.webm", "-p", "youtube"),
+    "youtube-in-place": _j("-i", "v.mp4", "-p", "youtube", "--in-place"),
+    "youtube-exists": _j("-i", "v.mp4", "-p", "youtube", "-o", "exists.mp4"),
+    "youtube-exists-over": _j("-i", "v.mp4", "-p", "youtube", "-o", "exists.mp4", "-y"),
+    "youtube-image": _j("-i", "p.png", "-p", "youtube", "-o", "x.mp4"),
+    "youtube-no-picture": _j("-i", "a.m4a", "-p", "youtube", "-o", "x.mp4"),
+    "youtube-half-a-size": _j("-i", "unsized.mkv", "-p", "youtube", "-o", "x.mp4"),
+    "youtube-misnamed": _j("-i", "misnamed.mp4", "-p", "youtube", "-o", "x.mp4"),
+    "youtube-no-rate": _j("-i", "unrated.mkv", "-p", "youtube", "-o", "x.mp4"),
+    "youtube-metadata": _j(
+        "-i", "v.mp4", "-p", "youtube", "-o", "x.mp4", "--metadata", "tags.ffmeta", lost=("mood",)
+    ),
+    "youtube-past-an-attachment": _j("-i", "bound.mkv", "-p", "youtube", "-o", "x.mp4"),
+}
+CASES: Final[dict[str, Callable[[], str]]] = {
+    name: partial(_run, job) for name, job in JOBS.items()
+}

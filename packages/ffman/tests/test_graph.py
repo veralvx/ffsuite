@@ -47,6 +47,7 @@ def test_the_two_levels(value: str, level1: str, level2: str) -> None:
 @pytest.mark.parametrize(
     ("build", "message"),
     [
+        (lambda: Labels().new("a-b"), "not a valid label stem: 'a-b'"),
         (lambda: Filter("Scale"), "not a valid filter name: 'Scale'"),
         (
             lambda: Filter("scale", (("w", "1"), "2")),
@@ -112,6 +113,7 @@ def graphs(draw: st.DrawFn) -> Graph:
 
 
 @given(graphs())
+@pytest.mark.heavy
 def test_what_is_rendered_parses_back(graph: Graph) -> None:
     assert parse(graph.render()) == graph
 
@@ -156,6 +158,7 @@ PRINTABLE = st.text(  # printed one per line: no control characters
 @pytest.mark.ffmpeg
 @settings(max_examples=60, deadline=None)  # each example runs ffmpeg: its time is the machine's
 @given(PRINTABLE)
+@pytest.mark.heavy
 def test_any_value_reaches_ffmpeg_unchanged(ffmpeg: str, value: str) -> None:
     add = Filter("metadata", (("mode", "add"), ("key", "k"), ("value", value)))
     graph = Graph((Chain((add, Filter("metadata", (("mode", "print"),))), ("0:v",)),))
@@ -168,6 +171,7 @@ RAW = st.text(alphabet=" abc:=,;[]'\\", max_size=16)
 @pytest.mark.ffmpeg
 @settings(max_examples=80, deadline=None)  # each example runs ffmpeg: its time is the machine's
 @given(RAW)
+@pytest.mark.heavy
 def test_the_parser_reads_what_ffmpeg_reads(ffmpeg: str, raw: str) -> None:
     text = f"[0:v]metadata=mode=add:key=k:value={raw},metadata=mode=print"
     theirs = read_back(ffmpeg, text)
@@ -201,6 +205,7 @@ SAFE = ["null", "hflip", "vflip", "format=yuv420p", "scale=16:16"]
     st.lists(PRINTABLE, max_size=2),
     st.booleans(),
 )
+@pytest.mark.heavy
 def test_every_graph_built_runs(
     ffmpeg: str, names: list[str], values: list[str], branch: bool
 ) -> None:

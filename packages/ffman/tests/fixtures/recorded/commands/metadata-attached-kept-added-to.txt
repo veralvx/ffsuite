@@ -1,0 +1,14 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:described.mkv
+? ffmpeg -hide_banner -nostdin -v error -i file:described.mkv -i file:$WORK/subs.srt -map '0:V?' -map '0:a?' -map '0:s?' -map '0:t?' -map '0:d?' -map 1:s:0 -map_metadata 0 -map_chapters 0 -c copy -c:s:0 srt -t 0 -y $TRIAL/trial.mkv
+| 1
+| 00:00:01,000 --> 00:00:02,000
+| Hello there
+| 
+| 2
+| 00:00:03,000 --> 00:00:04,000
+| you
+| 
+? ffprobe -v error -show_entries format_tags -of json $TRIAL/trial.mkv
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:described.mkv -i file:$WORK/subs.srt -map '0:V?' -map '0:a?' -map '0:s?' -map '0:t?' -map '0:d?' -map 1:s:0 -map_metadata 0 -map_chapters 0 -c copy -c:s:0 srt $HERE/.ffman.PARTIAL.mkv
+described.ffman.mkv
+exit 0

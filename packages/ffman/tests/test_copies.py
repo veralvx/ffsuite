@@ -24,6 +24,7 @@ from tests.support.quoted import QUOTED
 @given(QUOTED)
 @example("x" * 61)  # its first 60 printable: cut only past them
 @example("x" * 60 + "\n")
+@pytest.mark.heavy
 def test_each_shown_is_ffmans(text: str) -> None:
     expected = errors.shown(text)
     assert ffmeta._errors.shown(text) == expected

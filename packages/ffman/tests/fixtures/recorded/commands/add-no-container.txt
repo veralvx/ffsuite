@@ -1,0 +1,3 @@
+? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+ffman: error: a .avi file cannot carry a subtitle track; give --output with .mka or .m4a (audio), .mkv or .mp4 (video)
+exit 1
