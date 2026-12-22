@@ -86,7 +86,9 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     finish = None
     if ext == "flac" and ext_of(o.input) == "flac":  # its CUESHEET block, carried (3.13)
         finish = cuesheet.finisher(runner, o.input, replaced=applied is not None)
-    output.write(runner, target, [*whole, *tagged.args], finish)  # after kept: its chapters
+    args = [*whole, *tagged.args]  # after kept: its chapters
+    args = subtitles.read_first(runner, media, file_url(o.input), args)
+    output.write(runner, target, args, finish)
 
 
 def _picture(

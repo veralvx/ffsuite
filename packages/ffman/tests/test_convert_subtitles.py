@@ -1,6 +1,9 @@
 """Subtitle streams kept (spec 3.12): each copied, converted, or left out -- noted."""
 
 from pathlib import Path
+from subprocess import CompletedProcess
+from typing import Final
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -8,6 +11,7 @@ from ffman.cli import main
 from ffman.jobs.convert import output, subtitles
 from ffman.media.probe import Media, Subtitle
 from ffman.media.run import Runner
+from ffman.subs.script import converted
 from tests.support.media import tool
 
 
@@ -150,3 +154,93 @@ def test_one_answer_a_codec_and_the_kept_numbered_in_turn(monkeypatch: pytest.Mo
         "mov_text",
     ]
     assert done.args == tuple(maps)  # numbered in turn: the one left out leaves no gap
+
+
+SOURCE: Final = "file:in.mkv"
+ARGS: Final = ["-i", SOURCE, "-f", "ffmetadata", "-i", "m", "-map", "0:s:0", "-c:s:0", "mov_text"]
+TRACK: Final = b"[Script Info]\n[V4+ Styles]\n[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,None,,0,0,0,,a {x}b\n"
+
+
+def extracting(runner: Runner, data: bytes | None, status: int = 0) -> tuple[Runner, Mock]:
+    """ffmpeg's copy of a track, stood in for: ``data`` in the file it names last."""
+
+    def ffmpeg(argv: list[str]) -> CompletedProcess[str]:
+        if data is not None:
+            _ = Path(argv[-1]).write_bytes(data)
+        return CompletedProcess(argv, status, "", "")
+
+    capture = Mock(side_effect=ffmpeg)
+    return Mock(spec=Runner, workdir=runner.workdir, capture=capture), capture
+
+
+def test_an_ass_track_converted_is_read_first() -> None:
+    tracks = (
+        Subtitle("subrip", None, None),
+        Subtitle("ass", "por", None, ("default", "forced")),
+        Subtitle("ssa", None, "Signs"),
+        Subtitle("ass", None, None),  # left out: not mapped
+    )
+    args = ["-i", SOURCE, "-map", "0:s:0", "-c:s:0", "mov_text", "-map", "0:s:1", "-c:s:1"]
+    args += ["mov_text", "-map", "0:s:2", "-c:s:2", "webvtt", "-y"]
+    with Runner(dry_run=True) as runner:
+        ffmpeg, capture = extracting(runner, TRACK)
+        read = subtitles.read_first(ffmpeg, Media(None, None, tracks, (), None, None), SOURCE, args)
+        one, two = runner.workdir / "track1.ass", runner.workdir / "track2.ass"
+        inputs = ["-f", "ass", "-i", f"file:{one}", "-f", "ass", "-i", f"file:{two}"]
+        first = ["-map", "1:s:0", "-c:s:1", "mov_text", "-metadata:s:s:1", "language=por"]
+        second = ["-map", "2:s:0", "-c:s:2", "webvtt", "-metadata:s:s:2", "title=Signs"]
+        assert read == [
+            *("-i", SOURCE, *inputs, "-map", "0:s:0", "-c:s:0", "mov_text"),
+            *(*first, "-disposition:s:1", "default+forced"),
+            *(*second, "-disposition:s:2", "0", "-y"),
+        ]
+        copy = ["-map", "0:s:1", "-c", "copy", "-f", "ass", str(one)]
+        whole = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", SOURCE, *copy]
+        assert call(whole) in capture.mock_calls
+        assert one.read_bytes() == converted(TRACK, None, "mov_text")
+        assert two.read_bytes() == converted(TRACK, None, "webvtt")
+
+
+@pytest.mark.parametrize(
+    ("data", "status", "codec"),
+    [
+        (TRACK, 1, "mov_text"),
+        (None, 0, "mov_text"),
+        (b"[Script Info]\n\xe9", 0, "mov_text"),  # not UTF-8
+        (TRACK, 0, "copy"),
+        (TRACK, 0, "srt"),
+    ],
+)
+def test_a_track_not_read_is_as_it_was(data: bytes | None, status: int, codec: str) -> None:
+    media = Media(None, None, (Subtitle("ass", None, None),), (), None, None)
+    args = [*ARGS[:-1], codec]
+    with Runner(dry_run=True) as runner:
+        ffmpeg, capture = extracting(runner, data, status)
+        assert subtitles.read_first(ffmpeg, media, SOURCE, args) == args
+        assert capture.call_count == (codec == "mov_text")
+
+
+@pytest.mark.heavy
+@pytest.mark.parametrize("how", [(), ("-w", "64"), ("--preset", "youtube")])
+def test_a_source_s_ass_into_an_mp4_is_as_drawn(
+    capsys: pytest.CaptureFixture[str],
+    ffmpeg: str,
+    ffprobe: str,
+    tmp_path: Path,
+    how: tuple[str, ...],
+) -> None:
+    track, source, out = tmp_path / "t.ass", tmp_path / "s.mkv", tmp_path / "o.mp4"
+    _ = track.write_bytes(TRACK)
+    lavfi = ("-f", "lavfi", "-i", "testsrc2=d=3:s=128x96:r=10", "-f", "ass", "-i", str(track))
+    named = ("-metadata:s:s:0", "language=por", "-metadata:s:s:0", "title=Signs")
+    coded = ("-map", "0", "-map", "1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:s", "copy")
+    marks = ("-disposition:s:0", "forced")
+    _ = tool(ffmpeg, "-v", "error", *lavfi, *coded, *named, *marks, str(source))
+    assert main(["convert", "-i", str(source), *how, "-o", str(out)]) == 0
+    assert "(por, Signs): ass converted to mov_text" in capsys.readouterr().err
+    text = tool(ffmpeg, "-v", "error", "-i", str(out), "-map", "0:s", "-f", "ass", "-")
+    assert text.splitlines()[-1].endswith(",,a b")
+    shown = ("-show_entries", "stream=codec_name:stream_tags=language,name", "-of", "csv=p=0")
+    assert tool(ffprobe, "-v", "error", "-select_streams", "s", *shown, str(out)) == (
+        "mov_text,por,Signs\n"
+    )

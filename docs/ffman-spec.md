@@ -274,8 +274,8 @@ camcorder:date=D,time=T`.
   counted by no other note (New).
 - A transcript of no timed text is refused, `no timed text found in: FILE`, after its notes -- the
   lines, cues and text blocks noted as dropped, the texts noted as hidden; a cue of no text or of
-  no length, which no player shows, is dropped unnoted. An ASS or SSA, passed through unread, is
-  refused only as no script, after its notes (New).
+  no length, which no player shows, is dropped unnoted. An ASS or SSA of no event
+  drawn is refused alike (New).
 - A note quotes a transcript's text, or a metadata file's name or value, as a refusal quotes
   input: on one line, each character visible, 60 characters at most (New). Every line ffman writes on stderr, a note or a refusal,
   writes each control character as Python does -- an ESC `\x1b`, a tab `\t`, a name's byte
@@ -294,6 +294,15 @@ camcorder:date=D,time=T`.
   section, or `ScriptType: v4.00+` or `v4.00`), as ffmpeg detects one and libass needs. Else:
   `not an ASS file: FILE (its first line is not [Script Info])`, or
   `not an ASS file: FILE (no [V4+ Styles] or [V4 Styles] section, nor ScriptType v4.00+ or v4.00)` -- `not an SSA file` for one (New).
+- An ASS's or SSA's events are read as libass draws them, burned or attached alike: by the
+  `Format:` line's order, each line ended by LF, CR LF or CR. A comma before a time's fraction, which
+  libass reads not, is its point, noted: `1 events timed with a comma, read as its point (libass
+  reads none): the first, Hello`. One ending before it begins is noted as another format's; one
+  outside `[Events]`, `1 events outside [Events]: not drawn: the first, Dialogue: ...`. Attached,
+  none outlasts the media, as another format's. Into MP4 and WebM it is converted: its text as
+  drawn -- no `{comment}` nor drawing's commands, a `{` that opens no block, `\h`, `\{` and `\}` as
+  they are shown -- in a style the script has, else libass's own `Default`; noted: `FILE: converted to
+  mov_text, which holds no layout or effect of it: left out` (New).
 - An ASS or SSA is burned in its own styles: a burn's look -- `--font`, `--font-size`,
   `--font-color`, `--outline-color`, `--margin-bottom` -- is refused with one: `--font-size does not apply to an .ass file: it is burned in its own
   styles`; ffman's font is not noted missing from the fonts folder, the script naming its own (New).
@@ -506,7 +515,8 @@ ASS and WebVTT as they are; the MP4 family takes `mov_text`, WebM `webvtt`. An
 image subtitle passes the copy alone -- no conversion makes text of a picture
 -- so it is kept where held. Each conversion noted (it loses what the target
 cannot say: ASS's styles into `mov_text`): `subtitle track N (LANGUAGE,
-TITLE): CODEC converted to TARGET`; each left out noted: `subtitle track N
+TITLE): CODEC converted to TARGET`, an ASS or SSA into `mov_text`
+or `webvtt` read by ffman first, as one attached is (New); each left out noted: `subtitle track N
 (LANGUAGE, TITLE): CODEC -- a .EXT holds it neither as it is nor as text: left
 out`. Attachments, in every video flow (`--add-subs` and `--preset
 youtube` too): 3.3's family rule, its note.

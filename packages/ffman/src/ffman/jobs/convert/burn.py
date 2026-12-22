@@ -20,6 +20,7 @@ from ffman.media.run import Runner, ffmpeg_args, note
 from ffman.plan.geometry import displayed, picture_stream, target_size
 from ffman.plan.outputs import Output, check_burn_source, output_kind
 from ffman.plan.request import ConvertOptions
+from ffman.subs import script
 from ffman.subs.ass import FONT, FONT_FILES, Style, bold
 from ffman.subs.ass import script as ass_script
 from ffman.subs.ingest import PASSED_THROUGH, ingest, passed
@@ -204,7 +205,7 @@ def _subtitles(  # noqa: PLR0913 -- the subtitles, where, what, how big, how, wi
     """The ASS to burn -- written, or the user's own copied -- and its filter, fonts and all."""
     if t.fmt in PASSED_THROUGH:
         path = runner.workdir / f"subs.{t.fmt}"
-        _ = path.write_bytes(passed(data, subs).data)  # UTF-8, NUL and U+FFFE as U+FFFD
+        _ = path.write_bytes(script.burned(passed(data, subs).data))
     else:
         # the source's frames: a burn keeps them, so its words' animations end a frame early
         text, notes = ass_script(t, *shown, style, frame=frame, metrics=font_metrics(fonts, style))

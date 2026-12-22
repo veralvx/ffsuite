@@ -144,6 +144,10 @@ def build(corpus: Path, ffmpeg: str) -> None:
         _ = (corpus / "hostile" / name).write_bytes(encoded(text))
     _ = shutil.copy(corpus / "v.mp4", corpus / "noext")
     _ = (corpus / "t.ass").write_text(_ASS)
+    head, _, _ = _ASS.partition("[Events]")
+    ordered = "[Events]\nFormat: Start, End, Style, Text\nDialogue: 0:00:00,50,0:00:30.00,None,"
+    _ = (corpus / "ordered.ass").write_text(f"{head}{ordered}{{note}}a < b\n")
+    _ = (corpus / "eventless.ass").write_text(f"{head}[Events]\n")
     _ = (corpus / "t.ssa").write_text(_SSA)
     _ = (corpus / "badtoken.json").write_text(_UNREADABLE_OJF)
     _ = (corpus / "bad.mp4").write_text("not media\n")
@@ -764,6 +768,14 @@ def _attach() -> list[Case]:
         # review: what it loses, a box of its own)
         _conv("attach/ass-mp4", "-i", "v.mp4", "--add-subs", "t.ass", "-o", "x.mp4"),
         _conv("attach/ass-webm", "-i", "v9.webm", "--add-subs", "t.ass", "-o", "x.webm"),
+        *(
+            _conv(
+                f"attach/ordered-{ext}", "-i", source, "--add-subs", "ordered.ass", "-o", f"x.{ext}"
+            )
+            for ext, source in (("mkv", "v.mp4"), ("mp4", "v.mp4"), ("webm", "v9.webm"))
+        ),
+        _conv("burn/ass-comma", "-i", "v.mp4", "--burn-subs", "ordered.ass"),
+        _conv("refuse/ass-eventless", "-i", "v.mp4", "--add-subs", "eventless.ass"),
         _conv("attach/webm", "-i", "v9.webm", "--add-subs", "regular.srt"),
         _conv("attach/webm-to-mp4", "-i", "v9.webm", "--add-subs", "regular.srt", "-o", "x.mp4"),
         _conv("attach/avi", *srt, "-o", "x.avi"),

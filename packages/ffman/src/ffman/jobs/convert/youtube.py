@@ -77,7 +77,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
         *second,
         *cover.args,
     ]  # after x264: its copy
-    output.write(runner, target, final)
+    output.write(runner, target, subtitles.read_first(runner, media, file_url(o.input), final))
 
 
 def _youtube_audio(

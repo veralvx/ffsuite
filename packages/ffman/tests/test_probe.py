@@ -297,6 +297,12 @@ def test_a_frame_time_needs_a_positive_rate(rate: Rational, seconds: Fraction | 
     assert v.frame_time() == seconds
 
 
+def test_a_subtitles_marks_are_its_dispositions_set() -> None:
+    marks = {"default": 1, "forced": 0, "comment": 1}
+    track = stream(codec_type="subtitle", codec_name="ass", disposition=marks)
+    assert probed(track).subtitles == (Subtitle("ass", None, None, ("default", "comment")),)
+
+
 def test_an_oggs_tags_are_its_first_streams_covers_apart() -> None:
     cover = stream(disposition={"attached_pic": 1}, tags={"comment": "Cover (front)"})
     sound = stream(codec_type="audio", tags={"title": "T", "creation_time": "2020"})

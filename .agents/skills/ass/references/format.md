@@ -280,8 +280,8 @@ field's end: a margin not a number), the file not opened; a time's fraction a de
 
 ## ffman's reading
 
-ffman passes an ASS or SSA through, unread: its burn draws ffman's copy with the `ass` filter
-(libass alone), `--add-subs` gives the copy to ffmpeg (its reading). The copy: UTF-8, a UTF-16
+ffman reads an ASS or SSA as libass does (`subs/script.py`): its burn draws ffman's copy with the `ass` filter
+(libass alone), `--add-subs` gives ffmpeg one written so that it reads the same. The copy: UTF-8, a UTF-16
 script (its BOM) recoded, each NUL and U+FFFE as U+FFFD, noted; refused unless `[Script Info]` is first (ffmpeg's
 detection, though its attach names the demuxer) and the script has a type (libass's) --
 `subs/ingest.py`. *Measured* (`../scripts/measure_ffmpeg.py` with a PYTHON), the scripts of the
@@ -292,9 +292,9 @@ table above:
 | canonical                                             | burned; attached, 1 cue                                                                 |
 | `[script info]`, lower-cased; a comment first         | refused: "not an ASS file: x.ass (its first line is not [Script Info])"                 |
 | no type; `v4.00++`                                    | refused: "... (no [V4+ Styles] or [V4 Styles] section, nor ScriptType v4.00+ or v4.00)" |
-| `Format: Start, End, Style, Text`; CR line ends alone | burned; attached, no cue -- unnoted                                                     |
-| a comma before the start's fraction                   | not burned; attached, 1 cue -- unnoted                                                  |
-| 3 s to 1 s, then 5 s to 6 s                           | burned, the second alone; attached, both (the first to the next start) -- unnoted       |
+| `Format: Start, End, Style, Text`; CR line ends alone | burned; attached, 1 cue                                                                 |
+| a comma before the start's fraction                   | its point, noted: burned; attached, 1 cue                                               |
+| 3 s to 1 s, then 5 s to 6 s                           | the first never drawn, noted; the second burned; attached, 1 cue                        |
 | a NUL in a text, another event                        | U+FFFD, noted; burned and attached, both                                                |
 | UTF-16LE, its BOM                                     | recoded: burned; attached, 1 cue                                                        |
 | CP1252, an event's text                               | refused: "not UTF-8: x.ass (line 12)"                                                   |

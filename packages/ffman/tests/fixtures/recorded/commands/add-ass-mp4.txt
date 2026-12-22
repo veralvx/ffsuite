@@ -1,7 +1,11 @@
 ? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+ffman: styled.ass: converted to mov_text, which holds no layout or effect of it: left out
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -f ass -i file:$WORK/subs.ass -map '0:V?' -map '0:a?' -map '0:s?' -map '0:t?' -map '0:d?' -map 1:s:0 -map_metadata 0 -map_chapters 0 -c copy -c:s:0 mov_text -movflags +faststart $HERE/.ffman.PARTIAL.mp4
 | [Script Info]
-| ScriptType: v4.00+
+| 
+| [V4+ Styles]
+| Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+| Style: Default,Arial,18,&H00FFFFFF,&H0000FFFF,0,&H80000000,0,0,0,0,100,100,0,0,1,2,3,2,20,20,20,1
 | 
 | [Events]
 | Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

@@ -9,6 +9,7 @@ from ffman.media.run import Runner, note
 from ffman.plan.encode import container_flags
 from ffman.plan.request import ConvertOptions
 from ffman.plan.streams import attach_streams, attachments, kept_metadata, subtitle_codec
+from ffman.subs import script
 from ffman.subs.ingest import PASSED_THROUGH, ingest, passed
 from ffman.subs.srt import srt
 
@@ -30,7 +31,13 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     codec = subtitle_codec(out_ext, transcript.fmt)  # an ASS stays styled where it can (Matroska)
     if transcript.fmt in PASSED_THROUGH:
         track = str(runner.workdir / f"subs.{transcript.fmt}")
-        _ = Path(track).write_bytes(passed(data, subs).data)  # UTF-8, NUL and U+FFFE as U+FFFD
+        copy = passed(data, subs).data
+        if codec in PASSED_THROUGH:
+            copy = script.attached(copy, media.duration)
+        else:
+            copy = script.converted(copy, media.duration, codec)
+            note(f"{subs}: converted to {codec}, which holds no layout or effect of it: left out")
+        _ = Path(track).write_bytes(copy)
     else:
         track = str(runner.workdir / "subs.srt")
         # each text for the track's codec; UTF-8: ffmpeg drops a cue that is not (decode.c)

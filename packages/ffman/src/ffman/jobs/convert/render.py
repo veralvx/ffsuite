@@ -163,6 +163,7 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
                 *container_flags(ext_of(str(r.target))),
                 *r.passes.output,
             ]
+            args = subtitles.read_first(runner, r.media, file_url(o.input), args)
     output.write(runner, r.target, args)
 
 

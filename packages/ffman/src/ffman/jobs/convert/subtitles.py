@@ -2,15 +2,21 @@
 
 What the output holds is asked of ffmpeg (``output.holds``), a trial a candidate: the
 stream as it is first, then each text encoder. An image subtitle passes the copy alone:
-no conversion makes text of a picture.
+no conversion makes text of a picture. An ASS or SSA converted is read by ffman first
+(``read_first``), as one attached is.
 """
 
+from pathlib import Path
 from typing import Final
 
+from ffman.errors import FfmanError
 from ffman.jobs.convert import output
+from ffman.media.paths import file_url
 from ffman.media.probe import Media, Subtitle
 from ffman.media.run import Runner
 from ffman.plan.encode import container_flags
+from ffman.subs import script
+from ffman.subs.ingest import PASSED_THROUGH, passed
 
 _TEXT: Final = ("mov_text", "webvtt", "srt", "ass")  # MP4's, WebM's, then Matroska's own
 
@@ -41,6 +47,51 @@ def kept(runner: Runner, media: Media, source: str, ext: str) -> output.Kept:
         if codec != "copy":
             notes.append(f"{_named(index, track)} converted to {codec}")
     return output.Kept(tuple(args), tuple(notes))
+
+
+def read_first(runner: Runner, media: Media, source: str, args: list[str]) -> list[str]:
+    """A job's ``args``, each ASS or SSA track they convert to MP4's or WebM's read by ffman first.
+
+    ffmpeg's encoders lose what the script says of its text (``subs/script.py``): the track, out
+    of ``source`` (as ffmpeg opens it), is written anew as one attached is, an input after the
+    others, its names and marks given again. One ffmpeg cannot copy out, or not UTF-8, is as it was.
+    """
+    args = list(args)
+    for index, track in enumerate(media.subtitles):
+        mapped = f"0:s:{index}"
+        if track.codec not in PASSED_THROUGH or mapped not in args:
+            continue
+        at = args.index(mapped)
+        codec = args[at + 2]  # ``kept``'s: -map 0:s:N -c:s:M CODEC
+        if codec not in {"mov_text", "webvtt"}:
+            continue
+        written = _written(runner, source, index, codec)
+        if written is None:
+            continue
+        stream = args[at + 1].removeprefix("-c:")
+        named = {"language": track.language, "title": track.title}
+        tags = [f"{name}={value}" for name, value in named.items() if value is not None]
+        given = [arg for tag in tags for arg in (f"-metadata:s:{stream}", tag)]
+        given += [f"-disposition:{stream}", "+".join(track.marks) or "0"]
+        args[at : at + 3] = [f"{args.count('-i')}:s:0", *args[at + 1 : at + 3], *given]
+        last = len(args) - args[::-1].index("-i") + 1  # after the last input's name
+        args[last:last] = ["-f", "ass", "-i", file_url(str(written))]
+    return args
+
+
+def _written(runner: Runner, source: str, index: int, codec: str) -> Path | None:
+    """The source's ASS track ``index``, copied out, then written for a ``codec`` track."""
+    path = runner.workdir / f"track{index}.ass"
+    copy = ["-map", f"0:s:{index}", "-c", "copy", "-f", "ass", str(path)]
+    done = runner.capture(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", source, *copy])
+    if done.returncode != 0 or not path.is_file():
+        return None
+    try:
+        data = passed(path.read_bytes(), str(path)).data
+    except FfmanError:  # not UTF-8
+        return None
+    _ = path.write_bytes(script.converted(data, None, codec))
+    return path
 
 
 def _holds(runner: Runner, source: str, index: int, codec: str, ext: str) -> bool:

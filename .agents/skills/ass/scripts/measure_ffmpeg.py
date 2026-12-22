@@ -209,17 +209,21 @@ READERS: dict[str, tuple[bytes, tuple[float, ...]]] = {
 FPS = 10  # the frames looked at, a second
 INK = 100  # a frame's grey above it: something drawn on its black
 # ffman's reading of each READERS script, in PYTHON: refused (its message), or its notes and the
-# copy it burns and attaches (``passed``), as latin-1 text
+# copies it burns and attaches (``script``), as latin-1 text
 FFMAN_PROBE = """
 import json, sys
 from ffman.errors import REFUSALS
+from ffman.subs import script
 from ffman.subs.ingest import ingest, passed
 out = {}
 for name, text in json.load(sys.stdin).items():
     data = text.encode("latin-1")
     try:
         notes = list(ingest("x.ass", data).notes)
-        out[name] = {"notes": notes, "copy": passed(data, "x.ass").data.decode("latin-1")}
+        copy = passed(data, "x.ass").data
+        burned, attached = script.burned(copy), script.attached(copy, None)
+        out[name] = {"notes": notes, "burned": burned.decode("latin-1"),
+                     "attached": attached.decode("latin-1")}
     except REFUSALS as e:
         out[name] = {"refused": str(e)}
 print(json.dumps(out))
@@ -444,10 +448,11 @@ def ffman(work: Path) -> None:
         if "refused" in found:
             print(f"{name}: refused: {found['refused']}")
             continue
-        copy, times = found["copy"].encode("latin-1"), READERS[name][1]
+        copy, attached = found["burned"].encode("latin-1"), found["attached"].encode("latin-1")
+        times = READERS[name][1]
         said = f" ({'; '.join(found['notes'])})" if found["notes"] else ""
         burned = drawn_at(work, copy, times, "ass")
-        print(f"{name}{said}: burned {burned}; attached, {cues(work, copy)} cues")
+        print(f"{name}{said}: burned {burned}; attached, {cues(work, attached)} cues")
 
 
 def fenced(text: str, lang: str) -> list[str]:

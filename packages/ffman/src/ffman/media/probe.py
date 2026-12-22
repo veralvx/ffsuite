@@ -121,6 +121,7 @@ class Subtitle:
     codec: str | None
     language: str | None
     title: str | None
+    marks: tuple[str, ...] = ()  # its dispositions set: default, forced
 
 
 @dataclass(frozen=True, slots=True)
@@ -252,8 +253,12 @@ def _rotation(s: _Json) -> str | None:
 
 def _subtitle(s: _Json) -> Subtitle:
     tags = _object(s.get("tags"))
+    marks = _object(s.get("disposition"))
     return Subtitle(
-        _text(s.get("codec_name")), _text(tags.get("language")), _text(tags.get("title"))
+        _text(s.get("codec_name")),
+        _text(tags.get("language")),
+        _text(tags.get("title")),
+        tuple(name for name, value in marks.items() if value == 1),
     )
 
 

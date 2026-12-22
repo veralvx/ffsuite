@@ -802,7 +802,31 @@ def test_an_ass_that_is_no_script_is_refused(
     ],
 )
 def test_an_ass_script_is_passed(tmp_path: Path, data: str | bytes) -> None:
-    assert ingested(put(tmp_path, "a.ass", data)).notes == ()
+    line = "[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,a\n"
+    drawn = data + line if isinstance(data, str) else data + line.encode("utf-16-le")
+    assert ingested(put(tmp_path, "a.ass", drawn)).notes == ()
+
+
+@pytest.mark.parametrize("fmt", ["ass", "ssa"])
+def test_a_script_of_no_event_is_refused_after_its_notes(tmp_path: Path, fmt: str) -> None:
+    head = "[Script Info]\nScriptType: v4.00+\n"
+    line = "Dialogue: 0,0:00:02.00,0:00:01.00,Default,,0,0,0,,{\\b1}back"
+    path = put(tmp_path, f"a.{fmt}", f"{head}Dialogue: x\n[Events]\n{line}\n\0")
+    with pytest.raises(FfmanError, match=f"^{re.escape(f'no timed text found in: {path}')}$") as e:
+        _ = ingested(path)
+    assert e.value.notes == (
+        "1 NULs read as U+FFFD, as the W3C reads them: the first in line 6",
+        "1 cues dropped: ending before they begin, the first, back",
+        "1 events outside [Events]: not drawn: the first, Dialogue: x",
+    )
+
+
+def test_a_scripts_commas_are_told(tmp_path: Path) -> None:
+    head = "[Script Info]\nScriptType: v4.00+\n[Events]\n"
+    line = "Dialogue: 0,0:00:01,00,0:00:02.00,Default,,0,0,0,,a\n"
+    assert ingested(put(tmp_path, "a.ass", head + line)).notes == (
+        "1 events timed with a comma, read as its point (libass reads none): the first, a",
+    )
 
 
 def test_the_hostile_cp1252_ass_is_refused(tmp_path: Path) -> None:
@@ -1361,9 +1385,12 @@ def test_refusals(tmp_path: Path, name: str, text: str, message: str) -> None:
         _ = ingested(str(tmp_path / "missing.srt"))
 
 
+SCRIPT: Final = "[Script Info]\nScriptType: v4.00+\n[Events]\nDialogue: 0,0:00:01.00,"
+
+
 @pytest.mark.parametrize("fmt", ["ass", "ssa"])
 def test_ass_and_ssa_pass_through(tmp_path: Path, fmt: str) -> None:
-    t = ingested(put(tmp_path, f"a.{fmt}", "[Script Info]\nScriptType: v4.00+\n"))
+    t = ingested(put(tmp_path, f"a.{fmt}", f"{SCRIPT}0:00:02.00,,,0,0,0,,a\n"))
     assert (t.fmt, t.chunks, t.has_words) == (fmt, (), False)
 
 
