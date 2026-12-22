@@ -2,7 +2,7 @@
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:tagged.mp4 -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.webm
 ? ffmpeg -hide_banner -nostdin -v error -i file:tagged.mp4 -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.webm
-? ffprobe -v error -show_entries format_tags -of json $TRIAL/trial.webm
+? ffprobe -v error -show_entries format_tags:stream_tags -of json $TRIAL/trial.webm
 ffman: the tags title, MOOD: a .webm holds them not: left out
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:tagged.mp4 -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 $HERE/.ffman.PARTIAL.webm
 x.webm

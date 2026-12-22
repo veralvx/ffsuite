@@ -300,9 +300,10 @@ class _Tools:
             _ = Path(argv[-1]).write_bytes(b"made")
 
     def _probed(self, argv: Sequence[str]) -> str:
-        if "format_tags" in argv:  # the trial's: every tag, but those the case loses
-            names = [name for name in ("TITLE", "mood") if name.lower() not in self.job.lost]
-            return json.dumps({"format": {"tags": dict.fromkeys(names, "x")}})
+        if "format_tags:stream_tags" in argv:  # the trial's: every tag, but those the case loses
+            held = {"TITLE": "A Title", "mood": "calm"}
+            tags = {name: v for name, v in held.items() if name.lower() not in self.job.lost}
+            return json.dumps({"streams": [{"tags": tags}], "format": {"tags": tags}})
         name = Path(argv[-1].removeprefix("file:")).name
         streams, tags = MEDIA[name]
         duration = {} if name in UNTIMED else {"duration": "8.000000"}

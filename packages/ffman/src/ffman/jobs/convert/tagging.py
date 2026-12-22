@@ -5,6 +5,7 @@ none (Ogg, FLAC).
 """
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from pathlib import Path
@@ -29,6 +30,9 @@ from ffman.plan.request import ConvertOptions
 
 COMMENTED: Final = frozenset({"ogg", "oga", "ogv", "spx", "opus", "flac"})  # oggenc.c, flacenc.c
 _CHAPTER: Final = re.compile(r"CHAPTER[0-9]{3}(?:NAME|URL)?", re.IGNORECASE)  # a name
+_READ_AS_CHAPTER: Final = re.compile(r"CHAPTER[0-9].*", re.IGNORECASE)  # oggparsevorbis.c, about
+_LANGUAGE: Final = re.compile(r"[a-z]{3}")  # what MP4 holds: isom.c's ISO 639-2
+_ARGUMENT: Final = 131072  # Linux's most bytes an argument, its NUL among them (execve(2))
 _MILLISECOND: Final = Fraction(1, 1000)
 _HEARD: Final = (
     "1"  # a trial's seconds: sound written (0.001, before a Vorbis' second packet: none)
@@ -61,29 +65,110 @@ def tagging(runner: Runner, given: Given, held: list[str], ext: str) -> Tagging:
     ``held``: the job's trial, its metadata mapped, already known held (3.11).
     """
     meta = read_input(str(given.applied), runner)[0] if given.applied is not None else None
-    tags = [(tag.name, tag.value) for tag in meta.tags] if meta else given.media.tags
-    streams = _MUXERS | {"language"} if meta is None and given.media.tags_on_stream else _MUXERS
-    # an empty tag says nothing: no loss; an Ogg's language stays its stream's
-    names = [name for name, value in tags if value and name.lower() not in streams]
-    # an MP4 of sound alone and no packet has no track, and ffprobe reads few of its tags (measured)
-    alone = given.media.video is None and family(ext) == family("mp4")
-    notes = list(_dropped(runner, names, held, ext, _HEARD if alone else "0"))
+    tags = [(tag.name, tag.value) for tag in meta.tags] if meta else list(given.media.tags)
+    # an empty tag says nothing: no loss
+    asked = [(name, value) for name, value in tags if value and name.lower() not in _MUXERS]
+    write = _into_ogg if ext in COMMENTED and ext != "flac" else _into_file
+    args, notes = write(runner, given, asked, held, ext)
     if ext not in COMMENTED:
-        return Tagging((), tuple(notes))
+        return Tagging(tuple(args), tuple(notes))
     chapters, fmt, read = (
         (meta.chapters, "ffmetadata", ()) if meta else _media_chapters(runner, given.source)
     )
     notes.extend(read)  # told with the job's others (F6)
     if not chapters:
-        return Tagging((), tuple(notes))
+        return Tagging(tuple(args), tuple(notes))
     chapters = _unimplied(chapters, given.media.duration)
     converted = convert(Metadata(chapters=chapters), fmt, "vorbis")
-    pairs, written = vorbis.comments(converted.meta)  # raw: -metadata takes a value as it is
-    comments = [arg for name, value in pairs for arg in ("-metadata", f"{name}={value}")]
+    pairs, written = vorbis.comments(converted.meta)
+    cleared, lost = _clashing(tags, pairs)
+    notes += [*lost, *converted.notes, *written]
     # encoder= first: ffmpeg's dictionary moves its last entry into the slot of one replaced
     # (dict.c), and the muxer replaces encoder -- else the last title would precede its time
-    args = ("-map_chapters", "-1", "-metadata", "encoder=", *comments)
-    return Tagging(args, (*notes, *converted.notes, *written))
+    args += ["-map_chapters", "-1", *_metadata([("encoder", "")]), *cleared, *_metadata(pairs)]
+    return Tagging(tuple(args), tuple(notes))
+
+
+def _metadata(tags: Iterable[tuple[str, str]], where: str = "") -> list[str]:
+    """Each tag as ffmpeg takes it: its value raw, an empty one removing the name."""
+    given = (f"{name}={value}" for name, value in tags)
+    return [
+        arg for tag in given if len(tag.encode()) < _ARGUMENT for arg in (f"-metadata{where}", tag)
+    ]
+
+
+def _clashing(
+    tags: list[tuple[str, str]], pairs: Iterable[tuple[str, str]]
+) -> tuple[list[str], tuple[str, ...]]:
+    """The tags whose names the chapters are written by, removed first; noted unless the same."""
+    chapters = {name.upper(): value for name, value in pairs}
+    names = [name for name, _ in tags if name.upper() in chapters]
+    lost = [name for name, value in tags if chapters.get(name.upper(), value) != value]
+    cleared = [(name, "") for name in names]
+    why = f"the tags {', '.join(lost)}: the chapters are written by these names: left out"
+    return [*_metadata(cleared), *_metadata(cleared, ":s")], (why,) if lost else ()
+
+
+def _into_file(
+    runner: Runner, given: Given, asked: list[tuple[str, str]], held: list[str], ext: str
+) -> tuple[list[str], list[str]]:
+    """The tags as the output's own: the arguments the map leaves to give, and the losses noted.
+
+    An Ogg's are its streams', which no global map takes: each given by ``-metadata`` (a map
+    from a stream would end ffmpeg's own copy of each stream's).
+    """
+    args: list[str] = []
+    mp4 = family(ext) == family("mp4")
+    if given.media.tags_on_stream and given.applied is None:
+        args = _metadata(asked)
+        # its language stays its stream's, where it can
+        asked = [
+            (name, value)
+            for name, value in asked
+            if name.lower() != "language" or (mp4 and not _LANGUAGE.fullmatch(value))
+        ]
+    # an MP4 of sound alone and no packet has no track, and ffprobe reads few of its tags (measured)
+    seconds = _HEARD if mp4 and given.media.video is None else "0"
+    names = [name for name, _ in asked]
+    return args, list(_dropped(runner, names, [*held, *args], ext, seconds))
+
+
+def _into_ogg(
+    runner: Runner, given: Given, asked: list[tuple[str, str]], held: list[str], ext: str
+) -> tuple[list[str], list[str]]:
+    """The tags on an Ogg's streams, whose own ffmpeg keeps over the file's (``oggenc.c``).
+
+    --metadata's replace each stream's; the media's go on a lone stream; else what no stream
+    holds is noted.
+    """
+    # the last of a name, as ffmpeg's dictionary; one read back as a chapter is no tag to find
+    last = {key(name.lower()): (name, value) for name, value in asked}
+    asked = [tag for tag in last.values() if not _READ_AS_CHAPTER.fullmatch(tag[0])]
+    args: list[str] = []
+    if given.applied is not None:
+        own = given.media.tags if given.media.tags_on_stream else ()
+        stays = _MUXERS | {"language"}
+        old = [(name, "") for name, _ in own if name.lower() not in stays]
+        args = _metadata([*old, *asked], ":s")
+    if not asked:
+        return args, []
+    streams, lost = _unheld(runner, asked, [*held, *args], ext)
+    if lost and streams == 1 and given.applied is None:
+        args = _metadata(lost, ":s")
+        _, lost = _unheld(runner, asked, [*held, *args], ext)
+    names = ", ".join(name for name, _ in lost)
+    why = f"the tags {names}: the .{ext}'s streams have their own: left out"
+    return args, [why] if lost else []
+
+
+def _unheld(
+    runner: Runner, asked: list[tuple[str, str]], held: list[str], ext: str
+) -> tuple[int, list[tuple[str, str]]]:
+    """A trial .``ext``'s streams, counted, and each tag asked that none holds."""
+    streams = output.trial(runner, held, ext, read_tags=True, seconds=_HEARD).streams
+    found = {(key(name), value) for stream in streams for name, value in stream}
+    lost = [(name, value) for name, value in asked if (key(name.lower()), value) not in found]
+    return len(streams), lost if streams else []  # none read: no loss known
 
 
 def _media_chapters(
@@ -115,7 +200,7 @@ def _dropped(
     runner: Runner, asked: list[str], held: list[str], ext: str, seconds: str
 ) -> tuple[str, ...]:
     """Each tag asked a .``ext`` holds not, by the trial read back; none if unreadable."""
-    if not asked or (ext in COMMENTED and ext != "flac"):  # an Ogg holds any
+    if not asked:
         return ()
     kept = output.trial(runner, held, ext, read_tags=True, seconds=seconds).tags
     if kept is None:
@@ -124,7 +209,7 @@ def _dropped(
     known = key if ext == "flac" else str
     kept = {known(name) for name in kept}
     if ext == "flac":  # held, and read back as a chapter
-        asked = [name for name in asked if not _CHAPTER.fullmatch(name)]
+        asked = [name for name in asked if not _READ_AS_CHAPTER.fullmatch(name)]
     missing = [name for name in asked if known(name.lower()) not in kept]
     return (f"the tags {', '.join(missing)}: a .{ext} holds them not: left out",) if missing else ()
 

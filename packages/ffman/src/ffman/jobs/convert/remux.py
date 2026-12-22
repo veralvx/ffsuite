@@ -29,7 +29,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     inputs = ["-i", file_url(o.input)]
     metadata = tagging.metadata_file(o, runner, media, ext)
     applied = metadata.path
-    extra, kept = kept_metadata(inputs, applied, media)
+    extra, kept = kept_metadata(inputs, applied)
     if ext == "flac" and media.video is not None and o.video_codec is not None:  # a picture asked
         refuse(f"--video-codec {o.video_codec}: a .flac holds pictures as covers alone")
     if ext == "flac" and media.video is not None:  # flacenc.c: "not an attached picture. Ignoring"

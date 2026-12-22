@@ -55,7 +55,7 @@ _DEFAULT: Final = {
     "marginv": "20",
     "encoding": "1",
 }
-_NUMBER: Final = r"[ \t]*(\d{1,9})"  # ``%d``: nine digits, an int's
+_NUMBER: Final = r"[ \t]*([+-]?\d{1,9})"  # ``%d``: nine digits, an int's
 _TIME: Final = re.compile(rf"{_NUMBER}:{_NUMBER}:{_NUMBER}\.{_NUMBER}")  # ``string2timecode``
 _CUT_TIME: Final = re.compile(r"[ \t]*\d{1,9}:\d{1,9}:\d{1,9}")  # a comma took its fraction
 _FRACTION: Final = re.compile(r"\d{1,3}")
@@ -69,7 +69,14 @@ _UNCLOSED: Final = re.compile(r"\\([Nnh{}])|(?!)()|([^\\]+|.)", re.DOTALL)  # no
 # in part (``\b100``, ``\i1 x``)
 _SWITCH: Final = re.compile(r"\\([bius])[ \t]*(\d{1,9})[^\\]*")
 _RESET: Final = re.compile(r"\\r([^\\]+)")
-_DRAWING: Final = re.compile(r"\\p[ \t]*(\d{1,9})")
+_DRAWING: Final = re.compile(r"\\p(?!os|bo)[ \t]*(\d{0,9})")  # none, or below 0: 0
+_WRAP: Final = re.compile(r"\\q[ \t]*(\d{0,9})")
+_WRAP_STYLE: Final = re.compile(rf"WrapStyle:{_NUMBER}")
+_BREAKS: Final = "2"  # the wrap style that ends a line at \n: another draws a space
+_LEAST_WEIGHT: Final = 100  # libass's least of \b but 0 and 1: any other is the style's
+# the tags timed by their event's length where they give no times
+_TIMED: Final = re.compile(r"\\(fade?|move|t)\(([^\\()]*)(\)?)")
+_PAIR, _MOVE, _FADE = 2, 4, 7  # their arguments: \fad's, \move's without times, \fade's
 _BOLD: Final = 600  # a weight's least that is bold, as a switch
 _REFERENCES: Final = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;"})  # the W3C's
 
@@ -95,8 +102,12 @@ class _Line(NamedTuple):
     comma: bool = False
 
 
-def _lines(text: str) -> Iterator[_Line]:
-    """Each line as libass reads it, a comma before a time's fraction made its point."""
+def _lines(text: str, *, muxed: bool = False) -> Iterator[_Line]:
+    """Each line as libass reads it, a comma before a time's fraction made its point.
+
+    ``muxed``: a Matroska track's, copied out by ffmpeg: its events in the standard order,
+    whatever its header's Format says (``assenc.c``).
+    """
     section = ""
     formats = {"events": _NAMES, "v4+ styles": _names(_STYLES["V4+ Styles"])}
     formats["v4 styles"] = _names(_STYLES["V4 Styles"])
@@ -115,7 +126,8 @@ def _lines(text: str) -> Iterator[_Line]:
             yield _Line(line, end, section, stray)
             continue
         if word == "Format":
-            formats[section] = _names(rest)
+            if not (muxed and section == "events"):
+                formats[section] = _names(rest)
             if section == "events":
                 alike = formats[section][1:] == _NAMES[1:]
             yield _Line(line, end, section, word, alike=alike)
@@ -173,7 +185,7 @@ def _event_values(names: tuple[str, ...], rest: str) -> _Values | None:
 
 def _style_values(names: tuple[str, ...], rest: str) -> dict[str, str]:
     """A style's values by the Format's ``names``: those the line holds (``process_style``)."""
-    values = (value.strip(" \t") for value in rest.split(","))
+    values = (value.lstrip(" \t") for value in rest.split(","))
     return {name: value for name, value in zip(names, values, strict=False) if value}
 
 
@@ -183,7 +195,7 @@ def _time(value: str) -> int:
     if found is None:
         return 0
     hours, minutes, seconds, rest = map(int, found.groups())
-    return ((hours * 60 + minutes) * 60 + seconds) * 100 + rest
+    return max(((hours * 60 + minutes) * 60 + seconds) * 100 + rest, 0)
 
 
 def _stamp(cs: int) -> str:
@@ -224,6 +236,11 @@ def burned(data: bytes) -> bytes:
     return "".join(line.text + line.end for line in _lines(data.decode())).encode()
 
 
+def shows(data: bytes) -> bool:
+    """Whether a script written here (``attached``, ``converted``) has an event."""
+    return b"\nDialogue:" in data
+
+
 def _clipped(fields: dict[str, str], clip: int) -> tuple[int, int] | None:
     """An event's times, none past ``clip`` (cs; 0: no end known); None where it is not shown."""
     start, end = _span(fields)
@@ -255,7 +272,7 @@ def attached(data: bytes, until: Fraction | None) -> bytes:
     custom = scaled = False
     for line in _lines(data.decode()):
         text = line.text
-        if line.section == "script info" and text.lstrip().lower().startswith("scaledborder"):
+        if line.section == "script info" and _header(text).startswith("ScaledBorderAndShadow:"):
             scaled = True
         if line.word == "Format" and not line.alike:
             text, custom = f"Format: {_EVENT}", True
@@ -267,6 +284,11 @@ def attached(data: bytes, until: Fraction | None) -> bytes:
     return "".join(lines).encode()
 
 
+def _header(line: str) -> str:
+    """A [Script Info] line as libass matches it: by its case, spaces first skipped."""
+    return line.lstrip("\ufeff").lstrip(" \t")
+
+
 def _event(line: _Line, clip: int) -> str:
     """An event's line for ffmpeg's demuxer: as it is, in the standard order, or a comment."""
     fields = line.fields if line.section == "events" else None
@@ -275,44 +297,138 @@ def _event(line: _Line, clip: int) -> str:
         return "Comment:" + line.text.partition(":")[2]
     if line.word == "Dialogue" and line.alike and _ALIKE.match(line.text) and span == _span(fields):
         return line.text
-    event = _dialogue(fields, *span, fields.get("style") or "Default", fields["text"])
+    start, end = _span(fields)
+    text = fields["text"] if span[1] == end else _timed(fields["text"], (end - start) * 10)
+    event = _dialogue(fields, *span, fields.get("style") or "Default", text)
     return event if line.word == "Dialogue" else "Comment:" + event.partition(":")[2]
 
 
-def converted(data: bytes, until: Fraction | None, codec: str) -> bytes:
+def _timed(text: str, length: int) -> str:
+    r"""A cut event's text, its tags timed by the event's own ``length`` (ms) given their times.
+
+    ``\fad``, ``\move`` and ``\t`` without times run to the event's end (``ass_parse.c``).
+    """
+
+    def given(found: re.Match[str]) -> str:
+        tag, args = found[1], found[2].split(",")
+        if tag == "t":
+            times = args[:2] if len(args) > _PAIR else ["0", "0"]
+            rest = args[2:] if len(args) > _PAIR else args
+            return f"\\t({times[0]},{_whole(times[1]) or length},{','.join(rest)}{found[3]}"
+        if tag == "move" and len(args) in {_MOVE, _MOVE + 2}:
+            if all(_whole(time) <= 0 for time in args[_MOVE:]):
+                args = [*args[:_MOVE], "0", str(length)]
+        elif tag != "move":
+            if len(args) == _PAIR:
+                args = ["255", "0", "255", "-1", *args, "-1"]
+            if len(args) == _FADE and _whole(args[3]) == _whole(args[6]) == -1:
+                args = [*args[:3], "0", args[4], str(length - _whole(args[5])), str(length)]
+        return f"\\{'fade' if tag != 'move' else tag}({','.join(args)}{found[3]}"
+
+    return "".join(
+        f"{{{_TIMED.sub(given, piece)}}}" if kind == "{" else f"{kind}{piece}"
+        for kind, piece in _pieces(text)
+    )
+
+
+def _whole(value: str) -> int:
+    """A tag's number as libass reads one: its digits first, else 0."""
+    found = re.match(_NUMBER, value)
+    return int(found[1]) if found is not None else 0
+
+
+def converted(data: bytes, until: Fraction | None, codec: str, *, muxed: bool = False) -> bytes:
     """A script anew for ffmpeg to convert into a ``codec`` track, to ``until`` (the duration, s).
 
     ffmpeg's encoders keep no header. Their style is one they find by its name, else a text of
     size 0, transparent (``movtextenc.c``: measured): each event's as libass finds it, ``Default``
-    its own where the script has none.
+    its own where the script has none. An MP4 shows one text at a time: events shown together
+    are one (``_together``). ``muxed``: a Matroska track's (``_lines``).
     """
     clip = _clip(until)
-    kind = "V4+ Styles"
-    info: list[str] = []
-    styles = {"Default": dict[str, str]()}
-    events: list[dict[str, str]] = []
-    for line in _lines(data.decode()):
-        if line.section == "script info" and line.text.lstrip().lower().startswith("playres"):
-            info.append(line.text.lstrip())
-        elif line.word == "[" and line.section == "v4 styles":
-            kind = "V4 Styles"
-        elif line.word == "Style" and line.fields is not None and "name" in line.fields:
-            styles[line.fields["name"].lstrip("*")] = line.fields
-        elif line.word == "Dialogue" and line.section == "events" and line.fields is not None:
-            events.append(line.fields)
+    kind, info, wrap, styles, events = _whole_script(data.decode(), muxed=muxed)
     lines = ["[Script Info]", *info, "", f"[{kind}]", f"Format: {_STYLES[kind]}"]
     names = _names(_STYLES[kind])[1:]
     for name, style in styles.items():
         values = [style.get(field) or _DEFAULT.get(field, "0") for field in names]
         lines.append(f"Style: {','.join([name, *values])}")
     lines += ["", "[Events]", f"Format: {_EVENT}"]
+    shown: list[_Shown] = []
     for fields in events:
         span = _clipped(fields, clip)
-        text = _text(fields["text"], codec, styles)
+        text = _text(fields["text"], codec, styles, wrap)
         if span is not None and text:
             style = _style(fields.get("style", ""), styles)
-            lines.append(_dialogue(fields, *span, style, text))
+            shown.append(_Shown(*span, style, text, fields))
+    for event in _together(shown) if codec == "mov_text" else shown:
+        lines.append(_dialogue(event.fields, *event[:4]))
     return "".join(f"{line}\n" for line in lines).encode()
+
+
+class _Parsed(NamedTuple):
+    """What a script says that a conversion keeps."""
+
+    kind: str  # its styles' section
+    info: list[str]  # its PlayRes lines
+    wrap: str  # its WrapStyle
+    styles: dict[str, dict[str, str]]
+    events: list[dict[str, str]]
+
+
+def _whole_script(text: str, *, muxed: bool) -> _Parsed:
+    kind, wrap = "V4+ Styles", ""
+    info: list[str] = []
+    styles = {"Default": dict[str, str]()}
+    events: list[dict[str, str]] = []
+    for line in _lines(text, muxed=muxed):
+        if line.section == "script info":
+            said = _header(line.text)
+            if said.startswith("PlayRes"):
+                info.append(said)
+            elif found := _WRAP_STYLE.match(said):
+                wrap = found[1]
+        elif line.word == "[" and line.section == "v4 styles":
+            kind = "V4 Styles"
+        elif line.word == "Style" and line.fields is not None and "name" in line.fields:
+            styles[line.fields["name"].lstrip("*")] = line.fields
+        elif line.word == "Dialogue" and line.section == "events" and line.fields is not None:
+            events.append(line.fields)
+    return _Parsed(kind, info, wrap, styles, events)
+
+
+class _Shown(NamedTuple):
+    """An event converted: its times (cs), its style, its text, its other fields."""
+
+    start: int
+    end: int
+    style: str
+    text: str
+    fields: dict[str, str]
+
+
+def _together(events: list[_Shown]) -> Iterator[_Shown]:
+    """The events one at a time: those shown together one text, a line each, one repeated once.
+
+    Two at once, ffmpeg's MP4 muxer gives the first no length: never shown (measured).
+    """
+    events = sorted(events, key=lambda event: event.start)  # stably: the file's order kept
+    waiting = iter([*events, None])
+    ahead = next(waiting)
+    now: list[_Shown] = []
+    start = 0
+    while now or ahead is not None:
+        if ahead is not None and (not now or ahead.start == start):
+            start = ahead.start
+            now.append(ahead)
+            ahead = next(waiting)
+            continue
+        end = min(event.end for event in now)
+        end = end if ahead is None else min(end, ahead.start)
+        first, *others = dict.fromkeys((event.style, event.text) for event in now)
+        text = first[1] + "".join(f"\\N{{\\r{style}}}{text}" for style, text in others)
+        yield _Shown(start, end, first[0], text, now[0].fields)
+        now = [event for event in now if event.end > end]
+        start = end
 
 
 def _style(name: str, styles: dict[str, dict[str, str]]) -> str:
@@ -340,28 +456,32 @@ def _shown(text: str) -> str:
     )
 
 
-def _text(text: str, codec: str, styles: dict[str, dict[str, str]]) -> str:
+def _text(text: str, codec: str, styles: dict[str, dict[str, str]], wrap: str = "") -> str:
     r"""An event's text for a ``codec`` track as libass draws it; empty where it draws none.
 
     ffmpeg's encoders write a block they do not open (``{note}``), ``\h``, ``\{`` and ``\}`` and a
-    drawing's commands as text, and end the text at a ``{\`` no ``}`` closes.
+    drawing's commands as text, end the text at a ``{\`` no ``}`` closes, and break a line at a
+    ``\n``, which libass draws as a space but in the ``wrap`` style 2.
     """
     out: list[str] = []
     drawing = shown = False
+    style = wrap
     for kind, piece in _pieces(text):
         if kind == "{":
             tags = piece[piece.find("\\") :] if "\\" in piece else ""
             for found in _DRAWING.finditer(tags):
-                drawing = int(found[1]) > 0
+                drawing = int(found[1] or 0) > 0
+            for found in _WRAP.finditer(tags):
+                style = found[1] if found[1] in {"0", "1", "2", "3"} else wrap
             if tags:
                 out.append(f"{{{_tags(tags, styles)}}}")
             continue
         if drawing:
             continue
-        if kind and piece in "Nn":
-            out.append(f"\\{piece}")
+        if kind and (piece == "N" or (piece == "n" and style == _BREAKS)):
+            out.append("\\N")
             continue
-        plain = "\u00a0" if piece == "h" and kind else piece
+        plain = {"h": "\u00a0", "n": " "}.get(piece, piece) if kind else piece
         shown = shown or bool(plain.strip())
         if codec == "webvtt":  # ffmpeg's encoder escapes nothing
             plain = plain.translate(_REFERENCES)
@@ -375,5 +495,8 @@ def _tags(tags: str, styles: dict[str, dict[str, str]]) -> str:
     return _RESET.sub(lambda tag: tag[0] if tag[1] in styles else "\\r", tags)
 
 
-def _switched(tag: str, value: int) -> int:
-    return int(value == 1 or (tag == "b" and value >= _BOLD))
+def _switched(tag: str, value: int) -> str:
+    """A switch as ffmpeg reads it; empty, the style's own, where libass takes that."""
+    if value <= 1:
+        return str(value)
+    return str(int(value >= _BOLD)) if tag == "b" and value >= _LEAST_WEIGHT else ""

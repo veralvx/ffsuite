@@ -31,6 +31,10 @@ from ffman.media.paths import file_url
 
 _SECONDS: Final = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")  # %f, or any decimal (as awk read them)
 _COUNT: Final = re.compile(r"0|[1-9][0-9]*")  # %d, unsigned: no leading zero
+_NAMED: Final = frozenset(
+    {"language", "title", "encoder", "duration"}
+)  # a track's tags read apart, or its tool's
+_STATISTIC: Final = re.compile(r"[0-9]+:[0-9]{2}:[0-9]{2}\.[0-9]{9}")  # matroskaenc.c's, a track's
 _INTEGER: Final = re.compile(r"0|-?[1-9][0-9]*")  # %d: no leading zero, no "-0"
 
 
@@ -122,6 +126,7 @@ class Subtitle:
     language: str | None
     title: str | None
     marks: tuple[str, ...] = ()  # its dispositions set: default, forced
+    others: tuple[tuple[str, str], ...] = ()  # its other tags
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,8 +174,7 @@ def parse(text: str) -> Media:
     videos = [s for s in streams if _kind(s) == "video"]
     shape = _object(root.get("format"))
     ogg = shape.get("format_name") == "ogg"
-    first = next((s for s in streams if _attached_pic(s) == 0), None)
-    tags = _object(_object(first if ogg else shape).get("tags"))
+    tags = _comments(streams) if ogg else _object(shape.get("tags"))
     return Media(
         video=_video(video) if video is not None else None,
         audio=_audio(audio) if audio is not None else None,
@@ -182,6 +186,31 @@ def parse(text: str) -> Media:
         tags_on_stream=ogg,
         covers=tuple(_cover(i, s) for i, s in enumerate(videos) if _attached_pic(s) != 0),
         pictures=sum(1 for s in videos if _attached_pic(s) == 0),
+    )
+
+
+def _comments(streams: list[_Json]) -> _Json:
+    """An Ogg's tags: its picture's and sound's comments, the first of a name (covers apart).
+
+    Not Matroska's DURATION, which a remux leaves on a stream: no user's word, and soon false.
+    """
+    found: _Json = {}
+    for stream in streams:
+        if _kind(stream) not in {"video", "audio"} or _attached_pic(stream) != 0:
+            continue
+        for name, value in _object(stream.get("tags")).items():
+            timed = name.upper() == "DURATION" and _STATISTIC.fullmatch(str(value))
+            if not timed and name.lower() not in {held.lower() for held in found}:
+                found[name] = value
+    return found
+
+
+def stream_tags(text: str) -> tuple[frozenset[tuple[str, str]], ...]:
+    """Each stream's tags, their names lower-cased: ffprobe's ``stream_tags``, in the same JSON."""
+    root = _object(cast("object", json.loads(text)))
+    return tuple(
+        frozenset((name.lower(), str(value)) for name, value in _object(tags).items())
+        for tags in (_object(s).get("tags") for s in _list(root.get("streams")))
     )
 
 
@@ -259,6 +288,11 @@ def _subtitle(s: _Json) -> Subtitle:
         _text(tags.get("language")),
         _text(tags.get("title")),
         tuple(name for name, value in marks.items() if value == 1),
+        tuple(
+            (name, value)
+            for name, value in tags.items()
+            if isinstance(value, str) and name.lower() not in _NAMED
+        ),
     )
 
 

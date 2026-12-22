@@ -176,7 +176,7 @@ def extracting(runner: Runner, data: bytes | None, status: int = 0) -> tuple[Run
 def test_an_ass_track_converted_is_read_first() -> None:
     tracks = (
         Subtitle("subrip", None, None),
-        Subtitle("ass", "por", None, ("default", "forced")),
+        Subtitle("ass", "por", None, ("default", "forced"), (("FOO", "bar"),)),
         Subtitle("ssa", None, "Signs"),
         Subtitle("ass", None, None),  # left out: not mapped
     )
@@ -188,6 +188,7 @@ def test_an_ass_track_converted_is_read_first() -> None:
         one, two = runner.workdir / "track1.ass", runner.workdir / "track2.ass"
         inputs = ["-f", "ass", "-i", f"file:{one}", "-f", "ass", "-i", f"file:{two}"]
         first = ["-map", "1:s:0", "-c:s:1", "mov_text", "-metadata:s:s:1", "language=por"]
+        first += ["-metadata:s:s:1", "FOO=bar"]
         second = ["-map", "2:s:0", "-c:s:2", "webvtt", "-metadata:s:s:2", "title=Signs"]
         assert read == [
             *("-i", SOURCE, *inputs, "-map", "0:s:0", "-c:s:0", "mov_text"),
@@ -199,6 +200,34 @@ def test_an_ass_track_converted_is_read_first() -> None:
         assert call(whole) in capture.mock_calls
         assert one.read_bytes() == converted(TRACK, None, "mov_text")
         assert two.read_bytes() == converted(TRACK, None, "webvtt")
+
+
+def test_a_track_of_no_text_is_told(capsys: pytest.CaptureFixture[str]) -> None:
+    media = Media(None, None, (Subtitle("ass", "por", None),), (), None, None)
+    drawing = TRACK.replace(b"a {x}b", rb"{\p1}m 0 0")
+    with Runner(dry_run=True) as runner:
+        for data in (TRACK, drawing):
+            _ = subtitles.read_first(extracting(runner, data)[0], media, SOURCE, ARGS)
+    told = "subtitle track 1 (por): ass of no text (drawings alone, or nothing): kept empty"
+    assert capsys.readouterr().err == f"ffman: {told}\n"
+
+
+@pytest.mark.heavy
+def test_a_source_s_ass_beside_one_added_is_as_drawn(
+    capsys: pytest.CaptureFixture[str], ffmpeg: str, tmp_path: Path
+) -> None:
+    track, source, out = tmp_path / "t.ass", tmp_path / "s.mkv", tmp_path / "o.mp4"
+    _ = track.write_bytes(TRACK)
+    srt = tmp_path / "n.srt"
+    _ = srt.write_text("1\n00:00:01,000 --> 00:00:02,000\nNew\n")
+    lavfi = ("-f", "lavfi", "-i", "testsrc2=d=3:s=128x96:r=10", "-f", "ass", "-i", str(track))
+    coded = ("-map", "0", "-map", "1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:s", "copy")
+    _ = tool(ffmpeg, "-v", "error", *lavfi, *coded, str(source))
+    assert main(["convert", "-i", str(source), "--add-subs", str(srt), "-o", str(out)]) == 0
+    _ = capsys.readouterr()
+    for index, text in enumerate(("a b", "New")):
+        one = ("-map", f"0:s:{index}", "-f", "ass", "-")
+        assert tool(ffmpeg, "-v", "error", "-i", str(out), *one).splitlines()[-1].endswith(text)
 
 
 @pytest.mark.parametrize(

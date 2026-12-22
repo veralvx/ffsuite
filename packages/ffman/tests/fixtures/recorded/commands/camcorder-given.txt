@@ -2,7 +2,7 @@
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:dated.mp4 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -movflags +faststart -t 0 -y $TRIAL/trial.mp4
 ? ffmpeg -hide_banner -nostdin -v error -i file:dated.mp4 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -movflags +faststart -t 0 -y $TRIAL/trial.mp4
-? ffprobe -v error -show_entries format_tags -of json $TRIAL/trial.mp4
+? ffprobe -v error -show_entries format_tags:stream_tags -of json $TRIAL/trial.mp4
 ffman: the tags creation_time: a .mp4 holds them not: left out
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:dated.mp4 -filter_complex '[0:v:0]ass=filename=$WORK/camcorder.ass:fontsdir=fonts,format=yuv420p[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -movflags +faststart $HERE/.ffman.PARTIAL.mp4
 | [Script Info]

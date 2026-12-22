@@ -9,7 +9,17 @@ from typing import Literal, final
 import pytest
 
 from ffman.errors import FfmanError
-from ffman.media.probe import Audio, Media, Rational, Subtitle, Video, parse, read, tag_names
+from ffman.media.probe import (
+    Audio,
+    Media,
+    Rational,
+    Subtitle,
+    Video,
+    parse,
+    read,
+    stream_tags,
+    tag_names,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "probe"
 
@@ -313,3 +323,18 @@ def test_an_oggs_tags_are_its_first_streams_covers_apart() -> None:
     flac = probed(sound, fmt={"format_name": "flac", "tags": {"title": "F"}})
     assert (flac.tags, flac.tags_on_stream) == ((("title", "F"),), False)
     assert probed(cover, fmt={"format_name": "ogg"}).tags == ()
+
+
+def test_an_oggs_tags_are_every_streams_the_first_of_a_name() -> None:
+    skeleton = stream(codec_type="data")  # an Ogg Skeleton's: no tags, first in its file
+    picture = stream(codec_type="video", tags={"encoder": "x"})
+    one = stream(codec_type="audio", tags={"Title": "One", "DURATION": "00:00:03.008000000"})
+    two = stream(codec_type="audio", tags={"TITLE": "Two", "album": "A", "DURATION": "3 s"})
+    ogg = probed(skeleton, picture, one, two, fmt={"format_name": "ogg"})
+    assert ogg.tags == (("encoder", "x"), ("Title", "One"), ("album", "A"), ("DURATION", "3 s"))
+
+
+def test_each_streams_tags_in_a_trial() -> None:
+    text = '{"streams": [{"tags": {"Title": "T", "MOOD": "m"}}, {}], "format": {}}'
+    assert stream_tags(text) == (frozenset({("title", "T"), ("mood", "m")}), frozenset())
+    assert stream_tags("{}") == ()

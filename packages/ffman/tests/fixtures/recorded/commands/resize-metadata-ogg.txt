@@ -1,9 +1,7 @@
 ? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.ogv
-ffman: the file's stream sections: not applied -- each stream keeps its own tags
-ffman: chapter ends: Vorbis comments hold none (a chapter ends where the next begins): left out
-$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -f ffmetadata -i $WORK/applied.ffmeta -filter_complex '[0:v:0]scale=160:90:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=160:90:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]' -map '[v]' -map '0:a?' -map_metadata 1 -map_chapters 1 -map_chapters -1 -metadata encoder= -metadata CHAPTER000=00:00:00.000 -metadata CHAPTER000NAME=One -metadata CHAPTER001=00:00:03.000 -metadata CHAPTER001NAME=Two -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.ogv
+? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -map_metadata 1 -map_chapters 1 -metadata:s title=Applied -metadata:s MOOD=calm -t 1 -y $TRIAL/trial.ogv
 | ;FFMETADATA1
 | title=Applied
 | MOOD=calm
@@ -17,5 +15,10 @@ $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -f ffmeta
 | START=3000
 | END=7999
 | title=Two
+? ffprobe -v error -show_entries format_tags:stream_tags -of json $TRIAL/trial.ogv
+ffman: the file's stream sections: not applied -- each stream keeps its own tags
+ffman: the tags title: the .ogv's streams have their own: left out
+ffman: chapter ends: Vorbis comments hold none (a chapter ends where the next begins): left out
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -f ffmetadata -i $WORK/applied.ffmeta -filter_complex '[0:v:0]scale=160:90:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=160:90:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]' -map '[v]' -map '0:a?' -map_metadata 1 -map_chapters 1 -metadata:s title=Applied -metadata:s MOOD=calm -map_chapters -1 -metadata encoder= -metadata CHAPTER000=00:00:00.000 -metadata CHAPTER000NAME=One -metadata CHAPTER001=00:00:03.000 -metadata CHAPTER001NAME=Two -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.ogv
 x.ogv
 exit 0

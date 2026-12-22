@@ -13,7 +13,7 @@ from ffman.errors import FfmanError
 from ffman.jobs.convert import output
 from ffman.media.paths import file_url
 from ffman.media.probe import Media, Subtitle
-from ffman.media.run import Runner
+from ffman.media.run import Runner, note
 from ffman.plan.encode import container_flags
 from ffman.subs import script
 from ffman.subs.ingest import PASSED_THROUGH, passed
@@ -68,9 +68,11 @@ def read_first(runner: Runner, media: Media, source: str, args: list[str]) -> li
         written = _written(runner, source, index, codec)
         if written is None:
             continue
+        if not script.shows(written.read_bytes()):
+            note(f"{_named(index, track)} of no text (drawings alone, or nothing): kept empty")
         stream = args[at + 1].removeprefix("-c:")
-        named = {"language": track.language, "title": track.title}
-        tags = [f"{name}={value}" for name, value in named.items() if value is not None]
+        named = (("language", track.language), ("title", track.title), *track.others)
+        tags = [f"{name}={value}" for name, value in named if value is not None]
         given = [arg for tag in tags for arg in (f"-metadata:s:{stream}", tag)]
         given += [f"-disposition:{stream}", "+".join(track.marks) or "0"]
         args[at : at + 3] = [f"{args.count('-i')}:s:0", *args[at + 1 : at + 3], *given]
@@ -90,7 +92,7 @@ def _written(runner: Runner, source: str, index: int, codec: str) -> Path | None
         data = passed(path.read_bytes(), str(path)).data
     except FfmanError:  # not UTF-8
         return None
-    _ = path.write_bytes(script.converted(data, None, codec))
+    _ = path.write_bytes(script.converted(data, None, codec, muxed=True))
     return path
 
 

@@ -18,7 +18,7 @@ $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:described.mkv -
 | START=3000
 | END=7999
 | title=Two
-? ffprobe -v error -show_entries format_tags -of json $TRIAL/trial.mp4
+? ffprobe -v error -show_entries format_tags:stream_tags -of json $TRIAL/trial.mp4
 ffman: the attached bad.cue: $WORK/attached0.cue:1: not a cue command: nonsense: left out
 ffman: the attached tags.ffmeta: its tags and chapters applied, in place of the media's
 ffman: the file's stream sections: not applied -- each stream keeps its own tags

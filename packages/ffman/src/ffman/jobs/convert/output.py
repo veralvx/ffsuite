@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ffman.errors import refuse
 from ffman.media.paths import ext_of, partial_output
-from ffman.media.probe import Audio, Media, Video, tag_names
+from ffman.media.probe import Audio, Media, Video, stream_tags, tag_names
 from ffman.media.run import Runner, first_line, missing, note, put
 from ffman.plan.encode import (
     FDK_AAC,
@@ -67,6 +67,7 @@ class Trial:
 
     error: str | None
     tags: frozenset[str] | None = None  # lower-cased; None unread (or unreadable)
+    streams: tuple[frozenset[tuple[str, str]], ...] = ()  # each stream's: names lower-cased, values
 
 
 def trial(
@@ -94,16 +95,17 @@ def trial(
         done = runner.capture(argv)
         if done.returncode != 0:
             return Trial(first_line(done.stderr))
-        return Trial(None, _tags_of(runner, written) if read_tags else None)
+        return _read_back(runner, written) if read_tags else Trial(None)
 
 
-def _tags_of(runner: Runner, path: Path) -> frozenset[str] | None:
-    """A file's tags as ffprobe reads them, lower-cased; None when it reads none of it."""
-    shown = ["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json", str(path)]
-    done = runner.capture(shown)
-    if done.returncode != 0:
-        return None
-    return tag_names(done.stdout)
+def _read_back(runner: Runner, path: Path) -> Trial:
+    """A trial's tags as ffprobe reads them; None when it reads none of it."""
+    entries = "format_tags:stream_tags"
+    done = runner.capture(
+        ["ffprobe", "-v", "error", "-show_entries", entries, "-of", "json", str(path)]
+    )
+    names = tag_names(done.stdout) if done.returncode == 0 else None
+    return Trial(None) if names is None else Trial(None, names, stream_tags(done.stdout))
 
 
 def holds(runner: Runner, args: list[str], ext: str) -> str | None:

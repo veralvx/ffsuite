@@ -306,15 +306,27 @@ def test_matroska_keeps_ass_and_ssa_styled(fmt: str, codec: str) -> None:
             ),
         ),
         ("mp4", "mkv", "vtt", "srt", ([*ACROSS, "-map", "0:t?"], ["-c:s", "srt", "-c:s:1", "srt"])),
-        ("mkv", "mp4", "ass", "mov_text", (ACROSS, ["-c:s", "mov_text"])),
-        ("mkv", "webm", "srt", "webvtt", (ACROSS, ["-c:s", "webvtt"])),
+        (
+            "mkv",
+            "mp4",
+            "ass",
+            "mov_text",
+            ([*ACROSS[:4], "-map", "0:s:0", "-c:s:0", "mov_text"], ["-c:s", "mov_text"]),
+        ),
+        (
+            "mkv",
+            "webm",
+            "srt",
+            "webvtt",
+            ([*ACROSS[:4], "-map", "0:s:0", "-c:s:0", "webvtt"], ["-c:s", "webvtt"]),
+        ),
     ],
 )
 def test_attach_streams(
     in_ext: str, out_ext: str, fmt: str, codec: str, streams: tuple[list[str], list[str]]
 ) -> None:
     assert subtitle_codec(out_ext, fmt) == codec
-    assert attach_streams(in_ext, out_ext, codec, 1) == streams
+    assert attach_streams(in_ext, out_ext, codec, (Subtitle("ass", None, None),)) == streams
 
 
 def test_a_container_without_subtitles() -> None:

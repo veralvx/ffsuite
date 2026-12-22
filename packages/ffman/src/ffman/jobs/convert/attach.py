@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from ffman.jobs.convert import covers, output, tagging
+from ffman.jobs.convert import covers, output, subtitles, tagging
 from ffman.media.paths import ext_of, file_url, read_file, resolve_output
 from ffman.media.probe import read
 from ffman.media.run import Runner, note
@@ -38,19 +38,23 @@ def run(o: ConvertOptions, runner: Runner) -> None:
             copy = script.converted(copy, media.duration, codec)
             note(f"{subs}: converted to {codec}, which holds no layout or effect of it: left out")
         _ = Path(track).write_bytes(copy)
+        empty = not script.shows(copy)
     else:
         track = str(runner.workdir / "subs.srt")
         # each text for the track's codec; UTF-8: ffmpeg drops a cue that is not (decode.c)
         written = srt(transcript.chunks, media.duration, codec=codec)
         _ = Path(track).write_bytes(written.encode())
+        empty = not written
+    if empty:
+        note(f"{subs}: no text of it before the media's end: its track is empty")
     n = len(media.subtitles)  # the new track's index among the subtitles
     tagged = [f"-metadata:s:s:{n}", f"language={language}"] if language else []
-    maps, copied = attach_streams(ext_of(o.input), out_ext, codec, n)
+    maps, copied = attach_streams(ext_of(o.input), out_ext, codec, media.subtitles)
     # an ASS's demuxer named: ffmpeg's probe reads a file's first MiB alone (PROBE_BUF_MAX), a
     # script after blank lines past it misread or none (measured, 8.1.2)
     named = ["-f", "ass"] if transcript.fmt in PASSED_THROUGH else []
     inputs = ["-i", file_url(o.input), *named, "-i", file_url(track)]
-    extra, kept = kept_metadata(inputs, tags.path, media)
+    extra, kept = kept_metadata(inputs, tags.path)
     whole = [*maps, "-map", "1:s:0", *kept, "-c", "copy"]
     args = [*inputs, *extra, *whole, *copied, *tagged, *container_flags(out_ext)]
     labelled = tagging.tagging(runner, tagging.Given(media, o.input, tags.path), args, out_ext)
@@ -69,4 +73,5 @@ def run(o: ConvertOptions, runner: Runner) -> None:
         *labelled.notes,
     ):
         note(line)
-    output.write(runner, target, [*args, *cover.args, *labelled.args])
+    args = [*args, *cover.args, *labelled.args]
+    output.write(runner, target, subtitles.read_first(runner, media, file_url(o.input), args))

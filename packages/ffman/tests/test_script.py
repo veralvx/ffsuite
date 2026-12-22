@@ -13,7 +13,7 @@ import pytest
 
 from ffman.media.probe import read as probed
 from ffman.media.run import Runner
-from ffman.subs.script import Script, attached, burned, converted, read
+from ffman.subs.script import Script, attached, burned, converted, read, shows
 from tests.support.media import ff, raw, tool
 
 HEAD: Final = "[Script Info]\nScriptType: v4.00+\n"
@@ -115,7 +115,8 @@ def test_fields_in_an_order_of_their_own_are_put_in_ffmpegs() -> None:
         "Dialogue: 0:00:01.5,0:00:02.00,,,,,c ",
     ]
     stated = data.replace(b"[Events]", b" scaledborderandshadow: no\n[Events]")
-    assert b"yes" not in attached(stated, None)
+    assert b"yes" in attached(stated, None)  # libass's by its case: unread, its default
+    assert b"yes" not in attached(stated.replace(b"scaledborderands", b"ScaledBorderAndS"), None)
 
 
 def test_an_order_that_names_no_text_reads_no_event() -> None:
@@ -139,6 +140,7 @@ def test_the_standard_order_by_other_names_is_kept() -> None:
         (event("a", " 0:00:01.00"), event("a")),
         (event("a", "0:00:01"), event("a", "0:00:00.00")),  # libass's "Bad timestamp"
         (event("a", "-1:00:00.00"), event("a", "0:00:00.00")),
+        (event("a", "-0:00:01.00", "+0:00:02.00"), event("a", "0:00:01.00")),  # sscanf's signs
         (event("a", "0:0:1.0", "11:59:59.99"), event("a", "0:0:1.0", "11:59:59.99")),
         (event("a", "1:02:03.04 x", "2:00:00.00"), event("a", "1:02:03.04", "2:00:00.00")),
         ("Dialogue: 0,0:00:01.00,0:00:02.00,Default", None),  # no text: no event
@@ -193,7 +195,72 @@ def test_no_event_outlasts_the_media() -> None:
     data = script(*lines)
     assert lines_of(attached(data, Fraction("3.009"))) == clipped  # the centisecond before
     assert lines_of(attached(data, Fraction(0))) == lines  # no end known
-    assert lines_of(converted(data, Fraction("3.009"), "mov_text")) == clipped[:2]
+    assert lines_of(converted(data, Fraction("3.009"), "webvtt")) == clipped[:2]
+
+
+@pytest.mark.parametrize(
+    ("tags", "timed"),
+    [  # an event of 4 s, cut to 2 s
+        (r"\fad(100,500)", r"\fade(255,0,255,0,100,3500,4000)"),
+        (r"\fade(100, 500)", r"\fade(255,0,255,0,100,3500,4000)"),
+        (r"\fade(9,8,7,-1,1,2,-1)", r"\fade(9,8,7,0,1,3998,4000)"),
+        (r"\fade(9,8,7,0,1,2,3)", r"\fade(9,8,7,0,1,2,3)"),
+        (r"\fade(9,8,7,-1,1,2,3)", r"\fade(9,8,7,-1,1,2,3)"),
+        (r"\fad(1)", r"\fade(1)"),  # neither's arguments: none read
+        (r"\move(1,2,3,4)", r"\move(1,2,3,4,0,4000)"),
+        (r"\move(1,2,3,4,0,-1)", r"\move(1,2,3,4,0,4000)"),
+        (r"\move(1,2,3,4,0,5)", r"\move(1,2,3,4,0,5)"),
+        (r"\move(1,2,3)", r"\move(1,2,3)"),
+        (r"\t(\fs40)", r"\t(0,4000,\fs40)"),
+        (r"\t(1.5,\fs40\clip(1,2,3,4))", r"\t(0,4000,1.5,\fs40\clip(1,2,3,4))"),
+        (r"\t(5,0,\fs40)", r"\t(5,4000,\fs40)"),
+        (r"\t(5,60,2,\fs40)", r"\t(5,60,2,\fs40)"),
+        (r"\pos(1,2)\k50", r"\pos(1,2)\k50"),
+    ],
+)
+def test_a_cut_events_tags_keep_its_length(tags: str, timed: str) -> None:
+    data = script(event(f"{{{tags}}}a\\N{{{tags}", end="0:00:05.00"))
+    assert lines_of(attached(data, Fraction(3))) == [
+        event(f"{{{timed}}}a\\N{{{tags}", end="0:00:03.00")
+    ]
+    assert lines_of(attached(data, Fraction(5))) == lines_of(data)
+
+
+def test_an_mp4s_events_are_one_at_a_time() -> None:
+    lines = [
+        event("b", "0:00:02.00", "0:00:03.00"),
+        event("a", "0:00:01.00", "0:00:05.00"),
+        event("a", "0:00:01.00", "0:00:05.00"),  # a layer's: once
+        event("c", "0:00:05.00", "0:00:06.00"),
+        event("d", "0:00:07.00", "0:00:08.00"),
+    ]
+    data = script(*lines)
+    assert lines_of(converted(data, None, "mov_text")) == [
+        event("a", "0:00:01.00", "0:00:02.00"),
+        event(r"a\N{\rDefault}b", "0:00:02.00", "0:00:03.00"),
+        event("a", "0:00:03.00", "0:00:05.00"),
+        *lines[3:],
+    ]
+    assert lines_of(converted(data, None, "webvtt")) == lines
+
+
+def test_a_track_copied_out_is_in_the_standard_order() -> None:
+    data = script(event("a, b"), order="Format: Layer, Start, End, Style, Text\n")
+    assert lines_of(converted(data, None, "webvtt", muxed=True)) == [event("a, b")]
+    assert lines_of(converted(data, None, "webvtt")) == [event(",0,0,0,,a, b")]
+
+
+def test_whether_a_script_shows_any() -> None:
+    assert shows(attached(script(event("a")), None))
+    assert not shows(attached(script(event("a")), Fraction(1)))
+
+
+def test_a_line_of_wrap_style_2_breaks_at_a_small_n() -> None:
+    data = script(event(r"a\nb")).replace(b"[Events]", b" WrapStyle: 2\n[Events]")
+    assert lines_of(converted(data, None, "webvtt")) == [event(r"a\Nb")]
+
+
+KEPT: Final = r"{\p1}{\p}a{\p1}{\pos(1,1)\pbo5}{\p-1}b"  # a drawing, until no scale
 
 
 def into(text: str, codec: str) -> list[str]:
@@ -205,7 +272,7 @@ def into(text: str, codec: str) -> list[str]:
 @pytest.mark.parametrize(
     ("text", "mov_text", "webvtt"),
     [
-        (r"a\Nb\nc", r"a\Nb\nc", r"a\Nb\nc"),
+        (r"a\Nb\nc{\q2}d\ne{\q0}\nf{\q2\q}\ng", *[r"a\Nb c{\q2}d\Ne{\q0} f{\q2\q} g"] * 2),
         ("a {x}b", "a b", "a b"),
         (r"{note\i1}b{}", r"{\i1}b", r"{\i1}b"),
         (r"a {\b1 b", "a {\u2060\\b1 b", "a {\u2060\\b1 b"),  # no "}": no block
@@ -214,7 +281,9 @@ def into(text: str, codec: str) -> list[str]:
         ("1 < 2 & 3 > 2", "1 < 2 & 3 > 2", "1 &lt; 2 &amp; 3 &gt; 2"),
         (r"{\p1}m 0 0\Nl 9 9{\p0}t", r"{\p1}{\p0}t", r"{\p1}{\p0}t"),
         (r"{\pos(1,1)}t", r"{\pos(1,1)}t", r"{\pos(1,1)}t"),
-        (r"{\b100}a{\b600}b{\b1 x\i 1}c{\u2\s0 }d", *[r"{\b0}a{\b1}b{\b1\i1}c{\u0\s0}d"] * 2),
+        (r"{\b100}a{\b600}b{\b1 x\i 1}c{\u2\s0 }d", *[r"{\b0}a{\b1}b{\b1\i1}c{\u\s0}d"] * 2),
+        (r"{\b99}a{\b2}b{\b599}c{\i100}d", *[r"{\b}a{\b}b{\b0}c{\i}d"] * 2),  # the style's own
+        (r"{\p1}m 0 0{\p}a{\p1}m{\pos(1,1)\pbo5}m{\p-1}b", *[KEPT] * 2),
         (r"{\bord2\be1}a", r"{\bord2\be1}a", r"{\bord2\be1}a"),
         (r"{\rDefault}a{\rNone}b{\r}c", *[r"{\rDefault}a{\r}b{\r}c"] * 2),
     ],
@@ -240,7 +309,7 @@ def test_each_style_is_one_ffmpeg_finds() -> None:
         "Dialogue: 0,0:00:01.00\n"
     )
     assert converted(data.encode(), None, "webvtt").decode() == (
-        "[Script Info]\nplayresx: 640\nPlayResY: 360\n\n"
+        "[Script Info]\nPlayResY: 360\n\n"  # libass's by its case
         f"[V4+ Styles]\nFormat: {STYLE_ORDER}\n{OWN}"
         "Style: Sign,Noto Sans,30.5,&H00FFFFFF,&H0000FFFF,0,&H80000000,-1,0,0,0,100,100,0,0,1,2,"
         "3,2,20,20,20,1\n\n"
@@ -274,12 +343,14 @@ def test_a_long_text_is_read_in_a_time_of_its_length(text: str) -> None:
 ORDERED: Final = (
     "Format: Start, End, Style, Text\nDialogue: 0:00:01.00,0:00:02.00,Default,{\\b1}Hello"
 )
+CUT: Final = r"{\fad(0,2500)\move(100,100,200,200)\t(\fscx300)}Hello"
 DRAWN: Final = {
     "ordinary": f"{FORMAT}{event('Hello')}\n",
     "ordered": f"{ORDERED}\n",
     "cr": f"{FORMAT}{event('Hello')}\n".replace("\n", "\r"),
     "comma": f"{FORMAT}{event('Hello', '0:00:01,00', '0:00:02,00')}\n",
     "indented": f"{FORMAT}  {event('Hello')}\n",
+    "cut": f"{FORMAT}{event(CUT, '0:00:01.00', '0:00:05.00')}\n",
     "untimed": f"{FORMAT}{event('Hello', '0:00:00')}\n",
 }
 

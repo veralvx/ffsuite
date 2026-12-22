@@ -22,7 +22,7 @@
 | START=3000
 | END=7999
 | title=Two
-? ffprobe -v error -show_entries format_tags -of json $TRIAL/trial.mp4
+? ffprobe -v error -show_entries format_tags:stream_tags -of json $TRIAL/trial.mp4
 ffman: the file's stream sections: not applied -- each stream keeps its own tags
 ffman: the tags MOOD: a .mp4 holds them not: left out
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -f ffmetadata -i $WORK/applied.ffmeta -filter_complex '[0:v:0]ass=filename=$WORK/subs.ass:fontsdir=fonts[v]' -map '[v]' -map '0:a?' -map_metadata 1 -map_chapters 1 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -movflags +faststart $HERE/.ffman.PARTIAL.mp4

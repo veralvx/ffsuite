@@ -350,6 +350,10 @@ def test_the_bar_is_found_on_the_picture_as_ffmpeg_reads_it(ffmpeg: str, extra: 
 
 
 SRT = str(Path(__file__).parent / "fixtures" / "transcripts" / "regular.srt")
+OWN: Final = (  # one's own script: an event, for none is refused
+    "[Script Info]\nScriptType: v4.00+\n[Events]\n"
+    "Dialogue: 0,0:00:00.00,0:00:00.50,Default,,0,0,0,,Hi\n"
+)
 
 
 @pytest.mark.parametrize(
@@ -377,7 +381,7 @@ def test_a_burn_says_what_it_did(
 
 def test_a_burn_of_ones_own_ass(clip: Path, capsys: pytest.CaptureFixture[str]) -> None:
     own = clip.with_name("own.ass")
-    _ = own.write_text("[Script Info]\nScriptType: v4.00+\n")
+    _ = own.write_text(OWN)
     out = clip.with_name("b.mkv")
     assert (
         main(["convert", "-i", str(clip), "--burn-subs", str(own), "-o", str(out), "--dry-run"])
@@ -571,13 +575,33 @@ def test_a_track_is_added(
 ) -> None:
     if track == "own.ass":
         own = clip.with_name("own.ass")
-        _ = own.write_text("[Script Info]\nScriptType: v4.00+\n")
+        _ = own.write_text(OWN)
         track = str(own)
     out = clip.with_name(f"t.{out_ext}")
     assert main(["convert", "-i", str(clip), "--add-subs", track, "-o", str(out), "--dry-run"]) == 0
     printed = capsys.readouterr().out
     assert " ".join(copied) in printed
     assert "-map 1:s:0" in printed
+
+
+@pytest.mark.parametrize(
+    ("name", "ext"), [("s.srt", "mkv"), ("s.srt", "mp4"), ("s.ass", "mkv"), ("s.ass", "mp4")]
+)
+def test_a_track_of_nothing_shown_is_told(
+    clip: Path, capsys: pytest.CaptureFixture[str], name: str, ext: str
+) -> None:
+    subs = clip.with_name(name)
+    late = "1\n01:00:00,000 --> 01:00:01,000\nHi\n"
+    for text, told in (
+        (OWN.replace("0:00:00.", "1:00:00."), True) if name == "s.ass" else (late, True),
+        (OWN if name == "s.ass" else late.replace("01:", "00:"), False),
+    ):
+        _ = subs.write_text(text)
+        out = str(clip.with_name(f"n.{ext}"))
+        argv = ["convert", "-i", str(clip), "--add-subs", str(subs), "-o", out, "--dry-run"]
+        assert main(argv) == 0
+        why = f"ffman: {subs}: no text of it before the media's end: its track is empty\n"
+        assert (why in capsys.readouterr().err) is told
 
 
 @pytest.fixture(params=["utf-8", "utf-16"])  # UTF-16's: recoded, its U+0000 a NUL then

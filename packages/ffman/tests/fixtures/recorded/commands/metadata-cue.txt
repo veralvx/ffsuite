@@ -9,7 +9,7 @@
 | END=8000
 | title=One
 ? ffmpeg -hide_banner -nostdin -v error -i file:a.flac -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 1 -map_chapters 1 -t 0 -y $TRIAL/trial.mka
-? ffprobe -v error -show_entries format_tags -of json $TRIAL/trial.mka
+? ffprobe -v error -show_entries format_tags:stream_tags -of json $TRIAL/trial.mka
 ffman: the tags album: a .mka holds them not: left out
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:a.flac -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 1 -map_chapters 1 $HERE/.ffman.PARTIAL.mka
 x.mka

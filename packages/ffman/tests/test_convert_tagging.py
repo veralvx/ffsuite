@@ -1,17 +1,20 @@
 """Tags and chapters kept (spec 3.13): the tags an output holds not, told; chapters as Vorbis
 comments into Ogg and FLAC, where ffmpeg's muxers write none."""
 
+from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 from typing import Final
-from unittest.mock import Mock
+from unittest.mock import ANY, Mock, call
 
 import pytest
-from ffmeta.model import Metadata
+from ffmeta import vorbis
+from ffmeta.convert import convert as between
+from ffmeta.model import Chapter, Metadata, Tag
 
 from ffman.cli import main
 from ffman.jobs.convert.output import Trial
-from ffman.jobs.convert.tagging import Given, tagging
+from ffman.jobs.convert.tagging import Given, Tagging, tagging
 from ffman.media import flac
 from ffman.media.probe import Media, Video, read
 from ffman.media.run import Runner
@@ -219,17 +222,170 @@ def test_the_medias_tags_asked_of_a_trial(
     runner = Runner(dry_run=True)
     notes = tagging(runner, Given(media, "s.mka"), ["-i", "s"], ext).notes
     assert notes == (f"the tags {missing}: a .{ext} holds them not: left out",)
-    trial.assert_called_once_with(runner, ["-i", "s"], ext, read_tags=True, seconds=seconds)
+    raised = [arg for name in ("title", "MOOD") for arg in ("-metadata", f"{name}={named[name]}")]
+    held = ["-i", "s", *raised, "-metadata", "language=eng"] if on_stream else ["-i", "s"]
+    trial.assert_called_once_with(runner, held, ext, read_tags=True, seconds=seconds)
 
 
-@pytest.mark.parametrize("ext", ["ogg", "oga", "ogv", "spx", "opus"])
-def test_an_ogg_holds_any_tag_unasked(monkeypatch: pytest.MonkeyPatch, ext: str) -> None:
+@pytest.mark.parametrize(
+    ("ext", "language", "noted"),
+    [
+        ("m4a", "eng", ""),
+        ("m4a", "en", "language"),
+        ("m4a", "pt-BR", "language"),
+        ("mka", "en", ""),
+    ],
+)
+def test_an_oggs_language_mp4_cannot_hold_is_noted(
+    monkeypatch: pytest.MonkeyPatch, ext: str, language: str, noted: str
+) -> None:
     trial = Mock(return_value=Trial(None, frozenset()))
     monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
-    monkeypatch.setattr("ffman.jobs.convert.tagging.read_input", Mock(return_value=NOTHING))
-    media = Media(None, None, (), (), None, None, tags=(("MOOD", "m"),))
-    assert tagging(Runner(dry_run=True), Given(media, "s.mka"), [], ext).notes == ()
-    trial.assert_not_called()
+    media = Media(None, None, (), (), None, None, (("Language", language),), tags_on_stream=True)
+    notes = tagging(Runner(dry_run=True), Given(media, "s.opus"), [], ext).notes
+    line = "the tags Language: a .m4a holds them not: left out"
+    assert notes == ((line,) if noted else ())
+
+
+def test_a_tag_past_an_argument_is_not_given(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Linux takes an argument of 131072 bytes, its NUL among them: "l=" and 131069 more are the most
+    longest, past = ("l", "é" * 65534 + "x"), ("p", "é" * 65535)
+    trial = Mock(return_value=Trial(None, frozenset({"l", "t"})))
+    monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
+    media = Media(
+        None, None, (), (), None, None, (longest, past, ("t", "a=b")), tags_on_stream=True
+    )
+    told = tagging(Runner(dry_run=True), Given(media, "s.opus"), [], "m4a")
+    assert told.args == ("-metadata", "=".join(longest), "-metadata", "t=a=b")
+    assert told.notes == ("the tags p: a .m4a holds them not: left out",)
+
+
+OGGS: Final = ("ogg", "oga", "ogv", "spx", "opus")
+type Streams = tuple[frozenset[tuple[str, str]], ...]
+
+
+def ogg(
+    monkeypatch: pytest.MonkeyPatch, given: Given, *trials: Streams, ext: str = "ogg"
+) -> tuple[Tagging, Mock]:
+    """An Ogg's tagging, its trials' streams ``trials``."""
+    monkeypatch.setattr(
+        "ffman.jobs.convert.tagging._media_chapters", Mock(return_value=((), "", ()))
+    )
+    trial = Mock(side_effect=[Trial(None, frozenset(), streams) for streams in trials])
+    monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
+    return tagging(Runner(dry_run=True), given, ["-i", "s"], ext), trial
+
+
+@pytest.mark.parametrize("ext", OGGS)
+def test_an_oggs_lone_stream_takes_the_medias_tags(
+    monkeypatch: pytest.MonkeyPatch, ext: str
+) -> None:
+    tags = (("title", "Song"), ("ALBUMARTIST", "A"), ("EMPTY", ""), ("encoder", "e"))
+    media = Media(None, None, (), (), None, None, tags)
+    own = frozenset({("title", "Stereo"), ("album_artist", "A")})
+    fixed = frozenset({("title", "Song"), ("album_artist", "A")})
+    told, trial = ogg(monkeypatch, Given(media, "s.mka"), (own,), (fixed,), ext=ext)
+    given = ("-metadata:s", "title=Song")
+    assert told == Tagging(given, ())
+    asked = [call(ANY, ["-i", "s", *a], ext, read_tags=True, seconds="1") for a in ((), given)]
+    assert trial.mock_calls == asked
+
+
+@pytest.mark.parametrize(
+    ("streams", "notes"),
+    [
+        ((frozenset({("title", "One")}), frozenset({("title", "Two")})), True),
+        ((frozenset({("title", "One")}), frozenset({("title", "Song")})), False),
+        ((), False),  # none read: no loss known
+    ],
+)
+def test_an_ogg_of_streams_keeps_their_own(
+    monkeypatch: pytest.MonkeyPatch, streams: Streams, notes: bool
+) -> None:
+    media = Media(None, None, (), (), None, None, (("title", "Song"),))
+    told, _ = ogg(monkeypatch, Given(media, "s.mka"), streams)
+    line = "the tags title: the .ogg's streams have their own: left out"
+    assert told == Tagging((), (line,) if notes else ())
+
+
+def test_a_file_replaces_an_oggs_tags(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    given = tmp_path / "m.ffmeta"
+    _ = given.write_text(";FFMETADATA1\ntitle=New\nMOOD=m\nCHAPTER009URL=u\n")
+    tags = (("title", "Old"), ("artist", "A"), ("Language", "eng"), ("ENCODER", "e"))
+    media = Media(None, None, (), (), None, None, tags, tags_on_stream=True)
+    lost = (frozenset({("title", "New")}),)
+    told, trial = ogg(monkeypatch, Given(media, "s.ogg", given), lost)
+    cleared = ("-metadata:s", "title=", "-metadata:s", "artist=")
+    args = (*cleared, "-metadata:s", "title=New", "-metadata:s", "MOOD=m")
+    assert told == Tagging(args, ("the tags MOOD: the .ogg's streams have their own: left out",))
+    trial.assert_called_once()
+    # another's stream keeps its own but for the file's
+    other = replace(media, tags_on_stream=False)
+    told, _ = ogg(monkeypatch, Given(other, "s.mka", given), ())
+    assert told.args == args[4:]
+
+
+@pytest.mark.parametrize("ext", ["flac", "ogg"])
+def test_a_tag_of_a_chapters_name_gives_way_noted(
+    monkeypatch: pytest.MonkeyPatch, ext: str
+) -> None:
+    chapters = (
+        Chapter(Fraction(0), None, (Tag("title", "One"),)),
+        Chapter(Fraction(1), None, (Tag("title", "Two"),)),
+    )
+    held = Mock(return_value=(chapters, "ffmetadata", ()))
+    monkeypatch.setattr("ffman.jobs.convert.tagging._media_chapters", held)
+    trial = Mock(return_value=Trial(None, frozenset({"title"}), (frozenset({("title", "T")}),)))
+    monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
+    pairs, _ = vorbis.comments(between(Metadata(chapters=chapters), "ffmetadata", "vorbis").meta)
+    (first, at), (name, _title), *_ = pairs
+    tags = (("title", "T"), (first, at), (name.lower(), "Mine"), ("CHAPTER077URL", "u"))
+    media = Media(None, None, (), (), None, None, tags)
+    told = tagging(Runner(dry_run=True), Given(media, "s.mka"), [], ext)
+    why = f"the tags {name.lower()}: the chapters are written by these names: left out"
+    cleared = [
+        arg
+        for flag in ("-metadata", "-metadata:s")
+        for tag in (first, name.lower())
+        for arg in (flag, f"{tag}=")
+    ]
+    written = [arg for tag in pairs for arg in ("-metadata", "=".join(tag))]
+    assert told.args == ("-map_chapters", "-1", "-metadata", "encoder=", *cleared, *written)
+    assert told.notes == (why,)
+
+
+@pytest.mark.heavy
+@pytest.mark.parametrize("applied", [False, True])
+def test_an_oggs_tags_read_back(
+    capsys: pytest.CaptureFixture[str], ffmpeg: str, tmp_path: Path, applied: bool
+) -> None:
+    source, out, meta = tmp_path / "s.mka", tmp_path / "o.opus", tmp_path / "m.ffmeta"
+    lavfi = ("-f", "lavfi", "-i", "sine=d=1", "-c:a", "libopus")
+    named = ("-metadata", "title=Song", "-metadata", "MOOD=m", "-metadata:s:a", "title=Stereo")
+    _ = tool(ffmpeg, "-v", "error", *lavfi, *named, str(source))
+    assert convert(capsys, "-i", str(source), "-o", str(out)) == (0, [])
+    held = dict(read(str(out), Runner(dry_run=True)).tags)
+    assert (held["title"], held["MOOD"]) == ("Song", "m")
+    if applied:  # an Ogg's own tags replaced, whole
+        _ = meta.write_text(";FFMETADATA1\ntitle=New\n")
+        again = tmp_path / "again.ogg"
+        asked = ("-i", str(out), "--metadata", str(meta), "-o", str(again))
+        assert convert(capsys, *asked) == (0, [])
+        held = dict(read(str(again), Runner(dry_run=True)).tags)
+        assert (held["title"], "MOOD" in held) == ("New", False)
+
+
+@pytest.mark.heavy
+def test_an_oggs_untagged_stream_stays_so(
+    capsys: pytest.CaptureFixture[str], ffmpeg: str, ffprobe: str, tmp_path: Path
+) -> None:
+    source, out = tmp_path / "s.ogg", tmp_path / "o.oga"
+    lavfi = ("-f", "lavfi", "-i", "sine=d=1", "-map", "0", "-map", "0", "-c:a", "libopus")
+    named = ("-metadata:s:0", "language=eng", "-metadata:s:0", "title=English")
+    _ = tool(ffmpeg, "-v", "error", *lavfi, *named, str(source))
+    assert convert(capsys, "-i", str(source), "-o", str(out)) == (0, [])
+    shown = ("-show_entries", "stream_tags=language,title", "-of", "csv=p=0")
+    assert tool(ffprobe, "-v", "error", *shown, str(out)).split() == ["eng,English"]
 
 
 @pytest.mark.heavy

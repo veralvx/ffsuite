@@ -145,7 +145,7 @@ def build(corpus: Path, ffmpeg: str) -> None:
     _ = shutil.copy(corpus / "v.mp4", corpus / "noext")
     _ = (corpus / "t.ass").write_text(_ASS)
     head, _, _ = _ASS.partition("[Events]")
-    ordered = "[Events]\nFormat: Start, End, Style, Text\nDialogue: 0:00:00,50,0:00:30.00,None,"
+    ordered = "[Events]\nFormat: Start, End, Style, Text\nDialogue: 0:00:00,00,0:00:30.00,None,"
     _ = (corpus / "ordered.ass").write_text(f"{head}{ordered}{{note}}a < b\n")
     _ = (corpus / "eventless.ass").write_text(f"{head}[Events]\n")
     _ = (corpus / "t.ssa").write_text(_SSA)

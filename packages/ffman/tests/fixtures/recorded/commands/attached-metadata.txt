@@ -17,7 +17,7 @@
 | END=7999
 | title=Two
 ? ffmpeg -hide_banner -nostdin -v error -i file:described.mkv -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 1 -map_chapters 1 -movflags +faststart -t 0 -y $TRIAL/trial.mp4
-? ffprobe -v error -show_entries format_tags -of json $TRIAL/trial.mp4
+? ffprobe -v error -show_entries format_tags:stream_tags -of json $TRIAL/trial.mp4
 ffman: the attached bad.cue: $WORK/attached0.cue:1: not a cue command: nonsense: left out
 ffman: the attached tags.ffmeta: its tags and chapters applied, in place of the media's
 ffman: the file's stream sections: not applied -- each stream keeps its own tags

@@ -299,10 +299,12 @@ camcorder:date=D,time=T`.
   libass reads not, is its point, noted: `1 events timed with a comma, read as its point (libass
   reads none): the first, Hello`. One ending before it begins is noted as another format's; one
   outside `[Events]`, `1 events outside [Events]: not drawn: the first, Dialogue: ...`. Attached,
-  none outlasts the media, as another format's. Into MP4 and WebM it is converted: its text as
+  none outlasts the media, as another format's, its fades and moves timed as before the cut. Into MP4 and WebM it is converted: its text as
   drawn -- no `{comment}` nor drawing's commands, a `{` that opens no block, `\h`, `\{` and `\}` as
-  they are shown -- in a style the script has, else libass's own `Default`; noted: `FILE: converted to
+  they are shown -- in a style the script has, else libass's own `Default`; into MP4, which shows one text at a time, those shown together are one, a line each; noted: `FILE: converted to
   mov_text, which holds no layout or effect of it: left out` (New).
+- A transcript of which nothing is text before the media's end is attached, noted: `FILE: no text of
+  it before the media's end: its track is empty` (New).
 - An ASS or SSA is burned in its own styles: a burn's look -- `--font`, `--font-size`,
   `--font-color`, `--outline-color`, `--margin-bottom` -- is refused with one: `--font-size does not apply to an .ass file: it is burned in its own
   styles`; ffman's font is not noted missing from the fonts folder, the script naming its own (New).
@@ -534,18 +536,25 @@ Every video or sound output keeps the input's tags and chapters (or
   trial ffprobe cannot read back (Matroska and WebM hold any key) is
   taken as holding them all. A FLAC's is read, its names compared as ffmpeg
   renames Vorbis' (`DISCSUBTITLE` is `disc_subtitle`). An MP4's of sound alone is a
-  second long: without a track, ffprobe reads few of its tags. An Ogg, which holds any, is not
-  asked. An empty tag is no loss.
+  second long: without a track, ffprobe reads few of its tags. An empty tag is no loss.
 - **An Ogg's tags** (`.ogg`, `.oga`, `.ogv`, `.spx`, `.opus`), which ffmpeg reads as each
-  stream's, are its first stream's (a cover apart): given to the output as its own by
-  `-metadata`, but the encoder's, each stream's kept beside; `meta` reads them the same.
+  stream's, are its picture's and sound's, the first of a name (covers apart; not the
+  `DURATION` a remux from Matroska leaves): given to a file of another kind as its own by
+  `-metadata`, but the encoder's, each stream's kept beside; `meta` reads them the same. Its
+  language stays its stream's, noted where MP4 holds it not (`en`).
+- **Tags into an Ogg**, whose streams' own ffmpeg keeps over the file's: `--metadata`'s replace
+  each stream's (its language kept); the media's go on a lone stream; else, the trial's streams
+  read back, those none holds are noted: `the tags K1: the .EXT's streams have their own: left
+  out` (New).
 - **Chapters** into Ogg (`.ogg`, `.oga`, `.ogv`, `.spx`, `.opus`) and FLAC,
   where ffmpeg's muxers write none (and its Opus one writes starts a second
   late), as `CHAPTERxxx` comments -- 6.6.3's converter, its notes -- by
   `-metadata`, ffmpeg's chapters off (`-map_chapters -1`). `encoder` is
   removed first: ffmpeg's dictionary moves its last entry into the slot of one
   replaced (`dict.c`), and the muxer replaces `encoder` -- else the last
-  chapter's title would move ahead of its time, and be lost.
+  chapter's title would move ahead of its time, and be lost. A tag of a name they are written by
+  (`CHAPTER001`) gives way, noted: `the tags CHAPTER001: the chapters are written by these names:
+  left out` (New).
   The chapters a FLAC source holds are read from its own comment block,
   byte-exact (`media/flac.py`): ffmpeg reads a FLAC with a CUESHEET block merged
   with the block's tracks, titles lost; and a text export (`metaflac

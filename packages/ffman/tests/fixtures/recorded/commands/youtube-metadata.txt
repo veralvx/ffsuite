@@ -16,7 +16,7 @@ $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -map 0:v:
 | START=3000
 | END=7999
 | title=Two
-? ffprobe -v error -show_entries format_tags -of json $TRIAL/trial.mp4
+? ffprobe -v error -show_entries format_tags:stream_tags -of json $TRIAL/trial.mp4
 ffman: the file's stream sections: not applied -- each stream keeps its own tags
 ffman: the tags MOOD: a .mp4 holds them not: left out
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -f ffmetadata -i $WORK/applied.ffmeta -map 0:v:0 -map 0:a:0 -filter:v:0 format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv -c:v:0 libx264 -preset:v:0 veryslow -profile:v:0 high -pix_fmt:v:0 yuv420p -bf:v:0 2 -g:v:0 12 -flags:v:0 +cgop -coder:v:0 1 -b:v:0 1000k -enc_time_base:v:0 1/12800 -pass 2 -passlogfile $WORK/x264 -c:a copy -map_metadata 1 -map_chapters 1 -use_editlist 0 -movflags +faststart+negative_cts_offsets $HERE/.ffman.PARTIAL.mp4

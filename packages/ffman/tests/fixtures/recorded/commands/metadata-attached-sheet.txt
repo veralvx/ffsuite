@@ -10,7 +10,7 @@
 | START=0
 | END=8000
 | title=One
-? ffprobe -v error -show_entries format_tags -of json $TRIAL/trial.mp4
+? ffprobe -v error -show_entries format_tags:stream_tags -of json $TRIAL/trial.mp4
 ffman: the attached album.cue: its tags and chapters applied, in place of the media's
 ffman: attachments are not carried into .mp4 (another container family)
 ffman: the tags album: a .mp4 holds them not: left out

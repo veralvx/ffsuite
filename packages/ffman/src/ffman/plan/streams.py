@@ -6,17 +6,12 @@ runs anything. The attach flow's streams last.
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
 
 from ffman.errors import refuse
-from ffman.media.probe import Media
+from ffman.media.probe import Media, Subtitle
 from ffman.plan.encode import AUDIO_ENCODERS, FDK_AAC, VIDEO_ALIASES, VIDEO_ENCODERS, family
 from ffman.plan.request import ConvertOptions
 from ffman.subs.ingest import PASSED_THROUGH
-
-_ARGUMENT: Final = (
-    131072  # bytes, its NUL's among them: Linux's MAX_ARG_STRLEN, 32 pages (execve(2))
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,45 +100,38 @@ def subtitle_codec(out_ext: str, subtitle_format: str) -> str:
 
 
 def attach_streams(
-    in_ext: str, out_ext: str, codec: str, index: int
+    in_ext: str, out_ext: str, codec: str, tracks: tuple[Subtitle, ...]
 ) -> tuple[list[str], list[str]]:
     """An attach job's maps and subtitle codecs (bash's attach: its maps and scopy).
 
-    Within a family everything is copied, the new track (subtitle stream ``index``)
+    Within a family everything is copied, the new track (after the source's ``tracks``)
     in ``codec``. Across, only what the target holds (measured in bash: an ASS
     track or a font attachment failed into .mp4) -- the picture, the sound and the
     subtitles; into Matroska the attachments too, the subtitles there as SRT and
-    the new track in ``codec``; elsewhere every subtitle in ``codec``.
+    the new track in ``codec``; elsewhere every subtitle in ``codec``,
+    each mapped by itself: an ASS among them is read first (``subtitles.read_first``).
     """
+    index = len(tracks)
     if family(in_ext) == family(out_ext):  # all but covers (``0:V``): covers.kept's (3.15)
         whole = ["-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?", "-map", "0:d?"]
         return whole, [f"-c:s:{index}", codec]
-    maps = ["-map", "0:V?", "-map", "0:a?", "-map", "0:s?"]
+    maps = ["-map", "0:V?", "-map", "0:a?"]
     if family(out_ext) == "matroska":
-        return [*maps, "-map", "0:t?"], ["-c:s", "srt", f"-c:s:{index}", codec]
-    return maps, ["-c:s", codec]
+        maps += ["-map", "0:s?", "-map", "0:t?"]
+        return maps, ["-c:s", "srt", f"-c:s:{index}", codec]
+    each = [arg for n in range(index) for arg in ("-map", f"0:s:{n}", f"-c:s:{n}", codec)]
+    return [*maps, *each], ["-c:s", codec]  # again: after the job's -c copy, the last wins
 
 
-def kept_metadata(
-    inputs: list[str], applied: Path | None, media: Media
-) -> tuple[list[str], list[str]]:
+def kept_metadata(inputs: list[str], applied: Path | None) -> tuple[list[str], list[str]]:
     """One more input, and the one mapping of the global tags and chapters (spec 3.10).
 
     The media's (input 0); or, with a metadata file ``applied``, the file's -- its index the
     inputs' count. Each stream's own tags are copied either way (ffmpeg's copy_meta): a
     global map alone leaves them to it. Never both: two ``-map_metadata`` would merge.
-    An Ogg's tags are its stream's, which no global map takes: each given by ``-metadata`` (a
-    map from the stream would end copy_meta), but its encoder's.
     """
     if applied is None:
-        raised = [f"{name}={value}" for name, value in media.tags if name.lower() != "encoder"]
-        given = [
-            arg
-            for tag in (raised if media.tags_on_stream else ())
-            if len(tag.encode()) < _ARGUMENT
-            for arg in ("-metadata", tag)
-        ]
-        return [], ["-map_metadata", "0", "-map_chapters", "0", *given]
+        return [], ["-map_metadata", "0", "-map_chapters", "0"]
     index = str(inputs.count("-i"))
     return ["-f", "ffmetadata", "-i", str(applied)], [
         "-map_metadata",
