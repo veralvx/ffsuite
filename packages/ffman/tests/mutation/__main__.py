@@ -1,19 +1,22 @@
 """``python -m tests.mutation PACKAGE...``: mutmut over each package, then the verdict.
 
 mutmut exits 0 whatever survives, so the verdict is here: exit 1 on a mutant neither killed nor
-equivalent (``judge.py``). It keeps its results in ``packages/<package>/mutants``: a second run
-tests again only what a changed function or test file may alter; ``--judge`` runs none.
+equivalent (``judge.py``). Each run is from nothing. ``--again`` keeps the last one's results, in
+``packages/<package>/mutants``, and tests what a changed function or test file asks: quick, but no
+verdict to trust, for mutmut keeps a kill whose constant, callee, helper or fixture changed.
+``--judge`` runs none.
 """
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 from typing import Final, cast
 
-from tests.mutation.judge import LISTS, judged, left, listed
+from tests.mutation.judge import LISTS, judged, listed, read
 
 PACKAGES: Final = Path(__file__).resolve().parents[3]
 
@@ -39,14 +42,16 @@ def verdict(package: str) -> bool:
     folder = PACKAGES / package
     results = _mutmut(folder, "results", "--all", "true")
     total = sum("__mutmut_" in line for line in results.splitlines())
-    mutants = left(results, folder / "mutants" / "src")
-    unkilled, equivalent, stale = judged(mutants, listed(LISTS / f"{package}.toml"))
+    accepted = listed(LISTS / f"{package}.toml")
+    mutants = read(results, folder / "mutants" / "src", {function for function, _, _ in accepted})
+    unkilled, equivalent, stale = judged(mutants, accepted)
     lines = [f"{m.name}: {m.status}\n- {m.old}\n+ {m.new}" for m in unkilled]
     lines += [
         f"stale: {function}'s, listed as equivalent, is killed or gone\n- {old}\n+ {new}"
         for function, old, new in stale
     ]
-    killed, count = total - len(mutants), len(unkilled)
+    count = len(unkilled)
+    killed = total - equivalent - count
     lines.append(
         f"{package}: {total} mutants, {killed} killed, {equivalent} equivalent, {count} left"
     )
@@ -59,11 +64,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m tests.mutation", description=__doc__)
     _ = parser.add_argument("packages", nargs="+", metavar="PACKAGE")
     _ = parser.add_argument("--judge", action="store_true", help="run none: judge the last run's")
+    _ = parser.add_argument("--again", action="store_true", help="the last run's results kept")
     args = parser.parse_args(argv)
     passed = True
     for package in cast("list[str]", args.packages):
         folder = PACKAGES / package
         if not cast("bool", args.judge):
+            if not cast("bool", args.again):
+                shutil.rmtree(folder / "mutants", ignore_errors=True)
             _run(folder)
         passed &= verdict(package)
     return 0 if passed else 1

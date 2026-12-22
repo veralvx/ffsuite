@@ -4,14 +4,14 @@ A mutant no test can fail is equivalent: it reads the same. mutmut's own answer,
 the whole line; here each runs, and one that survives is let through only by a rule of the three
 below, or by an entry of the package's list (``equivalent/<package>.toml``): its function, its
 line before and after, how many of them, and why no input tells them apart. A listed one that is
-killed, or gone, is stale, and fails too.
+killed, or gone, is stale, and fails too: an entry cannot say which of a function's equal lines.
 """
 
 import ast
 import re
 import tomllib
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Container, Iterable
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -20,9 +20,15 @@ from typing import Final, cast
 LISTS: Final = Path(__file__).resolve().parent / "equivalent"
 KILLED: Final = frozenset({"killed", "timeout"})  # an endless loop is caught by its timeout
 
-_CAST: Final = re.compile(r"""\bcast\(\s*(?:None|"[^"]*"|'[^']*'|[\w.]+(?:\[[^()]*?\])?),""")
-_STRICT: Final = re.compile(r",\s*(?:strict=(?:True|False|None))?\s*(?=\))")
-_CODEC: Final = re.compile(r'"(?:utf-8|utf-16|utf-16-le|utf-16-be|ascii|latin-1)"', re.IGNORECASE)
+_CAST: Final = re.compile(
+    r"""(?<![\w.])cast\(\s*(?:None|"[^"]*"|'[^']*'|[\w.]+(?:\[[^()]*?\])?),"""
+)
+_ARGS: Final = r"(?:[^()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*?"  # calls in them, three deep
+_STRICT: Final = re.compile(rf"(?<![\w.])zip\(({_ARGS}),\s*(?:strict=(?:True|False|None))?\s*\)")
+_CODEC: Final = re.compile(
+    r'\b(?:encode|decode|getincrementaldecoder)\("(?:utf-8|utf-16|utf-16-le|utf-16-be|ascii|latin-1)"',
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,7 +56,7 @@ def by_rule(old: str, new: str) -> bool:
     """
     if "cast(" in old and _CAST.sub("cast(_,", old) == _CAST.sub("cast(_,", new):
         return True
-    if "strict=True" in old and "zip(" in old and _STRICT.sub("", old) == _STRICT.sub("", new):
+    if "strict=True" in old and _STRICT.sub(r"zip(\1)", old) == _STRICT.sub(r"zip(\1)", new):
         return True
     return _CODEC.sub(_folded, old) == _CODEC.sub(_folded, new)
 
@@ -65,6 +71,11 @@ def _source_name(name: str) -> tuple[str, str, str]:
     stem = mangled.partition("__mutmut_")[0]
     plain = stem.removeprefix("x_") if stem.startswith("x_") else stem.removeprefix("xǁ")
     return module, stem, plain.replace("ǁ", ".")
+
+
+def _function(name: str) -> str:
+    module, _, plain = _source_name(name)
+    return f"{module}.{plain}"
 
 
 def _bodies(path: Path, wanted: set[str]) -> dict[str, list[str]]:
@@ -89,15 +100,15 @@ def _changed(before: list[str], after: list[str], names: tuple[str, str]) -> tup
     )
 
 
-def left(results: str, mutated: Path) -> list[Mutant]:
-    """The mutants ``mutmut results`` lists as not killed, each with its change.
+def read(results: str, mutated: Path, functions: Container[str] = ()) -> list[Mutant]:
+    """The mutants ``mutmut results`` lists as not killed, and all of ``functions``, with changes.
 
     ``mutated`` is the tree mutmut wrote: each function there beside its mutants.
     """
     found = [
         (name, status)
         for name, _, status in (line.strip().partition(": ") for line in results.splitlines())
-        if "__mutmut_" in name and status not in KILLED
+        if "__mutmut_" in name and (status not in KILLED or _function(name) in functions)
     ]
     by_module: dict[str, set[str]] = {}
     for name, _ in found:
@@ -108,10 +119,10 @@ def left(results: str, mutated: Path) -> list[Mutant]:
     bodies = {m: _bodies(_file(mutated, m), wanted) for m, wanted in by_module.items()}
     mutants: list[Mutant] = []
     for name, status in found:
-        module, stem, plain = _source_name(name)
+        module, stem, _ = _source_name(name)
         names = f"{stem}__mutmut_orig", name.rpartition(".")[2]
         old, new = _changed(bodies[module][names[0]], bodies[module][names[1]], names)
-        mutants.append(Mutant(name, status, f"{module}.{plain}", old, new))
+        mutants.append(Mutant(name, status, _function(name), old, new))
     return mutants
 
 
@@ -140,10 +151,14 @@ def judged(
     mutants: Iterable[Mutant], accepted: Counter[tuple[str, str, str]]
 ) -> tuple[list[Mutant], int, list[tuple[str, str, str]]]:
     """The mutants nothing accounts for, how many are equivalent, and the entries gone stale."""
+    mutants = list(mutants)
+    killed = {mutant.change for mutant in mutants if mutant.status in KILLED}
     owed = Counter(accepted)
     unkilled: list[Mutant] = []
     equivalent = 0
     for mutant in mutants:
+        if mutant.status in KILLED:
+            continue
         if mutant.status == "survived" and by_rule(mutant.old, mutant.new):
             equivalent += 1
         elif mutant.status == "survived" and owed[mutant.change] > 0:
@@ -151,4 +166,5 @@ def judged(
             equivalent += 1
         else:
             unkilled.append(mutant)
-    return unkilled, equivalent, sorted((+owed).elements())
+    stale = sorted(change for change in accepted if owed[change] > 0 or change in killed)
+    return unkilled, equivalent, stale

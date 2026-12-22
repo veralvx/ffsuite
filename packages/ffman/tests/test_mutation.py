@@ -8,7 +8,7 @@ from typing import Final
 import pytest
 
 from tests.mutation import apart
-from tests.mutation.judge import LISTS, Mutant, by_rule, judged, left, listed
+from tests.mutation.judge import LISTS, Mutant, by_rule, judged, listed, read
 
 _MUTATED: Final = """\
 from subverter import thing
@@ -48,11 +48,11 @@ To apply a mutant on disk:
 """
 
 
-def test_left_reads_each_mutant_not_killed_with_its_change(tmp_path: Path) -> None:
+def test_read_takes_each_mutant_not_killed_with_its_change(tmp_path: Path) -> None:
     (tmp_path / "pkg").mkdir()
     for name in ("mod", "__init__"):
         _ = (tmp_path / "pkg" / f"{name}.py").write_text(_MUTATED, encoding="utf-8")
-    assert left(_RESULTS, tmp_path) == [
+    assert read(_RESULTS, tmp_path) == [
         Mutant("pkg.mod.x_f__mutmut_2", "survived", "pkg.mod.f", "return x", "return None"),
         Mutant(
             "pkg.mod.xǁCǁg__mutmut_1", "no tests", "pkg.mod.C.g", "return h(1, 2)", "return h(1, )"
@@ -76,6 +76,11 @@ def test_left_reads_each_mutant_not_killed_with_its_change(tmp_path: Path) -> No
         ("path.resolve(strict=True)", "path.resolve(strict=False)", False),
         ('a.encode("utf-8")', 'a.encode("UTF-8")', True),
         ('a.encode("utf-8")', 'a.encode("XXutf-8XX")', False),
+        ("zip(f(a), g(b, (1, 2)), strict=True)", "zip(f(a), g(b, (1, 2)), strict=None)", True),
+        ("zip(a, b, strict=True), f(x, strict=True)", "zip(a, b, strict=True), f(x, )", False),
+        ('self.cast("a", y)', 'self.cast("b", y)', False),
+        ('if name == "utf-8":', 'if name == "UTF-8":', False),
+        ('["-sub_charenc", "utf-8"]', '["-sub_charenc", "UTF-8"]', False),
         ('a.encode("utf-8", "strict")', 'a.encode("utf-8", "STRICT")', False),
     ],
 )
@@ -96,6 +101,16 @@ def test_judged_accounts_for_each_mutant_once_and_names_a_stale_entry() -> None:
         [twice[1], untested, _mutant("b")],  # listed once; never run; not listed
         1,
         [("m.f", "old", "gone")],
+    )
+
+
+def test_an_entry_for_a_change_killed_elsewhere_in_its_function_is_stale() -> None:
+    """It cannot say which of two equal lines it is for: the verdicts swapped would pass."""
+    accepted = Counter({("m.f", "old", "a"): 1})
+    assert judged([_mutant("a"), _mutant("a", "killed")], accepted) == (
+        [],
+        1,
+        [("m.f", "old", "a")],
     )
 
 

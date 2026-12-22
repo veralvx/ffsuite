@@ -70,16 +70,10 @@ why = "read for its truth alone: refused next"
 in = "ffmeta.cue.write"
 from = "file = -1"
 to = "file = None"
-why = "the first track's file is 0 (Disc's check), which none of them is"
-
-[[equivalent]]
-in = "ffmeta.cue.write"
-from = "file = -1"
-to = "file = +1"
-why = "the first track's file is 0 (Disc's check), which none of them is"
+why = "no file's number: they are 0 and up"
 
 [[equivalent]]
 in = "ffmeta.cue.write"
 from = "file = -1"
 to = "file = -2"
-why = "the first track's file is 0 (Disc's check), which none of them is"
+why = "no file's number: they are 0 and up"

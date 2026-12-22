@@ -88,15 +88,16 @@ def test_partial_becomes_the_new_output(tmp_path: Path) -> None:
     assert leftovers(target.parent) == []
 
 
-def test_a_new_output_takes_the_umask_and_leaves_it(tmp_path: Path) -> None:
-    held = os.umask(0o027)
+@pytest.mark.parametrize(("mask", "mode"), [(0o022, 0o644), (0o027, 0o640)])
+def test_a_new_output_takes_the_umask_and_leaves_it(tmp_path: Path, mask: int, mode: int) -> None:
+    held = os.umask(mask)
     try:
         with partial_output(tmp_path / "out.mp4") as partial:
             _ = partial.write_bytes(b"data")
     finally:
         left = os.umask(held)
-    assert left == 0o027
-    assert stat.S_IMODE((tmp_path / "out.mp4").stat().st_mode) == 0o640
+    assert left == mask
+    assert stat.S_IMODE((tmp_path / "out.mp4").stat().st_mode) == mode
 
 
 def test_partial_takes_the_replaced_files_permissions(tmp_path: Path) -> None:

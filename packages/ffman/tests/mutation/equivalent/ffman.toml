@@ -121,12 +121,6 @@ to = "return channel / 12.92 if channel < _SRGB_KNEE else ((channel + 0.055) / 1
 why = "no 8-bit channel is the knee itself, 0.04045: it is no n / 255"
 
 [[equivalent]]
-in = "ffman.subs.layout.bar_rows"
-from = "key, _, value = line.partition(\"=\")"
-to = "key, _, value = line.rpartition(\"=\")"
-why = "no line metadata=print writes for cropdetect holds two ="
-
-[[equivalent]]
 in = "ffman.subs.layout._last_row"
 from = "y1, y2 = frame.get(_Y1, \"\"), frame.get(_Y2, \"\")"
 to = "y1, y2 = frame.get(_Y1, \"XXXX\"), frame.get(_Y2, \"\")"

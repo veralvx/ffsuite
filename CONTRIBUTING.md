@@ -53,7 +53,7 @@ that ffman's behaviour is its contract.
 
 ```sh
 just checks   # the lock, ruff, types, dead code, the suite and the matrix, dprint, cog, pip-audit,
-              # mutation testing (its first run long, the next only what changed), then `just nix`
+              # mutation testing (the longest: some 30 minutes of 4 cores), then `just nix`
 just nix      # the flake's checks alone, as nix.yml: git's files only -- `git add` a new one
 just format   # ruff and dprint, in place
 just build    # each package's sdist and wheel, into dist/ (the root itself is no package)

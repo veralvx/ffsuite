@@ -345,6 +345,17 @@ def test_eacs_index_00_in_the_file_before_is_left_out() -> None:
     )
 
 
+def test_a_first_index_00_left_out_leaves_the_file_of_what_follows() -> None:
+    """Its first index written is then in the second file: named, for no TRACK is before a FILE."""
+    found = disc(
+        'FILE "a.wav" WAVE\n  TRACK 01 AUDIO\n    INDEX 00 00:00:00\nFILE "b.wav" WAVE\n    INDEX 01 00:00:00\n'
+    )
+    assert (
+        cue.write(Metadata(disc=found)).text
+        == 'FILE "b.wav" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n'
+    )
+
+
 _UNQUOTED = "the FILE '{}': unquoted, for a quote or a final '\\' in it: {}"
 
 

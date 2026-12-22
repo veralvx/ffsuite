@@ -64,8 +64,7 @@ pytest:
 matrix:
     uv run --locked pytest -m slow -n auto
 
-# a mutant neither killed nor listed as equivalent fails it (tests/mutation); its results kept in
-# packages/*/mutants, a second run tests again only what changed
+# a mutant neither killed nor listed as equivalent fails it (tests/mutation), run from nothing
 [doc("Mutation testing: just mutation [ffmeta] [subverter] [ffman], all three by default")]
 [group("Checks")]
 [group("Tests")]
@@ -109,7 +108,7 @@ audit:
         pip-audit --strict --disable-pip --require-hashes -r "$requirements"
 
 # `nix` last: the one a machine without Nix cannot run -- every other has passed by then. Before
-# it `mutation`, its first run the slowest of all. The flake sees git's files only: a new file is
+# it `mutation`, the slowest of all. The flake sees git's files only: a new file is
 # invisible to it until `git add`ed.
 [doc("Every check, the flake's last")]
 [group("Checks")]

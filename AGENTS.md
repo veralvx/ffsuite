@@ -48,7 +48,7 @@ just vulture       # dead code: src only, [tool.vulture]
 just static        # types: basedpyright and ty
 just pytest        # the suite but the matrix, covered: line and branch, 95% the floor
 just matrix        # the matrix, in parallel
-just mutation      # mutmut over each package (below): what a run changed, tested again alone
+just mutation      # mutmut over each package (below), from nothing
 just checks        # all of these, the lock, dprint, cog, pip-audit and, last, `just nix`
 ```
 
@@ -128,8 +128,14 @@ A survivor, in order: a test that fails on it, worked from the rule, not from a 
 code, where the source decides nothing by it; only then an entry. Never a pragma: it blinds its
 whole line, unseen. ffman's run needs the dev shell (its ffmpeg) and takes the quick tests alone:
 not `tests/suite`, nor a test marked `heavy` -- so what a constant or an argument does is asserted
-where it is made, not by its pixels alone. The results stay in `packages/*/mutants` (untracked);
-delete it for a run from nothing.
+where it is made, not by its pixels alone. mutmut mutates no module's top level and no decorated
+function but a lone `staticmethod` or `classmethod`: what stands there (a property, a context
+manager) is held by its tests and coverage alone.
+
+Each run is from nothing: mutmut's second run keeps a kill though the constant, callee, helper or
+fixture it rests on changed. While at work, from `packages/ffman`, `uv run python -m
+tests.mutation --again ffmeta` keeps the last results (`packages/*/mutants`, untracked): quick, and
+no verdict.
 
 One kind of test is from a run: what ffman writes for its tools -- a job's commands, a graph, an
 ASS script -- and its help, whole, as `packages/ffman/tests/fixtures/recorded` holds them

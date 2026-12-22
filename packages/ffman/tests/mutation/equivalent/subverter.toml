@@ -46,7 +46,7 @@ why = "past the last \"}\" a \"{\" found drops nothing: the narrower pattern sav
 in = "subverter.markup._passed"
 from = "found = (_OPENER if at < braces else _TAG_OPENERS).search(text, at, end)"
 to = "found = (_OPENER if at <= braces else _TAG_OPENERS).search(text, at, end)"
-why = "at the last \"}\" itself neither pattern matches: both find the same next opener"
+why = "past the last \"}\" a \"{\" opens nothing: found or not, it is text"
 
 [[equivalent]]
 in = "subverter.readers.lrc._offset"
@@ -101,7 +101,7 @@ why = "set again at the first cue of any text, before it is read"
 in = "subverter.readers.cues._highlighted"
 from = "current, text, lead, cs, ce, last, sid = \"\", \"\", \"\", None, None, -1, -1"
 to = "current, text, lead, cs, ce, last, sid = \"\", \"\", \"\", None, None, -2, -1"
-why = "set again at the first cue of any text, before it is read"
+why = "below every word's place, 0 and up, as -1 is"
 
 [[equivalent]]
 in = "subverter.readers.cues._highlighted"
