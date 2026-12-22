@@ -1,7 +1,6 @@
-# imi's dependency-review.yml, adapted: the workflows' actions alone. uv.lock reaches GitHub's
-# dependency graph only through Dependabot's graph jobs (GitHub's changelog, 2026-04-23), seen
-# here on main alone: whether a pull request's lock change is reviewed is unmeasured, so the
-# lock is security.yml's (pip-audit). Every action is pinned to a commit, and GitHub alerts only on
+# imi's dependency-review.yml, adapted: run for the workflows' actions; a uv.lock the pull request
+# changes too is reviewed with them (measured), and its vulnerabilities, whatever changes, are
+# security.yml's (pip-audit). Every action is pinned to a commit, and GitHub alerts only on
 # actions referenced by semantic version ("Dependency graph supported package ecosystems"): what
 # this gates in effect is the licences it can detect (one undetected is reported, not failed: the
 # action's README).
@@ -31,5 +30,5 @@ jobs:
           allow-licenses: >
             0BSD, Apache-2.0, BlueOak-1.0.0, BSD-2-Clause, BSD-3-Clause,
             BSL-1.0, CC0-1.0, CC-BY-4.0, ISC, MIT, MIT-0, MPL-2.0,
-            OpenSSL, Unicode-3.0, Unicode-DFS-2016, Unlicense, Zlib
+            OpenSSL, Python-2.0, Python-2.0.1, Unicode-3.0, Unicode-DFS-2016, Unlicense, Zlib
           comment-summary-in-pr: on-failure
