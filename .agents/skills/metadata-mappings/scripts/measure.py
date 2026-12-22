@@ -3,7 +3,7 @@
 Usage: python3 measure.py FFMPEG CUETAG VORBISCOMMENT METAFLAC CUEDUMP  (ffprobe beside ffmpeg;
 CUETAG is cuetools' cuetag.sh, its cueprint beside it; CUEDUMP the cue skill's cuedump.c, built
 against libcue). Prints what it found; references/mappings.md's measured parts (A-H) are this
-output (ffmpeg n8.1.2, cuetools 1.4.1, metaflac 1.5.0, vorbis-tools 1.4.3, libcue 2.3.0).
+output (ffmpeg n9.0.2, cuetools 1.4.1, metaflac 1.5.0, vorbis-tools 1.4.3, libcue 2.3.0).
 Comments are read as bytes, in order, by the vorbiscomment skill's readers, beside this skill.
 """
 

@@ -10,7 +10,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 
-def test_a_key_compares_without_case_vorbis_four_as_generic() -> None:
+def test_a_key_compares_without_case_vorbis_names_as_generic() -> None:
     assert [key(n) for n in ("Title", "ALBUMARTIST", "tracknumber", "DESCRIPTION", "My Key")] == [
         "title",
         "album_artist",

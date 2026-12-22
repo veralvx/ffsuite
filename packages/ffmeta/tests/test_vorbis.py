@@ -297,7 +297,7 @@ def comments_of(text: str) -> list[bytes]:
 
 
 @settings(max_examples=40, deadline=None)
-@given(vorbis_models())  # none of ffmpeg's four renamed names: see VORBIS_NAME
+@given(vorbis_models())  # no name ffmpeg renames: see VORBIS_NAME
 def test_ffmpeg_reads_what_ffman_writes_as_ffman_does(
     ffprobe: str, cd_flac: Path, meta: Metadata
 ) -> None:

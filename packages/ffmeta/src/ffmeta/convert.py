@@ -85,7 +85,7 @@ def convert(
 
 
 def _between_tags(meta: Metadata, target: Format) -> Converted:
-    """Between ffmetadata and Vorbis (table 1): ffmpeg's four names, a chapter's title.
+    """Between ffmetadata and Vorbis (table 1): the names ffmpeg renames, a chapter's title.
 
     A name repeated is joined with ';' for ffmetadata, as ffmpeg does -- noted.
     """

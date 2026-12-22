@@ -191,7 +191,7 @@ def test_the_same_format_is_no_conversion() -> None:
     assert convert(meta, "vorbis", "vorbis").meta is meta
 
 
-def test_ffmpegs_four_names_both_ways_any_case() -> None:
+def test_ffmpegs_renames_both_ways_any_case() -> None:
     generic = Metadata(
         tuple(Tag(g.upper() if n % 2 else g, str(n)) for n, (g, _) in enumerate(RENAMED))
     )

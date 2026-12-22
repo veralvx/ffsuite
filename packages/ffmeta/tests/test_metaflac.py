@@ -13,6 +13,7 @@ from pathlib import Path
 import ffmeta
 import pytest
 from ffmeta import cue, vorbis
+from ffmeta.fields import GENERIC, RENAMED
 from ffmeta.model import Disc, File, Index, Metadata, Tag, Track
 from ffmeta_support.media import CD_SECONDS, tool
 from ffmeta_support.metadata import vorbis_models
@@ -57,6 +58,17 @@ def test_ffmans_tags_read_by_metaflac(metaflac: str, cd_flac: Path, meta: Metada
     _ = tags.write_text(text, encoding="utf-8")
     _ = tool(metaflac, "--remove-all-tags", f"--import-tags-from={tags}", str(flac))
     assert tool(metaflac, "--export-tags-to=-", str(flac)) == text  # byte for byte
+
+
+def test_ffmpegs_names_for_its_generic_keys(ffmpeg: str, metaflac: str, cd_flac: Path) -> None:
+    """The table is ffmpeg's own (ff_vorbiscomment_metadata_conv): a key it renames, and no other."""
+    named = cd_flac.with_name("named.flac")
+    asked = sorted(GENERIC - {"encoder"})  # its own, always
+    tags = (arg for key in asked for arg in ("-metadata", f"{key}={key}"))
+    _ = tool(ffmpeg, "-v", "error", "-y", "-i", str(cd_flac), "-c", "copy", *tags, str(named))
+    written = vorbis.read(tool(metaflac, "--export-tags-to=-", str(named)), "export.txt").tags
+    names = {tag.value: tag.name for tag in written if tag.name != "encoder"}
+    assert names == {key: dict(RENAMED).get(key, key) for key in asked}
 
 
 def test_past_where_they_meet_an_escape_is_metaflacs_text(metaflac: str, cd_flac: Path) -> None:

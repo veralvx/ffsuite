@@ -604,9 +604,9 @@ required: `meta: --output is required without --input`. The output, `-p`,
 **Keys** are ffmpeg's generic ones (`avformat.h`: `title`, `artist`, `album`,
 `album_artist`, `date`, `genre`, `track`, `disc`, `comment`, `composer`...),
 any case, or Vorbis' own (`ALBUMARTIST`, `TRACKNUMBER`, `DISCNUMBER`,
-`DESCRIPTION`). Each is written in the output's spelling, from the field table
+`DISCSUBTITLE`, `DESCRIPTION`). Each is written in the output's spelling, from the field table
 the converter maps by (`packages/ffmeta/src/ffmeta/fields.py`): ffmetadata's generic key,
-Vorbis' name (its four, else upper case), a cue's command. Another key is
+Vorbis' name (its own, else upper case), a cue's command. Another key is
 written as given -- a cue has none: `--set K: a cue sheet holds no K (it
 holds: FIELDS)`.
 
