@@ -104,7 +104,7 @@ source_paths = ["src/"]
 also_copy = ["README.md"]
 # one seed: a mutant's verdict is the same each run
 pytest_add_cli_args = ["--hypothesis-seed=0", "-p", "no:cacheprovider"]
-# the quick tests, 7 s a function: not what takes half a second or more (``heavy``, ``tests/suite``:
+# the quick tests: not what takes half a second or more (``heavy``, ``tests/suite``:
 # 170 s a function, measured, so days for a run); nor what reads the source as written, which
 # mutmut's is not; nor the repository's own
 pytest_add_cli_args_test_selection = [
