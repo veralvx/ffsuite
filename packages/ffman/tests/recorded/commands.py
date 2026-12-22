@@ -444,7 +444,7 @@ JOBS: Final[dict[str, _Job]] = {
     "remux-lossless-unseen": _j("-i", "a.m4a", "-o", "x.mka", "--video-codec", "ffv1"),
     "remux-lossless-unnamed": _j("-i", "a.m4a", "-o", "x.mka", "--lossless"),
     # covers
-    "covers-attached": _j("-i", "covers.mkv", "-o", "x.mkv"),
+    "covers-attached": _j("-i", "covers.mkv", *SMALL, "-o", "x.mkv"),
     "covers-square": _j("-i", "square.mp4", "-o", "x.mkv"),
     "covers-gif": _j("-i", "gifcover.mp4", "-o", "x.mkv"),
     "covers-mov": _j("-i", "square.mp4", "-o", "x.mov"),
@@ -674,7 +674,7 @@ JOBS: Final[dict[str, _Job]] = {
         "--font-color",
         "lsd",
         "--outline-color",
-        "navy",
+        "purple",
     ),
     "burn-boxed": _j(
         "-i",

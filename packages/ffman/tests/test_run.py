@@ -296,6 +296,8 @@ def test_the_first_signal_resets_the_handlers() -> None:
     previous = {sig: signal.getsignal(sig) for sig in SIGNALS}
     try:
         install_signal_handlers()
+        # its own, seen before one is raised: a default SIGHUP would end the tests, not fail one
+        assert all(signal.getsignal(sig) != previous[sig] for sig in SIGNALS)
         with pytest.raises(Interrupted) as stop:
             _ = signal.raise_signal(signal.SIGHUP)
         assert stop.value.status == 129
