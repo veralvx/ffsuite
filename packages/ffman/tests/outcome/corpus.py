@@ -893,9 +893,8 @@ def _refusals() -> list[Case]:
         _conv("refuse/bblur-bad", "-i", "v.mp4", "-w", "108", "-a", "9:16", "-b", "x"),
         _conv("refuse/bblur-cover", "-i", "v.mp4", "-w", "200", "-a", "1:1", "-r", "cover", "-b"),
         _conv("refuse/bblur-alone", *_SRT, "-b"),
-        _conv(
-            "vfx/bblur-ignored", "-i", "v.mp4", "-b", "--vfx", "invert"
-        ),  # F7: ignored, not refused
+        _conv("refuse/bblur-vfx", "-i", "v.mp4", "-b", "--vfx", "invert"),
+        _conv("refuse/size-digits", "-i", "v.mp4", "-w", "9" * 101),
         _conv("refuse/bad-vcodec", *w, "--video-codec", "mpeg2"),
         _conv("refuse/vcodec-copy", *w, "--video-codec", "copy"),
         _conv("refuse/bad-acodec", *w, "--audio-codec", "wav"),

@@ -124,6 +124,10 @@ def test_the_flows(argv: list[str], flow: Flow) -> None:
             ["--burn-subs", "s.srt", "-r", "stretch"],
             "--bblur and --resize-mode need a size or a ratio to resize to (-w, -H or -a)",
         ),
+        *(
+            (argv, "--bblur and --resize-mode need a size or a ratio to resize to (-w, -H or -a)")
+            for argv in (["--vfx", "invert", "-b"], ["-r", "cover"], ["-o", "x.webm", "-b", "9"])
+        ),
         (
             [],
             "convert: nothing to do: give a size (-w, -H, -a), an effect (--vfx), subtitles (--burn-subs, --add-subs), another container, a codec or --preset",
