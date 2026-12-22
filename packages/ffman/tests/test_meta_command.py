@@ -3,11 +3,17 @@
 import io
 import sys
 from pathlib import Path
+from subprocess import CompletedProcess
+from unittest.mock import Mock
 
+import ffmeta
 import pytest
 
 from ffman.cli import main
 from ffman.errors import shown
+from ffman.jobs.meta.io import read_input
+from ffman.media.probe import Media
+from ffman.media.run import Runner
 from tests.support.terminal import Terminal
 
 SHEET = 'REM GENRE Ska\nTITLE "Old"\nFILE "album.flac" WAVE\n  TRACK 01 AUDIO\n    TITLE "One"\n    INDEX 01 00:00:00\n'
@@ -33,6 +39,18 @@ def test_a_new_vorbis_file(capsys: pytest.CaptureFixture[str], tmp_path: Path) -
     )
     assert meta(capsys, "-o", str(out), "-p", "vorbiscomment", *edits) == (0, f"{out}\n", "")
     assert out.read_text() == "TITLE=Song\nALBUMARTIST=Band\nARTIST=A\nARTIST=B\n"
+
+
+def test_a_malformed_export_names_the_media_and_whose_text_it_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    media = Media(None, None, (), (), None, None)
+    monkeypatch.setattr("ffman.jobs.meta.io.probe", Mock(return_value=media))
+    exported = CompletedProcess((), 0, stdout=";FFMETADATA1\na=b\\", stderr="")
+    with pytest.raises(ffmeta.Error) as refused:
+        _ = read_input("a.mka", Mock(spec=Runner, capture=Mock(return_value=exported)))
+    where = "a.mka (ffmpeg's ffmetadata of it):2"
+    assert str(refused.value) == f"{where}: a '\\' ending the file: it escapes nothing"
 
 
 def test_an_edit_in_place_keeps_what_it_does_not_touch(
