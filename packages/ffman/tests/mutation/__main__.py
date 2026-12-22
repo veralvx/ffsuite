@@ -16,9 +16,6 @@ from typing import Final, cast
 from tests.mutation.judge import LISTS, judged, left, listed
 
 PACKAGES: Final = Path(__file__).resolve().parents[3]
-# no worker prunes pytest's old temporary folders, which all share: two at once warn, an error
-# (filterwarnings) after the tests, and the mutant has no verdict (1 to 5 of ffman's 11,318 a run)
-_UNPRUNED: Final = "-o tmp_path_retention_count=1000000 -o tmp_path_retention_policy=none"
 
 
 def _mutmut(folder: Path, *args: str) -> str:
@@ -28,11 +25,13 @@ def _mutmut(folder: Path, *args: str) -> str:
 
 
 def _run(folder: Path) -> None:
-    """``mutmut run``, its tests' temporary folders in one of their own, gone after it."""
-    options = f"{os.environ.get('PYTEST_ADDOPTS', '')} {_UNPRUNED}"
-    with tempfile.TemporaryDirectory() as root:
-        env = os.environ | {"PYTEST_DEBUG_TEMPROOT": root, "PYTEST_ADDOPTS": options}
-        _ = subprocess.run([sys.executable, "-m", "mutmut", "run"], cwd=folder, env=env, check=True)
+    """``mutmut run``, each of its pytests' temporary folders apart (``apart.py``)."""
+    path = os.pathsep.join(filter(None, (str(Path(__file__).parent), os.environ.get("PYTHONPATH"))))
+    options = f"{os.environ.get('PYTEST_ADDOPTS', '')} -p apart"
+    with tempfile.TemporaryDirectory() as root:  # what a mutant killed outright leaves goes too
+        added = {"PYTHONPATH": path, "PYTEST_ADDOPTS": options, "PYTEST_DEBUG_TEMPROOT": root}
+        command = [sys.executable, "-m", "mutmut", "run"]
+        _ = subprocess.run(command, cwd=folder, env=os.environ | added, check=True)  # noqa: S603 -- mutmut
 
 
 def verdict(package: str) -> bool:

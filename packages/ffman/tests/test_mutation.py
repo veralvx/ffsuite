@@ -1,11 +1,13 @@
 """The mutation gate's judgement (``tests/mutation/judge.py``): what a surviving mutant may be."""
 
+import os
 from collections import Counter
 from pathlib import Path
 from typing import Final
 
 import pytest
 
+from tests.mutation import apart
 from tests.mutation.judge import LISTS, Mutant, by_rule, judged, left, listed
 
 _MUTATED: Final = """\
@@ -112,3 +114,21 @@ def test_an_entry_is_read_as_a_mutants_change_and_states_its_why(tmp_path: Path)
 def test_each_list_is_a_packages_and_reads(path: Path) -> None:
     assert (path.parents[4] / path.stem / "pyproject.toml").is_file()
     assert listed(path)
+
+
+@pytest.mark.parametrize("given", [False, True])
+def test_each_run_s_temporary_folders_are_apart(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, given: bool
+) -> None:
+    root = "PYTEST_DEBUG_TEMPROOT"
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    monkeypatch.setattr("tempfile.tempdir", None)  # read from TMPDIR anew
+    monkeypatch.delenv(root, raising=False)
+    if given:
+        monkeypatch.setenv(root, str(tmp_path))
+    before = os.environ.get(root)
+    apart.pytest_configure()
+    made = Path(os.environ[root])
+    assert (made.parent, made.is_dir()) == (tmp_path, True)
+    apart.pytest_unconfigure()
+    assert (os.environ.get(root), made.exists()) == (before, False)
