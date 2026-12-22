@@ -38,6 +38,8 @@ that ffman's behaviour is its contract.
 - **Regressions:** a bug fix comes with a test that reproduces the failure.
 - **The outcome report:** a change to ffman's behaviour shows in
   `uv run python -m tests.outcome compare HEAD`, run from `packages/ffman` (AGENTS.md).
+- **Mutation testing:** `just mutation <package>` changes the code a little at a time; a change
+  no test notices is a test to write (AGENTS.md).
 
 ## Development Workflow
 
@@ -51,7 +53,7 @@ that ffman's behaviour is its contract.
 
 ```sh
 just checks   # the lock, ruff, types, dead code, the suite and the matrix, dprint, cog, pip-audit,
-              # then `just nix`
+              # mutation testing (its first run long, the next only what changed), then `just nix`
 just nix      # the flake's checks alone, as nix.yml: git's files only -- `git add` a new one
 just format   # ruff and dprint, in place
 just build    # each package's sdist and wheel, into dist/ (the root itself is no package)

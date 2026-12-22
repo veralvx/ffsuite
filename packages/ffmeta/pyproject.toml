@@ -70,6 +70,7 @@ filterwarnings = ["error"]
 markers = [ # the root's, as each rule here (test_workspace)
     "ffmpeg: needs a pinned tool, ffmpeg 9.0 or metaflac 1.5 (integration)",
     "slow: the combination matrix",
+    "heavy: half a second or more: not the mutation run's",
 ]
 
 [tool.mutmut]

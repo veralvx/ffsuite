@@ -1,7 +1,8 @@
 # csan's Justfile for the workspace, its groups and aliases, with imi's `checks`, `cog`,
 # `dprint-check`, `audit` and `release`. The commands are the workflows' (.github/workflows/):
 # `just checks` runs checks.yml's -- in the dev shell with every test, ffmpeg's and the matrix --
-# the style checks', security.yml's and, last, nix.yml's (`just nix`). Run them in `nix develop`.
+# the style checks', security.yml's, mutation.yml's and, last, nix.yml's (`just nix`). Run them in
+# `nix develop`.
 
 alias check := checks
 alias fmt := format
@@ -63,6 +64,15 @@ pytest:
 matrix:
     uv run --locked pytest -m slow -n auto
 
+# a mutant neither killed nor listed as equivalent fails it (tests/mutation); its results kept in
+# packages/*/mutants, a second run tests again only what changed
+[doc("Mutation testing: just mutation [ffmeta] [subverter] [ffman], all three by default")]
+[group("Checks")]
+[group("Tests")]
+[working-directory("packages/ffman")]
+mutation *packages="subverter ffmeta ffman":
+    uv run --locked python -m tests.mutation {{ packages }}
+
 [doc("The lock matches the pyproject files")]
 [group("Checks")]
 lock-check:
@@ -98,11 +108,11 @@ audit:
     uv run --locked --isolated --only-group audit \
         pip-audit --strict --disable-pip --require-hashes -r "$requirements"
 
-# `nix` last: the slowest, and the one a machine without Nix cannot run -- every other has passed
-# by then. The flake sees git's files only: a new file is invisible to it until `git add`ed.
+# `nix` last: the one a machine without Nix cannot run -- every other has passed by then. Before
+# it `mutation`, its first run the slowest of all. The flake sees git's files only: a new file is invisible to it until `git add`ed.
 [doc("Every check, the flake's last")]
 [group("Checks")]
-checks: lock-check ruff-checks static vulture pytest matrix dprint-check cog audit nix
+checks: lock-check ruff-checks static vulture pytest matrix dprint-check cog audit mutation nix
 
 [doc("The flake: every system evaluated, this one's checks built")]
 [group("Nix")]
