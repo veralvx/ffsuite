@@ -53,6 +53,8 @@ all):
   convert --help)`; a flag given a value (`--overwrite=1`) is unknown as a whole.
 - **Numbers** (a size, a ratio's side, a sigma, an effect's number) are of 100 characters at
   most; a longer one is refused as any that is not one, by its option's message (New).
+- **Text** (any value but a file's name, which may be any bytes) is UTF-8, else refused: `option
+  --opt: not UTF-8: VALUE` (New).
 - **Optional values** (`-b/--bblur` only, now that the effects are specs):
   bare means `auto`. The next token is taken as the value unless it starts
   with `-` followed by a letter or `-`. So `-1` is a value, and a bad one,
@@ -519,9 +521,14 @@ Every video or sound output keeps the input's tags and chapters (or
   them not: left out` -- the MP4 family keeps iTunes' set (`movenc.c`'s
   `ilst`: title, artist, album, date, genre...), not `use_metadata_tags`'s
   `mdta`, which would drop iTunes' atoms for every tag (the owner's choice). A
-  trial ffprobe cannot read back (Matroska, WebM, Ogg hold any key) is
+  trial ffprobe cannot read back (Matroska and WebM hold any key) is
   taken as holding them all. A FLAC's is read, its names compared as ffmpeg
-  renames Vorbis' (`DISCSUBTITLE` is `disc_subtitle`).
+  renames Vorbis' (`DISCSUBTITLE` is `disc_subtitle`). An MP4's of sound alone is a
+  second long: without a track, ffprobe reads few of its tags. An Ogg, which holds any, is not
+  asked. An empty tag is no loss.
+- **An Ogg's tags** (`.ogg`, `.oga`, `.ogv`, `.spx`, `.opus`), which ffmpeg reads as each
+  stream's, are its first stream's (a cover apart): given to the output as its own by
+  `-metadata`, but the encoder's, each stream's kept beside; `meta` reads them the same.
 - **Chapters** into Ogg (`.ogg`, `.oga`, `.ogv`, `.spx`, `.opus`) and FLAC,
   where ffmpeg's muxers write none (and its Opus one writes starts a second
   late), as `CHAPTERxxx` comments -- 6.6.3's converter, its notes -- by

@@ -87,3 +87,6 @@ Moved from that run-book; nixos-config's own couplings stay there.
 30. ffmpeg's subtitle decoder check (`libavcodec/decode.c`, `utf8_check`) still rejects `U+FFFE`
     (`0xFFFE`), dropping the cue or failing the job: ffman replaces `U+FFFE` with `U+FFFD`, noted
     (`subs/ingest.py`, `_noncharacters` and `passed`).
+31. nixpkgs' `python3` reached 3.15: the default Python, named by hand while it is ahead of it, is
+    `python3Packages` again (`nix/packages.nix`, `nix/shell.nix`; `nix/checks.nix`: `pins`, and
+    `py315` without `untested315`).
