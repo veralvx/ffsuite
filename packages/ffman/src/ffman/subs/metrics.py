@@ -110,6 +110,7 @@ def _tables(data: bytes) -> dict[str, int]:
     found: dict[str, int] = {}
     for i in range(_int(data, 4, 2)):
         entry = 12 + 16 * i
+        _ = _int(data, entry, 16)  # the whole record is there
         found[data[entry : entry + 4].decode("latin-1")] = _int(data, entry + 8, 4)
     return found
 

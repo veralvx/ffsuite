@@ -110,6 +110,18 @@ def test_a_font_a_byte_short_is_refused() -> None:
         _ = parse(whole[:-1])
 
 
+def test_a_font_whose_directory_is_cut_short_is_refused() -> None:
+    """Its last record lacks its length, unread: the tables it needs are read, the font is not."""
+    whole = font(CHARS)
+    whole += b"\0" * (-len(whole) % 16)  # its last bytes: 4 of a record, 12 before it
+    records = (len(whole) - 12) // 16  # the tables themselves read as records, their tags no font's
+    listed = whole[:4] + records.to_bytes(2, "big") + whole[6:]
+    assert parse(listed) == parse(whole)
+    more = whole[:4] + (records + 1).to_bytes(2, "big") + whole[6:] + b"\0" * 8
+    with pytest.raises(ValueError, match=r"^not a readable font: 16 bytes at "):
+        _ = parse(more)
+
+
 SHIPPED = Path(str(resources.files("ffman") / "fonts")) / "IBMPlexSans-Regular.otf"  # ffman's own
 
 
