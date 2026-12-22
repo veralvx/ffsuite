@@ -275,7 +275,8 @@ def test_format_tag_names_are_lower_cased_none_where_not_ffprobes_shape() -> Non
     assert tag_names('{"format": {"tags": {"TITLE": "x", "Artist": "y"}}}') == {"title", "artist"}
     assert tag_names('{"format": {}}') == frozenset()  # tagless
     assert tag_names("{}") == frozenset()
-    assert tag_names("[]") is None
+    for text in ("", "no JSON", "[]"):
+        assert tag_names(text) is None
     assert tag_names('{"format": null}') is None
     assert tag_names('{"format": {"tags": ["title"]}}') is None
 

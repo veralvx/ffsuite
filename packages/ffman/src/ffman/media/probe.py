@@ -184,7 +184,10 @@ def tag_names(text: str) -> frozenset[str] | None:
 
     None where the text is not that shape (unreadable, not tagless).
     """
-    root = _dict(cast("object", json.loads(text)))
+    try:
+        root = _dict(cast("object", json.loads(text)))
+    except ValueError:  # no JSON
+        return None
     found = _dict(root.get("format", {})) if root is not None else None
     tags = _dict(found.get("tags", {})) if found is not None else None
     return None if tags is None else frozenset(name.lower() for name in tags)
