@@ -222,8 +222,10 @@ def test_a_handler_python_did_not_install_is_left_alone(monkeypatch: pytest.Monk
     def getsignal(sig: int) -> object:
         return None if sig == signal.SIGHUP else real(sig)
 
+    held = real(signal.SIGHUP)
     monkeypatch.setattr(signal, "getsignal", getsignal)
     assert main(["--version"]) == 0
+    assert signal.signal(signal.SIGHUP, held) != held  # ffman's, not put back: the test does
 
 
 # A real broken pipe: stdout is a pipe whose reader is already gone, so the
