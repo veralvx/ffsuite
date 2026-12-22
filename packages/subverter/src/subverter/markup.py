@@ -2,9 +2,19 @@
 
 import html
 import re
+from enum import Enum, auto
 from typing import Final, NamedTuple
 
-__all__ = ["LRC_TIME", "Drawn", "decoded", "drawn", "unclosed", "unstamped", "untagged"]
+__all__ = [
+    "LRC_TIME",
+    "Drawn",
+    "Markup",
+    "decoded",
+    "drawn",
+    "unclosed",
+    "unstamped",
+    "untagged",
+]
 
 _TAG: Final = re.compile(r"<[^>]*>")  # <u>, <i>, <font ...>: SubRip's and WebVTT's, closed
 _DECIMAL: Final = re.compile(r"&#([0-9]+);?")  # a decimal reference
@@ -34,6 +44,28 @@ _ESCAPES: Final = {"N": "\n", "n": " ", "h": "\u00a0", "{": "{", "}": "}"}
 # (``readers.lrc``), Enhanced LRC's words' in angle brackets (``unstamped``)
 LRC_TIME: Final = r"([0-9]+):([0-9]+(?:[.][0-9]+)?)"
 _WORD_STAMP: Final = re.compile(rf"<{LRC_TIME}>")
+
+
+class Markup(Enum):
+    r"""How a reading's texts are marked up, and so what reads them.
+
+    ``PLAIN``: not at all -- CSV's, TSV's and JSON's, as their writers write them.
+
+    ``SUBRIP``: SubRip's, which ffmpeg's subrip decoder passes to ASS, its tags and ASS's off -- a
+    ``{...}`` block hidden, ``\N`` a line break, ``\n`` a space, ``\h`` a no-break space, ``\{``
+    ``\}`` braces -- read as ffmpeg and libass do by ``drawn``.
+
+    ``WEBVTT``: WebVTT's, its tags off by ``untagged(..., webvtt=True)``, where ``&`` begins an
+    HTML character reference (W3C WebVTT, the cue text tokenizer: "HTML character reference in
+    data state") -- each run between tags ``decoded``, so a decoded ``<`` stays text.
+
+    ``LRC``: plain but for Enhanced LRC's word stamps (``<mm:ss.xx>``), taken off by ``unstamped``.
+    """
+
+    PLAIN = auto()
+    SUBRIP = auto()
+    WEBVTT = auto()
+    LRC = auto()
 
 
 def decoded(text: str) -> str:

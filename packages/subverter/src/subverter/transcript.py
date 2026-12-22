@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from subverter.markup import Markup
+
 __all__ = ["Chunk", "Cue", "Reading", "Timing", "Transcript", "Word"]
 
 
@@ -62,31 +64,19 @@ class Timing:
 
 @dataclass(frozen=True, slots=True)
 class Reading:
-    r"""A reader's answer: its source's name, word timings or not, its cues, words and notes.
+    """A reader's answer: its source's name, word timings or not, its cues, words and notes.
 
-    Its texts plain -- as their writer wrote them, no markup -- but where a flag says otherwise:
-
-    ``has_references``: its texts are WebVTT's, where ``&`` begins an HTML character
-    reference (W3C WebVTT, the cue text tokenizer: "HTML character reference in data
-    state") -- each run between tags decoded (``decoded``), so a decoded ``<`` stays text. A
-    highlighted reading's sentences come without the ``<u>`` that wraps whole words:
-    the rest of their markup as written, as any cue's.
-
-    ``has_ass_escapes``: its texts are SubRip's, which ffmpeg's subrip decoder passes to ASS,
-    its tags and ASS's off -- a ``{...}`` block hidden, ``\N`` a line break, ``\n`` a space,
-    ``\h`` a no-break space, ``\{`` ``\}`` braces -- for their consumer to read as ffmpeg and
-    libass do (``drawn``).
-
-    ``has_word_stamps``: its texts are LRC's, plain but for Enhanced LRC's word stamps
-    (``<mm:ss.xx>``), for their consumer to take off (``unstamped``); the lines of one start
-    joined by a line break.
+    Its cues are its file's, none cut or dropped for drawing: they may overlap, share a start, or
+    hold no length or no text. Merged alone: LRC's lines of one start, one cue; a highlighted
+    file's cues, one a sentence, its words in ``words``. Its texts keep their line breaks and their
+    markup, ``markup`` its kind -- but a highlighted sentence, without the ``<u>`` that wraps whole
+    words, nor WhisperX's spaces and breaks in a script it joins by nothing. A speaker its file
+    holds apart stands before its text, as its writer's SubRip has it (``Cue.lead``).
     """
 
     source: str
     has_words: bool
     cues: tuple[Cue, ...]
+    markup: Markup  # stated by every reader: none is plain by omission
     words: tuple[Timing, ...] = ()
     notes: tuple[str, ...] = ()
-    has_references: bool = False
-    has_ass_escapes: bool = False
-    has_word_stamps: bool = False

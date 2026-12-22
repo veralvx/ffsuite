@@ -4428,15 +4428,40 @@ tests with 6.8.3's converters.*
 
 *6.8.3 The converters* (pure, from the skills)
 
-- [ ] The model: `Transcript` kept or grown (ASS's styles and positions?) --
+- [x] The model: `Transcript` kept or grown (ASS's styles and positions?) --
       decided from the research.
       Found by the SubRip and WebVTT review: `Reading.has_references` and `has_ass_escapes`, one
       question -- how a format's texts mark up -- in two booleans, a third with ASS's; one value
       then. `has_references` released (0.1.1), `has_ass_escapes` not, and it gates a SubRip's tags
       too.
+      *Done, decided from the research (decisions' "The converters' model"): `Transcript` kept,
+      ffman's drawing; a converter reads subverter's `Reading`, which grows. Shown on ten files
+      read through both types: overlaps, a shared start, line breaks, tags, cues of no length and
+      of no text, each of which `references/mappings.md` keeps for a converter, are in the
+      `Reading` and gone from the `Transcript`. What the `Reading` lacks stands outside a cue's
+      text, but a speaker: listed in the next box, each with the reader that fills it. The booleans, three by now
+      (`has_word_stamps`, LRC's), one value: `Reading.markup` (`subverter.Markup`), ffman's own
+      enum of them gone. Weighed: `has_references` kept beside it, derived -- two ways to ask one
+      question, for a release that must be a minor already (`16b9d66`), which ffman 0.1.1's `<0.2`
+      excludes; ASS's member and the new fields now -- nothing fills them. Tests: the flags' three
+      now one over every format, each whisper JSON's shape, the highlighted readings, and what a
+      `Reading` keeps; 13 planted mutations, each caught. Independent review (two: the code, the
+      record): no regression, 36,080 inputs read alike before and after; found and fixed -- the
+      field had a default, which a reader to come could leave out unseen (required now), no test
+      reached whisper-cli `-ojf`'s, `Reading`'s docstring left out a highlighted file's merging,
+      and the next box's list wanted `[Script Info]`, `Comment:`, `REGION` and SubRip's box.*
 - [ ] Readers and writers each format lacks (an ASS reader, SSA through it; WebVTT, plain
       ASS, `-oj`, `-ojf`, WhisperX, CSV, TSV and plain-text writers): round trip exact where
       the formats meet, each loss noted; ffmpeg where it measured equal or better.
+      From the model: what each reader adds to `Reading` and `Cue`, its writer beside it, or drops,
+      noted -- ASS's markup (a `Markup` of its own), styles, `[Script Info]` (`Title`; `PlayRes` and
+      `WrapStyle`, which its sizes, positions and `\n` are read by), `Comment:` events, and a cue's
+      style, margins and `Name`; WebVTT's cue settings, `REGION`s, `STYLE` rules, identifiers, title
+      and `NOTE`s; SubRip's `X1..Y2` box, on its timing line; LRC's ID tags; whisper JSON's
+      language and model -- WebVTT's, SubRip's, LRC's and JSON's dropped unnoted now (measured),
+      where subverter's README promises notes on what the model does not hold; and a speaker as a
+      value (`<v>`, ASS's `Name`, JSON's and CSV's `speaker`), in the text today. Each `Markup` read
+      once into one form every writer takes, not a reading a pair of formats.
 - [ ] The LRC writer, last: no end times -- each line's start, the loss noted.
 - [ ] By word or by chunk: an output that holds either takes the choice (its
       flag decided in the spec), refused where the input times no words.

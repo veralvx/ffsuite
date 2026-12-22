@@ -12,7 +12,7 @@ from itertools import groupby
 from typing import Final, NamedTuple
 
 from subverter._errors import counted, shown
-from subverter.markup import LRC_TIME, unstamped
+from subverter.markup import LRC_TIME, Markup, unstamped
 from subverter.readers.fields import exact, ms
 from subverter.readers.subrip import file_lines
 from subverter.readers.utf8 import Nuls, by_line, nul_notes
@@ -84,7 +84,7 @@ def read(data: bytes, name: str) -> Reading:
         has_words=False,
         cues=tuple(cues),
         notes=notes + _line_notes(odd) + nul_notes(nuls),
-        has_word_stamps=True,
+        markup=Markup.LRC,
     )
 
 

@@ -484,10 +484,10 @@ def skill(work: Path) -> bool:
     results.append(checked("    its ASS", dialogue(script), EXAMPLE_ASS))
     if PYTHON:
         read = (
-            "import json, subverter, sys; from ffman.subs.markup import Markup, clean; "
+            "import json, subverter, sys; from ffman.subs.markup import clean; "
             "r = subverter.read('srt', sys.stdin.buffer.read(), 'x'); "
             "print(json.dumps([[(c.start, c.end, c.text) for c in r.cues], "
-            "clean(r.cues[0].text, Markup.SUBRIP)]))"
+            "clean(r.cues[0].text, r.markup)]))"
         )
         r = subprocess.run([PYTHON, "-c", read], input=example.encode(), capture_output=True,
                            check=True)  # fmt: skip

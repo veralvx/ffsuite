@@ -14,7 +14,7 @@ import pytest
 import subverter
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
-from subverter import Cue, Reading, Timing
+from subverter import Cue, Markup, Reading, Timing
 
 # --- SubRip and WebVTT: a cue opens at its --> line, closes at its format's end line or the next cue
 
@@ -25,7 +25,7 @@ def test_srt_a_bom_and_crs_off_lines_joined_the_last_cue_closed_at_the_end() -> 
         ".srt",
         has_words=False,
         cues=(Cue(1000, 2500, "Hello\nthere"), Cue(3000, 4000, "bye")),
-        has_ass_escapes=True,
+        markup=Markup.SUBRIP,
     )
 
 
@@ -1068,7 +1068,7 @@ def test_highlighted_cues_become_sentences_and_words() -> None:
             Timing("1", 1000, 1500, "Bye"),
             Timing("1", 1500, 2000, "now"),
         ),
-        has_ass_escapes=True,
+        markup=Markup.SUBRIP,
     )
 
 
@@ -1097,7 +1097,7 @@ def test_openai_whispers_highlighted_cues_read_into_sentences_and_words() -> Non
             Timing("1", 2000, 2400, "Bye"),
             Timing("1", 2500, 3000, "now."),
         ),
-        has_ass_escapes=True,
+        markup=Markup.SUBRIP,
     )
 
 

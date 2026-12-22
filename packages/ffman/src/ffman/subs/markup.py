@@ -1,11 +1,9 @@
 """A transcript's markup: what its tags, override blocks and escapes leave of its text."""
 
 import re
-from enum import Enum, auto
 from typing import Final
 
-from subverter.markup import decoded, drawn, unstamped, untagged
-from subverter.transcript import Reading
+from subverter.markup import Markup, decoded, drawn, unstamped, untagged
 
 from ffman.subs.breaks import joined
 
@@ -17,24 +15,6 @@ _VTT: Final = str.maketrans({"\t": " ", "\f": " ", "\r": "\n"})  # written or de
 _LINE: Final = re.compile(r"(?<! ) *\n[ \n]*")
 _BLANKS: Final = re.compile(" +")  # a tab a space already
 _TAG_MARK: Final = "\uffff"  # where a tag was: a noncharacter (a transcript's own, dropped)
-
-
-class Markup(Enum):
-    """How a format's texts mark up -- its reading's flags, one value (``of``) -- for ``clean``."""
-
-    PLAIN = auto()  # CSV's, TSV's, JSON's: no flag
-    WEBVTT = auto()  # ``Reading.has_references``
-    SUBRIP = auto()  # ``Reading.has_ass_escapes``
-    LRC = auto()  # ``Reading.has_word_stamps``
-
-    @classmethod
-    def of(cls, found: Reading) -> "Markup":
-        """The markup of ``found``'s texts, by its flags (one at most set)."""
-        if found.has_references:
-            return cls.WEBVTT
-        if found.has_ass_escapes:
-            return cls.SUBRIP
-        return cls.LRC if found.has_word_stamps else cls.PLAIN
 
 
 def clean(text: str, markup: Markup) -> str:

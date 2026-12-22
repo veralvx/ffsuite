@@ -3,7 +3,7 @@
 Every direction among ffman's subtitle formats, element by element: how each format holds it,
 what ffmpeg makes of it (FFmpeg n8.1.2; it converts SubRip, WebVTT, ASS and LRC alone), what
 ffman reads of it (subverter's readers, then `ffman.subs.ingest`), and the candidates a converter
-of ffman's could take -- marked *candidate*, for 6.8.3's model to decide. Sources: the format
+of ffman's could take -- marked *candidate*, for 6.8.3's converters to take. Sources: the format
 records (`subrip`, `webvtt`, `ass`, `lrc`, `whisper-transcripts`), [`ffmpeg.md`](ffmpeg.md)
 (every direction ffmpeg converts), [`words.md`](words.md) (word times); where they left a mapping
 open, `../scripts/mappings.py` measured it (its output is the rows marked *measured*): ffmpeg's
@@ -124,7 +124,7 @@ besides (the sections below).
 | SubRip `<s>` -> WebVTT            | dropped                                  | a `STYLE` class, `text-decoration: line-through` -- Chromium draws it (*measured*) |
 | ASS `\s` -> WebVTT                | dropped                                  | the same                                                                           |
 | any -> LRC                        | SubRip's tags written as text            | dropped                                                                            |
-| ffman reads                       | tags kept by subverter, dropped by ffman | kept in the model (6.8.3)                                                          |
+| ffman reads                       | tags kept by subverter, dropped by ffman | kept: in `Reading`'s texts (`Reading.markup`)                                      |
 
 *Measured* -- a line drawn across the text (rows inked across 90% of its width, as fractions of
 its height): libass `\s1` 0.47-0.50, `\u1` 0.78-0.83; Chromium's `STYLE` line-through 0.38-0.44,

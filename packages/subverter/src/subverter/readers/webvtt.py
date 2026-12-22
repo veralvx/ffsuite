@@ -15,6 +15,7 @@ from fractions import Fraction
 from typing import Final
 
 from subverter._errors import refuse, shown
+from subverter.markup import Markup
 from subverter.readers.cues import Dialect, Found, Timed
 from subverter.readers.cues import read as read_cues
 from subverter.readers.fields import exact, ms
@@ -119,6 +120,5 @@ _DIALECT: Final = Dialect(
     arrow_ends=True,
     index=None,
     notes=_notes,
-    has_references=True,
-    has_ass_escapes=False,
+    markup=Markup.WEBVTT,
 )

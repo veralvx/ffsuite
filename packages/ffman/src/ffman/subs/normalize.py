@@ -11,9 +11,10 @@ from dataclasses import dataclass
 from itertools import groupby
 from typing import Final, NamedTuple
 
+from subverter.markup import Markup
 from subverter.transcript import Chunk, Cue, Timing, Word
 
-from ffman.subs.markup import Markup, clean
+from ffman.subs.markup import clean
 
 
 class Chunks(NamedTuple):

@@ -28,6 +28,7 @@ from fractions import Fraction
 from typing import Final, cast
 
 from subverter._errors import refuse
+from subverter.markup import Markup
 from subverter.readers.fields import json_number, ms, number, time_ms
 from subverter.readers.utf8 import Errors, Nuls, Source, apart, joined, nul_notes
 from subverter.transcript import Cue, Reading, Timing
@@ -167,7 +168,11 @@ def _whisper_cli(doc: dict[str, object], source: Source) -> Reading:
     )
     if not any("tokens" in e for e in entries):
         return Reading(
-            "whisper-cli JSON", has_words=False, cues=cues, notes=nul_notes(texts.nuls, said)
+            "whisper-cli JSON",
+            has_words=False,
+            cues=cues,
+            markup=Markup.PLAIN,
+            notes=nul_notes(texts.nuls, said),
         )
     language = _text(_obj(doc.get("result")).get("language"))
     sentences, nuls = _sentences(entries, source)
@@ -177,7 +182,14 @@ def _whisper_cli(doc: dict[str, object], source: Source) -> Reading:
         where = f"outside their sentence or not in order in {fallback} of {timed} sentences"
         notes = (f"DTW word times were {where}: used token offsets there",)
     notes += nul_notes(texts.nuls, said, nuls)
-    return Reading("whisper-cli -ojf JSON", has_words=True, cues=cues, words=words, notes=notes)
+    return Reading(
+        "whisper-cli -ojf JSON",
+        has_words=True,
+        cues=cues,
+        markup=Markup.PLAIN,
+        words=words,
+        notes=notes,
+    )
 
 
 def _window(value: dict[str, object]) -> tuple[int | None, int | None]:
@@ -338,11 +350,23 @@ def _segments(doc: dict[str, object], source: Source) -> Reading:
         )
         writer = "OpenAI whisper" if isinstance(doc.get("text"), str) else "WhisperX"
         notes = nul_notes(texts.nuls, said, spoken.nuls)
-        return Reading(f"{writer} JSON", has_words=bool(words), cues=cues, words=words, notes=notes)
+        return Reading(
+            f"{writer} JSON",
+            has_words=bool(words),
+            cues=cues,
+            markup=Markup.PLAIN,
+            words=words,
+            notes=notes,
+        )
     words, word_nuls = _top_words(cues, _list(doc["words"]), source)
     notes = nul_notes(texts.nuls, said, word_nuls)
     return Reading(
-        "OpenAI API verbose_json", has_words=bool(words), cues=cues, words=words, notes=notes
+        "OpenAI API verbose_json",
+        has_words=bool(words),
+        cues=cues,
+        markup=Markup.PLAIN,
+        words=words,
+        notes=notes,
     )
 
 
@@ -373,6 +397,7 @@ def _words_only(raw: list[object], source: Source) -> Reading:
         "OpenAI API verbose_json",
         has_words=bool(words),
         cues=cues,
+        markup=Markup.PLAIN,
         words=words,
         notes=nul_notes(nuls),
     )

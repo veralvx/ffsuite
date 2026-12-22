@@ -11,6 +11,7 @@ import re
 from typing import Final
 
 from subverter._errors import counted, shown
+from subverter.markup import Markup
 from subverter.readers.cues import Dialect, Found, Odd, Timed
 from subverter.readers.cues import read as read_cues
 from subverter.readers.fields import exact, ms
@@ -176,6 +177,5 @@ _DIALECT: Final = Dialect(
     arrow_ends=False,
     index=_INDEX,
     notes=_notes,
-    has_references=False,
-    has_ass_escapes=True,
+    markup=Markup.SUBRIP,
 )

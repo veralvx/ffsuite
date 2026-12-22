@@ -5,7 +5,7 @@ whisper filter's JSON (``readers.FORMATS``).
 """
 
 from subverter._errors import Error
-from subverter.markup import Drawn, decoded, drawn, unclosed, unstamped, untagged
+from subverter.markup import Drawn, Markup, decoded, drawn, unclosed, unstamped, untagged
 from subverter.readers import FORMATS, read
 from subverter.transcript import Chunk, Cue, Reading, Timing, Transcript, Word
 
@@ -15,6 +15,7 @@ __all__ = [
     "Cue",
     "Drawn",
     "Error",
+    "Markup",
     "Reading",
     "Timing",
     "Transcript",
