@@ -43,7 +43,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     # script after blank lines past it misread or none (measured, 8.1.2)
     named = ["-f", "ass"] if transcript.fmt in PASSED_THROUGH else []
     inputs = ["-i", file_url(o.input), *named, "-i", file_url(track)]
-    extra, kept = kept_metadata(inputs, tags.path)
+    extra, kept = kept_metadata(inputs, tags.path, media)
     whole = [*maps, "-map", "1:s:0", *kept, "-c", "copy"]
     args = [*inputs, *extra, *whole, *copied, *tagged, *container_flags(out_ext)]
     labelled = tagging.tagging(runner, tagging.Given(media, o.input, tags.path), args, out_ext)

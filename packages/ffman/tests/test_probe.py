@@ -295,3 +295,15 @@ def test_format_tag_names_are_lower_cased_none_where_not_ffprobes_shape() -> Non
 def test_a_frame_time_needs_a_positive_rate(rate: Rational, seconds: Fraction | None) -> None:
     v = replace(video("h264_aac.mp4"), avg_frame_rate=rate, r_frame_rate=rate)
     assert v.frame_time() == seconds
+
+
+def test_an_oggs_tags_are_its_first_streams_covers_apart() -> None:
+    cover = stream(disposition={"attached_pic": 1}, tags={"comment": "Cover (front)"})
+    sound = stream(codec_type="audio", tags={"title": "T", "creation_time": "2020"})
+    other = stream(codec_type="audio", tags={"title": "U"})
+    ogg = probed(cover, sound, other, fmt={"format_name": "ogg"})
+    assert (ogg.tags, ogg.tags_on_stream) == ((("title", "T"), ("creation_time", "2020")), True)
+    assert ogg.creation_time == "2020"
+    flac = probed(sound, fmt={"format_name": "flac", "tags": {"title": "F"}})
+    assert (flac.tags, flac.tags_on_stream) == ((("title", "F"),), False)
+    assert probed(cover, fmt={"format_name": "ogg"}).tags == ()

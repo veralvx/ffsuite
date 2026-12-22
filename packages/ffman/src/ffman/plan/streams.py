@@ -6,12 +6,17 @@ runs anything. The attach flow's streams last.
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 
 from ffman.errors import refuse
 from ffman.media.probe import Media
 from ffman.plan.encode import AUDIO_ENCODERS, FDK_AAC, VIDEO_ALIASES, VIDEO_ENCODERS, family
 from ffman.plan.request import ConvertOptions
 from ffman.subs.ingest import PASSED_THROUGH
+
+_ARGUMENT: Final = (
+    131072  # bytes, its NUL's among them: Linux's MAX_ARG_STRLEN, 32 pages (execve(2))
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,15 +124,26 @@ def attach_streams(
     return maps, ["-c:s", codec]
 
 
-def kept_metadata(inputs: list[str], applied: Path | None) -> tuple[list[str], list[str]]:
+def kept_metadata(
+    inputs: list[str], applied: Path | None, media: Media
+) -> tuple[list[str], list[str]]:
     """One more input, and the one mapping of the global tags and chapters (spec 3.10).
 
     The media's (input 0); or, with a metadata file ``applied``, the file's -- its index the
     inputs' count. Each stream's own tags are copied either way (ffmpeg's copy_meta): a
     global map alone leaves them to it. Never both: two ``-map_metadata`` would merge.
+    An Ogg's tags are its stream's, which no global map takes: each given by ``-metadata`` (a
+    map from the stream would end copy_meta), but its encoder's.
     """
     if applied is None:
-        return [], ["-map_metadata", "0", "-map_chapters", "0"]
+        raised = [f"{name}={value}" for name, value in media.tags if name.lower() != "encoder"]
+        given = [
+            arg
+            for tag in (raised if media.tags_on_stream else ())
+            if len(tag.encode()) < _ARGUMENT
+            for arg in ("-metadata", tag)
+        ]
+        return [], ["-map_metadata", "0", "-map_chapters", "0", *given]
     index = str(inputs.count("-i"))
     return ["-f", "ffmetadata", "-i", str(applied)], [
         "-map_metadata",

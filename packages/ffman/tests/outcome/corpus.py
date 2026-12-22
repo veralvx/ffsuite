@@ -101,6 +101,10 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
     "g.gif": _PICTURE,
     "a.m4a": (*_SOUND, *_AAC),
     # 48 240 samples: ffprobe's "1.005000" s -- 1004 ms through a float, 1005 exactly
+    "tagged.opus": (
+        *("-f", "lavfi", "-i", "sine=d=1", "-metadata", "title=T", "-metadata", "MOOD=m"),
+        *("-c:a", "libopus"),
+    ),
     "d1005.mka": (
         "-f",
         "lavfi",
@@ -895,6 +899,8 @@ def _refusals() -> list[Case]:
         _conv("refuse/bblur-alone", *_SRT, "-b"),
         _conv("refuse/bblur-vfx", "-i", "v.mp4", "-b", "--vfx", "invert"),
         _conv("refuse/size-digits", "-i", "v.mp4", "-w", "9" * 101),
+        _conv("tags/ogg-to-flac", "-i", "tagged.opus", "--audio-codec", "flac", "-o", "o.flac"),
+        _conv("tags/ogg-to-m4a", "-i", "tagged.opus", "--audio-codec", "aac", "-o", "o.m4a"),
         _conv("refuse/bad-vcodec", *w, "--video-codec", "mpeg2"),
         _conv("refuse/vcodec-copy", *w, "--video-codec", "copy"),
         _conv("refuse/bad-acodec", *w, "--audio-codec", "wav"),

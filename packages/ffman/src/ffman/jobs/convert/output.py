@@ -69,8 +69,10 @@ class Trial:
     tags: frozenset[str] | None = None  # lower-cased; None unread (or unreadable)
 
 
-def trial(runner: Runner, args: list[str], ext: str, *, read_tags: bool = False) -> Trial:
-    """The planned command with ``-t 0`` into a .``ext``, and if asked, its tags read back.
+def trial(
+    runner: Runner, args: list[str], ext: str, *, read_tags: bool = False, seconds: str = "0"
+) -> Trial:
+    """The planned command with ``-t`` 0, or ``seconds``, into a .``ext``; its tags read if asked.
 
     Each encoder opened, the header written, no frame (spec 3.11); the tags as ffprobe reads
     them (3.13). Under --dry-run too, as a probe: in a directory of its own, gone after.
@@ -85,7 +87,7 @@ def trial(runner: Runner, args: list[str], ext: str, *, read_tags: bool = False)
             "error",
             *args,
             "-t",
-            "0",
+            seconds,
             "-y",
             str(written),
         ]

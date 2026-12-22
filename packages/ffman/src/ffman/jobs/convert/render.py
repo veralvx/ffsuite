@@ -119,7 +119,7 @@ class Render:
 def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
     """The last pass, as bash's resize and overlay both ended: GIF, image, or the video."""
     inputs = ["-i", file_url(o.input), *r.passes.inputs]
-    extra, kept = kept_metadata(inputs, r.applied.path)  # a GIF, an image: refused one (spec 3.10)
+    extra, kept = kept_metadata(inputs, r.applied.path, r.media)  # a GIF, an image: none (3.10)
     match r.encoding:
         case GifEncoding():
             frames = gif_tail(r.passes.graph, o.loop, r.fx.labels)

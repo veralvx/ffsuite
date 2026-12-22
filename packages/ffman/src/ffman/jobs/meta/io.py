@@ -102,7 +102,8 @@ def _with_dropped(meta: Metadata, tags: tuple[tuple[str, str], ...]) -> Metadata
     """``meta`` with the source's tags ffmpeg's export drops, as the probe read them.
 
     ffmpeg deletes ``creation_time``, ``company_name``, ``product_name``, ``product_version``
-    in its default copy (``ffmpeg_mux_init.c``), and ``encoder`` in its muxer (``mux.c``).
+    in its default copy (``ffmpeg_mux_init.c``), and ``encoder`` in its muxer (``mux.c``); an
+    Ogg's are a stream's, none of them exported.
     """
     exported = {folded(tag.name) for tag in meta.tags}
     dropped = [Tag(name, value) for name, value in tags if folded(name) not in exported]

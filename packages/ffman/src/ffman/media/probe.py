@@ -150,7 +150,8 @@ class Media:
     attachments: tuple[Attachment, ...]  # each attachment stream, in order
     duration: Fraction | None
     creation_time: str | None
-    tags: tuple[tuple[str, str], ...] = ()  # the format's, as ffprobe reads them, in order
+    tags: tuple[tuple[str, str], ...] = ()  # the file's, as ffprobe reads them, in order
+    tags_on_stream: bool = False  # an Ogg's: ffmpeg reads its comments as a stream's tags
     covers: tuple[Cover, ...] = ()  # pictures marked attached_pic (a Matroska cover.* too)
     pictures: int = 0  # the video streams not covers: a cover's place in an output comes after
 
@@ -165,15 +166,19 @@ def parse(text: str) -> Media:
     video = next((s for s in streams if _kind(s) == "video" and _attached_pic(s) == 0), None)
     audio = next((s for s in streams if _kind(s) == "audio"), None)
     videos = [s for s in streams if _kind(s) == "video"]
-    tags = _object(_object(root.get("format")).get("tags"))
+    shape = _object(root.get("format"))
+    ogg = shape.get("format_name") == "ogg"
+    first = next((s for s in streams if _attached_pic(s) == 0), None)
+    tags = _object(_object(first if ogg else shape).get("tags"))
     return Media(
         video=_video(video) if video is not None else None,
         audio=_audio(audio) if audio is not None else None,
         subtitles=tuple(_subtitle(s) for s in streams if _kind(s) == "subtitle"),
         attachments=tuple(_attachment(s) for s in streams if _kind(s) == "attachment"),
-        duration=_seconds(_object(root.get("format")).get("duration")),
+        duration=_seconds(shape.get("duration")),
         creation_time=_text(tags.get("creation_time")),
         tags=tuple((name, value) for name, value in tags.items() if isinstance(value, str)),
+        tags_on_stream=ogg,
         covers=tuple(_cover(i, s) for i, s in enumerate(videos) if _attached_pic(s) != 0),
         pictures=sum(1 for s in videos if _attached_pic(s) == 0),
     )

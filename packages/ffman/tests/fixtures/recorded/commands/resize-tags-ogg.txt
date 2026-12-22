@@ -1,8 +1,6 @@
 ? ffprobe -v error -show_streams -show_format -of json -- file:tagged.mp4
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:tagged.mp4 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.ogv
-? ffmpeg -hide_banner -nostdin -v error -i file:tagged.mp4 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.ogv
-? ffprobe -v error -show_entries format_tags -of json $TRIAL/trial.ogv
 ? ffprobe -v error -show_streams -show_format -of json -- file:tagged.mp4
 ? ffmpeg -v error -i file:tagged.mp4 -fflags +bitexact -f ffmetadata -
 ffman: chapter ends: Vorbis comments hold none (a chapter ends where the next begins): left out

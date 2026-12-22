@@ -30,6 +30,9 @@ from ffman.plan.request import ConvertOptions
 COMMENTED: Final = frozenset({"ogg", "oga", "ogv", "spx", "opus", "flac"})  # oggenc.c, flacenc.c
 _CHAPTER: Final = re.compile(r"CHAPTER[0-9]{3}(?:NAME|URL)?", re.IGNORECASE)  # a name
 _MILLISECOND: Final = Fraction(1, 1000)
+_HEARD: Final = (
+    "1"  # a trial's seconds: sound written (0.001, before a Vorbis' second packet: none)
+)
 _MUXERS: Final = frozenset(
     {"encoder", "major_brand", "minor_version", "compatible_brands"}
 )  # theirs
@@ -58,8 +61,13 @@ def tagging(runner: Runner, given: Given, held: list[str], ext: str) -> Tagging:
     ``held``: the job's trial, its metadata mapped, already known held (3.11).
     """
     meta = read_input(str(given.applied), runner)[0] if given.applied is not None else None
-    names = [tag.name for tag in meta.tags] if meta else [name for name, _ in given.media.tags]
-    notes = list(_dropped(runner, names, held, ext))
+    tags = [(tag.name, tag.value) for tag in meta.tags] if meta else given.media.tags
+    streams = _MUXERS | {"language"} if meta is None and given.media.tags_on_stream else _MUXERS
+    # an empty tag says nothing: no loss; an Ogg's language stays its stream's
+    names = [name for name, value in tags if value and name.lower() not in streams]
+    # an MP4 of sound alone and no packet has no track, and ffprobe reads few of its tags (measured)
+    alone = given.media.video is None and family(ext) == family("mp4")
+    notes = list(_dropped(runner, names, held, ext, _HEARD if alone else "0"))
     if ext not in COMMENTED:
         return Tagging((), tuple(notes))
     chapters, fmt, read = (
@@ -103,16 +111,17 @@ def _media_chapters(
     return meta.chapters, fmt, noted
 
 
-def _dropped(runner: Runner, given: list[str], held: list[str], ext: str) -> tuple[str, ...]:
-    """Each given tag a .``ext`` holds not, by the trial read back; none if unreadable."""
-    asked = [name for name in given if name.lower() not in _MUXERS]
-    if not asked:
+def _dropped(
+    runner: Runner, asked: list[str], held: list[str], ext: str, seconds: str
+) -> tuple[str, ...]:
+    """Each tag asked a .``ext`` holds not, by the trial read back; none if unreadable."""
+    if not asked or (ext in COMMENTED and ext != "flac"):  # an Ogg holds any
         return ()
-    kept = output.trial(runner, held, ext, read_tags=True).tags
+    kept = output.trial(runner, held, ext, read_tags=True, seconds=seconds).tags
     if kept is None:
         return ()
-    # a Vorbis comment is read back by ffmpeg's generic key: DISCSUBTITLE as disc_subtitle
-    known = key if ext in COMMENTED else str
+    # a FLAC's comment is read back by ffmpeg's generic key: DISCSUBTITLE as disc_subtitle
+    known = key if ext == "flac" else str
     kept = {known(name) for name in kept}
     missing = [name for name in asked if known(name.lower()) not in kept]
     return (f"the tags {', '.join(missing)}: a .{ext} holds them not: left out",) if missing else ()

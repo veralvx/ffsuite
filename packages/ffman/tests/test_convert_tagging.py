@@ -3,15 +3,17 @@ comments into Ogg and FLAC, where ffmpeg's muxers write none."""
 
 from fractions import Fraction
 from pathlib import Path
+from typing import Final
 from unittest.mock import Mock
 
 import pytest
+from ffmeta.model import Metadata
 
 from ffman.cli import main
 from ffman.jobs.convert.output import Trial
 from ffman.jobs.convert.tagging import Given, tagging
 from ffman.media import flac
-from ffman.media.probe import Media
+from ffman.media.probe import Media, Video, read
 from ffman.media.run import Runner
 from tests.support.media import metadata_seen, tool
 
@@ -21,6 +23,7 @@ SOURCE = (
     "[CHAPTER]\nTIMEBASE=1/1000\nSTART=1700\nEND=2500\ntitle=Two\n"
     "[CHAPTER]\nTIMEBASE=1/1000\nSTART=2500\nEND=3000\ntitle=Three\n"
 )
+NOTHING: Final = (Metadata(), "ffmetadata")
 CHAPTERS = [(Fraction(0), "One"), (Fraction(17, 10), "Two"), (Fraction(5, 2), "Three")]
 
 
@@ -183,6 +186,78 @@ def test_a_tag_is_missing_unless_read_back_by_its_name_or_ffmpegs_for_it(
     notes = tagging(Runner(dry_run=True), Given(media, "s.mka", given), [], ext).notes
     line = f"the tags {missing}: a .{ext} holds them not: left out"
     assert notes == ((line,) if missing else ())
+
+
+@pytest.mark.parametrize(
+    ("ext", "picture", "on_stream", "seconds", "missing"),
+    [
+        ("m4a", False, True, "1", "MOOD"),  # an Ogg's language: its stream's still
+        ("mp4", False, False, "1", "MOOD, language"),
+        ("mp4", True, False, "0", "MOOD, language"),  # a picture's trial reads back whole
+        ("flac", False, False, "0", "MOOD, language"),
+    ],
+)
+def test_the_medias_tags_asked_of_a_trial(
+    monkeypatch: pytest.MonkeyPatch,
+    ext: str,
+    picture: bool,
+    on_stream: bool,
+    seconds: str,
+    missing: str,
+) -> None:
+    trial = Mock(return_value=Trial(None, frozenset({"title"})))
+    monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
+    monkeypatch.setattr("ffman.jobs.convert.tagging.read_input", Mock(return_value=NOTHING))
+    # EMPTY: a tag of no text, no loss
+    named = {"title": "T", "MOOD": "m", "EMPTY": "", "language": "eng", "ENCODER": "e"}
+    video = Mock(spec=Video) if picture else None
+    tags = tuple(named.items())
+    media = Media(video, None, (), (), None, None, tags=tags, tags_on_stream=on_stream)
+    runner = Runner(dry_run=True)
+    notes = tagging(runner, Given(media, "s.mka"), ["-i", "s"], ext).notes
+    assert notes == (f"the tags {missing}: a .{ext} holds them not: left out",)
+    trial.assert_called_once_with(runner, ["-i", "s"], ext, read_tags=True, seconds=seconds)
+
+
+@pytest.mark.parametrize("ext", ["ogg", "oga", "ogv", "spx", "opus"])
+def test_an_ogg_holds_any_tag_unasked(monkeypatch: pytest.MonkeyPatch, ext: str) -> None:
+    trial = Mock(return_value=Trial(None, frozenset()))
+    monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
+    monkeypatch.setattr("ffman.jobs.convert.tagging.read_input", Mock(return_value=NOTHING))
+    media = Media(None, None, (), (), None, None, tags=(("MOOD", "m"),))
+    assert tagging(Runner(dry_run=True), Given(media, "s.mka"), [], ext).notes == ()
+    trial.assert_not_called()
+
+
+@pytest.mark.heavy
+@pytest.mark.parametrize("codec", ["libopus", "libvorbis"])
+@pytest.mark.parametrize(
+    ("ext", "to", "notes"),
+    [
+        ("flac", "flac", []),
+        ("m4a", "aac", ["ffman: the tags MOOD: a .m4a holds them not: left out"]),
+        ("mka", "copy", []),
+    ],
+)
+def test_an_oggs_tags_kept(
+    capsys: pytest.CaptureFixture[str],
+    ffmpeg: str,
+    tmp_path: Path,
+    codec: str,
+    ext: str,
+    to: str,
+    notes: list[str],
+) -> None:
+    source, out = tmp_path / "s.ogg", tmp_path / f"o.{ext}"
+    tags = ("-metadata", "title=T", "-metadata", "MOOD=m", "-metadata", "DISCSUBTITLE=D")
+    lavfi = ("-f", "lavfi", "-i", "sine=d=1")
+    _ = tool(ffmpeg, "-v", "error", *lavfi, *tags, "-c:a", codec, str(source))
+    assert convert(capsys, "-i", str(source), "--audio-codec", to, "-o", str(out)) == (0, notes)
+    held = {name.lower(): value for name, value in read(str(out), Runner(dry_run=True)).tags}
+    asked = {"title": "T", "disc_subtitle": "D"} | ({} if ext == "m4a" else {"mood": "m"})
+    assert asked.items() <= held.items()
+    assert main(["meta", "-i", str(source), "-o", "-"]) == 0
+    assert {"title=T", "MOOD=m"} <= set(capsys.readouterr().out.splitlines())
 
 
 @pytest.mark.heavy

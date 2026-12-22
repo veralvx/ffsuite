@@ -48,12 +48,12 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     first = [*source, "-map", "0:v:0", *x264, "-pass", "1", *log]
     runner.ffmpeg([*first, "-an", "-f", "null", "/dev/null"])  # the first pass: its log alone
     copied = ["-c:a", "copy"] if picked else []
-    applied_input, mapped = kept_metadata([*source, *extra], tags.path)
+    applied_input, mapped = kept_metadata([*source, *extra], tags.path, media)
     kept = [*mapped, "-use_editlist", "0"]
     mp4 = ["-movflags", "+faststart+negative_cts_offsets"]
     second = [*x264, "-pass", "2", *log, *copied, *kept, *mp4]
     inputs = [*source, *extra, *applied_input]
-    trial_input, trial_kept = kept_metadata(source, tags.path)  # its own: no normalised audio yet
+    trial_input, trial_kept = kept_metadata(source, tags.path, media)  # no normalised audio yet
     trial = [*source, *trial_input, "-map", "0:v:0", *x264, *trial_kept, *mp4]
     labelled = tagging.tagging(runner, tagging.Given(media, o.input, tags.path), trial, "mp4")
     told = subtitles.kept(runner, media, file_url(o.input), "mp4")  # as every flow (3.12)

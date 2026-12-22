@@ -7,6 +7,7 @@ import pytest
 
 from ffman.cli import main
 from ffman.jobs.convert.options import validate
+from ffman.media.probe import Media
 from ffman.options import CONVERT, parse
 from ffman.plan.flows import Flow, select_flow
 from ffman.plan.streams import kept_metadata
@@ -57,12 +58,27 @@ def write(folder: Path, name: str, text: str) -> str:
 
 
 def test_the_mapping_one_never_two() -> None:
-    assert kept_metadata(["-i", "a"], None) == ([], ["-map_metadata", "0", "-map_chapters", "0"])
-    extra, kept = kept_metadata(["-i", "a", "-i", "b"], Path("m.ffmeta"))
+    media = Media(None, None, (), (), None, None, tags=(("title", "T"),))
+    whole = ["-map_metadata", "0", "-map_chapters", "0"]
+    assert kept_metadata(["-i", "a"], None, media) == ([], whole)
+    extra, kept = kept_metadata(["-i", "a", "-i", "b"], Path("m.ffmeta"), media)
     assert (extra, kept) == (
         ["-f", "ffmetadata", "-i", "m.ffmeta"],
         ["-map_metadata", "2", "-map_chapters", "2"],
     )
+
+
+def test_an_oggs_tags_are_raised_from_its_stream_but_the_encoders() -> None:
+    # Linux takes an argument of 131072 bytes, its NUL among them: "l=" and 131069 more are the most
+    longest, past = ("l", "é" * 65534 + "x"), ("p", "é" * 65535)
+    tags = (("Encoder", "Lavc"), ("title", "a=b"), ("language", "eng"), longest, past)
+    media = Media(None, None, (), (), None, None, tags=tags, tags_on_stream=True)
+    extra, kept = kept_metadata(["-i", "a"], None, media)
+    given = ["title=a=b", "language=eng", "=".join(longest)]
+    raised = [arg for tag in given for arg in ("-metadata", tag)]
+    assert (extra, kept) == ([], ["-map_metadata", "0", "-map_chapters", "0", *raised])
+    _, kept = kept_metadata(["-i", "a"], Path("m.ffmeta"), media)  # the user's file wins
+    assert kept == ["-map_metadata", "1", "-map_chapters", "1"]
 
 
 @pytest.mark.parametrize(("extra", "flow"), [((), Flow.REMUX), (("-w", "32"), Flow.PICTURE)])
