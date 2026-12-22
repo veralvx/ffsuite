@@ -15,14 +15,14 @@ from collections.abc import Sequence
 from typing import Final, NamedTuple
 
 from subverter import readers
-from subverter.markup import unclosed
+from subverter.markup import Markup, unclosed
 from subverter.readers.utf8 import Nuls, nul_notes, utf16
 from subverter.transcript import Chunk, Cue, Transcript, Word
 
 from ffman.errors import refuse, shown
 from ffman.media.paths import ext_of
 from ffman.subs import normalize
-from ffman.subs.markup import Markup, hidden
+from ffman.subs.markup import hidden
 
 # the formats ffman parses none of: burned and attached as they are, from its copy (``passed``)
 PASSED_THROUGH: Final = ("ass", "ssa")
@@ -209,7 +209,7 @@ def ingest(name: str, data: bytes) -> Transcript:
         _script(copy, fmt, name, notes)
         return Transcript(fmt, f".{fmt}", has_words=False, chunks=(), words=(), notes=notes)
     found = readers.read(fmt, data, name)
-    markup = Markup.of(found)
+    markup = found.markup
     chunks, untimed, reversed_, same_start, named = normalize.cues(found.cues, markup)
     notes = list(found.notes)
     notes += _dropped(untimed, "no time read for their start or end")

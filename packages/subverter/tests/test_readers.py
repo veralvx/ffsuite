@@ -1,6 +1,6 @@
 """Each reader against its rules, as recorded (docs/decisions.md's rows, the readers' docstrings):
 the dispatcher, and what the formats share -- line ends, text not UTF-8, a NUL, their texts'
-flags; SubRip's and WebVTT's cues in ``test_cues.py``, LRC's lines in ``test_lrc.py``, CSV's and
+markup; SubRip's and WebVTT's cues in ``test_cues.py``, LRC's lines in ``test_lrc.py``, CSV's and
 TSV's in ``test_table.py``, whisper JSON's in ``test_whisper.py``.
 
 Every expectation is worked by hand from a rule, not taken from a run: what a reader yields
@@ -16,7 +16,7 @@ import pytest
 import subverter
 from hypothesis import assume, given
 from hypothesis import strategies as st
-from subverter import Cue
+from subverter import Cue, Markup
 from subverter.readers import subrip, webvtt
 
 # --- the dispatcher: a .txt and an unknown format refused, in the words ffman's tests record
@@ -345,74 +345,92 @@ def test_a_nul_is_noted_where_it_is() -> None:
     assert reading.notes == (_NUL_NOTE.format(n=2, where=".segments[0].text"),)
 
 
+# a text of every markup a format's readers know: a reference, an ASS escape, a tag, a word stamp
+_MARKED: Final = "A &amp; B\\Nc <i>d</i> <00:01.50>e"
+_MARKED_FILES: Final = {
+    "srt": f"1\n00:00:01,000 --> 00:00:02,000\n{_MARKED}\n",
+    "vtt": f"WEBVTT\n\n00:01.000 --> 00:02.000\n{_MARKED}\n",
+    "lrc": f"[00:01.00]{_MARKED}\n",
+    "csv": f"start,end,text\n1000,2000,{_MARKED}\n",
+    "tsv": f"start\tend\ttext\n1000\t2000\t{_MARKED}\n",
+    "json": json.dumps({"segments": [{"start": 1, "end": 2, "text": _MARKED}]}),
+}
+_MARKUPS: Final = {"srt": Markup.SUBRIP, "vtt": Markup.WEBVTT, "lrc": Markup.LRC}
+
+
+@pytest.mark.parametrize("fmt", subverter.FORMATS)
+def test_a_reading_names_its_texts_markup_and_keeps_them_as_written(fmt: str) -> None:
+    # ffmpeg's subrip decoder passes its text to ASS as written; its webvtt and text decoders
+    # escape a backslash (a word joiner after it), and the W3C's WebVTT has no escape
+    reading = subverter.read(fmt, _MARKED_FILES[fmt].encode(), f"a.{fmt}")
+    assert reading.markup is _MARKUPS.get(fmt, Markup.PLAIN)
+    assert [cue.text for cue in reading.cues] == [_MARKED]
+
+
+_WORD: Final = {"word": "a", "start": 0, "end": 1}
+_ENTRY: Final = {"offsets": {"from": 0, "to": 1000}, "text": "<i>a</i>"}
+
+
 @pytest.mark.parametrize(
-    ("name", "data"),
+    ("document", "source"),
     [
-        ("a.vtt", "WEBVTT\n\n00:01.000 --> 00:02.000\nA &amp; B\n"),
+        ({"start": 0, "end": 1000, "text": "<i>a</i>"}, "ffmpeg whisper filter JSON"),
+        ({"transcription": [_ENTRY]}, "whisper-cli JSON"),
+        ({"transcription": [_ENTRY | {"tokens": [_ENTRY]}]}, "whisper-cli -ojf JSON"),
+        ({"segments": [_WORD | {"text": "a", "words": [_WORD]}]}, "WhisperX JSON"),
+        ({"text": "a", "segments": [_WORD | {"text": "a"}]}, "OpenAI whisper JSON"),
+        ({"segments": [_WORD | {"text": "a"}], "words": [_WORD]}, "OpenAI API verbose_json"),
+        ({"words": [_WORD]}, "OpenAI API verbose_json"),
+    ],
+)
+def test_every_whisper_jsons_texts_are_plain(document: dict[str, object], source: str) -> None:
+    # each writer's shape, a path of its own: none marks a text up (decisions, "Plain texts")
+    line = json.dumps(document, separators=(",", ":")) + "\n"
+    reading = subverter.read("json", line.encode(), "a.json")
+    assert (reading.source, reading.markup) == (source, Markup.PLAIN)
+
+
+@pytest.mark.parametrize(
+    ("fmt", "data", "markup"),
+    [
         (
-            "h.vtt",
-            "WEBVTT\n\n00:01.000 --> 00:02.000\n<u>A</u> &amp;\n\n00:02.000 --> 00:03.000\nA <u>&amp;</u>\n",
+            "srt",
+            "1\n00:00:01,000 --> 00:00:02,000\n<u>A</u> &amp;\n\n"
+            + "2\n00:00:02,000 --> 00:00:03,000\nA <u>&amp;</u>\n",
+            Markup.SUBRIP,
+        ),
+        (
+            "vtt",
+            "WEBVTT\n\n00:01.000 --> 00:02.000\n<u>A</u> &amp;\n\n"
+            + "00:02.000 --> 00:03.000\nA <u>&amp;</u>\n",
+            Markup.WEBVTT,
         ),
     ],
 )
-def test_a_vtts_texts_hold_references_kept_for_their_consumer_to_decode(
-    name: str, data: str
+def test_a_highlighted_readings_markup_is_its_formats(fmt: str, data: str, markup: Markup) -> None:
+    reading = subverter.read(fmt, data.encode(), f"h.{fmt}")
+    assert (reading.has_words, reading.markup) == (True, markup)
+    assert reading.cues[0].text == "A &amp;"  # its references as written, its underline off
+
+
+@pytest.mark.parametrize(("fmt", "head", "mark"), [("srt", "", ","), ("vtt", "WEBVTT\n\n", ".")])
+def test_a_reading_keeps_what_a_converter_needs_and_a_drawing_drops(
+    fmt: str, head: str, mark: str
 ) -> None:
-    reading = subverter.read("vtt", data.encode(), name)
-    assert reading.has_references
-    assert "&amp;" in reading.cues[0].text  # as written: its runs between tags decoded after
-
-
-@pytest.mark.parametrize("fmt", ["srt", "lrc", "csv", "tsv", "json"])
-def test_no_other_format_holds_references(fmt: str) -> None:
-    data = {
-        "srt": "1\n00:00:01,000 --> 00:00:02,000\nA &amp; B\n",
-        "lrc": "[00:01.00]A &amp; B\n",
-        "csv": "start,end,text\n1000,2000,A &amp; B\n",
-        "tsv": "start\tend\ttext\n1000\t2000\tA &amp; B\n",
-        "json": json.dumps({"segments": [{"start": 1, "end": 2, "text": "A &amp; B"}]}),
-    }[fmt]
-    reading = subverter.read(fmt, data.encode(), f"a.{fmt}")
-    assert not reading.has_references
-    assert reading.cues[0].text == "A &amp; B"
-
-
-@pytest.mark.parametrize(
-    ("fmt", "escapes"),
-    [
-        ("srt", True),
-        ("vtt", False),
-        ("lrc", False),
-        ("csv", False),
-        ("tsv", False),
-        ("json", False),
-    ],
-)
-def test_only_a_subrips_texts_hold_ass_escapes(fmt: str, escapes: bool) -> None:
-    # ffmpeg's subrip decoder passes its text to ASS as written; its webvtt and text decoders
-    # escape a backslash (a word joiner after it), and the W3C's WebVTT has no escape
-    data = {
-        "srt": "1\n00:00:01,000 --> 00:00:02,000\none\\Ntwo\n",
-        "vtt": "WEBVTT\n\n00:01.000 --> 00:02.000\none\\Ntwo\n",
-        "lrc": "[00:01.00]one\\Ntwo\n",
-        "csv": "start,end,text\n1000,2000,one\\Ntwo\n",
-        "tsv": "start\tend\ttext\n1000\t2000\tone\\Ntwo\n",
-        "json": json.dumps({"segments": [{"start": 1, "end": 2, "text": "one\\Ntwo"}]}),
-    }[fmt]
-    reading = subverter.read(fmt, data.encode(), f"a.{fmt}")
-    assert (reading.has_ass_escapes, reading.cues[0].text) == (escapes, "one\\Ntwo")
-
-
-@pytest.mark.parametrize("fmt", ["srt", "vtt", "lrc", "csv", "tsv", "json"])
-def test_only_an_lrcs_texts_hold_word_stamps(fmt: str) -> None:
-    # Enhanced LRC's <mm:ss.xx>, a word's start, kept for its consumer (``unstamped``)
-    data = {
-        "srt": "1\n00:00:01,000 --> 00:00:02,000\n<00:01.50>two\n",
-        "vtt": "WEBVTT\n\n00:01.000 --> 00:02.000\n<00:01.50>two\n",
-        "lrc": "[00:01.00]<00:01.50>two\n",
-        "csv": "start,end,text\n1000,2000,<00:01.50>two\n",
-        "tsv": "start\tend\ttext\n1000\t2000\t<00:01.50>two\n",
-        "json": json.dumps({"segments": [{"start": 1, "end": 2, "text": "<00:01.50>two"}]}),
-    }[fmt]
-    reading = subverter.read(fmt, data.encode(), f"a.{fmt}")
-    assert (reading.has_word_stamps, reading.cues[0].text) == (fmt == "lrc", "<00:01.50>two")
+    # overlapping cues, two of one start, one of no length, one of no text; a text's line breaks
+    # and tags: each the source's (docs/decisions.md, "The converters' model")
+    cues = (
+        (1000, 4000, "<i>one</i>\ntwo"),
+        (2000, 3000, "inside"),
+        (2000, 5000, "its start"),
+        (6000, 6000, "no length"),
+        (7000, 8000, ""),
+        (9000, 9500, "last"),
+    )
+    blocks = [
+        f"00:00:{start // 1000:02d}{mark}{start % 1000:03d} --> "
+        + f"00:00:{end // 1000:02d}{mark}{end % 1000:03d}\n{text}\n"
+        for start, end, text in cues
+    ]
+    reading = subverter.read(fmt, (head + "\n".join(blocks)).encode(), f"a.{fmt}")
+    assert reading.cues == tuple(Cue(*cue) for cue in cues)

@@ -21,6 +21,7 @@ from collections.abc import Sequence
 from typing import Final
 
 from subverter._errors import counted, refuse
+from subverter.markup import Markup
 from subverter.readers.fields import time_ms
 from subverter.readers.utf8 import bom_text, by_line, nul_notes
 from subverter.transcript import Cue, Reading
@@ -37,7 +38,7 @@ def read(kind: str, data: bytes, name: str) -> Reading:
         cues, notes = _rows(kind, text, name)
     except csv.Error as error:  # a field past csv's limit (128 KiB): no subtitle's text
         refuse(f"unreadable .{kind}: {name}: {error}")
-    return Reading(f".{kind}", has_words=False, cues=cues, notes=notes)
+    return Reading(f".{kind}", has_words=False, cues=cues, markup=Markup.PLAIN, notes=notes)
 
 
 def split_lines(text: str) -> list[str]:

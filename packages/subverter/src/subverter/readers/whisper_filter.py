@@ -19,6 +19,7 @@ import re
 from typing import Final
 
 from subverter._errors import counted
+from subverter.markup import Markup
 from subverter.readers.table import split_lines, timed
 from subverter.readers.utf8 import bom_text
 from subverter.transcript import Reading
@@ -67,5 +68,6 @@ def read(data: bytes, name: str) -> Reading:
         "ffmpeg whisper filter JSON",
         has_words=False,
         cues=cues,
+        markup=Markup.PLAIN,
         notes=counted(dropped, what) + nuls,
     )

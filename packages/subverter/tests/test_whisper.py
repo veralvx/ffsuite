@@ -17,7 +17,7 @@ import pytest
 import subverter
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from subverter import Cue, Reading, Timing
+from subverter import Cue, Markup, Reading, Timing
 
 _NUL_NOTE: Final = "{n} NULs read as U+FFFD, as the W3C reads them: the first in {where}"
 
@@ -77,7 +77,7 @@ def _cli(entries: list[object], language: str = "en") -> bytes:
 def test_whisper_cli_without_tokens_is_cues_alone_their_text_as_written() -> None:
     data = _cli([{"offsets": {"from": 0, "to": 1500}, "text": " Hi"}])
     assert subverter.read("json", data, "a.json") == Reading(
-        "whisper-cli JSON", has_words=False, cues=(Cue(0, 1500, " Hi", "0"),)
+        "whisper-cli JSON", markup=Markup.PLAIN, has_words=False, cues=(Cue(0, 1500, " Hi", "0"),)
     )
 
 
@@ -293,6 +293,7 @@ def test_whisperx_segments_and_words_in_seconds() -> None:
     )
     assert subverter.read("json", data.encode(), "a.json") == Reading(
         "WhisperX JSON",
+        markup=Markup.PLAIN,
         has_words=True,
         cues=(Cue(500, 1250, "Hi there", "0"),),
         words=(Timing("0", 500, 800, "Hi"), Timing("0", 900, 1250, "there")),
@@ -432,7 +433,10 @@ def test_whisperx_values_as_typed() -> None:
     ]
     data = b'{"segments": ' + json.dumps(segments).replace("Infinity", "1e999").encode() + b"}"
     assert subverter.read("json", data, "a.json") == Reading(
-        "WhisperX JSON", has_words=False, cues=(Cue(1001, None, "", "0"), Cue(None, 0, "5", "1"))
+        "WhisperX JSON",
+        markup=Markup.PLAIN,
+        has_words=False,
+        cues=(Cue(1001, None, "", "0"), Cue(None, 0, "5", "1")),
     )
 
 
@@ -496,7 +500,11 @@ def test_a_segments_json_is_named_by_its_writers_keys(
 ) -> None:
     found = subverter.read("json", json.dumps(doc).encode(), "a.json")
     assert found == Reading(
-        source, has_words=bool(words), cues=(Cue(500, 1250, " Hi there", "0"),), words=words
+        source,
+        markup=Markup.PLAIN,
+        has_words=bool(words),
+        cues=(Cue(500, 1250, " Hi there", "0"),),
+        words=words,
     )
 
 
@@ -556,6 +564,7 @@ def test_verbose_json_with_segments_and_top_level_words_assigns_words_to_segment
     found = subverter.read("json", _verbose(segments, words, "Hello world. Good night."), "a.json")
     assert found == Reading(
         "OpenAI API verbose_json",
+        markup=Markup.PLAIN,
         has_words=True,
         cues=(Cue(0, 2500, " Hello world.", "0"), Cue(2500, 5000, " Good night.", "1")),
         words=(
@@ -739,6 +748,7 @@ def test_verbose_json_words_only_reads_each_word_as_cue_and_timing(
     found = subverter.read("json", _verbose(segments, words), "a.json")
     assert found == Reading(
         "OpenAI API verbose_json",
+        markup=Markup.PLAIN,
         has_words=True,
         cues=(Cue(100, 500, "Hello", "0"), Cue(600, 1200, "world", "1")),
         words=(Timing("0", 100, 500, "Hello"), Timing("1", 600, 1200, "world")),
@@ -747,7 +757,9 @@ def test_verbose_json_words_only_reads_each_word_as_cue_and_timing(
 
 def test_verbose_json_words_only_empty_has_no_cues_or_words() -> None:
     found = subverter.read("json", _verbose(None, [], ""), "a.json")
-    assert found == Reading("OpenAI API verbose_json", has_words=False, cues=(), words=())
+    assert found == Reading(
+        "OpenAI API verbose_json", markup=Markup.PLAIN, has_words=False, cues=(), words=()
+    )
 
 
 @pytest.mark.parametrize(

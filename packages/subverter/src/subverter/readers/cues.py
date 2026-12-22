@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from itertools import groupby, pairwise
 from typing import Final, NamedTuple
 
+from subverter.markup import Markup
 from subverter.readers.utf8 import Nuls, by_line, nul_notes
 from subverter.transcript import Cue, Reading, Timing
 
@@ -72,8 +73,8 @@ class Dialect:
     the lines after it up to a timing line no cue's; None, none. ``blank``: a line skipped, the
     cue going on. ``arrow_ends``: a line holding ``-->`` that is none ends the cue alike; else
     it is text. ``index``: a cue's last line taken for the next cue's index, only empty lines
-    between it and a timing line. ``notes``: what ``Found`` is noted as. ``has_references``,
-    ``has_ass_escapes``: what its texts hold (``Reading``).
+    between it and a timing line. ``notes``: what ``Found`` is noted as. ``markup``: its texts'
+    (``Reading``).
     """
 
     source: str
@@ -83,22 +84,19 @@ class Dialect:
     arrow_ends: bool
     index: re.Pattern[str] | None
     notes: Callable[[Found], tuple[str, ...]]
-    has_references: bool
-    has_ass_escapes: bool
+    markup: Markup
 
 
 def read(lines: list[str], name: str, dialect: Dialect) -> Reading:
     """The cues, or highlighted sentences and words (``_is_highlighted``); notes (``_rows``)."""
     cues, notes = _rows(lines, name, dialect)
-    references, escapes = dialect.has_references, dialect.has_ass_escapes
     if not _is_highlighted(cues):
         return Reading(
             dialect.source,
             has_words=False,
             cues=tuple(cues),
             notes=notes,
-            has_references=references,
-            has_ass_escapes=escapes,
+            markup=dialect.markup,
         )
     sentences, words = _highlighted(cues, unspaced=_is_unspaced(cues))
     return Reading(
@@ -107,8 +105,7 @@ def read(lines: list[str], name: str, dialect: Dialect) -> Reading:
         cues=tuple(sentences),
         words=tuple(words),
         notes=notes,
-        has_references=references,
-        has_ass_escapes=escapes,
+        markup=dialect.markup,
     )
 
 
