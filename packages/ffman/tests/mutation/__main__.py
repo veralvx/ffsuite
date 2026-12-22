@@ -6,20 +6,33 @@ tests again only what a changed function or test file may alter; ``--judge`` run
 """
 
 import argparse
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Final, cast
 
 from tests.mutation.judge import LISTS, judged, left, listed
 
 PACKAGES: Final = Path(__file__).resolve().parents[3]
+# no worker prunes pytest's old temporary folders, which all share: two at once warn, an error
+# (filterwarnings) after the tests, and the mutant has no verdict (1 to 5 of ffman's 11,318 a run)
+_UNPRUNED: Final = "-o tmp_path_retention_count=1000000 -o tmp_path_retention_policy=none"
 
 
 def _mutmut(folder: Path, *args: str) -> str:
     """``mutmut``'s stdout, run where its configuration is: the package's folder."""
     command = [sys.executable, "-m", "mutmut", *args]
     return subprocess.run(command, cwd=folder, stdout=subprocess.PIPE, text=True, check=True).stdout  # noqa: S603 -- mutmut
+
+
+def _run(folder: Path) -> None:
+    """``mutmut run``, its tests' temporary folders in one of their own, gone after it."""
+    options = f"{os.environ.get('PYTEST_ADDOPTS', '')} {_UNPRUNED}"
+    with tempfile.TemporaryDirectory() as root:
+        env = os.environ | {"PYTEST_DEBUG_TEMPROOT": root, "PYTEST_ADDOPTS": options}
+        _ = subprocess.run([sys.executable, "-m", "mutmut", "run"], cwd=folder, env=env, check=True)
 
 
 def verdict(package: str) -> bool:
@@ -52,8 +65,7 @@ def main(argv: list[str] | None = None) -> int:
     for package in cast("list[str]", args.packages):
         folder = PACKAGES / package
         if not cast("bool", args.judge):
-            command = [sys.executable, "-m", "mutmut", "run"]
-            _ = subprocess.run(command, cwd=folder, check=True)  # noqa: S603 -- mutmut
+            _run(folder)
         passed &= verdict(package)
     return 0 if passed else 1
 

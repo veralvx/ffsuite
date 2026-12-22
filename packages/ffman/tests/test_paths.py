@@ -77,18 +77,26 @@ def test_the_input_only_with_in_place(tmp_path: Path) -> None:
     assert resolve_output(str(link), None, in_place=True, overwrite=False) == real
 
 
-def test_partial_becomes_the_new_output_with_the_umask(tmp_path: Path) -> None:
+def test_partial_becomes_the_new_output(tmp_path: Path) -> None:
     target = tmp_path / "new" / "deep" / "out.mp4"
     with partial_output(target) as partial:
         assert partial.parent == target.parent
         assert partial.name.startswith(".ffman.")
         assert partial.name.endswith(".mp4")
         _ = partial.write_bytes(b"data")
-    mask = os.umask(0)
-    _ = os.umask(mask)
     assert target.read_bytes() == b"data"
-    assert stat.S_IMODE(target.stat().st_mode) == 0o666 & ~mask
     assert leftovers(target.parent) == []
+
+
+def test_a_new_output_takes_the_umask_and_leaves_it(tmp_path: Path) -> None:
+    held = os.umask(0o027)
+    try:
+        with partial_output(tmp_path / "out.mp4") as partial:
+            _ = partial.write_bytes(b"data")
+    finally:
+        left = os.umask(held)
+    assert left == 0o027
+    assert stat.S_IMODE((tmp_path / "out.mp4").stat().st_mode) == 0o640
 
 
 def test_partial_takes_the_replaced_files_permissions(tmp_path: Path) -> None:
