@@ -279,3 +279,16 @@ def test_unstamped_is_bounded_whatever_its_lts() -> None:
     began = time.process_time()
     assert subverter.unstamped(text) == text
     assert time.process_time() - began < 1
+
+
+@pytest.mark.parametrize(
+    ("text", "drawn"),
+    [
+        (r"{\}x}y", "x}y"),  # an override block of a backslash alone: to its "}", the first
+        ("<\tb>x", "<\tb>x"),  # spaces alone stand before a name: a tab is its first character
+        ("<Xbr>x", "x"),  # no break: a name likely a tag's, dropped
+        ("<\N{KELVIN SIGN}>x", "<\N{KELVIN SIGN}>x"),  # it lowers to ASCII's k: no tag's either
+    ],
+)
+def test_drawn_reads_a_tags_name_and_a_block_to_the_character(text: str, drawn: str) -> None:
+    assert subverter.drawn(text).text == drawn

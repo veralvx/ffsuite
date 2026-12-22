@@ -61,3 +61,12 @@ pythonpath = ["tests"]
 addopts = ["-ra", "--import-mode=importlib"]
 strict = true # the root's, as each rule here (test_workspace)
 filterwarnings = ["error"]
+
+[tool.mutmut]
+# `just mutation subverter` (tests/mutation, ffman's): run from here, on a copy of it in mutants/
+source_paths = ["src/"]
+also_copy = ["README.md"]
+# one seed: a mutant's verdict is the same each run
+pytest_add_cli_args = ["--hypothesis-seed=0", "-p", "no:cacheprovider"]
+# not what reads the source as written, which mutmut's is not
+pytest_add_cli_args_test_selection = ["tests/", "--ignore=tests/test_imports.py"]

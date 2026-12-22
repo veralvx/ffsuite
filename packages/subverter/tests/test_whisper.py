@@ -11,7 +11,7 @@ import re
 import time
 from collections.abc import Mapping, Sequence
 from itertools import groupby
-from typing import Final
+from typing import Final, cast
 
 import pytest
 import subverter
@@ -855,3 +855,172 @@ def test_verbose_json_words_assigned_contiguously_to_valid_segments(
     # Contiguous by segment so normalize.words's groupby never splits a segment
     seen_groups = [seg for seg, _ in groupby(found.words, key=lambda w: w.segment)]
     assert len(seen_groups) == len(set(seen_groups))
+
+
+# --- each rule at its edge: where a bound, an order or a value's type decides
+
+
+def _entry(start: int, end: int, *tokens: object) -> dict[str, object]:
+    return {"text": "x", "offsets": {"from": start, "to": end}, "tokens": tokens}
+
+
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [(True, "true"), (False, ""), ([1.5, {"é": 2}], '[1.5,{"é":2}]')],
+    ids=["true", "false", "a list"],
+)
+def test_a_text_no_string_is_its_json(value: object, text: str) -> None:
+    data = json.dumps({"segments": [{"start": 0, "end": 1, "text": value}]}).encode()
+    assert [c.text for c in subverter.read("json", data, "a.json").cues] == [text]
+
+
+def test_a_file_not_utf8_reads_its_numbers_and_control_characters_alike() -> None:
+    data = (
+        b'{"segments": [{"start": 0.0005, "end": 1.5, "text": "a\tb \xc3"},'
+        b' {"start": 2, "end": 3, "text": "\xa9"}]}'
+    )
+    assert subverter.read("json", data, "a.json").cues == (
+        Cue(1, 1500, "a\tb é", "0"),
+        Cue(2000, 3000, "", "1"),
+    )
+
+
+@pytest.mark.parametrize(
+    ("window", "dtws", "times", "note"),
+    [
+        ((0, 100), (0, 3, 6), ((0, 30), (30, 60), (60, 100)), None),  # the first at its start
+        ((0, 100), (-1, -1, -1), ((0, 1), (1, 2), (2, 3)), None),  # whisper.cpp's -1: none
+        ((0, 100), (0, 3, -1), ((0, 1), (1, 2), (2, 3)), None),  # one word of none: none used
+        ((0, 60), (0, 3, 6), ((0, 1), (1, 2), (2, 3)), "1 of 1"),  # the last at its end: past it
+        ((0, 100), (0, 3, 3), ((0, 1), (1, 2), (2, 3)), "1 of 1"),  # two at one time: no order
+        ((0, 1), (1, 2, 3), ((0, 1), (1, 2), (2, 3)), "1 of 1"),  # a window of 1 ms has a time
+    ],
+    ids=["in order", "none", "one of none", "at the end", "alike", "1 ms"],
+)
+def test_dtw_times_at_their_bounds(
+    window: tuple[int, int],
+    dtws: tuple[int, ...],
+    times: tuple[tuple[int, int], ...],
+    note: str | None,
+) -> None:
+    tokens = [_token(f" {c}", n, n + 1, dtw) for n, (c, dtw) in enumerate(zip("abc", dtws))]  # noqa: B905 -- three each
+    found = subverter.read("json", _cli([_entry(*window, *tokens)]), "a.json")
+    assert tuple((w.start, w.end) for w in found.words) == times
+    where = "DTW word times were outside their sentence or not in order in {} sentences"
+    assert found.notes == (
+        () if note is None else (f"{where.format(note)}: used token offsets there",)
+    )
+
+
+def test_dtw_each_sentence_fallen_back_is_counted() -> None:
+    late = _token(" a", 0, 1, 99)
+    (note,) = subverter.read(
+        "json", _cli([_entry(0, 9, late), _entry(9, 18, late)]), "a.json"
+    ).notes
+    assert "in 2 of 2 sentences" in note
+
+
+def test_a_token_of_a_character_alone_ends_its_word() -> None:
+    data = _cli(
+        [_entry(0, 9, "no token", _token("[_BEG_]", 0, 0), _token(" a", 0, 1), _token("b", 1, 2))]
+    )
+    assert subverter.read("json", data, "a.json").words == (Timing("0", 0, 2, " ab"),)
+    split = _cli([_entry(0, 9, _token(" \udcc3", 0, 1), _token("\udca9", 1, 2))])
+    raw = split.replace(b"\\udcc3", b"\xc3").replace(b"\\udca9", b"\xa9")
+    assert subverter.read("json", raw, "a.json").words == (Timing("0", 0, 2, " é"),)
+
+
+@pytest.mark.parametrize(
+    ("entries", "n", "where"),
+    [
+        pytest.param(  # a text before its speaker, its speaker after its tokens
+            [{"text": "\0", "speaker": "\0", "tokens": [_token("\0", 0, 1)]}],
+            3,
+            ".transcription[0].text",
+            id="its text",
+        ),
+        pytest.param(
+            [{"text": "a", "speaker": "\0", "tokens": [_token(" a", 0, 1), _token("\0", 0, 1)]}],
+            2,
+            ".transcription[0].tokens[1].text",
+            id="its tokens",
+        ),
+        pytest.param(
+            [{"text": "a", "speaker": "\0"}, {"text": "b", "tokens": [_token("\0", 0, 1)]}],
+            2,
+            ".transcription[0].speaker",
+            id="the entry before's speaker",
+        ),
+    ],
+)
+def test_whisper_cli_the_first_nul_named_is_the_files_first(
+    entries: list[dict[str, object]], n: int, where: str
+) -> None:
+    assert subverter.read("json", _cli([*entries]), "a.json").notes == (
+        _NUL_NOTE.format(n=n, where=where),
+    )
+
+
+@pytest.mark.parametrize(
+    ("doc", "where"),
+    [
+        (
+            {
+                "segments": [
+                    {"text": "a", "speaker": "\0", "words": [{"word": "a"}, {"word": "\0"}]}
+                ]
+            },
+            ".segments[0].words[1].word",
+        ),
+        (
+            {
+                "segments": [
+                    {"text": "a", "speaker": "\0"},
+                    {"text": "b", "words": [{"word": "\0"}]},
+                ]
+            },
+            ".segments[0].speaker",
+        ),
+        (
+            {
+                "segments": [{"text": "a"}, {"text": "b", "speaker": "\0"}],
+                "words": [{"word": "\0"}],
+            },
+            ".segments[1].speaker",  # the top-level words stand after them
+        ),
+    ],
+    ids=["its words", "the segment before's speaker", "a speaker before the top-level words"],
+)
+def test_segments_the_first_nul_named_is_the_files_first(
+    doc: dict[str, object], where: str
+) -> None:
+    assert subverter.read("json", json.dumps(doc).encode(), "a.json").notes == (
+        _NUL_NOTE.format(n=2, where=where),
+    )
+
+
+def _placed(segments: Sequence[tuple[int, int]], word: Mapping[str, object]) -> str:
+    """The segment a top-level word goes to: the ``segments``' times and the word's in ms."""
+    doc = {
+        "segments": [{"start": a / 1000, "end": z / 1000, "text": "x"} for a, z in segments],
+        "words": [{"word": "w"} | {k: cast("int", v) / 1000 for k, v in word.items()}],
+    }
+    (found,) = subverter.read("json", json.dumps(doc).encode(), "a.json").words
+    return found.segment
+
+
+@pytest.mark.parametrize(
+    ("segments", "word", "segment"),
+    [
+        (((0, 10), (100, 110), (200, 210)), {"start": 40, "end": 40}, "0"),  # the nearer, before
+        (((0, 10), (100, 110), (200, 210)), {"start": 160, "end": 160}, "2"),  # and after
+        (((0, 10), (100, 110), (200, 210)), {"start": 60, "end": 60}, "1"),
+        (((0, 100), (100, 200)), {"start": 90}, "0"),  # one time alone is its place
+        (((0, 100), (100, 200)), {"end": 90}, "0"),
+        (((0, 1), (1, 2)), {"start": 0, "end": 1}, "0"),  # segments of 1 ms, each its own
+    ],
+)
+def test_a_top_level_word_goes_to_the_segment_of_its_midpoint_or_the_nearest(
+    segments: tuple[tuple[int, int], ...], word: dict[str, int], segment: str
+) -> None:
+    assert _placed(segments, word) == segment

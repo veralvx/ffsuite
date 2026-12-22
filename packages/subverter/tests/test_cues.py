@@ -1651,3 +1651,87 @@ def test_a_highlighted_reading_keeps_its_cues_notes() -> None:
         True,
         (_ODD_SUBRIP.format(n=1, time="00:00:00,5", said="0.005 s"),),
     )
+
+
+# --- each rule at its edge: where a bound, an order or a missing line decides
+
+_S1: Final = "00:00:01,000 --> 00:00:02,000"
+_V1: Final = "00:01.000 --> 00:02.000"
+
+
+def _seconds(*texts: str) -> bytes:
+    """A SubRip of a cue a text, each of a second, from 0."""
+    return "".join(
+        f"{n}\n00:00:0{n - 1},000 --> 00:00:0{n},000\n{text}\n\n" for n, text in enumerate(texts, 1)
+    ).encode()
+
+
+def test_srt_a_no_break_space_before_the_arrow_is_no_blank() -> None:  # sscanf's: C's isspace
+    data = f"1\n{_S1}\na\n00:00:03,000\xa0--> 00:00:04,000\n"
+    assert subverter.read("srt", data.encode(), "a.srt").cues == (
+        Cue(1000, 2000, "a\n00:00:03,000\xa0--> 00:00:04,000"),
+    )
+
+
+def test_srt_a_short_fraction_of_no_time_is_0_s() -> None:
+    (note,) = subverter.read("srt", b"1\n00:00:00,0 --> 00:00:01,000\na\n", "a.srt").notes
+    assert note.endswith("the first, 00:00:00,0 on line 2, as 0 s")
+
+
+def test_vtt_a_stray_line_ending_the_file_is_noted() -> None:
+    found = subverter.read("vtt", f"WEBVTT\n\n{_V1}\na\n\nstray".encode(), "a.vtt")
+    assert ["stray on line 6" in note for note in found.notes] == [True]
+
+
+def test_vtt_an_identifier_is_no_stray_nor_hides_one_after_it() -> None:
+    ends = f"WEBVTT\n\n{_V1}\na\n\nid\n{_V1}"  # its timing line the file's last
+    assert subverter.read("vtt", ends.encode(), "a.vtt").notes == ()
+    found = subverter.read("vtt", f"{ends}\nb\n\nstray\n".encode(), "a.vtt")
+    assert ["stray on line 10" in note for note in found.notes] == [True]
+
+
+def test_one_pair_of_neighbours_alike_in_three_is_no_highlighted_file() -> None:
+    texts = ("<u>a</u> b", "a <u>b</u>", "c", "d")
+    found = subverter.read("srt", _seconds(*texts), "a.srt")
+    assert (found.has_words, [c.text for c in found.cues]) == (False, list(texts))
+
+
+def test_highlighted_a_word_underlined_twice_in_place_opens_a_sentence() -> None:
+    found = subverter.read("srt", _seconds("<u>a</u> b", "<u>a</u> b", "a <u>b</u>"), "a.srt")
+    assert found.cues == (Cue(0, 1000, "a b", "0"), Cue(1000, 3000, "a b", "1"))
+    assert found.words == (
+        Timing("0", 0, 1000, "a"),
+        Timing("0", None, None, "b"),
+        Timing("1", 1000, 2000, "a"),
+        Timing("1", 2000, 3000, "b"),
+    )
+
+
+def test_highlighted_a_first_cue_of_no_text_is_no_sentence() -> None:
+    found = subverter.read("srt", _seconds("<u></u>", "<u>a</u> b", "a <u>b</u>"), "a.srt")
+    assert found.cues == (Cue(1000, 3000, "a b", "0"),)
+    assert found.words == (Timing("0", 1000, 2000, "a"), Timing("0", 2000, 3000, "b"))
+
+
+@pytest.mark.parametrize(
+    ("lit", "words"),
+    [  # one underlined word beside the untimed "a" or "b", no space between them but its own
+        (("a<u> b</u> c", "a b <u>c</u>"), (("a", None), (" b", 0), ("c", 1000))),
+        (("<u>a </u>b c", "a b <u>c</u>"), (("a ", 0), ("b", None), ("c", 1000))),
+        (("<u></u>b c", "b <u>c</u>"), (("", 0), ("b", None), ("c", 1000))),
+    ],
+    ids=["its space before", "its space after", "empty"],
+)
+def test_highlighted_a_word_beside_an_underline_is_not_held_by_it(
+    lit: tuple[str, str], words: tuple[tuple[str, int | None], ...]
+) -> None:
+    found = subverter.read("srt", _seconds(*lit), "a.srt")
+    assert tuple((w.text, w.start) for w in found.words) == words
+
+
+def test_highlighted_a_word_in_a_speakers_place_leaves_the_text_no_lead() -> None:
+    found = subverter.read(
+        "srt", _seconds("<u>[Big</u> band]: go", "[Big band]: <u>go</u>"), "a.srt"
+    )
+    assert found.cues == (Cue(0, 2000, "[Big band]: go", "0"),)
+    assert [(w.text, w.start) for w in found.words] == [("[Big", 0), ("band]:", None), ("go", 1000)]

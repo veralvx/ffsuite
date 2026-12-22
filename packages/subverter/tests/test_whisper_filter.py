@@ -225,3 +225,8 @@ def test_a_long_dropped_record_is_named_shown() -> None:
     data = _written([(0, 1, "a")]) + '{"start":' + "9" * 100 + "\n"
     (note,) = subverter.read("json", data.encode(), "a.json").notes
     assert re.fullmatch(r'1 records .* the first, \{"start":9{48}\.\.\. on line 2', note)
+
+
+def test_a_dropped_record_is_named_as_written_but_its_blank_lines() -> None:
+    (note,) = subverter.read("json", _MEASURED + b'{"start":X\n\n', "a.json").notes
+    assert note == _DROPPED.format(n=1, first='{"start":X', line=9)

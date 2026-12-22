@@ -55,7 +55,7 @@ def _timing(line: str) -> Timed | None:
     end = _TIME.match(right)
     if start is None or end is None:
         return None
-    times = [(found[0].lstrip(_SSCANF_BLANKS), *_ms(found)) for found in (start, end)]
+    times = [(found[0].lstrip(), *_ms(found)) for found in (start, end)]
     odd = tuple(Odd(kind, written, value) for written, value, kind in times if kind)
     return Timed(times[0][1], times[1][1], odd)
 
@@ -71,8 +71,10 @@ def _ms(time: re.Match[str]) -> tuple[int | None, str | None]:
     hours, minutes, seconds, fraction = time.groups()
     numbers = (hours, minutes, seconds, fraction or "0")
     values = [value for value in map(exact, numbers) if value is not None]
-    digits = (fraction or "").lstrip(_SSCANF_BLANKS).lstrip("-+")
-    kind = _BARE if fraction is None else _SHORT if len(digits) != _MS_DIGITS else None
+    if fraction is None:
+        kind = _BARE
+    else:  # blanks, a sign, ASCII digits (``_NUMBER``)
+        kind = None if sum(map(str.isdigit, fraction)) == _MS_DIGITS else _SHORT
     if len(values) < len(numbers):
         return None, kind
     h, m, s, count = values
