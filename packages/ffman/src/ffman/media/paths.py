@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from ffman.errors import refuse
+from ffman.media.run import held
 
 
 def file_url(path: str | os.PathLike[str]) -> str:
@@ -101,19 +102,22 @@ def partial_output(target: Path) -> Generator[Path]:
     replaced file's permissions, or 0666 less the umask for a new one.
     """
     target.parent.mkdir(parents=True, exist_ok=True)
-    handle, name = tempfile.mkstemp(
-        prefix=".ffman.", suffix=f".{ext_of(str(target))}", dir=target.parent
-    )
-    os.close(handle)
-    partial = Path(name)
+    partial: Path | None = None
     try:
+        with held():
+            handle, name = tempfile.mkstemp(
+                prefix=".ffman.", suffix=f".{ext_of(str(target))}", dir=target.parent
+            )
+            partial = Path(name)
+            os.close(handle)
         yield partial
         if partial.stat().st_size == 0:
             refuse("ffmpeg produced no output")
         partial.chmod(stat.S_IMODE(target.stat().st_mode) if target.exists() else 0o666 & ~_umask())
         _ = partial.replace(target)
     finally:
-        partial.unlink(missing_ok=True)
+        if partial is not None:
+            partial.unlink(missing_ok=True)
 
 
 def _umask() -> int:

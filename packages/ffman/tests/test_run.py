@@ -4,7 +4,9 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import time
+from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import cast, final
 from unittest import mock
@@ -13,6 +15,7 @@ import pytest
 
 from ffman.errors import FfmanError
 from ffman.media import run as run_module
+from ffman.media.paths import partial_output
 from ffman.media.run import (
     SIGNALS,
     Interrupted,
@@ -308,6 +311,82 @@ def test_the_first_signal_resets_the_handlers() -> None:
         for sig, handler in previous.items():
             if handler is not None:
                 _ = signal.signal(sig, handler)
+
+
+@pytest.fixture
+def handled() -> Generator[None]:
+    """ffman's handlers in place, the tests' own after."""
+    previous = {sig: signal.getsignal(sig) for sig in SIGNALS}
+    install_signal_handlers()
+    yield
+    for sig, handler in previous.items():
+        _ = signal.signal(sig, handler)
+
+
+@pytest.mark.usefixtures("handled")
+def test_a_signal_while_a_tool_starts_stops_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Raised at once, it left the tool running, its handle not yet returned (macOS CI, 2026-12)."""
+    tree = Tree(0, zombies=False)
+
+    def started(*_args: object, **_kwargs: object) -> Tree:
+        _ = signal.raise_signal(signal.SIGTERM)
+        return tree
+
+    monkeypatch.setattr(subprocess, "Popen", started)
+    monkeypatch.setattr(os, "killpg", tree.killpg)
+    with Runner(dry_run=False, cores=1) as runner, pytest.raises(Interrupted) as stop:
+        _ = runner.run(["tool"])
+    assert stop.value.status == 143
+    assert tree.calls[0] == ("signal", signal.SIGTERM)
+    assert tree.calls[-1] == ("wait", tree.pid)
+    install_signal_handlers()  # the next is held no more
+    with pytest.raises(Interrupted) as stop:
+        _ = signal.raise_signal(signal.SIGINT)
+    assert stop.value.status == 130
+
+
+@pytest.mark.usefixtures("handled")
+def test_a_signal_while_a_tool_fails_to_start_is_the_end(monkeypatch: pytest.MonkeyPatch) -> None:
+    def absent(*_args: object, **_kwargs: object) -> None:
+        _ = signal.raise_signal(signal.SIGHUP)
+        raise FileNotFoundError
+
+    monkeypatch.setattr(subprocess, "Popen", absent)
+    with Runner(dry_run=False, cores=1) as runner, pytest.raises(Interrupted) as stop:
+        _ = runner.run(["tool"])
+    assert stop.value.status == 129
+
+
+def test_a_partial_that_cannot_be_made_is_its_own_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(tempfile, "mkstemp", mock.Mock(side_effect=PermissionError("no")))
+    with pytest.raises(PermissionError, match="no"), partial_output(tmp_path / "o.mkv"):
+        pytest.fail("the job went on")
+
+
+@pytest.mark.usefixtures("handled")
+@pytest.mark.parametrize("made", ["mkdtemp", "mkstemp"])
+def test_a_signal_while_a_file_is_made_leaves_none(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, made: str
+) -> None:
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    make = cast("Callable[..., object]", getattr(tempfile, made))
+
+    def interrupted(**given: object) -> object:
+        path = make(**given)
+        _ = signal.raise_signal(signal.SIGTERM)
+        return path
+
+    def job() -> None:
+        with Runner(dry_run=False, cores=1) as runner, partial_output(tmp_path / "o.mkv"):
+            _ = runner.workdir
+            pytest.fail("the job went on")
+
+    monkeypatch.setattr(tempfile, made, interrupted)
+    with pytest.raises(Interrupted):
+        job()
+    assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize(

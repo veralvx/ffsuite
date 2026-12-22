@@ -92,7 +92,7 @@ all):
 On a signal, ffman sends TERM to the tool's process group, polls every 0.3 s
 for up to 3 s, then sends KILL. On any exit it removes the partial output
 and the work directory. The first signal resets the handlers, so a second one
-acts at once. A signal exits silently (bash printed nothing).
+acts at once. One that comes as a tool starts waits until it has, then stops it. A signal exits silently (bash printed nothing).
 
 ## 3. `convert`
 
