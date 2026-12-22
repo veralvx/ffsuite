@@ -307,6 +307,12 @@ def test_a_frame_time_needs_a_positive_rate(rate: Rational, seconds: Fraction | 
     assert v.frame_time() == seconds
 
 
+def test_a_subtitles_other_tags_are_kept() -> None:
+    tags = {"LANGUAGE": "por", "title": "T", "FOO": "bar"}
+    track = stream(codec_type="subtitle", codec_name="ass", tags=tags)
+    assert probed(track).subtitles == (Subtitle("ass", "por", "T", (), (("FOO", "bar"),)),)
+
+
 def test_a_subtitles_marks_are_its_dispositions_set() -> None:
     marks = {"default": 1, "forced": 0, "comment": 1}
     track = stream(codec_type="subtitle", codec_name="ass", disposition=marks)

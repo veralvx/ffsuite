@@ -281,11 +281,12 @@ def _rotation(s: _Json) -> str | None:
 
 def _subtitle(s: _Json) -> Subtitle:
     tags = _object(s.get("tags"))
+    named = {name.lower(): value for name, value in tags.items()}  # a Matroska tag's in capitals
     marks = _object(s.get("disposition"))
     return Subtitle(
         _text(s.get("codec_name")),
-        _text(tags.get("language")),
-        _text(tags.get("title")),
+        _text(named.get("language")),
+        _text(named.get("title")),
         tuple(name for name, value in marks.items() if value == 1),
         tuple(
             (name, value)
