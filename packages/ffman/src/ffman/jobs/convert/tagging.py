@@ -5,6 +5,7 @@ none (Ogg, FLAC).
 """
 
 import re
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from fractions import Fraction
@@ -31,7 +32,7 @@ from ffman.plan.request import ConvertOptions
 COMMENTED: Final = frozenset({"ogg", "oga", "ogv", "spx", "opus", "flac"})  # oggenc.c, flacenc.c
 _CHAPTER: Final = re.compile(r"CHAPTER[0-9]{3}(?:NAME|URL)?", re.IGNORECASE)  # a name
 _READ_AS_CHAPTER: Final = re.compile(r"CHAPTER[0-9].*", re.IGNORECASE)  # oggparsevorbis.c, about
-_LANGUAGE: Final = re.compile(r"[a-z]{3}")  # what MP4 holds: isom.c's ISO 639-2
+_TRACKED: Final = {family("mp4"), family("mkv"), family("webm")}  # each stream has a language
 _ARGUMENT: Final = 131072  # Linux's most bytes an argument, its NUL among them (execve(2))
 _MILLISECOND: Final = Fraction(1, 1000)
 _HEARD: Final = (
@@ -119,18 +120,18 @@ def _into_file(
     """
     args: list[str] = []
     mp4 = family(ext) == family("mp4")
+    language: tuple[str, str] | None = None
     if given.media.tags_on_stream and given.applied is None:
+        if family(ext) in _TRACKED:  # its language is its stream's, copied: no word on the file
+            language = next((tag for tag in asked if tag[0].lower() == "language"), None)
+            asked = [tag for tag in asked if tag != language]
         args = _metadata(asked)
-        # its language stays its stream's, where it can
-        asked = [
-            (name, value)
-            for name, value in asked
-            if name.lower() != "language" or (mp4 and not _LANGUAGE.fullmatch(value))
-        ]
-    # an MP4 of sound alone and no packet has no track, and ffprobe reads few of its tags (measured)
-    seconds = _HEARD if mp4 and given.media.video is None else "0"
-    names = [name for name, _ in asked]
-    return args, list(_dropped(runner, names, [*held, *args], ext, seconds))
+    # an MP4 of no packet has no track read, and of sound alone few of its tags (measured)
+    seconds = _HEARD if mp4 and (language or given.media.video is None) else "0"
+    if not asked and language is None:
+        return args, []
+    trial = output.trial(runner, [*held, *args], ext, read_tags=True, seconds=seconds)
+    return args, _dropped([name for name, _ in asked], language, trial, ext)
 
 
 def _into_ogg(
@@ -142,7 +143,7 @@ def _into_ogg(
     holds is noted.
     """
     # the last of a name, as ffmpeg's dictionary; one read back as a chapter is no tag to find
-    last = {key(name.lower()): (name, value) for name, value in asked}
+    last = {name.lower(): (name, value) for name, value in asked}
     asked = [tag for tag in last.values() if not _READ_AS_CHAPTER.fullmatch(tag[0])]
     args: list[str] = []
     if given.applied is not None:
@@ -161,13 +162,32 @@ def _into_ogg(
     return args, [why] if lost else []
 
 
+def _parts(value: str) -> list[str]:
+    """A value's parts, sorted: ffmpeg joins the comments of one name by ``;``, in its order.
+
+    ``comment`` and ``DESCRIPTION`` are one name there (``ff_vorbiscomment_metadata_conv``).
+    """
+    return sorted(value.split(";"))
+
+
 def _unheld(
     runner: Runner, asked: list[tuple[str, str]], held: list[str], ext: str
 ) -> tuple[int, list[tuple[str, str]]]:
     """A trial .``ext``'s streams, counted, and each tag asked that none holds."""
     streams = output.trial(runner, held, ext, read_tags=True, seconds=_HEARD).streams
-    found = {(key(name), value) for stream in streams for name, value in stream}
-    lost = [(name, value) for name, value in asked if (key(name.lower()), value) not in found]
+    found = [(key(name), _parts(value)) for stream in streams for name, value in stream]
+    names = {name for name, _ in found}
+    together: dict[str, list[str]] = defaultdict(list)
+    for name, value in asked:
+        together[key(name.lower())].append(value)
+    lost = [
+        (name, value)
+        for name, value in asked
+        for known in (key(name.lower()),)
+        if (known, _parts(value)) not in found
+        and (known, _parts(";".join(together[known]))) not in found
+        and not (known == "language" and known in names)  # a stream's own is the true one
+    ]
     return len(streams), lost if streams else []  # none read: no loss known
 
 
@@ -197,21 +217,25 @@ def _media_chapters(
 
 
 def _dropped(
-    runner: Runner, asked: list[str], held: list[str], ext: str, seconds: str
-) -> tuple[str, ...]:
-    """Each tag asked a .``ext`` holds not, by the trial read back; none if unreadable."""
-    if not asked:
-        return ()
-    kept = output.trial(runner, held, ext, read_tags=True, seconds=seconds).tags
+    asked: list[str], language: tuple[str, str] | None, trial: output.Trial, ext: str
+) -> list[str]:
+    """Each tag asked a .``ext`` holds not, by its ``trial`` read back; none if unreadable.
+
+    ``language``: a stream's, looked for on the streams.
+    """
+    kept = trial.tags
     if kept is None:
-        return ()
+        return []
     # a FLAC's comment is read back by ffmpeg's generic key: DISCSUBTITLE as disc_subtitle
     known = key if ext == "flac" else str
     kept = {known(name) for name in kept}
     if ext == "flac":  # held, and read back as a chapter
         asked = [name for name in asked if not _READ_AS_CHAPTER.fullmatch(name)]
     missing = [name for name in asked if known(name.lower()) not in kept]
-    return (f"the tags {', '.join(missing)}: a .{ext} holds them not: left out",) if missing else ()
+    if language is not None and trial.streams:  # none read: no loss known
+        name, value = language
+        missing += [] if any(("language", value) in s for s in trial.streams) else [name]
+    return [f"the tags {', '.join(missing)}: a .{ext} holds them not: left out"] if missing else []
 
 
 def _unimplied(chapters: tuple[Chapter, ...], duration: Fraction | None) -> tuple[Chapter, ...]:

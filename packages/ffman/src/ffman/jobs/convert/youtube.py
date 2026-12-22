@@ -55,7 +55,8 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     inputs = [*source, *extra, *applied_input]
     trial_input, trial_kept = kept_metadata(source, tags.path)  # no normalised audio yet
     trial = [*source, *trial_input, "-map", "0:v:0", *x264, *trial_kept, *mp4]
-    labelled = tagging.tagging(runner, tagging.Given(media, o.input, tags.path), trial, "mp4")
+    heard = [*trial, "-map", "0:a:0?", "-c:a", "aac"]  # its language is the sound's to hold
+    labelled = tagging.tagging(runner, tagging.Given(media, o.input, tags.path), heard, "mp4")
     told = subtitles.kept(runner, media, file_url(o.input), "mp4")  # as every flow (3.12)
     attached = attachments(media, ext_of(o.input), "mp4")  # as every flow: one policy
     cover = covers.kept(runner, media, "mp4", covers.Job(file_url(o.input), tuple(trial), 1))

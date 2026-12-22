@@ -212,3 +212,70 @@ def test_the_flows_refusals_come_before_the_files(
         1,
         f"ffman: error: output exists: {exists} (use --overwrite to replace it)\n",
     )
+
+
+@pytest.fixture(scope="module")
+def seen_and_heard(ffmpeg: str, tmp_path_factory: pytest.TempPathFactory) -> str:
+    """An Ogg whose picture and sound each have an artist and a language of their own."""
+    path = str(tmp_path_factory.mktemp("ogg") / "s.ogv")
+    lavfi = ["-f", "lavfi", "-i", "testsrc=d=2:s=64x48:r=10", "-f", "lavfi", "-i", "sine=d=2"]
+    codecs = ["-c:v", "libtheora", "-c:a", "libvorbis"]
+    picture = ["-metadata:s:v", "artist=Seen", "-metadata:s:v", "language=eng"]
+    sound = ["-metadata:s:a", "artist=Heard", "-metadata:s:a", "language=deu"]
+    _ = tool(ffmpeg, "-v", "error", *lavfi, *codecs, *picture, *sound, path)
+    return path
+
+
+@pytest.mark.heavy
+@pytest.mark.parametrize(
+    ("ext", "codec", "language", "noted"),
+    [
+        ("mp4", "aac", "deu", False),
+        ("mov", "aac", None, True),  # not in QuickTime's table (isom.c)
+        ("mka", "copy", "deu", False),
+        ("flac", "flac", None, False),  # the file's there
+    ],
+)
+def test_an_oggs_sound_gives_its_own_tags(
+    capsys: pytest.CaptureFixture[str],
+    seen_and_heard: str,
+    ffprobe: str,
+    tmp_path: Path,
+    ext: str,
+    codec: str,
+    language: str | None,
+    noted: bool,
+) -> None:
+    out = str(tmp_path / f"o.{ext}")
+    picture = ["--video-codec", "h264"] if ext == "mp4" else []
+    argv = ["-i", seen_and_heard, "--audio-codec", codec, *picture, "-o", out]
+    status, err = convert(capsys, *argv)
+    assert status == 0, err
+    tags, streams, _ = metadata_seen(ffprobe, out)
+    said = {name.lower(): value for name, value in tags.items()}
+    assert said["artist"] == "Heard"
+    assert said.get("language") == ("deu" if ext == "flac" else None)
+    assert streams[-1].get("language") == language
+    assert ("the tags language: a .mov holds them not" in err) is noted
+
+
+@pytest.mark.heavy
+def test_an_uploads_language_is_its_sounds(
+    capsys: pytest.CaptureFixture[str], seen_and_heard: str, tmp_path: Path
+) -> None:
+    out = str(tmp_path / "o.mp4")
+    status, err = convert(capsys, "-i", seen_and_heard, "-p", "yt", "-o", out, "--dry-run")
+    assert status == 0
+    assert "the tags" not in err  # the trial has the sound: its language is held
+
+
+@pytest.mark.heavy
+def test_a_comment_and_a_description_are_both_an_oggs(
+    capsys: pytest.CaptureFixture[str], seen_and_heard: str, ffprobe: str, tmp_path: Path
+) -> None:
+    out = str(tmp_path / "o.ogv")
+    given = write(tmp_path, "m.ffmeta", ";FFMETADATA1\ndescription=d\ncomment=c\n")
+    status, err = convert(capsys, "-i", seen_and_heard, "-o", out, "--metadata", given)
+    assert status == 0, err
+    assert "the tags" not in err
+    assert metadata_seen(ffprobe, out)[1][0]["comment"] in {"c;d", "d;c"}

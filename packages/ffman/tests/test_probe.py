@@ -327,11 +327,11 @@ def test_an_oggs_tags_are_its_first_streams_covers_apart() -> None:
 
 def test_an_oggs_tags_are_every_streams_the_first_of_a_name() -> None:
     skeleton = stream(codec_type="data")  # an Ogg Skeleton's: no tags, first in its file
-    picture = stream(codec_type="video", tags={"encoder": "x"})
+    picture = stream(codec_type="video", tags={"encoder": "x", "title": "Seen"})
     one = stream(codec_type="audio", tags={"Title": "One", "DURATION": "00:00:03.008000000"})
     two = stream(codec_type="audio", tags={"TITLE": "Two", "album": "A", "DURATION": "3 s"})
     ogg = probed(skeleton, picture, one, two, fmt={"format_name": "ogg"})
-    assert ogg.tags == (("encoder", "x"), ("Title", "One"), ("album", "A"), ("DURATION", "3 s"))
+    assert ogg.tags == (("Title", "One"), ("album", "A"), ("DURATION", "3 s"), ("encoder", "x"))
 
 
 def test_each_streams_tags_in_a_trial() -> None:

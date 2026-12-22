@@ -538,12 +538,12 @@ Every video or sound output keeps the input's tags and chapters (or
   renames Vorbis' (`DISCSUBTITLE` is `disc_subtitle`). An MP4's of sound alone is a
   second long: without a track, ffprobe reads few of its tags. An empty tag is no loss.
 - **An Ogg's tags** (`.ogg`, `.oga`, `.ogv`, `.spx`, `.opus`), which ffmpeg reads as each
-  stream's, are its picture's and sound's, the first of a name (covers apart; not the
+  stream's, are its sound's, then its picture's, the first of a name (covers apart; not the
   `DURATION` a remux from Matroska leaves): given to a file of another kind as its own by
   `-metadata`, but the encoder's, each stream's kept beside; `meta` reads them the same. Its
   language stays its stream's, noted where MP4 holds it not (`en`).
-- **Tags into an Ogg**, whose streams' own ffmpeg keeps over the file's: `--metadata`'s replace
-  each stream's (its language kept); the media's go on a lone stream; else, the trial's streams
+- **Tags into an Ogg**, whose streams' own ffmpeg keeps over the file's: `--metadata`'s go on
+  each stream, in place of an Ogg's old ones (its language kept); the media's go on a lone stream; else, the trial's streams
   read back, those none holds are noted: `the tags K1: the .EXT's streams have their own: left
   out` (New).
 - **Chapters** into Ogg (`.ogg`, `.oga`, `.ogv`, `.spx`, `.opus`) and FLAC,

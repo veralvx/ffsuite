@@ -19,6 +19,8 @@ from collections.abc import Iterator
 from fractions import Fraction
 from typing import Final, NamedTuple
 
+from ffman.errors import shown as quoted
+
 _WJ: Final = "\u2060"  # a word joiner, as srt.py's: a "{" no reader opens a block at
 _LINE: Final = re.compile(r"([^\r\n]*)(\r\n|\r|\n|\Z)")
 # libass's sections, by any case and prefix (``process_line``); any other leaves the last one
@@ -65,10 +67,12 @@ _ALIKE: Final = re.compile(
 )
 _PIECE: Final = re.compile(r"\\([Nnh{}])|\{([^}]*)\}|([^\\{]+|.)", re.DOTALL)
 _UNCLOSED: Final = re.compile(r"\\([Nnh{}])|(?!)()|([^\\]+|.)", re.DOTALL)  # no "}": no block
-# a switch, its value and what follows to the next tag: ffmpeg cuts a text at a value it reads
-# in part (``\b100``, ``\i1 x``)
-_SWITCH: Final = re.compile(r"\\([bius])[ \t]*(\d{1,9})[^\\]*")
-_RESET: Final = re.compile(r"\\r([^\\]+)")
+# a switch, its value and what follows to the next tag -- ffmpeg cuts a text at a value it reads
+# in part (``\b100``, ``\i1 x``) -- or a return to a style
+_LOOK: Final = re.compile(r"\\([bius])[ \t]*(?:(\d{1,9})[^\\]*|(?=\\|$))|\\r([^\\]*)")
+_SWITCHES: Final = {"b": "bold", "i": "italic", "u": "underline", "s": "strikeout"}
+_BLOCK: Final = re.compile(r"\{\\[^}]*\}")  # in a text converted: no other "{" has a "\" after it
+_MOST: Final = 65535  # the bytes of an MP4's text: its length's 16 bits (movtextenc.c)
 _DRAWING: Final = re.compile(r"\\p(?!os|bo)[ \t]*(\d{0,9})")  # none, or below 0: 0
 _WRAP: Final = re.compile(r"\\q[ \t]*(\d{0,9})")
 _WRAP_STYLE: Final = re.compile(rf"WrapStyle:{_NUMBER}")
@@ -236,6 +240,12 @@ def burned(data: bytes) -> bytes:
     return "".join(line.text + line.end for line in _lines(data.decode())).encode()
 
 
+def crowded(left: tuple[str, ...]) -> str:
+    """The note of what ``converted`` had no room for."""
+    why = "an MP4 shows one text at a time, of 65535 bytes at most: left out"
+    return f"{len(left)} texts shown with others past that: {why}: the first, {quoted(left[0])}"
+
+
 def shows(data: bytes) -> bool:
     """Whether a script written here (``attached``, ``converted``) has an event."""
     return b"\nDialogue:" in data
@@ -337,7 +347,14 @@ def _whole(value: str) -> int:
     return int(found[1]) if found is not None else 0
 
 
-def converted(data: bytes, until: Fraction | None, codec: str, *, muxed: bool = False) -> bytes:
+class Converted(NamedTuple):
+    """A script written anew, and the texts it has no room for."""
+
+    data: bytes
+    left: tuple[str, ...] = ()
+
+
+def converted(data: bytes, until: Fraction | None, codec: str, *, muxed: bool = False) -> Converted:
     """A script anew for ffmpeg to convert into a ``codec`` track, to ``until`` (the duration, s).
 
     ffmpeg's encoders keep no header. Their style is one they find by its name, else a text of
@@ -354,15 +371,16 @@ def converted(data: bytes, until: Fraction | None, codec: str, *, muxed: bool = 
         lines.append(f"Style: {','.join([name, *values])}")
     lines += ["", "[Events]", f"Format: {_EVENT}"]
     shown: list[_Shown] = []
+    left: list[str] = []
     for fields in events:
         span = _clipped(fields, clip)
-        text = _text(fields["text"], codec, styles, wrap)
+        style = _style(fields.get("style", ""), styles)
+        text = _text(fields["text"], codec, _Look(codec, style, styles), wrap)
         if span is not None and text:
-            style = _style(fields.get("style", ""), styles)
             shown.append(_Shown(*span, style, text, fields))
-    for event in _together(shown) if codec == "mov_text" else shown:
+    for event in _together(shown, styles, left) if codec == "mov_text" else shown:
         lines.append(_dialogue(event.fields, *event[:4]))
-    return "".join(f"{line}\n" for line in lines).encode()
+    return Converted("".join(f"{line}\n" for line in lines).encode(), tuple(dict.fromkeys(left)))
 
 
 class _Parsed(NamedTuple):
@@ -406,10 +424,13 @@ class _Shown(NamedTuple):
     fields: dict[str, str]
 
 
-def _together(events: list[_Shown]) -> Iterator[_Shown]:
-    """The events one at a time: those shown together one text, a line each, one repeated once.
+def _together(
+    events: list[_Shown], styles: dict[str, dict[str, str]], left: list[str]
+) -> Iterator[_Shown]:
+    """The events one at a time: those shown together one text, a line each, the same words once.
 
-    Two at once, ffmpeg's MP4 muxer gives the first no length: never shown (measured).
+    Two at once, ffmpeg's MP4 muxer gives the first no length: never shown (measured). The same
+    words at once are a sign's layers. What would pass an MP4 text's most bytes is ``left``.
     """
     events = sorted(events, key=lambda event: event.start)  # stably: the file's order kept
     waiting = iter([*events, None])
@@ -424,9 +445,20 @@ def _together(events: list[_Shown]) -> Iterator[_Shown]:
             continue
         end = min(event.end for event in now)
         end = end if ahead is None else min(end, ahead.start)
-        first, *others = dict.fromkeys((event.style, event.text) for event in now)
-        text = first[1] + "".join(f"\\N{{\\r{style}}}{text}" for style, text in others)
-        yield _Shown(start, end, first[0], text, now[0].fields)
+        words: dict[str, _Shown] = {}
+        for event in now:
+            _ = words.setdefault(_BLOCK.sub("", event.text), event)
+        first, *others = words.items()
+        size = len(first[0].encode())
+        text = first[1].text
+        for said, event in others:
+            size += len(said.encode()) + 1  # its line's end
+            if size > _MOST:
+                left.append(said)
+                continue
+            style = _Look("mov_text", event.style, styles).said()
+            text += f"\\N{{\\r{event.style}{style}}}{event.text}"
+        yield _Shown(start, end, first[1].style, text, first[1].fields)
         now = [event for event in now if event.end > end]
         start = end
 
@@ -456,7 +488,59 @@ def _shown(text: str) -> str:
     )
 
 
-def _text(text: str, codec: str, styles: dict[str, dict[str, str]], wrap: str = "") -> str:
+class _Look:
+    """An event's switches as libass has them, for an encoder that reads fewer."""
+
+    def __init__(self, codec: str, style: str, styles: dict[str, dict[str, str]]) -> None:
+        """At the event's start: its ``style``'s own."""
+        self._codec: str = codec
+        self._styles: dict[str, dict[str, str]] = styles
+        self._own: str = style
+        self._now: dict[str, bool] = self._switches(style)
+        self._style: str = style
+
+    def _switches(self, style: str) -> dict[str, bool]:
+        fields = self._styles[style]
+        return {tag: _whole(fields.get(name, "")) != 0 for tag, name in _SWITCHES.items()}
+
+    def tags(self, tags: str) -> str:
+        """A block's tags: each switch that changes one, by 0 or 1; the rest as written."""
+        return _LOOK.sub(self._read, tags)
+
+    def _read(self, tag: re.Match[str]) -> str:
+        return self._returned(tag[3]) if tag[1] is None else self._set(tag)
+
+    def _set(self, tag: re.Match[str]) -> str:
+        name, value = tag[1], int(tag[2]) if tag[2] else -1
+        if value in {0, 1}:
+            on = value == 1
+        elif name == "b" and value >= _LEAST_WEIGHT:
+            on = value >= _BOLD
+        else:  # none libass takes: the style's own
+            on = self._switches(self._style)[name]
+        if on is self._now[name]:
+            return ""
+        self._now[name] = on
+        return f"\\{name}{int(on)}"
+
+    def _returned(self, name: str) -> str:
+        r"""``\r``: a style the script has, else the event's; its switches said for an MP4.
+
+        ffmpeg's return there clears none that is on (``mov_text_style_set``).
+        """
+        name = name.strip(" \t")
+        self._style = name if name in self._styles else self._own
+        self._now = self._switches(self._style)
+        return f"\\r{name if name in self._styles else ''}{self.said()}"
+
+    def said(self) -> str:
+        """The switches an MP4 holds, each by 0 or 1; none for another."""
+        if self._codec != "mov_text":
+            return ""
+        return "".join(f"\\{tag}{int(self._now[tag])}" for tag in "biu")
+
+
+def _text(text: str, codec: str, look: _Look, wrap: str) -> str:
     r"""An event's text for a ``codec`` track as libass draws it; empty where it draws none.
 
     ffmpeg's encoders write a block they do not open (``{note}``), ``\h``, ``\{`` and ``\}`` and a
@@ -473,8 +557,8 @@ def _text(text: str, codec: str, styles: dict[str, dict[str, str]], wrap: str = 
                 drawing = int(found[1] or 0) > 0
             for found in _WRAP.finditer(tags):
                 style = found[1] if found[1] in {"0", "1", "2", "3"} else wrap
-            if tags:
-                out.append(f"{{{_tags(tags, styles)}}}")
+            if tags := look.tags(tags):
+                out.append(f"{{{tags}}}")
             continue
         if drawing:
             continue
@@ -487,16 +571,3 @@ def _text(text: str, codec: str, styles: dict[str, dict[str, str]], wrap: str = 
             plain = plain.translate(_REFERENCES)
         out.append(plain.replace("{", "{" + _WJ))
     return "".join(out) if shown else ""
-
-
-def _tags(tags: str, styles: dict[str, dict[str, str]]) -> str:
-    """A block's tags, those ffmpeg misreads as it reads them."""
-    tags = _SWITCH.sub(lambda tag: f"\\{tag[1]}{_switched(tag[1], int(tag[2]))}", tags)
-    return _RESET.sub(lambda tag: tag[0] if tag[1] in styles else "\\r", tags)
-
-
-def _switched(tag: str, value: int) -> str:
-    """A switch as ffmpeg reads it; empty, the style's own, where libass takes that."""
-    if value <= 1:
-        return str(value)
-    return str(int(value >= _BOLD)) if tag == "b" and value >= _LEAST_WEIGHT else ""

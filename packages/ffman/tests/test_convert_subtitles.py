@@ -198,8 +198,18 @@ def test_an_ass_track_converted_is_read_first() -> None:
         copy = ["-map", "0:s:1", "-c", "copy", "-f", "ass", str(one)]
         whole = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", SOURCE, *copy]
         assert call(whole) in capture.mock_calls
-        assert one.read_bytes() == converted(TRACK, None, "mov_text")
-        assert two.read_bytes() == converted(TRACK, None, "webvtt")
+        assert one.read_bytes() == converted(TRACK, None, "mov_text").data
+        assert two.read_bytes() == converted(TRACK, None, "webvtt").data
+
+
+def test_a_tracks_texts_past_an_mp4s_most_are_told(capsys: pytest.CaptureFixture[str]) -> None:
+    media = Media(None, None, (Subtitle("ass", None, None),), (), None, None)
+    crowd = TRACK.replace(b"a {x}b", b"x" * 65535) + TRACK.splitlines(keepends=True)[-1]
+    with Runner(dry_run=True) as runner:
+        _ = subtitles.read_first(extracting(runner, crowd)[0], media, SOURCE, ARGS)
+    said = capsys.readouterr().err
+    assert said.startswith("ffman: 1 texts shown with others past that: ")
+    assert said.endswith(": the first, a b\n")
 
 
 def test_a_track_of_no_text_is_told(capsys: pytest.CaptureFixture[str]) -> None:

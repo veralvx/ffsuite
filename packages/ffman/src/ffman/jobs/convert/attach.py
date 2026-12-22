@@ -35,8 +35,10 @@ def run(o: ConvertOptions, runner: Runner) -> None:
         if codec in PASSED_THROUGH:
             copy = script.attached(copy, media.duration)
         else:
-            copy = script.converted(copy, media.duration, codec)
+            copy, left = script.converted(copy, media.duration, codec)
             note(f"{subs}: converted to {codec}, which holds no layout or effect of it: left out")
+            if left:
+                note(script.crowded(left))
         _ = Path(track).write_bytes(copy)
         empty = not script.shows(copy)
     else:

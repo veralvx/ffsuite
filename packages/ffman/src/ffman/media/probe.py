@@ -190,14 +190,13 @@ def parse(text: str) -> Media:
 
 
 def _comments(streams: list[_Json]) -> _Json:
-    """An Ogg's tags: its picture's and sound's comments, the first of a name (covers apart).
+    """An Ogg's tags: its sound's comments, then its picture's, the first of a name (covers apart).
 
     Not Matroska's DURATION, which a remux leaves on a stream: no user's word, and soon false.
     """
     found: _Json = {}
-    for stream in streams:
-        if _kind(stream) not in {"video", "audio"} or _attached_pic(stream) != 0:
-            continue
+    pictures = [s for s in streams if _kind(s) == "video" and _attached_pic(s) == 0]
+    for stream in (*(s for s in streams if _kind(s) == "audio"), *pictures):
         for name, value in _object(stream.get("tags")).items():
             timed = name.upper() == "DURATION" and _STATISTIC.fullmatch(str(value))
             if not timed and name.lower() not in {held.lower() for held in found}:

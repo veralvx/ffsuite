@@ -13,7 +13,7 @@ import pytest
 
 from ffman.media.probe import read as probed
 from ffman.media.run import Runner
-from ffman.subs.script import Script, attached, burned, converted, read, shows
+from ffman.subs.script import Script, attached, burned, converted, crowded, read, shows
 from tests.support.media import ff, raw, tool
 
 HEAD: Final = "[Script Info]\nScriptType: v4.00+\n"
@@ -41,6 +41,13 @@ def script(*lines: str, order: str = FORMAT) -> bytes:
 
 def event(text: str, start: str = "0:00:01.00", end: str = "0:00:02.00") -> str:
     return f"Dialogue: 0,{start},{end},Default,,0,0,0,,{text}"
+
+
+def made(data: bytes, until: Fraction | None, codec: str, *, muxed: bool = False) -> bytes:
+    """``data`` converted, all of it."""
+    written, left = converted(data, until, codec, muxed=muxed)
+    assert left == ()
+    return written
 
 
 def lines_of(data: bytes) -> list[str]:
@@ -195,7 +202,7 @@ def test_no_event_outlasts_the_media() -> None:
     data = script(*lines)
     assert lines_of(attached(data, Fraction("3.009"))) == clipped  # the centisecond before
     assert lines_of(attached(data, Fraction(0))) == lines  # no end known
-    assert lines_of(converted(data, Fraction("3.009"), "webvtt")) == clipped[:2]
+    assert lines_of(made(data, Fraction("3.009"), "webvtt")) == clipped[:2]
 
 
 @pytest.mark.parametrize(
@@ -235,19 +242,61 @@ def test_an_mp4s_events_are_one_at_a_time() -> None:
         event("d", "0:00:07.00", "0:00:08.00"),
     ]
     data = script(*lines)
-    assert lines_of(converted(data, None, "mov_text")) == [
+    assert lines_of(made(data, None, "mov_text")) == [
         event("a", "0:00:01.00", "0:00:02.00"),
-        event(r"a\N{\rDefault}b", "0:00:02.00", "0:00:03.00"),
+        event(r"a\N{\rDefault\b0\i0\u0}b", "0:00:02.00", "0:00:03.00"),
         event("a", "0:00:03.00", "0:00:05.00"),
         *lines[3:],
     ]
-    assert lines_of(converted(data, None, "webvtt")) == lines
+    assert lines_of(made(data, None, "webvtt")) == lines
+
+
+def test_the_same_words_at_once_are_shown_once() -> None:
+    glow = [event(r"{\bord4}Sign"), event(r"{\bord0}Sign"), event("other")]
+    once = r"{\bord4}Sign\N{\rDefault\b0\i0\u0}other"
+    assert lines_of(made(script(*glow), None, "mov_text")) == [event(once)]
+
+
+def test_a_styles_own_switches() -> None:
+    styles = "[V4+ Styles]\nFormat: Name, Bold, Underline\nStyle: Sign,-1,1\nStyle: Default,0,0\n"
+    lines = [
+        event(r"{\b0}a{\b5}b{\rDefault}c{\b1}d{\b}e").replace("Default,,", "Sign,,"),
+        event("f"),
+        event("g").replace("Default,,", "Sign,,"),
+    ]
+    data = script(*lines).replace(b"[Events]", styles.encode() + b"[Events]")
+    first = r"{\b0}a{\b1}b{\rDefault\b0\i0\u0}c{\b1}d{\b0}e"
+    rest = r"\N{\rDefault\b0\i0\u0}f\N{\rSign\b1\i0\u1}g"
+    joined = event(first + rest).replace("Default,,", "Sign,,")
+    assert lines_of(made(data, None, "mov_text")) == [joined]
+
+
+def test_an_mp4s_text_of_too_many_bytes_leaves_the_rest() -> None:
+    texts = ["é" * 32000, "x" * 1534, "y", "z" * 1535]  # 64000, 65535 with its line, past it
+    data, left = converted(script(*map(event, texts)), None, "mov_text")
+    joined = texts[0] + "\\N{\\rDefault\\b0\\i0\\u0}" + texts[1]
+    assert (lines_of(data), left) == ([event(joined)], ("y", "z" * 1535))
+    why = "an MP4 shows one text at a time, of 65535 bytes at most: left out: the first, y"
+    assert crowded(left) == f"2 texts shown with others past that: {why}"
+
+
+@pytest.mark.heavy
+def test_a_look_ends_with_its_event_in_an_mp4(
+    capsys: pytest.CaptureFixture[str], ffmpeg: str, film: str, tmp_path: Path
+) -> None:
+    """ffmpeg's ``\\r`` clears no italic there: said."""
+    source, subs, out = tmp_path / "s.mp4", tmp_path / "s.ass", tmp_path / "o.mp4"
+    assert ff(capsys, "-i", film, "--video-codec", "h264", "-o", str(source))[0] == 0
+    _ = subs.write_bytes(script(event(r"{\i1}A"), event("B")))
+    assert ff(capsys, "-i", str(source), "--add-subs", str(subs), "-o", str(out))[0] == 0
+    text = tool(ffmpeg, "-v", "error", "-i", str(out), "-map", "0:s", "-f", "ass", "-")
+    assert text.splitlines()[-1].endswith(r"{\i1}A\N{\r}B")
 
 
 def test_a_track_copied_out_is_in_the_standard_order() -> None:
     data = script(event("a, b"), order="Format: Layer, Start, End, Style, Text\n")
-    assert lines_of(converted(data, None, "webvtt", muxed=True)) == [event("a, b")]
-    assert lines_of(converted(data, None, "webvtt")) == [event(",0,0,0,,a, b")]
+    assert lines_of(made(data, None, "webvtt", muxed=True)) == [event("a, b")]
+    assert lines_of(made(data, None, "webvtt")) == [event(",0,0,0,,a, b")]
 
 
 def test_whether_a_script_shows_any() -> None:
@@ -257,7 +306,7 @@ def test_whether_a_script_shows_any() -> None:
 
 def test_a_line_of_wrap_style_2_breaks_at_a_small_n() -> None:
     data = script(event(r"a\nb")).replace(b"[Events]", b" WrapStyle: 2\n[Events]")
-    assert lines_of(converted(data, None, "webvtt")) == [event(r"a\Nb")]
+    assert lines_of(made(data, None, "webvtt")) == [event(r"a\Nb")]
 
 
 KEPT: Final = r"{\p1}{\p}a{\p1}{\pos(1,1)\pbo5}{\p-1}b"  # a drawing, until no scale
@@ -265,7 +314,7 @@ KEPT: Final = r"{\p1}{\p}a{\p1}{\pos(1,1)\pbo5}{\p-1}b"  # a drawing, until no s
 
 def into(text: str, codec: str) -> list[str]:
     """An event's text converted, by its line's tenth field."""
-    data = converted(script(event(text)), None, codec)
+    data = made(script(event(text)), None, codec)
     return [line.split(",", 9)[9] for line in lines_of(data)]
 
 
@@ -281,11 +330,12 @@ def into(text: str, codec: str) -> list[str]:
         ("1 < 2 & 3 > 2", "1 < 2 & 3 > 2", "1 &lt; 2 &amp; 3 &gt; 2"),
         (r"{\p1}m 0 0\Nl 9 9{\p0}t", r"{\p1}{\p0}t", r"{\p1}{\p0}t"),
         (r"{\pos(1,1)}t", r"{\pos(1,1)}t", r"{\pos(1,1)}t"),
-        (r"{\b100}a{\b600}b{\b1 x\i 1}c{\u2\s0 }d", *[r"{\b0}a{\b1}b{\b1\i1}c{\u\s0}d"] * 2),
-        (r"{\b99}a{\b2}b{\b599}c{\i100}d", *[r"{\b}a{\b}b{\b0}c{\i}d"] * 2),  # the style's own
+        (r"{\b100}a{\b600}b{\b1 x\i 1}c{\u2\s0 }d", *[r"a{\b1}b{\i1}cd"] * 2),
+        (r"{\b99\i1}a{\b700}b{\b}c{\b1\i100}d{\b2}e", *[r"{\i1}a{\b1}b{\b0}c{\b1\i0}d{\b0}e"] * 2),
         (r"{\p1}m 0 0{\p}a{\p1}m{\pos(1,1)\pbo5}m{\p-1}b", *[KEPT] * 2),
         (r"{\bord2\be1}a", r"{\bord2\be1}a", r"{\bord2\be1}a"),
-        (r"{\rDefault}a{\rNone}b{\r}c", *[r"{\rDefault}a{\r}b{\r}c"] * 2),
+        (r"{\i1\r Default \u1}a", r"{\i1\rDefault\b0\i0\u0\u1}a", r"{\i1\rDefault\u1}a"),
+        (r"{\rNone}b{\r}c", r"{\r\b0\i0\u0}b{\r\b0\i0\u0}c", r"{\r}b{\r}c"),
     ],
 )
 def test_a_text_converted_is_as_drawn(text: str, mov_text: str, webvtt: str) -> None:
@@ -308,7 +358,7 @@ def test_each_style_is_one_ffmpeg_finds() -> None:
         "Dialogue: 0,0:00:01.00,0:00:02.00,None,,0,0,0,,b\n"
         "Dialogue: 0,0:00:01.00\n"
     )
-    assert converted(data.encode(), None, "webvtt").decode() == (
+    assert made(data.encode(), None, "webvtt").decode() == (
         "[Script Info]\nPlayResY: 360\n\n"  # libass's by its case
         f"[V4+ Styles]\nFormat: {STYLE_ORDER}\n{OWN}"
         "Style: Sign,Noto Sans,30.5,&H00FFFFFF,&H0000FFFF,0,&H80000000,-1,0,0,0,100,100,0,0,1,2,"
@@ -322,12 +372,12 @@ def test_each_style_is_one_ffmpeg_finds() -> None:
 def test_an_ssas_styles_are_its_own() -> None:
     values = "Default,Arial,20,1,2,3,4,-1,0,1,2,3,6,7,8,9,0,1"
     data = f"[Script Info]\n[V4 Styles]\nStyle: {values}\n[Events]\n{event('a')}\n"
-    assert converted(data.encode(), None, "mov_text").decode() == (
+    assert made(data.encode(), None, "mov_text").decode() == (
         f"[Script Info]\n\n[V4 Styles]\nFormat: {SSA_ORDER}\nStyle: {values}\n\n"
         f"[Events]\n{FORMAT}{event('a')}\n"
     )
     plus = data.replace("[V4 S", "[V4+ S").replace(values, "Default" + ",5" * 22)
-    assert f"Style: Default{',5' * 22}\n" in converted(plus.encode(), None, "mov_text").decode()
+    assert f"Style: Default{',5' * 22}\n" in made(plus.encode(), None, "mov_text").decode()
 
 
 @pytest.mark.parametrize(

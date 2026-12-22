@@ -584,6 +584,14 @@ def test_a_track_is_added(
     assert "-map 1:s:0" in printed
 
 
+def test_texts_past_an_mp4s_most_are_told(clip: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    subs = clip.with_name("s.ass")
+    _ = subs.write_text(OWN.replace("Hi", "x" * 65535) + OWN.splitlines()[-1] + "\n")
+    argv = ["convert", "-i", str(clip), "--add-subs", str(subs), "-o", str(clip.with_name("n.mp4"))]
+    assert main([*argv, "--dry-run"]) == 0
+    assert "ffman: 1 texts shown with others past that: " in capsys.readouterr().err
+
+
 @pytest.mark.parametrize(
     ("name", "ext"), [("s.srt", "mkv"), ("s.srt", "mp4"), ("s.ass", "mkv"), ("s.ass", "mp4")]
 )

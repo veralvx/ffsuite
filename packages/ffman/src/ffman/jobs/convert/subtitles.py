@@ -92,7 +92,10 @@ def _written(runner: Runner, source: str, index: int, codec: str) -> Path | None
         data = passed(path.read_bytes(), str(path)).data
     except FfmanError:  # not UTF-8
         return None
-    _ = path.write_bytes(script.converted(data, None, codec, muxed=True))
+    made = script.converted(data, None, codec, muxed=True)
+    if made.left:
+        note(script.crowded(made.left))
+    _ = path.write_bytes(made.data)
     return path
 
 

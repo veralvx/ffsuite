@@ -26,6 +26,8 @@ SOURCE = (
     "[CHAPTER]\nTIMEBASE=1/1000\nSTART=1700\nEND=2500\ntitle=Two\n"
     "[CHAPTER]\nTIMEBASE=1/1000\nSTART=2500\nEND=3000\ntitle=Three\n"
 )
+type Streams = tuple[frozenset[tuple[str, str]], ...]
+BARE: Final = frozenset[tuple[str, str]]()  # a stream of no tags
 NOTHING: Final = (Metadata(), "ffmetadata")
 CHAPTERS = [(Fraction(0), "One"), (Fraction(17, 10), "Two"), (Fraction(5, 2), "Three")]
 
@@ -222,29 +224,32 @@ def test_the_medias_tags_asked_of_a_trial(
     runner = Runner(dry_run=True)
     notes = tagging(runner, Given(media, "s.mka"), ["-i", "s"], ext).notes
     assert notes == (f"the tags {missing}: a .{ext} holds them not: left out",)
-    raised = [arg for name in ("title", "MOOD") for arg in ("-metadata", f"{name}={named[name]}")]
-    held = ["-i", "s", *raised, "-metadata", "language=eng"] if on_stream else ["-i", "s"]
+    names = ("title", "MOOD")
+    raised = [arg for name in names for arg in ("-metadata", f"{name}={named[name]}")]
+    held = ["-i", "s", *raised] if on_stream else ["-i", "s"]
     trial.assert_called_once_with(runner, held, ext, read_tags=True, seconds=seconds)
 
 
 @pytest.mark.parametrize(
-    ("ext", "language", "noted"),
+    ("ext", "streams", "noted", "seconds"),
     [
-        ("m4a", "eng", ""),
-        ("m4a", "en", "language"),
-        ("m4a", "pt-BR", "language"),
-        ("mka", "en", ""),
+        ("m4a", (frozenset({("language", "deu")}),), False, "1"),
+        ("mov", (frozenset({("handler_name", "x")}), BARE), True, "1"),  # not QuickTime's
+        ("mp4", (), False, "1"),  # none read: no loss known
+        ("mka", (frozenset({("language", "deu")}),), False, "0"),
     ],
 )
-def test_an_oggs_language_mp4_cannot_hold_is_noted(
-    monkeypatch: pytest.MonkeyPatch, ext: str, language: str, noted: str
+def test_an_oggs_language_is_its_streams(
+    monkeypatch: pytest.MonkeyPatch, ext: str, streams: Streams, noted: bool, seconds: str
 ) -> None:
-    trial = Mock(return_value=Trial(None, frozenset()))
+    trial = Mock(return_value=Trial(None, frozenset(), streams))
     monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
-    media = Media(None, None, (), (), None, None, (("Language", language),), tags_on_stream=True)
-    notes = tagging(Runner(dry_run=True), Given(media, "s.opus"), [], ext).notes
-    line = "the tags Language: a .m4a holds them not: left out"
-    assert notes == ((line,) if noted else ())
+    tags = (("Language", "deu"),)
+    media = Media(Mock(spec=Video), None, (), (), None, None, tags, tags_on_stream=True)
+    told = tagging(Runner(dry_run=True), Given(media, "s.opus"), [], ext)
+    line = f"the tags Language: a .{ext} holds them not: left out"
+    assert told == Tagging((), (line,) if noted else ())
+    trial.assert_called_once_with(ANY, [], ext, read_tags=True, seconds=seconds)
 
 
 def test_a_tag_past_an_argument_is_not_given(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -261,7 +266,6 @@ def test_a_tag_past_an_argument_is_not_given(monkeypatch: pytest.MonkeyPatch) ->
 
 
 OGGS: Final = ("ogg", "oga", "ogv", "spx", "opus")
-type Streams = tuple[frozenset[tuple[str, str]], ...]
 
 
 def ogg(
@@ -306,6 +310,41 @@ def test_an_ogg_of_streams_keeps_their_own(
     told, _ = ogg(monkeypatch, Given(media, "s.mka"), streams)
     line = "the tags title: the .ogg's streams have their own: left out"
     assert told == Tagging((), (line,) if notes else ())
+
+
+@pytest.mark.parametrize(
+    ("comment", "streams", "lost"),
+    [
+        ("c", (frozenset({("comment", "d;1;c")}),), ""),  # joined, in ffmpeg's order
+        ("c", (frozenset({("comment", "c")}), frozenset({("comment", "d;1")})), ""),
+        ("c", (frozenset({("comment", "c")}), frozenset({("comment", "x")})), "description"),
+        ("c", (frozenset({("comment", "x;c")}), BARE), "description, COMMENT"),
+    ],
+)
+def test_the_values_of_one_name_are_read_joined(
+    monkeypatch: pytest.MonkeyPatch, comment: str, streams: Streams, lost: str
+) -> None:
+    tags = (("description", "d;1"), ("COMMENT", comment))
+    media = Media(None, None, (), (), None, None, tags)
+    told, _ = ogg(monkeypatch, Given(media, "s.mka"), streams, streams)
+    line = f"the tags {lost}: the .ogg's streams have their own: left out"
+    assert told.notes == ((line,) if lost else ())
+
+
+@pytest.mark.parametrize(
+    ("own", "given"), [("language", ()), ("mood", ("-metadata:s", "LANGUAGE=eng"))]
+)
+def test_a_streams_language_is_the_true_one(
+    monkeypatch: pytest.MonkeyPatch, own: str, given: tuple[str, ...]
+) -> None:
+    media = Media(None, None, (), (), None, None, (("LANGUAGE", "eng"),))
+    told, _ = ogg(
+        monkeypatch,
+        Given(media, "s.mka"),
+        (frozenset({(own, "por")}),),
+        (frozenset({("language", "eng")}),),
+    )
+    assert told == Tagging(given, ())
 
 
 def test_a_file_replaces_an_oggs_tags(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
