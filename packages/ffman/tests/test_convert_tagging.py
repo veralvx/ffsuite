@@ -7,7 +7,11 @@ from pathlib import Path
 import pytest
 
 from ffman.cli import main
+from ffman.jobs.convert.output import Trial
+from ffman.jobs.convert.tagging import Given, tagging
 from ffman.media import flac
+from ffman.media.probe import Media
+from ffman.media.run import Runner
 from tests.support.media import metadata_seen, tool
 
 SOURCE = (
@@ -147,6 +151,52 @@ def test_an_end_that_says_more_is_noted(
             "ffman: chapter ends: Vorbis comments hold none (a chapter ends where the next begins): left out"
         ],
     )
+
+
+@pytest.mark.parametrize(
+    ("ext", "held", "missing"),
+    [
+        # as ffprobe 9 reads each back (measured): Vorbis' names by ffmpeg's generic keys
+        ("flac", {"disc_subtitle", "album_artist", "comment", "été"}, ""),
+        ("flac", {"disc_subtitle", "comment", "été"}, "ALBUMARTIST"),
+        # iTunes' atoms, each its own: a comment held is no description
+        ("mp4", {"comment"}, "DISCSUBTITLE, ALBUMARTIST, DESCRIPTION, ÉTÉ"),
+        ("mkv", None, ""),
+    ],
+)
+def test_a_tag_is_missing_unless_read_back_by_its_name_or_ffmpegs_for_it(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    ext: str,
+    held: set[str] | None,
+    missing: str,
+) -> None:
+    given = tmp_path / "m.ffmeta"
+    text = ";FFMETADATA1\nDISCSUBTITLE=a\nALBUMARTIST=b\nDESCRIPTION=c\nÉTÉ=d\nEncoder=e\n"
+    _ = given.write_text(text, encoding="utf-8")
+    tags = None if held is None else frozenset(held)
+
+    def trial(*_: object, **__: object) -> Trial:
+        return Trial(None, tags)
+
+    monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
+    media = Media(None, None, (), (), None, None)
+    notes = tagging(Runner(dry_run=True), Given(media, "s.mka", given), [], ext).notes
+    line = f"the tags {missing}: a .{ext} holds them not: left out"
+    assert notes == ((line,) if missing else ())
+
+
+@pytest.mark.heavy
+def test_a_flac_holds_what_vorbis_renames_unnoted(
+    capsys: pytest.CaptureFixture[str], sound: Path, ffmpeg: str, tmp_path: Path
+) -> None:
+    source, out = tmp_path / "s.mka", tmp_path / "o.flac"
+    tags = ("-metadata", "DISCSUBTITLE=v", "-metadata", "ALBUMARTIST=w")
+    _ = tool(ffmpeg, "-v", "error", "-i", str(sound), "-c", "copy", *tags, str(source))
+    assert convert(capsys, "-i", str(source), "-o", str(out)) == (0, [])
+    assert {"DISCSUBTITLE=v", "ALBUMARTIST=w"} <= {
+        f"{name}={value}" for name, value in flac.comments(str(out)) or ()
+    }
 
 
 @pytest.mark.heavy

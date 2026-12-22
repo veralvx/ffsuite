@@ -13,7 +13,7 @@ from typing import Final
 import ffmeta
 from ffmeta import vorbis
 from ffmeta.convert import convert
-from ffmeta.fields import Format
+from ffmeta.fields import Format, key
 from ffmeta.files import is_metadata
 from ffmeta.model import Chapter, Metadata
 
@@ -109,7 +109,12 @@ def _dropped(runner: Runner, given: list[str], held: list[str], ext: str) -> tup
     if not asked:
         return ()
     kept = output.trial(runner, held, ext, read_tags=True).tags
-    missing = [name for name in asked if kept is not None and name.lower() not in kept]
+    if kept is None:
+        return ()
+    # a Vorbis comment is read back by ffmpeg's generic key: DISCSUBTITLE as disc_subtitle
+    known = key if ext in COMMENTED else str
+    kept = {known(name) for name in kept}
+    missing = [name for name in asked if known(name.lower()) not in kept]
     return (f"the tags {', '.join(missing)}: a .{ext} holds them not: left out",) if missing else ()
 
 
