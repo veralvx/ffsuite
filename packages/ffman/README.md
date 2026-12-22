@@ -42,7 +42,7 @@ nothing. Without `-o`, the output is `STEM.ffman.EXT` beside the input;
 ## What it needs
 
 The Nix package and the image bring everything. Installed any other way, ffman needs
-**ffmpeg** (with ffprobe) on `PATH`; the rest only for what they serve:
+**ffmpeg 9** (with ffprobe) on `PATH` -- an older one is untested, and names some tags otherwise; the rest only for what they serve:
 
 | Tool                         | For                                                                    | Without it                              |
 | ---------------------------- | ---------------------------------------------------------------------- | --------------------------------------- |
