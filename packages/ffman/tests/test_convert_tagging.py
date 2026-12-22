@@ -3,6 +3,7 @@ comments into Ogg and FLAC, where ffmpeg's muxers write none."""
 
 from fractions import Fraction
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -176,9 +177,7 @@ def test_a_tag_is_missing_unless_read_back_by_its_name_or_ffmpegs_for_it(
     _ = given.write_text(text, encoding="utf-8")
     tags = None if held is None else frozenset(held)
 
-    def trial(*_: object, **__: object) -> Trial:
-        return Trial(None, tags)
-
+    trial = Mock(return_value=Trial(None, tags))
     monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
     media = Media(None, None, (), (), None, None)
     notes = tagging(Runner(dry_run=True), Given(media, "s.mka", given), [], ext).notes
