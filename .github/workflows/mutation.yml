@@ -1,7 +1,7 @@
-# Mutation testing (AGENTS.md): every mutant killed, or listed as equivalent. In the dev shell, whose
-# ffmpeg ffman's tests need. Weekly and on demand, a job a package: ffman's run is some
-# 22 minutes of four cores (measured), no wait for a pull request -- whose author runs `just mutation` on
-# what they changed. A failure is notified as security.yml's.
+# Mutation testing (AGENTS.md): every mutant killed, or listed as equivalent. In the dev shell,
+# whose ffmpeg ffman's tests need. Weekly and on demand, a job a package: ffman's run is some 25
+# minutes of four cores (measured), no wait for a pull request -- whose author runs
+# `just mutation` on what they changed. A failure is notified as security.yml's.
 name: Mutation
 
 on:

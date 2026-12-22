@@ -109,7 +109,8 @@ audit:
         pip-audit --strict --disable-pip --require-hashes -r "$requirements"
 
 # `nix` last: the one a machine without Nix cannot run -- every other has passed by then. Before
-# it `mutation`, its first run the slowest of all. The flake sees git's files only: a new file is invisible to it until `git add`ed.
+# it `mutation`, its first run the slowest of all. The flake sees git's files only: a new file is
+# invisible to it until `git add`ed.
 [doc("Every check, the flake's last")]
 [group("Checks")]
 checks: lock-check ruff-checks static vulture pytest matrix dprint-check cog audit mutation nix

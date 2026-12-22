@@ -79,7 +79,7 @@ through Trusted Publishing and its GitHub release, of the same files; on ffman's
 git-cliff (CONTRIBUTING.md). The commit messages and the Markdown and TOML formatting:
 `style-check-cocogitto.yml`, `style-check-dprint.yml`; a pull request's new actions,
 `dependency-review.yml`; auto-merge for Dependabot's patch and minor updates,
-`dependabot-automerge.yml`.
+`dependabot-automerge.yml`. Weekly, `just mutation`: `mutation.yml`.
 
 ## The outcome report
 
