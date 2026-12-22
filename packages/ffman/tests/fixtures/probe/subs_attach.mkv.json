@@ -52,7 +52,7 @@
             },
             "tags": {
                 "HANDLER_NAME": "VideoHandler",
-                "ENCODER": "Lavc62.28.102 libx264",
+                "ENCODER": "Lavc62.28.103 libx264",
                 "DURATION": "00:00:01.021000000"
             }
         },
@@ -138,7 +138,7 @@
             },
             "tags": {
                 "language": "por",
-                "ENCODER": "Lavc62.28.102 srt",
+                "ENCODER": "Lavc62.28.103 srt",
                 "DURATION": "00:00:01.021000000"
             }
         },
@@ -193,14 +193,14 @@
         "format_long_name": "Matroska / WebM",
         "start_time": "0.000000",
         "duration": "1.021000",
-        "size": "110594",
-        "bit_rate": "866554",
+        "size": "110459",
+        "bit_rate": "865496",
         "probe_score": 100,
         "tags": {
             "COMPATIBLE_BRANDS": "isomiso2avc1mp41",
             "MAJOR_BRAND": "isom",
             "MINOR_VERSION": "512",
-            "ENCODER": "Lavf62.12.102"
+            "ENCODER": "Lavf62.12.103"
         }
     }
 }

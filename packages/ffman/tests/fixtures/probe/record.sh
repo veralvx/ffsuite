@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Re-records the ffprobe JSON these tests read: ffmpeg/ffprobe 8.1.2 (the pin),
+# Re-records the ffprobe JSON these tests read: ffmpeg/ffprobe 8.1.3 (the pin),
 # the command bash's probe ran (ffprobe -v error -show_streams -show_format -of
 # json -- file:F). Each file stands for a case the probe must get right.
 set -euo pipefail
 here=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")") # before the cd: the name may be relative
-[[ $(ffprobe -version | head -1) == "ffprobe version 8.1.2 "* ]] || { echo "record.sh: needs ffprobe 8.1.2 (the pin) first on PATH" >&2; exit 1; }
+[[ $(ffprobe -version | head -1) == "ffprobe version 8.1.3 "* ]] || { echo "record.sh: needs ffprobe 8.1.3 (the pin) first on PATH" >&2; exit 1; }
 work=$(mktemp -d) && trap 'rm -rf -- "$work"' EXIT && cd "$work"
 F=(ffmpeg -v error -y)
 "${F[@]}" -f lavfi -i "testsrc2=s=640x360:r=25:d=1" -f lavfi -i "sine=d=1:r=48000" -ac 2 -c:v libx264 -pix_fmt yuv420p -c:a aac -metadata creation_time=2019-06-01T12:34:56.000000Z h264_aac.mp4 # plain; a creation time

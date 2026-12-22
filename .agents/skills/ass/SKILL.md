@@ -8,8 +8,8 @@ description: ASS and SSA subtitles (.ass, .ssa) as their readers take them, for 
 A text script of styled, timed events: Advanced SubStation Alpha (ASS, `ScriptType: v4.00+`) and
 its predecessor SubStation Alpha v4 (SSA, `v4.00`). The 1990s format document is all the
 specification there is; practice is what libass draws -- every player's renderer here -- and what
-Aegisub writes. Everything here is read in their sources and measured -- libass 0.17.4 (nixpkgs'
-pin) and 0.17.1, ffmpeg n8.1.2 and ffman measured, VLC 3.0.24, mpv 0.41.0 and Aegisub 3.4.2 by
+Aegisub writes. Everything here is read in their sources and measured -- libass 0.17.4 (measured
+alike on 0.17.5, nixpkgs' pin) and 0.17.1, ffmpeg n8.1.3 and ffman measured, VLC 3.0.24, mpv 0.41.0 and Aegisub 3.4.2 by
 source. The full tables are in [references/format.md](references/format.md);
 [scripts/measure.py](scripts/measure.py) re-measures libass through
 [scripts/assdump.c](scripts/assdump.c) (`python3 scripts/measure.py ASSDUMP`, its build in

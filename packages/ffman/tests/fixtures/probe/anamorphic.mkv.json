@@ -47,7 +47,7 @@
                 "multilayer": 0
             },
             "tags": {
-                "ENCODER": "Lavc62.28.102 ffv1",
+                "ENCODER": "Lavc62.28.103 ffv1",
                 "DURATION": "00:00:01.001000000"
             }
         }
@@ -65,7 +65,7 @@
         "bit_rate": "5420067",
         "probe_score": 100,
         "tags": {
-            "ENCODER": "Lavf62.12.102"
+            "ENCODER": "Lavf62.12.103"
         }
     }
 }

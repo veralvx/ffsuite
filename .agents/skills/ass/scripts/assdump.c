@@ -1,7 +1,7 @@
 /* assdump: what libass reads of an ASS or SSA file -- the track's header, every style and every
  * event as libass holds them, and libass's own messages -- one JSON object on stdout.
  *
- * Build against libass 0.17.4 (nixpkgs' pin), static so that its internal ass_lazy_track_init
+ * Build against libass 0.17.5 (nixpkgs' pin), static so that its internal ass_lazy_track_init
  * links (a shared libass hides it) -- from its tag, with FreeType, FriBidi, HarfBuzz and
  * Fontconfig's headers: ./autogen.sh && ./configure --prefix=$P --disable-shared --disable-asm
  * && make install; then

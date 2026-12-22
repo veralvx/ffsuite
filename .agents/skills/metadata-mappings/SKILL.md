@@ -10,7 +10,7 @@ what cannot cross. The formats themselves are their skills' --
 [ffmetadata](../ffmetadata/SKILL.md), [vorbiscomment](../vorbiscomment/SKILL.md),
 [cue](../cue/SKILL.md): read by one, map by this one, write by the other.
 Everything here is read in the readers' and writers' sources or measured with
-the versions ffsuite pins (FFmpeg n8.1.2, metaflac 1.5.0, vorbis-tools 1.4.3,
+the versions ffsuite pins (FFmpeg n8.1.3, metaflac 1.5.0, vorbis-tools 1.4.3,
 cuetools 1.4.1, libcue 2.3.0; mpv 0.41.0 and Kodi 21.2 by source). The full
 tables, a row per element with its source, are in
 [references/mappings.md](references/mappings.md) -- read it for a row's source or

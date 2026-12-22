@@ -9,7 +9,7 @@ where it departs from ffmpeg's or no reader's row -- `CATALOG` and a track's
 The formats themselves are the skills' ([ffmetadata](../../ffmetadata/SKILL.md),
 [vorbiscomment](../../vorbiscomment/SKILL.md), [cue](../../cue/SKILL.md)).
 
-Sources, at nixpkgs' pins: FFmpeg n8.1.2 (`vorbiscomment.c`, `oggparsevorbis.c`,
+Sources, at nixpkgs' pins: FFmpeg n8.1.3 (`vorbiscomment.c`, `oggparsevorbis.c`,
 `oggenc.c`, `metadata.c`, `fftools/ffmpeg_mux_init.c`); mpv 0.41.0
 (`demux/cue.c`, `demux/demux_cue.c`, `demux/demux.c`, `misc/charset_conv.c`);
 Kodi 21.2 (`xbmc/CueDocument.cpp`); cuetools 1.4.1 (`cuetag.sh`, `cueprint.c`;
