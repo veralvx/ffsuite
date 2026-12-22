@@ -75,13 +75,18 @@ def groups(*spans: tuple[int, int, int]) -> bytes:
     return data[:at] + written  # what is after them is not read
 
 
+EVERY = (0, 0xFFFFFFFF, 1)
+
+
 def test_a_cmap_maps_unicode_at_most() -> None:
+    assert len(parse(groups(EVERY)).advances) == 0x110000
+
+
+@pytest.mark.parametrize("more", [(0, 0, 1), EVERY])
+def test_a_cmap_mapping_more_than_unicode_is_refused(more: tuple[int, int, int]) -> None:
     """Each code point once is a font; one more, refused -- before it is built (a hostile font)."""
-    every = (0, 0xFFFFFFFF, 1)
-    assert len(parse(groups(every)).advances) == 0x110000
-    for more in ((0, 0, 1), every):
-        with pytest.raises(ValueError, match=r"^a cmap mapping more than Unicode's code points$"):
-            _ = parse(groups(every, more))
+    with pytest.raises(ValueError, match=r"^a cmap mapping more than Unicode's code points$"):
+        _ = parse(groups(EVERY, more))
 
 
 def test_the_unicode_subtable_is_found_past_the_others() -> None:

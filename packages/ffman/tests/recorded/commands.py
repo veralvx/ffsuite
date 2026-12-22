@@ -326,8 +326,9 @@ def _world(folder: Path, job: _Job) -> dict[str, str]:
         _ = (folder / name).write_bytes(data)
     for made in ("bin", "none", "work"):
         (folder / made).mkdir()
-    with resources.as_file(resources.files("ffman") / "fonts") as fonts:
-        (folder / "fonts").symlink_to(fonts)
+    with resources.as_file(resources.files("ffman")) as package:
+        (folder / "ffman").symlink_to(package)
+        (folder / "fonts").symlink_to(package / "fonts")
     for tool in job.tools:
         path = folder / "bin" / tool
         path.touch()
@@ -353,18 +354,18 @@ def _package(folder: Path) -> zipfile.Path:
 def _named(text: str, folder: Path) -> str:
     """The paths of this run, by name."""
     text = re.sub(re.escape(str(folder)) + r"/work/ffman\.\w{8}", "$WORK", text)
-    text = re.sub(r"/\S*/ffman-trial\.\w{8}", "$TRIAL", text)  # tempfile's folder, found once
+    text = re.sub(re.escape(str(folder)) + r"/work/ffman-trial\.\w{8}", "$TRIAL", text)
     text = re.sub(r"\.ffman\.\w{8}\.", ".ffman.PARTIAL.", text)
-    package = str(resources.files("ffman"))
-    return text.replace(str(folder), "$HERE").replace(package, "$FFMAN")
+    return text.replace(f"{folder}/ffman/", "$FFMAN/").replace(str(folder), "$HERE")
 
 
 def _run(job: _Job) -> str:
     told = io.StringIO()
-    with tempfile.TemporaryDirectory() as made:
+    # each path plain, as no TMPDIR's or checkout's need be: quoted, it would be told as it is
+    with tempfile.TemporaryDirectory(dir="/tmp") as made:
         folder = Path(made).resolve()
         env = _world(folder, job)
-        package = _package(folder) if job.zipped else resources.files("ffman")
+        package = _package(folder) if job.zipped else folder / "ffman"
         with (
             contextlib.chdir(folder),
             contextlib.redirect_stdout(told),
@@ -374,6 +375,7 @@ def _run(job: _Job) -> str:
             mock.patch("ffman.media.run.cores", return_value=job.cores),
             mock.patch("ffman.jobs.convert.passes.datetime", _Noon),
             mock.patch("importlib.resources.files", return_value=package),
+            mock.patch("tempfile.tempdir", env["TMPDIR"]),
         ):
             status = main(["convert", *job.args])
         return _named(told.getvalue(), folder) + f"exit {status}\n"
@@ -523,7 +525,7 @@ JOBS: Final[dict[str, _Job]] = {
     "png": _j("-i", "p.png", *SMALL),
     "png-unoptimised": _j("-i", "p.png", *SMALL, tools=("ffmpeg", "ffprobe")),
     "png-optimiser-failed": _j("-i", "p.png", *SMALL, refused=("oxipng",)),
-    "still": _j("-i", "v.mp4", *SMALL, "-o", "x.jpg"),
+    "still": _j("-i", "p.png", *SMALL, "-o", "x.jpg"),
     "gif": _j("-i", "v.mp4", *SMALL, "-o", "x.gif"),
     "gif-reversed": _j("-i", "v.mp4", *SMALL, "-o", "x.gif", "--loop-reverse"),
     "resize-tall": _j("-i", "v.mp4", "-H", "90"),
