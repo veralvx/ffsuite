@@ -12,7 +12,6 @@ from ffmeta.files import TEXT_PRESETS
 
 from ffman.effects import parse_specs
 from ffman.errors import refuse
-from ffman.fmt import awk_print
 from ffman.graph.resize import BBLUR_MAX, RESIZE_MODES, BBlur, ResizeMode, bblur_on
 from ffman.media.paths import ext_of
 from ffman.options import Parsed
@@ -239,15 +238,14 @@ def _uint(parsed: Parsed, dest: Literal["width", "height"]) -> int | None:
 
 
 def _margin(text: str | None) -> Fraction:
-    """The margin as a fraction; ``N%`` is N/100 as awk printed it (its value)."""
+    """The margin as a fraction; ``N%`` is N/100, exactly."""
     if text is None:
         return MARGIN  # the default: docs/ffman-spec.md (A), bash MARGIN
     percent = _PERCENT.fullmatch(text)
-    if percent is not None and is_num(percent[1]):
-        text = awk_print(float(Fraction(percent[1]) / 100))
-    if not (is_num(text) and Fraction(text) < 1):
+    number, whole = (text, 1) if percent is None else (percent[1], 100)
+    if not (is_num(number) and Fraction(number) < whole):
         refuse(f"--margin-bottom must be a fraction in [0, 1) or a percentage: {text}")
-    return Fraction(text)
+    return Fraction(number) / whole
 
 
 def _preset(parsed: Parsed) -> Preset | None:

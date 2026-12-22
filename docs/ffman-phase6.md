@@ -4523,7 +4523,7 @@ tests with 6.8.3's converters.*
 
 **6.12 Close**
 
-- [ ] No stage-A scaffolding: `fmt.py` and its tests' imports gone; no comment justifies code by bash alone (a check: each "bash" in `src/` is history beside a stated rule); every effect has its skill, packaged; the spec and `CHANGELOG.md` current; `nix flake check` green. 07-tools.md's rows describe the Python, not bash's tools ("Hostile transcripts": bash's `fuzz.py`, retired in phase 5, as its finder; its jq path rule went with jq, in 6.3). From 6.4.5: `options._margin` reads `N%` through `awk_print` -- a value, not a message: `12.3456789%` is kept as 123457/1000000, and `150%` refused as `1.5`, not as typed. From 6.5's review: the tests hold ~40 trailing-comment wraps (`)  # ...`, the formatter's shape around a long assertion) -- comments above, as `src` has since 6.4.
+- [ ] No stage-A scaffolding: `fmt.py` and its tests' imports gone; no comment justifies code by bash alone (a check: each "bash" in `src/` is history beside a stated rule); every effect has its skill, packaged; the spec and `CHANGELOG.md` current; `nix flake check` green. 07-tools.md's rows describe the Python, not bash's tools ("Hostile transcripts": bash's `fuzz.py`, retired in phase 5, as its finder; its jq path rule went with jq, in 6.3). From 6.4.5: `options._margin` reads `N%` through `awk_print` -- a value, not a message: `12.3456789%` is kept as 123457/1000000, and `150%` refused as `1.5`, not as typed. *Done: read exactly, quoted as typed.* From 6.5's review: the tests hold ~40 trailing-comment wraps (`)  # ...`, the formatter's shape around a long assertion) -- comments above, as `src` has since 6.4.
 
 ## 8. Review (at a48dcb7)
 

@@ -62,6 +62,20 @@ def test_burn_defaults_and_percent_margin() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("given", "margin"),
+    [
+        ("12.3456789%", "0.123456789"),  # to six digits before: 0.123457
+        ("0.00001%", "0.0000001"),  # refused before, as 1e-07
+        ("99.99999999%", "0.9999999999"),  # refused before, as 1
+        ("0%", "0"),
+        ("0.5", "0.5"),
+    ],
+)
+def test_a_margin_is_read_exactly(given: str, margin: str) -> None:
+    assert v("--burn-subs", "s.srt", "--margin-bottom", given).margin_bottom == Fraction(margin)
+
+
 def test_preset_alias_and_tracks() -> None:
     o = v("-p", "YT", "--normalize")
     assert (o.preset, o.normalize) == ("youtube", True)
@@ -124,7 +138,7 @@ def test_preset_alias_and_tracks() -> None:
         (["--burn-subs", "s", "--font", "A,B"], "--font must not contain a comma: A,B"),
         (
             ["--burn-subs", "s", "--margin-bottom", "150%"],
-            "--margin-bottom must be a fraction in [0, 1) or a percentage: 1.5",
+            "--margin-bottom must be a fraction in [0, 1) or a percentage: 150%",
         ),
         (
             ["--burn-subs", "s", "--margin-bottom", "1"],
@@ -132,7 +146,7 @@ def test_preset_alias_and_tracks() -> None:
         ),
         (
             ["--burn-subs", "s", "--margin-bottom", "100%"],
-            "--margin-bottom must be a fraction in [0, 1) or a percentage: 1",
+            "--margin-bottom must be a fraction in [0, 1) or a percentage: 100%",
         ),
         (
             ["--add-subs", "a", "--add-subs", "b"],
