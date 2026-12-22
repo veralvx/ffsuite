@@ -51,6 +51,8 @@ all):
   (`option --opt requires a value`), as is a missing value (`option --opt
   requires a value`). An unknown option: `convert: unknown option: X (see ffman
   convert --help)`; a flag given a value (`--overwrite=1`) is unknown as a whole.
+- **Numbers** (a size, a ratio's side, a sigma, an effect's number) are of 100 characters at
+  most; a longer one is refused as any that is not one, by its option's message (New).
 - **Optional values** (`-b/--bblur` only, now that the effects are specs):
   bare means `auto`. The next token is taken as the value unless it starts
   with `-` followed by a letter or `-`. So `-1` is a value, and a bad one,
@@ -122,8 +124,8 @@ acts at once. A signal exits silently (bash printed nothing).
 | `-r/--resize-mode M`    | `fit` (default), `cover`, `stretch`               | `--resize-mode must be stretch, cover or fit: X`                                                                                                                                                                    |
 | `-b/--bblur [SIGMA]`    | `auto`, or a number 0–1024 (0 = off)              | `--bblur must be auto or a number from 0 to 1024: X`; only with `fit`: `--bblur only applies to --resize-mode fit (the only mode with borders); got --resize-mode M`                                                |
 
-With burned subtitles, `--bblur` or `--resize-mode` needs a size or a
-ratio: `--bblur and --resize-mode need a size or a ratio to resize to (-w, -H
+Without a size or a ratio, `--bblur` and a `--resize-mode` but `fit` are refused in
+every job (New: bash refused them with burned subtitles alone, else ignored them): `--bblur and --resize-mode need a size or a ratio to resize to (-w, -H
 or -a)`.
 
 A video cannot become an image (`a video cannot be resized into an image
@@ -388,7 +390,8 @@ what crosses between them `metadata-mappings`' (`packages/ffmeta/src/ffmeta`).
   A `.ffmeta` or `.cue` output takes none: `--preset P: a .EXT output is FORMAT`;
   a `.txt` preset with a media output: `--preset P is for a .txt output`.
 - **The file.** UTF-8 (a cue's BOM skipped): else `not UTF-8: FILE (byte N)`. A
-  line the format refuses: `FILE:LINE: MESSAGE` (the readers', 6.6.3).
+  line the format refuses: `FILE:LINE: MESSAGE` (the readers', 6.6.3). A media file whose
+  export fails: `ffmpeg cannot read the metadata of FILE: MESSAGE`, ffmpeg's first line.
 - **A cue sheet.** A chapter past a cue's last time (`999999:59:74`, MM:SS:FF's
   last) left out, noted. Written from media, its `FILE` names the input; from
   another metadata file, which names no media, the input's stem, noted: `the
@@ -516,8 +519,9 @@ Every video or sound output keeps the input's tags and chapters (or
   them not: left out` -- the MP4 family keeps iTunes' set (`movenc.c`'s
   `ilst`: title, artist, album, date, genre...), not `use_metadata_tags`'s
   `mdta`, which would drop iTunes' atoms for every tag (the owner's choice). A
-  trial ffprobe cannot read back (Matroska, WebM, Ogg, FLAC hold any key) is
-  taken as holding them all.
+  trial ffprobe cannot read back (Matroska, WebM, Ogg hold any key) is
+  taken as holding them all. A FLAC's is read, its names compared as ffmpeg
+  renames Vorbis' (`DISCSUBTITLE` is `disc_subtitle`).
 - **Chapters** into Ogg (`.ogg`, `.oga`, `.ogv`, `.spx`, `.opus`) and FLAC,
   where ffmpeg's muxers write none (and its Opus one writes starts a second
   late), as `CHAPTERxxx` comments -- 6.6.3's converter, its notes -- by
