@@ -230,6 +230,20 @@ def test_an_ffmetadata_chapters_name_is_no_vorbis_title() -> None:
     assert converted.notes == ("chapter 1's tag 'Name': Vorbis' NAME is a title: left out",)
 
 
+@pytest.mark.parametrize(("length", "said"), [("0.99", "99/100"), ("-1", "-1")])
+def test_a_files_duration_short_of_its_tracks_is_refused(length: str, said: str) -> None:
+    sheet = cue.read(
+        'FILE "1.wav" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:01:00\n'
+        + 'FILE "2.wav" WAVE\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n',
+        "a.cue",
+    )
+    message = f"the FILE '1.wav' ends at {said} s, before its last INDEX: another's length"
+    with pytest.raises(ffmeta.Error, match=f"^{message}$"):
+        _ = convert(sheet, "cue", "ffmetadata", durations=(Fraction(length),))
+    held = convert(sheet, "cue", "ffmetadata", durations=(Fraction(1),)).meta
+    assert [c.start for c in held.chapters] == [1, 1]
+
+
 def test_a_multi_file_sheet_is_placed_by_its_files_durations() -> None:
     sheet = cue.read(
         'FILE "1.wav" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    INDEX 00 02:47:74\n'

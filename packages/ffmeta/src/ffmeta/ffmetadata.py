@@ -1,8 +1,8 @@
 r"""ffmetadata, ffmpeg's text form of tags, streams' tags and chapters: read and written.
 
-The format is the ffmetadata skill's: FFmpeg n8.1.2's ``ffmetadec.c`` and ``ffmetaenc.c``,
-read and measured. ffman reads what ffmpeg reads, and refuses, naming the line, what ffmpeg
-reads otherwise than it is written -- a line without ``=`` (dropped), ``[chapter]`` (its
+The format is the ffmetadata skill's: FFmpeg's ``ffmetadec.c`` and ``ffmetaenc.c``, read
+and measured (n8.1.2, n9.0.2). ffman reads what ffmpeg reads, and refuses, naming the line,
+what ffmpeg reads otherwise than it is written -- a line without ``=`` (dropped), ``[chapter]`` (its
 lines become global tags), a key repeated (the last kept), a line ending in an escaped ``\``
 or a comment ending in ``\`` (the next line read into it), a carriage return alone (it ends
 a tag's line but not a chapter's), a NUL (the line ends there), a chapter's times missing or

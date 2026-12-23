@@ -143,7 +143,11 @@ def rem_text(field: Field, tag: Tag, notes: list[str]) -> str | None:
             notes.append(left_out(f"the tag '{tag.name}'", why))
             return None
         value = f'"{value}"'
-    return f"{field.cue.removeprefix('REM ')} {value}".rstrip()
+    text = f"{field.cue.removeprefix('REM ')} {value}".rstrip()
+    _, read = rem_field(text)
+    if read != tag.value:
+        notes.append(f"the tag '{tag.name}': its REM line is read as '{shown(read)}'")
+    return text
 
 
 # ffmpeg's generic keys (avformat.h, "a list of generic tag names")
@@ -159,15 +163,21 @@ _FROM_VORBIS: Final = {folded(vorbis): generic for generic, vorbis in RENAMED}
 _TO_VORBIS: Final = dict(RENAMED)
 
 
-def key(name: str) -> str:
-    """A key as ffman compares it: without case, the names ffmpeg renames as its generic ones."""
+def key(name: str, fmt: Format = "vorbis") -> str:
+    """A key as ffman compares it in ``fmt``: without case, Vorbis' names as ffmpeg's generic ones.
+
+    But ffmetadata's ``description``, a key beside ``comment`` there (an MP4 holds both), where
+    Vorbis' DESCRIPTION is the comment.
+    """
     name = folded(name)
+    if fmt == "ffmetadata" and name == "description":
+        return name
     return _FROM_VORBIS.get(name, name)
 
 
 def spelled(name: str, fmt: Format) -> str:
     """``name`` in ``fmt``'s spelling: a generic key ffmetadata's or Vorbis', another as given."""
-    generic = key(name)
+    generic = key(name, fmt)
     if generic not in GENERIC:
         return name
     return generic if fmt == "ffmetadata" else _TO_VORBIS.get(generic, generic.upper())

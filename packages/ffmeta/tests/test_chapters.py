@@ -1,5 +1,6 @@
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from fractions import Fraction
 
 import ffmeta
@@ -483,3 +484,36 @@ def test_a_new_track_at_its_bounds(new: str, laid: list[tuple[tuple[int, int], .
     assert done is not None
     assert [tuple((i.number, i.frames) for i in t.indexes) for t in done.tracks] == laid
     assert all(t.cdtext == () for t in done.tracks)
+
+
+def test_a_cue_holds_tracks_to_99() -> None:
+    held = sheet(*(track(n, (1, 75 * n)) for n in range(2, 99)))
+    done, _ = edit_chapters(held, edits(new=("1:39",)), "cue", "x")
+    assert done.disc is not None
+    assert done.disc.tracks[-1].number == 99
+    with pytest.raises(ffmeta.Error, match=r"^--chapter 1:41=b: a cue sheet holds tracks 01-99$"):
+        _ = edit_chapters(held, edits(new=("1:39", "1:41=b")), "cue", "x")
+
+
+@pytest.mark.parametrize(
+    ("second", "left"),
+    [
+        (((1, 750),), ((0, 0), (1, 750))),
+        (((0, 600), (1, 750), (2, 800)), ((0, 0), (1, 750), (2, 800))),
+        (((0, 0), (1, 0)), ((0, 0), (1, 0))),
+    ],
+)
+def test_a_cues_first_track_dropped_leaves_its_time_to_the_next(
+    second: tuple[tuple[int, int], ...], left: tuple[tuple[int, int], ...]
+) -> None:
+    held = sheet(track(1, (1, 0)), track(2, *second))
+    done, _ = edit_chapters(held, edits(drops=("1",)), "cue", "x")
+    assert done.disc is not None
+    assert [(i.number, i.frames) for i in done.disc.tracks[0].indexes] == list(left)
+
+
+def test_a_first_track_over_two_files_keeps_its_indexes() -> None:
+    eac = Track(2, "AUDIO", (Index(0, 600, 0), Index(1, 75, 1)))
+    done, _ = edit_chapters(sheet(track(1, (1, 0)), eac, files=2), edits(drops=("1",)), "cue", "x")
+    assert done.disc is not None
+    assert done.disc.tracks == (replace(eac, number=1),)

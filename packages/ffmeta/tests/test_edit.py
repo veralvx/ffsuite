@@ -13,13 +13,44 @@ from hypothesis import strategies as st
 
 
 def test_a_key_compares_without_case_vorbis_names_as_generic() -> None:
-    assert [key(n) for n in ("Title", "ALBUMARTIST", "tracknumber", "DESCRIPTION", "My Key")] == [
+    names = ("Title", "ALBUMARTIST", "tracknumber", "DESCRIPTION", "My Key")
+    assert [key(name, "vorbis") for name in names] == [
         "title",
         "album_artist",
         "track",
         "comment",
         "my key",
     ]
+
+
+def test_ffmetadatas_description_is_no_comment() -> None:
+    held = Metadata((Tag("comment", "C"), Tag("description", "D")))  # an MP4's two
+    done, _ = apply(held, parse(["comment=X"], [], [], clear=False), "ffmetadata")
+    assert done.tags == (Tag("comment", "X"), Tag("description", "D"))
+    done, _ = apply(held, parse([], [], ["Description"], clear=False), "ffmetadata")
+    assert done.tags == (Tag("comment", "C"),)
+    both = parse(["comment=a", "description=b"], [], [], clear=False)
+    assert apply(held, both, "ffmetadata")[0].tags == (Tag("comment", "a"), Tag("description", "b"))
+    for fmt in ("vorbis", "cue"):  # one key there
+        with pytest.raises(ffmeta.Error, match=r"^--set description twice: --add gives another"):
+            _ = apply(held, both, fmt)
+
+
+@pytest.mark.parametrize(
+    ("value", "rem", "read"),
+    [
+        ('"a', 'GENRE "a', None),
+        ('a"b"', 'GENRE a"b"', None),
+        ("a ", 'GENRE "a "', None),
+        ('"a"', 'GENRE "a"', "a"),
+    ],
+)
+def test_a_rem_value_read_otherwise_is_noted(value: str, rem: str, read: str | None) -> None:
+    done, notes = apply(disc(), parse([f"genre={value}"], [], [], clear=False), "cue")
+    assert done.disc is not None
+    assert done.disc.rems == (rem,)
+    said = f"the tag 'genre': its REM line is read as '{read}'"
+    assert notes == (() if read is None else (said,))
 
 
 def test_a_generic_key_in_each_formats_spelling_another_as_given() -> None:
@@ -178,10 +209,10 @@ def test_a_set_key_holds_its_one_value_the_others_untouched(
     meta: Metadata, name: str, value: str
 ) -> None:
     edited, _ = apply(meta, parse([f"{name}={value}"], [], [], clear=False), "vorbis")
-    mine = [t for t in edited.tags if key(t.name) == key(name)]
-    others = [t for t in edited.tags if key(t.name) != key(name)]
+    mine = [t for t in edited.tags if key(t.name, "vorbis") == key(name, "vorbis")]
+    others = [t for t in edited.tags if key(t.name, "vorbis") != key(name, "vorbis")]
     assert [t.value for t in mine] == [value]
-    assert others == [t for t in meta.tags if key(t.name) != key(name)]
+    assert others == [t for t in meta.tags if key(t.name, "vorbis") != key(name, "vorbis")]
     assert (edited.chapters, edited.streams) == (meta.chapters, meta.streams)
 
 

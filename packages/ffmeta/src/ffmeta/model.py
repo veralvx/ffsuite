@@ -8,7 +8,8 @@
 - **A cue's disc** keeps its own shape -- files, tracks, indexes -- since a track's start needs
   its file's place in the stream, which only the media knows; its invariants are the format's
   (each number one more, an ``INDEX 01``, files in turn, time never back), so any disc built is
-  one a cue sheet holds. Keywords are upper case, text as written.
+  one a cue sheet holds -- a file's name and the texts aside, which the writer refuses or notes.
+  Keywords are upper case, text as written.
 """
 
 import string
@@ -74,6 +75,12 @@ def _not_negative(what: str, value: Fraction | int) -> None:
         raise ValueError(msg)
 
 
+def _one_word(what: str, text: str) -> None:
+    if text.split() != [text]:
+        msg = f"{what} is not one word: {text!r}"
+        raise ValueError(msg)
+
+
 def _consecutive(what: str, numbers: list[int]) -> None:
     """Each number one more than the one before: CDRWIN's rule for tracks and indexes."""
     if numbers and numbers != list(range(numbers[0], numbers[0] + len(numbers))):
@@ -103,6 +110,10 @@ class File:
 
     name: str
     kind: str
+
+    def __post_init__(self) -> None:
+        """A type is one word."""
+        _one_word("a file's type", self.kind)
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,7 +148,8 @@ class Track:
     postgap: int | None = None  # silence after it
 
     def __post_init__(self) -> None:
-        """A track is numbered 01-99; its indexes count up from 00 or 01, with an 01; gaps >= 0."""
+        """A track is numbered 01-99; its mode one word; its indexes count up from 00 or 01."""
+        _one_word("a track's mode", self.mode)
         if self.number not in TRACKS:
             msg = f"a track number outside 1-99: {self.number}"
             raise ValueError(msg)

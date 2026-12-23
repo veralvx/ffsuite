@@ -5,6 +5,7 @@ from fractions import Fraction
 import ffmeta
 import pytest
 from ffmeta import cue
+from ffmeta._errors import shown
 from ffmeta.model import Chapter, Disc, File, Index, Metadata, Tag, Track, Written
 from ffmeta_support.examples import CUE as EXAMPLE
 from ffmeta_support.metadata import cue_models
@@ -400,18 +401,6 @@ def test_a_file_name_no_quote_holds_safely(name: str, line: str, notes: tuple[st
     ("build", "message"),
     [
         (
-            lambda: Disc((File("a\nb", "WAVE"),), (Track(1, "AUDIO", (Index(1, 0, 0),)),)),
-            r"^a FILE name no cue sheet holds: 'a\\nb'$",
-        ),
-        (
-            lambda: Disc((File(" a", "WAVE"),), (Track(1, "AUDIO", (Index(1, 0, 0),)),)),
-            r"^a FILE name no cue sheet holds: ' a'$",
-        ),
-        (
-            lambda: Disc((File('"a', "WAVE"),), (Track(1, "AUDIO", (Index(1, 0, 0),)),)),
-            r"^a FILE name no cue sheet holds: '\"a'$",
-        ),
-        (
             lambda: Disc(
                 (File("a", "WAVE"),), (Track(1, "AUDIO", (Index(1, 75 * 60 * 1_000_000, 0),)),)
             ),
@@ -486,3 +475,17 @@ def test_a_cues_last_time_is_written() -> None:
 
 def _parts(written: Written) -> tuple[str, tuple[str, ...]]:
     return written.text, written.notes
+
+
+@pytest.mark.parametrize("name", ["", "a\nb", "a\rb", "a\0b", '"a', ' a"b', 'a" ', "\udcff"])
+def test_a_file_name_no_sheet_holds_is_refused(name: str) -> None:
+    built = Disc((File(name, "WAVE"),), (Track(1, "AUDIO", (Index(1, 0, 0),)),))
+    said = f"a FILE name no cue sheet holds: '{shown(name)}'"
+    with pytest.raises(ffmeta.Error, match=f"^{re.escape(said)}$"):
+        _ = cue.write(Metadata(disc=built))
+
+
+@pytest.mark.parametrize("name", [" a.flac ", "\ta", "é", "a\\b"])
+def test_a_quoted_file_name_keeps_its_spaces(name: str) -> None:
+    text = f'FILE "{name}" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n'
+    assert cue.write(cue.read(text, "a.cue")) == Written(text)

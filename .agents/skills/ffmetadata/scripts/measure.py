@@ -2,7 +2,7 @@
 generic key, two modifiers, a custom key and two chapters round-tripped through each container.
 
 Usage: python3 measure.py [FFMPEG]  (default: ffmpeg on PATH; ffprobe beside it). Prints what
-it found; references/format.md's tables are this output, at ffmpeg n8.1.2.
+it found; references/format.md's tables are this output, at ffmpeg n9.0.2.
 """
 
 import json

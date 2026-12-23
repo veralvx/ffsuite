@@ -17,6 +17,7 @@ from ffmeta.fields import TRACK, Format, key, rem_field, rem_text, spelled
 from ffmeta.files import NAMES
 from ffmeta.model import (
     FRAMES,
+    TRACKS,
     Chapter,
     Disc,
     File,
@@ -35,7 +36,7 @@ from ffmeta.time import parse as parse_time
 __all__ = ["ChapterEdits", "ChapterText", "NewChapter", "edit_chapters", "parse_chapters"]
 
 _NUMBER: Final = re.compile(r"[1-9][0-9]{0,3}", re.ASCII)
-_TRACK: Final = {key(field.ffmetadata): field for field in TRACK.fields}  # a track's, by key
+_TRACK: Final = {key(field.ffmetadata, "cue"): field for field in TRACK.fields}  # a track's, by key
 _TRACK_HOLDS: Final = ", ".join(field.ffmetadata for field in TRACK.fields)
 
 
@@ -95,9 +96,9 @@ def parse_chapters(given: ChapterText) -> ChapterEdits:
     _once("--pregap", [number for number, _, _ in gapped])
     seen: set[tuple[int, str]] = set()
     for _, number, tag in edits:
-        if (number, key(tag.name)) in seen:
+        if (named := (number, key(tag.name, "ffmetadata"))) in seen:
             refuse(f"chapter {number}'s {shown(tag.name)} set twice")
-        seen.add((number, key(tag.name)))
+        seen.add(named)
     added = tuple(_new(text) for text in given.new)
     tagged = tuple((number, tag) for _, number, tag in edits)
     return ChapterEdits(given.clear, dropped, tagged, added, flagged, gapped)
@@ -255,7 +256,7 @@ def _within(edits: ChapterEdits, count: int) -> None:
 
 def _chapter_key(name: str, fmt: Format) -> str:
     """A chapter's tag key, as compared: Vorbis' NAME is its title."""
-    generic = key(name)
+    generic = key(name, fmt)
     return "title" if fmt == "vorbis" and generic == "name" else generic
 
 
@@ -292,12 +293,29 @@ def _tracks(meta: Metadata, edits: ChapterEdits, media: str) -> tuple[Metadata, 
     for new in edits.new:
         tracks = _inserted(tracks, new, notes)
     first = disc.tracks[0].number if disc.tracks else 1
+    if tracks and first + len(tracks) - 1 not in TRACKS:
+        given = shown(edits.new[-1].text)
+        refuse(f"--chapter {given}: a cue sheet holds tracks {TRACKS[0]:02d}-{TRACKS[-1]}")
+    if 1 in edits.drop and tracks:
+        tracks[0] = _first(tracks[0])
     return replace(meta, disc=_renumbered(disc, tracks, files, first)), tuple(notes)
+
+
+def _first(track: Track) -> Track:
+    """``track``, now the disc's first: the time before it its INDEX 00's, at 0.
+
+    As a new first track's (``_inserted``): metaflac refuses a CD whose first INDEX is not at 0.
+    """
+    zero, one = track.index(0), track.start_index
+    if one.frames == 0 or (zero is not None and zero.file != one.file):
+        return track
+    later = tuple(index for index in track.indexes if index.number)
+    return replace(track, indexes=(Index(0, 0, one.file), *later))
 
 
 def _track_set(track: Track, tag: Tag, number: int, notes: list[str]) -> Track:
     """``tag`` on a cue's track: its CD-Text, a REM line, or its ISRC."""
-    field = _TRACK.get(key(tag.name))
+    field = _TRACK.get(key(tag.name, "cue"))
     name = shown(tag.name)
     if field is None:
         holds = f"a cue's track holds no {name} (it holds: {_TRACK_HOLDS})"

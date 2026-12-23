@@ -41,18 +41,28 @@ def parse(sets: list[str], adds: list[str], unsets: list[str], *, clear: bool) -
     add_tags = tuple(_pair("--add", text) for text in adds)
     if any(not name for name in unsets):
         refuse("--unset needs a KEY")
-    seen: set[str] = set()
-    for tag in set_tags:
-        if key(tag.name) in seen:
-            refuse(f"--set {shown(tag.name)} twice: --add gives another value")
-        seen.add(key(tag.name))
-    unset = {key(name): name for name in unsets}
+    _once(set_tags, "ffmetadata")  # the output's words: ``apply``'s
+    unset = {_plain(name): name for name in unsets}
     for flag, tags in (("--set", set_tags), ("--add", add_tags)):
         for tag in tags:
-            if key(tag.name) in unset:
-                name, unset_name = shown(tag.name), shown(unset[key(tag.name)])
+            if (named := _plain(tag.name)) in unset:
+                name, unset_name = shown(tag.name), shown(unset[named])
                 refuse(f"{flag} {name} and --unset {unset_name} contradict")
     return Edits(clear, tuple(unsets), set_tags, add_tags)
+
+
+def _plain(name: str) -> str:
+    """A key before its format is known: what is one key in each."""
+    return key(name, "ffmetadata")
+
+
+def _once(tags: Tags, fmt: Format) -> None:
+    """Refused: a key of ``fmt``'s set twice."""
+    seen: set[str] = set()
+    for tag in tags:
+        if (named := key(tag.name, fmt)) in seen:
+            refuse(f"--set {shown(tag.name)} twice: --add gives another value")
+        seen.add(named)
 
 
 def _pair(flag: str, text: str) -> Tag:
@@ -69,6 +79,7 @@ def apply(
 
     ``media`` names a new cue's FILE, should a track be its first.
     """
+    _once(edits.set, fmt)
     tagged, tag_notes = _disc(meta, edits) if fmt == "cue" else _tags(meta, edits, fmt)
     edited, chapter_notes = edit_chapters(tagged, edits.chapters, fmt, media)
     return edited, (*tag_notes, *chapter_notes)
@@ -79,23 +90,24 @@ def _tags(meta: Metadata, edits: Edits, fmt: Format) -> tuple[Metadata, tuple[st
     if edits.file is not None:
         refuse(f"--file names a cue's media: the output is {NAMES[fmt]}")
     notes: list[str] = []
-    gone = {key(name) for name in edits.unset}
+    gone = {key(name, fmt) for name in edits.unset}
     kept: Tags = () if edits.clear else meta.tags
-    tags = [tag for tag in kept if key(tag.name) not in gone]
+    tags = [tag for tag in kept if key(tag.name, fmt) not in gone]
     for tag in edits.set:  # where the key stood, its spelling kept; else last
-        tags = set_where(tags, tag, _keyed(tag.name), spelled(tag.name, fmt))
+        tags = set_where(tags, tag, _keyed(tag.name, fmt), spelled(tag.name, fmt))
     for tag in edits.add:  # after the key's last value, its spelling kept; else last
-        last = max((i for i, held in enumerate(tags) if _keyed(tag.name)(held)), default=None)
+        same = _keyed(tag.name, fmt)
+        last = max((i for i, held in enumerate(tags) if same(held)), default=None)
         name = spelled(tag.name, fmt) if last is None else tags[last].name
         tags.insert(len(tags) if last is None else last + 1, Tag(name, tag.value))
     held = tuple(tags) if fmt == "vorbis" else joined(tuple(tags), "a tag", notes)  # one a key
     return replace(meta, tags=held), tuple(notes)
 
 
-def _keyed(name: str) -> Callable[[Tag], bool]:
+def _keyed(name: str, fmt: Format) -> Callable[[Tag], bool]:
     """Whether a tag is ``name``'s, as ffman compares keys."""
-    wanted = key(name)
-    return lambda held: key(held.name) == wanted
+    wanted = key(name, fmt)
+    return lambda held: key(held.name, fmt) == wanted
 
 
 def in_source(edits: Edits) -> Edits:
@@ -117,7 +129,7 @@ def in_output(edits: Edits) -> Edits:
 
 
 def _field(flag: str, name: str) -> Field:
-    field = _CUE.get(key(name))
+    field = _CUE.get(key(name, "cue"))
     if field is None:
         quoted = shown(name)
         refuse(f"{flag} {quoted}: a cue sheet holds no {quoted} (it holds: {_CUE_HOLDS})")
@@ -126,7 +138,9 @@ def _field(flag: str, name: str) -> Field:
 
 def _disc(meta: Metadata, edits: Edits) -> tuple[Metadata, tuple[str, ...]]:
     """A cue's disc edited: its CD-Text, REM lines and CATALOG, one value each."""
-    unset = [_CUE[key(name)] for name in edits.unset if key(name) in _CUE]  # else: none to remove
+    unset = [
+        _CUE[k] for name in edits.unset if (k := key(name, "cue")) in _CUE
+    ]  # else: none to remove
     sets = [(_field("--set", tag.name), tag) for tag in edits.set]
     for tag in edits.add:
         refuse(f"--add {tag.name}: a cue sheet holds one {_field('--add', tag.name).ffmetadata}")
