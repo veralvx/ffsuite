@@ -98,14 +98,14 @@ _HELLO: _Sentence = (1000, 3000, "Hello there", [(1000, 1500, "Hello"), (1700, 2
         # a timestamp before a blank, or nothing, ends the word before
         ("<00:01.100>a<00:01.500> <00:02.000>b<00:02.500>", [(1100, 1500, "a"), (2000, 2500, "b")]),
         # one of several words: the first's start alone
-        ("a<00:01.500> b\nc<00:02.000>", [(1000, 1500, "a"), (1500, None, "b"), (None, None, "c")]),
+        ("a<00:01.500> b\nc<00:02.000>", [(1000, 1500, "a"), (1500, None, "b"), (None, 2000, "c")]),
         # of the cue's own start and end, taken; before, past and out of order, no time
         ("<00:01.000>a<00:03.000>", [(1000, 3000, "a")]),
         ("<00:00.999>a <00:02.000>b", [(1000, 2000, "a"), (2000, 3000, "b")]),
         ("a <00:02.000>b <00:03.001>", [(1000, 2000, "a"), (2000, 3000, "b")]),
         (
             "a <00:02.000>b <00:01.999>c",
-            [(1000, 2000, "a"), (2000, None, "b"), (None, None, "c")],
+            [(1000, 2000, "a"), (2000, None, "b"), (None, 3000, "c")],
         ),
         # a character's reference as written; a tag no part of a word
         ("<b>a&amp;</b>b <00:02.000>c", [(1000, 2000, "a&amp;b"), (2000, 3000, "c")]),
@@ -126,7 +126,7 @@ def test_a_timestamps_fields_are_hours_minutes_and_seconds() -> None:
     data = f"WEBVTT\n\n01:00:58.000 --> 01:01:00.000\n{text}\n"
     found = subverter.read("vtt", data.encode(), "t.vtt")
     # 60 minutes, no time's: its text the word's before
-    words = [(3_658_000, 3_659_000, "a"), (3_659_000, None, "b"), (None, None, "c")]
+    words = [(3_658_000, 3_659_000, "a"), (3_659_000, None, "b"), (None, 3_660_000, "c")]
     assert _words(found) == words
 
 
@@ -175,14 +175,16 @@ def test_no_timestamp_times_none(text: str) -> None:
             "{\\k(\u300050)}a{\\k\u3000}b{\\k10 }c{\\k(20,30)}d",
             [(1000, 1100, "abc"), (1100, 1300, "d")],
         ),
+        # \kt before any syllable, none's; with its own, its time
+        (r"{\kt100}a {\k50}b {\k50}c", [(1000, 1000, "a"), (1000, 1500, "b"), (1500, 2000, "c")]),
         # below 0, the time goes back: the next is out of order
         (r"{\k50}a{\k-20}b{\k10}c", [(1000, 1500, "a"), (1500, 3000, "bc")]),
         (r"{\k50}a{\k-20}{\k30}b", [(1000, 1300, "a"), (1300, 1600, "b")]),
         # before the first tag, from the event's start
         (r"a {\k0}{\k50}b", [(1000, 1000, "a"), (1000, 1500, "b")]),
         # another tag, a drawing and a break are no word's text; an escape as written
-        (r"{\k50\b1}a{\i1}b\Nc", [(1000, None, "ab"), (None, None, "c")]),
-        (r"{\k50}a\nb{\k10}\h\{", [(1000, None, "a"), (None, None, "b"), (1500, 1600, r"\h\{")]),
+        (r"{\k50\b1}a{\i1}b\Nc", [(1000, None, "ab"), (None, 1500, "c")]),
+        (r"{\k50}a\nb{\k10}\h\{", [(1000, None, "a"), (None, 1500, "b"), (1500, 1600, r"\h\{")]),
         (r"{\k50}a{\p1}m 0 0{\p0}{\k50}b", [(1000, 1500, "a"), (1500, 2000, "b")]),
     ],
 )
@@ -225,10 +227,10 @@ def test_marks_that_time_no_word_are_noted() -> None:
     found = _vtt("a <00:04.000>b <00:02.000>c <00:01.500>d <00:01.700>e <00:01.200><00:02.500>f")
     assert _words(found) == [
         (1000, None, "a"),
-        (None, None, "b"),
+        (None, 2000, "b"),
         (2000, None, "c"),
         (None, None, "d"),
-        (None, None, "e"),
+        (None, 2500, "e"),
         (2500, 3000, "f"),
     ]
     what = "words' times ignored, outside their cue or earlier than the one before"
@@ -380,7 +382,9 @@ def test_a_word_is_found_in_its_text(
         ([(1000, None, "a"), (1000, 1500, "b")], [(1000, 3000, "a b c")], ["b"]),
         ([(1500, None, "a"), (1400, None, "b")], [(1500, 3000, "a b c")], ["b"]),
         ([(1000, None, "a"), (3000, None, "b"), (2000, None, "c")], None, ["b"]),
-        ([(1000, None, "a"), (None, 1500, "b")], [(1000, 3000, "a b c")], ["b"]),
+        ([(1000, None, "a"), (None, 1500, "b")], [(1000, 1500, "a b c")], []),  # its end the unit's
+        ([(1000, 1200, "a"), (None, 1500, "b")], [(1000, 1200, "a b c")], ["b"]),
+        ([(None, 1500, "b")], [(1000, 3000, "a b c")], ["b"]),
         # before the cue's start, from it
         ([(900, 1500, "a"), (2999, None, "b")], [(1000, 1500, "a"), (2999, 3000, "b c")], []),
         # an end past the next's start or the cue's, or by its own start: there
@@ -448,12 +452,12 @@ def test_a_words_look_is_its_own() -> None:
 def test_an_asss_word_is_lit_whole() -> None:
     # libass times a run of its own at each look, line and wrap: each says its word's time
     text = "aa <b>bb</b> cc\ndd<00:01.500> <00:02.000><i>e</i>f"
-    again = r"{\k-100\k100"
-    first = rf"{{\k100}}aa {again}\b1}}bb{{\b0}} {again}}}cc\N{again}}}dd "
-    assert _texts("ass", _vtt(text)) == [rf"{first}{{\k100\i1}}e{again}\i0}}f"]
+    again = r"{\k-50\k50"
+    first = rf"{{\k50}}aa {again}\b1}}bb{{\b0}} {again}}}cc\N{again}}}dd{{\k50}} "
+    assert _texts("ass", _vtt(text)) == [rf"{first}{{\k100\i1}}e{{\k-100\k100\i0}}f"]
     assert _words(_ass(_texts("ass", _vtt(text))[0])) == [
         (1000, None, "aa"),
-        *((None, None, word) for word in ("bb", "cc", "dd")),
+        *((None, end, word) for end, word in ((None, "bb"), (None, "cc"), (1500, "dd"))),
         (2000, 3000, "ef"),
     ]
 
@@ -608,7 +612,7 @@ def test_a_text_into_its_own_format_keeps_its_marks_but_by_chunk(
     assert subverter.write(fmt, reading, "word") == whole
     written = subverter.write(fmt, reading, "chunk")
     assert written.text == whole.text.replace(text, chunk)
-    count = sum(word.start is not None for word in reading.words)
+    count = sum((word.start, word.end) != (None, None) for word in reading.words)
     assert written.notes == (f"{count} word timings left out: written by chunk",)
 
 
@@ -618,6 +622,46 @@ def test_by_chunk_a_marks_text_stays_its_cues() -> None:
     assert vtt.endswith(".000\nfoo\nbar\n")
     lrc = subverter.write("lrc", _lrc_line("<00:01.50>[00:09.00]foo"), "chunk").text
     assert lrc.startswith(f"[00:01.00]{_WJ}[00:09.00]foo\n")
+    one = "[00:01.00]"  # a cue of two lines; a stamp in brackets; the text's own brackets
+    text = f"{one}a\n{one}<00:01.50>[00:09.00]b\n[00:02.00][<00:02.50>00:09.00]c\n[00:03.00][d] <00:03.50>e\n"
+    lines = subverter.write("lrc", subverter.read("lrc", text.encode(), "t.lrc"), "chunk").text
+    assert lines.splitlines()[1:4] == [
+        f"{one}{_WJ}[00:09.00]b",
+        f"[00:02.00]{_WJ}[00:09.00]c",
+        "[00:03.00][d] e",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "chunk", "said"),
+    [
+        # in another tag, none: the W3C's parser ends it at the first ">"
+        ("a <00:01.500>I <3 <00:02.000>you", "a I <3 <00:02.000>you", "a I you"),
+        ("a <00:01.500><3 <00:02.000><v Bob>b", "a <3 <00:02.000><v Bob>b", "a [Bob]: b"),
+        ("a <00:01.500><<00:02.000>b> c", "a <<00:02.000>b> c", "a b> c"),
+        # an arrow made by its loss would end the cue
+        ("a --<00:02.000>> b", "a --&gt; b", "a --> b"),
+        ("a -<00:02.000>-> b<00:02.500", "a --&gt; b", "a --> b"),
+    ],
+)
+def test_by_chunk_a_webvtts_text_is_drawn_as_it_was(text: str, chunk: str, said: str) -> None:
+    written = subverter.write("vtt", _vtt(text), "chunk").text
+    assert written.endswith(f".000\n{chunk}\n")
+    for source in (_vtt(text), subverter.read("vtt", written.encode(), "t.vtt")):
+        assert subverter.write("srt", source, "chunk").text.splitlines()[2] == said
+
+
+def test_a_phrases_end_is_its_last_words() -> None:
+    said = "[00:01.00]<00:01.00>Hello there<00:01.50> <00:02.00>you\n[00:03.00]\n"
+    assert (
+        subverter.write("lrc", _vtt("Hello there<00:01.500> <00:02.000>you"), "word").text == said
+    )
+
+
+def test_a_label_said_before_its_speaker_is_words() -> None:
+    reading = _vtt("x [A]: <00:01.500>A <v A>o <00:02.000>A")
+    said = [line for line in _texts("srt", reading) if "<u>" in line]
+    assert said[1:] == ["x [A]: <u>A</u> [A]: o A", "x [A]: A [A]: o <u>A</u>"]
 
 
 def test_a_highlighted_text_is_not_its_formats_by_marks() -> None:
@@ -641,7 +685,7 @@ def test_what_is_no_words_mark_is_named() -> None:
 
 def test_a_tokens_time_is_both_ends() -> None:
     reading = _vtt("a <00:02.000>b c <00:02.500>d")
-    note = "1 words' times left out: a start or an end alone, a token's being both: the first, b"
+    note = "2 words' times left out: a start or an end alone, a token's being both: the first, b"
     assert subverter.write("json", reading, "word").notes == (note,)
     assert not subverter.write("whisperx", reading, "word").notes
 

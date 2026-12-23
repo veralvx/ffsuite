@@ -5,13 +5,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum, auto
 from fractions import Fraction
-from itertools import groupby
+from itertools import accumulate, groupby
 from typing import Final, NamedTuple
 
 from subverter._errors import shown
 from subverter.markup import Markup
 from subverter.styled import MARKS, Run, Styled, styler
-from subverter.styled.form import BOTTOM, PLAIN, tidy
+from subverter.styled.form import BOTTOM, PLAIN, Look, tidy
 from subverter.transcript import Cue, Reading, Timing
 
 __all__ = [
@@ -69,7 +69,7 @@ class Part(NamedTuple):
     styled: Styled
     text: str
     speaker: str
-    said: tuple[str, ...]  # the speakers named in its text: no word's
+    said: tuple[tuple[int, int], ...]  # the speakers named in its text, from and to: no word's
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,8 +179,8 @@ def _losses(read: Styled, said: str, form: Form, lost: dict[Holds, list[str]]) -
 
 def _spoken(
     runs: tuple[Run, ...], cue: Cue, form: Form
-) -> tuple[tuple[Run, ...], str, tuple[str, ...]]:
-    """The runs, the speaker of them all where ``form`` holds one, and those named in the runs.
+) -> tuple[tuple[Run, ...], str, tuple[tuple[int, int], ...]]:
+    """The runs, the speaker of them all where ``form`` holds one, and where the runs name any.
 
     Else each speaker is before their words: as the source's writer has it (``Cue.lead``), or as
     WhisperX has one, ``[Bob]: ``.
@@ -189,15 +189,18 @@ def _spoken(
     if Holds.SPEAKERS in form.holds and len(voices) <= 1:
         return runs, voices[0] if voices else " ".join(cue.speaker.split()), ()
     found: list[Run] = []
-    named: list[str] = []
     for voice, spoken in groupby(runs, lambda run: run.look.voice):
         if voice:
             gap = cue.text[len(cue.lead) :][:1].isspace()  # whisper-cli's, in the text
-            said = Run(cue.lead or f"[{voice}]:")
-            named.append(flat(tidy([said])))
+            said = Run(cue.lead or f"[{voice}]:", Look(voice=voice))
             found += [said] if cue.lead and not gap else [said, Run(" ")]
         found += [Run(run.text, replace(run.look, voice="")) for run in spoken]
-    return tidy(found), "", tuple(named)
+    found = list(tidy(found))
+    ends = list(accumulate(len(run.text) for run in found))
+    named = tuple(
+        (end - len(run.text), end) for run, end in zip(found, ends, strict=True) if run.look.voice
+    )
+    return tidy(Run(run.text, replace(run.look, voice="")) for run in found), "", named
 
 
 def _beside(reading: Reading, form: Form, *, own: bool) -> list[str]:

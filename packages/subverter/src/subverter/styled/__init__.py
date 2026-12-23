@@ -51,12 +51,17 @@ def unmarked(text: str, markup: Markup) -> str:
         case Markup.WEBVTT:
             return webvtt.untimed(text)
         case Markup.LRC:
-            found = unstamped(text)
-            # a "[" its stamp stood before would open the line: a stamp's, or a tag's
-            is_bare = found.lstrip().startswith("[") and not text.lstrip().startswith("[")
-            return WJ + found if is_bare else found
+            return "\n".join(map(_unstamped, text.split("\n")))
         case _:  # a SubRip's cues time them, a table's rows, a JSON's own fields
             return text
+
+
+def _unstamped(line: str) -> str:
+    """An LRC line's text without its word stamps, no line's stamp or tag bared by it."""
+    found = unstamped(line)
+    is_bare = found != line and found.lstrip().startswith("[")
+    # one closed before the first stamp was the text's own
+    return WJ + found if is_bare and "]" not in line.partition("<")[0] else found
 
 
 def _reader(reading: Reading) -> Callable[[Cue], Styled]:

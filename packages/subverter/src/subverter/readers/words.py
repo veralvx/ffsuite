@@ -75,7 +75,7 @@ def _taken(marks: Marks, start: int, end: int) -> tuple[list[tuple[int, str]], i
 
 
 def _words(cue: Cue, marks: list[tuple[int, str]]) -> list[Timing]:
-    """The marks' words: a mark's alone has its times; of several, the first its start alone."""
+    """The marks' words: of a mark's several, the first has its start alone, the last its end."""
     words: list[Timing] = []
     ends = [*(at for at, _ in marks[1:]), cue.end]
     for (at, text), end in zip(marks, ends, strict=True):
@@ -84,5 +84,6 @@ def _words(cue: Cue, marks: list[tuple[int, str]]) -> list[Timing]:
             words.append(Timing(cue.segment, at, end, said[0]))
         elif said and len(marks) > 1:
             words.append(Timing(cue.segment, at, None, said[0]))
-            words += [Timing(cue.segment, None, None, word) for word in said[1:]]
+            words += [Timing(cue.segment, None, None, word) for word in said[1:-1]]
+            words.append(Timing(cue.segment, None, end, said[-1]))
     return words

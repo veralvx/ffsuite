@@ -187,8 +187,28 @@ def test_an_asss_text_is_its_characters_drawn(text: str, wrap: int, said: str) -
 def test_what_the_form_does_not_hold_is_named_once() -> None:
     text = r"{\pos(1,2)\p1\k20\t(0,9,\fs9\i1)}m 0 0{\p0\k30\bord2\fscx90\1a&H1&}a{\p1\p0}"
     assert _ass(text) == Styled(
-        (Run("a"),), 2, (r"\pos", r"\p", r"\k", r"\t", r"\bord", r"\fscx", r"\1a")
+        (Run("a", Look(italic=True)),),
+        2,
+        (r"\pos", r"\p", r"\k", r"\t", r"\bord", r"\fscx", r"\1a"),
     )
+
+
+@pytest.mark.parametrize(
+    ("text", "runs"),
+    [
+        # libass moves no such tag: at once; a colour or a size it does, named alone
+        (r"{\t(0,9,\b1\c&HFF&\fs9)}a", (Run("a", Look(bold=True)),)),
+        (r"{\t(\p1)}m 0 0{\t(\p0)}a", (Run("a"),)),
+        # a \t's own end is the first ")", what follows none of it
+        (r"{\t(\clip(1,2)\c&HFF&)}a", (Run("a", Look(colour="#ff0000")),)),
+        (r"{\t(\frz9)\c&HFF&}a", (Run("a", Look(colour="#ff0000")),)),
+        (r"{\t(\t(\i1)\c&HFF&)}a", (Run("a", Look(italic=True, colour="#ff0000")),)),
+        (r"{\t(0,9)\c&HFF&}a", (Run("a", Look(colour="#ff0000")),)),
+    ],
+)
+def test_a_move_has_at_once_what_none_moves(text: str, runs: tuple[Run, ...]) -> None:
+    found = _ass(text)
+    assert (found.runs, "\\t" in found.left) == (runs, True)
 
 
 @pytest.mark.parametrize(

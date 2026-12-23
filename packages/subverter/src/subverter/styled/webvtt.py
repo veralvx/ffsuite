@@ -21,7 +21,6 @@ __all__ = ["TIME", "TIMESTAMP", "TOKEN", "reader", "untimed"]
 TOKEN: Final = re.compile(r"<([^>]*)>?|([^<]+)")  # a tag, to its ">" or the text's end; a text
 # a cue's timestamp ("collect a WebVTT timestamp"), a tag wholly one: hours, if any, to the ms
 TIMESTAMP: Final = re.compile(r"(?:([0-9]+):)?([0-5][0-9]):([0-5][0-9])\.([0-9]{3})")
-_TIMES: Final = re.compile(rf"<{TIMESTAMP.pattern}(?:>|\Z)")
 TIME: Final = "<time>"  # one's name, left
 _BLANKS: Final = re.compile(r"[ \t\n\f]+")
 _HUNDRED: Final = 100
@@ -55,9 +54,11 @@ def reader(reading: Reading) -> Callable[[Cue], Styled]:
 def untimed(text: str) -> str:
     """A cue's text, as written, without its timestamps, nor the lines they leave empty.
 
-    An empty line would end its cue.
+    An empty line would end its cue, as would a ``-->`` its loss makes: its ``>`` a reference.
     """
-    return "\n".join(line for line in _TIMES.sub("", text).split("\n") if line)
+    tokens = TOKEN.finditer(text)
+    kept = "".join(token[0] for token in tokens if not TIMESTAMP.fullmatch(token[1] or ""))
+    return "\n".join(filter(None, kept.replace("-->", "--&gt;").split("\n")))
 
 
 def _runs(text: str, plain: Look, rules: Rules) -> tuple[list[Run], list[str]]:

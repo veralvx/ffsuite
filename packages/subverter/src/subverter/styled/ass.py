@@ -40,14 +40,16 @@ _NAMES: Final = (
     "|pbo|p|q|fe"
 )
 _EFFECTS: Final = {"k": "k", "kf": "kf", "K": "kf", "ko": "ko"}
-_MOVED: Final = re.compile(r"\\[ \t]*t[^\\(]*\([^\\]*")  # a \t, to the first tag in it
 _SUNG: Final = re.compile(r"\\[ \t]*[kK][^\\()]*(?:\([^)]*\)?)?")  # a karaoke tag: no other's a k
 _MOVELESS: Final = re.compile(r"\\[ \t]*t[ \t]*\([^\\()]*\)")  # a \t of no tag
+# what a \t moves nothing of: libass applies it at once
+_AT_ONCE: Final = frozenset(("b", "i", "u", "s", "fn", "an", "a", "r", "p", "q"))
 _KARAOKE: Final = frozenset((*_EFFECTS, "kt"))
 _SYLLABLE: Final = "100"  # a tag's cs of no number
+_MOVE: Final = r"(?P<move>\\[ \t]*t[^\\(]*\([^\\)]*(?=\\))"  # a \t, to the first tag in it
 # a tag: its name, or one of none's first character; its value to the next, or in parentheses --
 # any tag within them their own
-_TAG: Final = re.compile(rf"\\[ \t]*(?:({_NAMES})|[^\\(])([^\\(]*)(?:\(([^)]*)\)?)?")
+_TAG: Final = re.compile(rf"{_MOVE}|\\[ \t]*(?:({_NAMES})|[^\\(])([^\\(]*)(?:\(([^)]*)\)?)?")
 _DECIMAL: Final = re.compile(
     r"[ \t]*([+-]?)([0-9]{0,9})(?:\.([0-9]{0,9}))?(?:(?<=[0-9.])[Ee]([+-]?[0-9]{1,3}))?"
 )
@@ -143,6 +145,8 @@ def sung(text: str) -> Iterator[tuple[int | None, str]]:
         if kind == "{":
             last.block(piece)
         elif not last.drawing:
+            if not last.effect:
+                last.after = 0
             if last.is_new and (last.length or last.effect != shown):
                 if not shown or last.begin != begin:
                     if shown and end < last.begin:
@@ -159,7 +163,8 @@ def sung(text: str) -> Iterator[tuple[int | None, str]]:
 class _Karaoke:
     r"""An event's karaoke tags as libass counts them: each from where the one before ends.
 
-    ``\kt`` is from its own time; a tag of no length, its kind the last's, begins no syllable.
+    ``\kt`` is from its own time, of none where text of no syllable follows; a tag of no length, its
+    kind the last's, begins no syllable.
     """
 
     begin: int = 0  # the last tag's times
@@ -184,11 +189,25 @@ class _Karaoke:
 
 def _set(block: str) -> Iterator[tuple[str, str]]:
     r"""A block's karaoke tags and ``\p``, each its value: a ``\t``'s too, for libass reads both."""
-    tags = _TAG.findall(_MOVED.sub("", block))
-    for name, bare, inside in cast("list[tuple[str, str, str]]", tags):
+    for name, value, _ in _tags(block):
         if name == "p" or name in _KARAOKE:
-            value = inside.partition(",")[0].strip(BLANKS)
-            yield name, value or bare.partition(")")[0].strip(BLANKS)
+            yield name, value
+
+
+def _tags(block: str) -> Iterator[tuple[str, str, bool]]:
+    r"""A block's tags, each its value, whether in a ``\t``, to the first ``)`` after it."""
+    moved = False
+    for tag in _TAG.finditer(block):
+        if tag["move"]:
+            yield "t", "", moved
+            moved = True
+            continue
+        _, name, bare, inside = cast("tuple[None, str | None, str, str | None]", tag.groups())
+        if name:  # its first argument, a parenthesis' before its own: its end's blanks off
+            first = (inside or "").partition(",")[0].strip(BLANKS)
+            value = first or (bare.partition(")")[0] if moved else bare).rstrip(BLANKS)
+            yield name, value, moved
+        moved = moved and ")" not in tag[0]
 
 
 def _ms(value: str) -> int:
@@ -307,10 +326,9 @@ class _State:
 
     def block(self, tags: str) -> None:
         """A block's tags."""
-        for name, bare, inside in cast("list[tuple[str, str, str]]", _TAG.findall(tags)):
-            if name:  # its first argument, a parenthesis' before its own: its end's blanks off
-                first = inside.partition(",")[0].strip(BLANKS)
-                self._tag(name, first or bare.rstrip(BLANKS))
+        for name, value, moved in _tags(tags):
+            if not moved or name in _AT_ONCE:
+                self._tag(name, value)
 
     def _tag(self, name: str, value: str) -> None:
         count = whole(value)

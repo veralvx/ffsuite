@@ -85,6 +85,8 @@ def _timed(part: Part, words: list[Timing], step: int) -> Timed:
         if here is not None and start is not None and last < start < part.end:
             found.append((here, at, start, word))
             last = start
+        elif found and here is not None and word.start is None and found[-1][3].end is None:
+            found[-1] = (*found[-1][:3], replace(found[-1][3], end=word.end))  # of its unit
         elif word.start is not None or word.end is not None:
             late.append(word.text)
     spans: list[Span] = []
@@ -103,10 +105,9 @@ def _unnamed(part: Part) -> str:
     """A part's text, the speakers named in it no word's: as long, each character a NUL."""
     pieces: list[str] = []
     at = 0
-    for name in part.said:
-        here = part.text.index(name, at)
-        pieces += [part.text[at:here], "\0" * len(name)]
-        at = here + len(name)
+    for here, to in part.said:
+        pieces += [part.text[at:here], "\0" * (to - here)]
+        at = to
     return "".join([*pieces, part.text[at:]])
 
 
