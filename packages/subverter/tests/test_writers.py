@@ -7,7 +7,7 @@ from typing import cast
 
 import pytest
 import subverter
-from subverter import Comment, Cue, Event, Markup, Reading, Timing, Written
+from subverter import By, Comment, Cue, Event, Markup, Reading, Timing, Written
 
 _WJ = "\u2060"
 _HEADER = """[Script Info]
@@ -959,3 +959,9 @@ def test_a_highlighted_subrip_by_word_keeps_its_box() -> None:
         for k, text in enumerate(("<u>a</u> b", "a <u>b</u>"), 1)
     )
     assert subverter.write("srt", _from("srt", srt), "word") == Written(srt, ())
+
+
+def test_timings_by_another_name_are_refused() -> None:
+    by = cast("By", cast("object", "words"))
+    with pytest.raises(subverter.Error, match=r"^timings by 'words': by word or by chunk$"):
+        _ = subverter.write("srt", Reading("s", has_words=False, cues=(), markup=Markup.PLAIN), by)

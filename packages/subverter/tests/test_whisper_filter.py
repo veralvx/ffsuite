@@ -62,6 +62,47 @@ def test_a_text_is_as_the_filter_wrote_it_no_escape_undone(text: str) -> None:
     assert found.notes == ()
 
 
+# FFmpeg n9.1's record, and master's of 2026-12 (af_whisper.c; its AV_ESCAPE_MODE_JSON, bprint.c)
+_TAIL: Final = ',"language":"{}"}}\n'
+
+
+@pytest.mark.parametrize(
+    ("texts", "read"),
+    [
+        (['say "hi"', "C:\\new"], ['say "hi"', "C:\\new"]),  # 9.1's: a `"` of its own
+        (['say \\"hi\\"', "C:\\\\new"], ['say "hi"', "C:\\new"]),
+        (["a\\tb\\u0007", ""], ["a\tb\x07", ""]),
+        (["a\nb", "\\t"], ["a\nb", "\\t"]),  # 9.1's: a line break of its own
+        (["\\ud800", "\\t"], ["\\ud800", "\\t"]),  # no text
+        (['ends in "}', '"language":"de"'], ['ends in "}', '"language":"de"']),
+    ],
+    ids=["as spoken", "escaped", "control", "a line break", "a surrogate", "its own form"],
+)
+def test_a_record_naming_its_language_is_read_as_its_ffmpeg_wrote_it(
+    texts: list[str], read: list[str]
+) -> None:
+    data = "".join(f'{{"start":0,"end":1,"text":"{text}"' + _TAIL.format("en") for text in texts)
+    found = subverter.read("json", data.encode(), "a.json")
+    assert ([cue.text for cue in found.cues], found.language, found.notes) == (read, "en", ())
+
+
+@pytest.mark.parametrize(
+    ("languages", "named"),
+    [(("en", "unknown"), "en"), (("unknown",), ""), (("en", "de"), ""), (("haw", "haw"), "haw")],
+)
+def test_a_files_language_is_the_one_its_records_name(
+    languages: tuple[str, ...], named: str
+) -> None:
+    data = "".join('{"start":0,"end":1,"text":"a"' + _TAIL.format(code) for code in languages)
+    assert subverter.read("json", data.encode(), "a.json").language == named
+
+
+def test_a_file_of_both_forms_is_read_as_written() -> None:
+    data = '{"start":0,"end":1,"text":"\\n"' + _TAIL.format("en") + _written([(1, 2, "\\n")])
+    found = subverter.read("json", data.encode(), "a.json")
+    assert [cue.text for cue in found.cues] == ["\\n", "\\n"]
+
+
 @pytest.mark.parametrize(
     ("data", "cues", "notes"),
     [

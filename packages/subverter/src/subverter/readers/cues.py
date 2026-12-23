@@ -22,7 +22,8 @@ _LIT: Final = r"(?:[^<]|<(?!/?u>))"  # a character of a lit word: a < but its ta
 _UNDERLINE: Final = re.compile(rf"<u>({_LIT}*)</u>")  # --highlight_words: the word
 _UNDERLINES: Final = re.compile(r"</?u>")  # its tags (``_plain``)
 _SPEAKER: Final = re.compile(r"\[[^\]\n]*\]: ")  # WhisperX's diarized cue opens f"[{speaker}]: "
-_LIT_WORD: Final = re.compile(rf"<u>{_LIT}+</u>")  # a cue wholly underlined: a word, its writer's
+_LIT_WORD: Final = re.compile(rf"<u>({_LIT}+)</u>")  # a cue wholly underlined
+_SPOKEN: Final = re.compile(r"\w")
 _RUN: Final = re.compile(r"\S+")  # a highlighted cue's word, between its spaces (``_words``)
 
 
@@ -309,25 +310,34 @@ def _key(text: str) -> str:
     return _sentence(text, unspaced=True)
 
 
+def _is_lit_word(text: str) -> bool:
+    """Whether a cue is one word, wholly underlined -- not a sentence, underlined by hand.
+
+    One run between spaces holds a letter or a digit at most: a writer's word is what stands
+    between two spaces, and the punctuation ``merge_punctuations`` joins to it (``- I``).
+    """
+    lit = _LIT_WORD.fullmatch(_unspeakered(text))
+    return lit is not None and sum(map(bool, map(_SPOKEN.search, lit[1].split()))) <= 1
+
+
 def _is_highlighted(cues: list[Cue]) -> bool:
     """--highlight_words, by structure: <u> somewhere, most neighbours one text -- or a cue a word.
 
-    A cue a word, each wholly underlined: OpenAI whisper's ``--max_words_per_line 1`` (no gap's
-    cue; ``merge_punctuations``' ``- I`` one word), WhisperX's from 3.7.7 (its cue times its
-    words'). A cue of no underline among them -- a word WhisperX left untimed, at its segment's
-    times -- leaves the file cues. Two neighbours alike, underline and all, tell nothing but where
-    wholly underlined, a word said twice: in one sentence it moves, or goes. A file of one cue has
-    no neighbour to compare and stays cues: ``<u>`` alone cannot tell
-    ``--highlight_words`` from underline markup.
+    A cue a word (``_is_lit_word``): OpenAI whisper's ``--max_words_per_line 1`` (no gap's cue),
+    WhisperX's from 3.7.7 (its cue times its words'). A cue of no underline among them -- a word
+    WhisperX left untimed, at its segment's times -- leaves the file cues. Two neighbours alike,
+    underline and all, tell nothing but where wholly underlined, a word said twice: in one sentence
+    it moves, or goes. A file of one cue has no neighbour to compare and stays cues: ``<u>`` alone
+    cannot tell ``--highlight_words`` from underline markup.
     """
     if len(cues) <= 1 or not any("<u>" in c.text for c in cues):
         return False
-    if all(_LIT_WORD.fullmatch(_unspeakered(c.text)) for c in cues):
+    if all(_is_lit_word(c.text) for c in cues):
         return True
     same = [
         _key(a.text) == _key(b.text)
         for a, b in pairwise(cues)
-        if a.text != b.text or _LIT_WORD.fullmatch(_unspeakered(a.text))
+        if a.text != b.text or _is_lit_word(a.text)
     ]
     return any(same) and sum(same) / len(same) >= 0.5  # noqa: PLR2004 -- most
 
@@ -352,7 +362,10 @@ def _is_unspaced(cues: list[Cue]) -> bool:
 
 
 def _highlighted(cues: list[Cue], *, unspaced: bool) -> tuple[list[Cue], list[Timing], list[int]]:
-    """One sentence a run of one text (new when the underline moves back); each <u> a word.
+    """One sentence a run of one text; each <u> a word.
+
+    New when the underline moves back, or a cue of no word more starts apart from the one before:
+    a writer's cues of one sentence follow one another, one filling each gap (``utils.py``).
 
     And each sentence's first cue: its settings, its place.
 
@@ -386,7 +399,8 @@ def _highlighted(cues: list[Cue], *, unspaced: bool) -> tuple[list[Cue], list[Ti
         key = _key(cue.text)
         underline = _UNDERLINE.search(cue.text)
         offset = len(_plain(cue.text[: underline.start()])) if underline else -1
-        if key != current or (underline and offset <= last):
+        moves = underline and lit  # on in its sentence, or back in another
+        if key != current or (offset <= last if moves else current and cue.start != ce):
             if current:
                 close()
             sid, current, last, lit, shown = sid + 1, key, -1, [], ""

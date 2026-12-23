@@ -129,10 +129,10 @@ cannot say is noted. Of a JSON the model holds the texts, the times, the words, 
 token's probability, a word's score -- is not read, and left out of a JSON written, never made up.
 
 Times are milliseconds. A text that cannot be read is refused: `subverter.Error`, its message the
-reason. Texts are UTF-8 (a SubRip's, an LRC's, a CSV's or a TSV's may be UTF-16, by its BOM): a
+reason. Texts are UTF-8 (a file's but a WebVTT's may be UTF-16, by its BOM): a
 character whisper-cli splits between tokens or, with `-ml`, cues is joined into the text it starts
-in; what else is not UTF-8 is refused by its line (`not UTF-8: talk.srt (line 3)`), a JSON's by its
-path. A NUL reads as U+FFFD, as the W3C reads one, noted. A note quotes a text on one line, each
+in; what else is not UTF-8 is refused by its line (`not UTF-8: talk.srt (line 3)`), a JSON's text by
+its path; what of a JSON is not read is not looked at. A NUL reads as U+FFFD, as the W3C reads one, noted. A note quotes a text on one line, each
 character visible (a control character as Python writes it, `\x1b`), 60 characters at most.
 
 ## Licence
