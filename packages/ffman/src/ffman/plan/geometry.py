@@ -104,6 +104,16 @@ def target_size(
     return Target(tw, th, note)
 
 
+def check_fit(source: Displayed, target: Target, *, video: bool) -> None:
+    """Refused: a fit so thin that the picture has no row, or no column, left of it."""
+    ratio = min(Fraction(target.width, source.width), Fraction(target.height, source.height))
+    step = 2 if video else 1  # a video's sides are cut to even ones
+    thin = min(round_half_up(source.width * ratio), round_half_up(source.height * ratio))
+    if thin < step:
+        given, asked = (f"{size.width}x{size.height}" for size in (source, target))
+        refuse(f"a fit of {given} into {asked} leaves no picture: --resize-mode cover or stretch")
+
+
 def round_even(x: Fraction) -> int:
     """The nearest even integer, halves up, at least 2 (bash ``round_even``'s rule, exactly)."""
     return max(round_half_up(x / 2) * 2, 2)

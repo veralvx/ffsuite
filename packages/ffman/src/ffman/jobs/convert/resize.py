@@ -1,13 +1,13 @@
 """The resize flow: bash's convert -w/-H/-a, effects, a GIF or a still."""
 
 from ffman.effects.stages import Effects, check_restorable
-from ffman.graph import Labels, Open
+from ffman.graph import Labels
 from ffman.graph.resize import Picture, head
 from ffman.jobs.convert import passes, render, tagging
 from ffman.media.paths import ext_of, resolve_output
 from ffman.media.probe import read
 from ffman.media.run import Runner, note
-from ffman.plan.geometry import displayed, picture_stream, target_size
+from ffman.plan.geometry import check_fit, displayed, picture_stream, target_size
 from ffman.plan.outputs import Output, check_moving, is_image, output_kind
 from ffman.plan.request import ConvertOptions
 
@@ -33,10 +33,12 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     check_restorable(o.effects, video, restore=restore)
     encoded = render.encoding(o, runner, media, kind, out_ext)
     labels = Labels()
-    headed = Open(("0:V:0",))
+    headed = passes.source(video)
+    if size is not None and o.resize_mode == "fit":
+        check_fit(source, size, video=moving)
     if size is not None:  # bash: no size, no head -- the effects see the frame as it is
         headed, blur_note = head(
-            o.resize_mode, o.bblur, Picture(source, size, video, moving), labels
+            o.resize_mode, o.bblur, Picture(source, size, video, moving), labels, headed
         )
         if blur_note:
             note(blur_note)

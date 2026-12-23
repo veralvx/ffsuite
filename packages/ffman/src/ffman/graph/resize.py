@@ -11,7 +11,7 @@ from fractions import Fraction
 from typing import Final, Literal
 
 from ffman.graph import Filter, Labels, Open
-from ffman.graph.light import DECODE, ENCODE, curves
+from ffman.graph.light import check_blur, from_light, to_light
 from ffman.graph.sizes import Displayed, Target
 from ffman.media.probe import Video
 from ffman.values import decimal
@@ -117,6 +117,7 @@ def _blurred_bars(
     bblur: BBlur, picture: Picture, graph: Open, labels: Labels, *, measure: bool
 ) -> tuple[Open, str | None]:
     source, target, video = picture.source, picture.target, picture.video
+    check_blur("--bblur", target.width, target.height)
     sigma = bblur_sigma(bblur, source, target)
     note = None
     if bblur == "auto":
@@ -128,12 +129,11 @@ def _blurred_bars(
     back, front, blurred, fitted = (labels.new(n) for n in ("bg", "fg", "bgb", "fgs"))
     chains = graph.then(Filter("split", ("2",))).end((back, front))
     behind = Open((back,)).then(
-        Filter("format", ("gbrp16le",)),
-        curves(DECODE, video),
+        *to_light(video),
         _scaled(target, ("force_original_aspect_ratio", "increase")),
         Filter("crop", (str(target.width), str(target.height))),
         _BLACK if measure else Filter("gblur", (("sigma", sigma), ("steps", BLUR_STEPS))),
-        curves(ENCODE, video),
+        *from_light(video),
         *restore,
     )
     fitted_scale = _scaled(target, ("force_original_aspect_ratio", "decrease"), *picture.even)

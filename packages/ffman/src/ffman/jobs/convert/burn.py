@@ -17,7 +17,7 @@ from ffman.jobs.convert.fonts import fonts_dir
 from ffman.media.paths import ext_of, read_file, resolve_output
 from ffman.media.probe import Media, read
 from ffman.media.run import Runner, ffmpeg_args, note
-from ffman.plan.geometry import displayed, picture_stream, target_size
+from ffman.plan.geometry import check_fit, displayed, picture_stream, target_size
 from ffman.plan.outputs import Output, check_burn_source, output_kind
 from ffman.plan.request import ConvertOptions
 from ffman.subs import script
@@ -62,10 +62,12 @@ def run(o: ConvertOptions, subs: str, runner: Runner) -> None:
     if size is not None and size.note:
         note(size.note)
     labels = Labels()
-    headed = Open(("0:V:0",))
+    headed = passes.source(video)
     picture = Picture(source, size, video, moving=True) if size is not None else None
     if picture is not None:
-        headed, blur_note = head(o.resize_mode, o.bblur, picture, labels)
+        if o.resize_mode == "fit":
+            check_fit(source, picture.target, video=True)
+        headed, blur_note = head(o.resize_mode, o.bblur, picture, labels, headed)
         if blur_note:
             note(blur_note)
     fx = Effects(
@@ -91,7 +93,8 @@ def run(o: ConvertOptions, subs: str, runner: Runner) -> None:
     burned = _subtitles(
         subs, data, runner, transcript, shown=shown, style=style, fonts=fonts, frame=frame
     )
-    fx = replace(fx, subtitles=fx.frame.ass(burned, fonts))
+    passes.coded(burned, video)
+    fx = replace(fx, subtitles=fx.frame.ass(str(burned), fonts))
     prepared = passes.effects(o, runner, fx, headed, restore=restore)
     render.run(o, runner, render.Render(target, encoded, media, video, fx, prepared, tags))
 
@@ -201,7 +204,7 @@ def _subtitles(  # noqa: PLR0913 -- the subtitles, where, what, how big, how, wi
     style: Style,
     fonts: str,
     frame: Fraction | None,
-) -> str:
+) -> Path:
     """The ASS to burn, written -- a transcript's, or the user's own copied -- and where."""
     if t.fmt in PASSED_THROUGH:
         path = runner.workdir / f"subs.{t.fmt}"
@@ -213,4 +216,4 @@ def _subtitles(  # noqa: PLR0913 -- the subtitles, where, what, how big, how, wi
         _ = path.write_bytes(text.encode())  # libass reads UTF-8, whatever the locale
         for said in notes:
             note(said)
-    return str(path)
+    return path

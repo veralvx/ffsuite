@@ -55,7 +55,8 @@ Moved from that run-book; nixos-config's own couplings stay there.
 20. MAX_AUTO_THREADS still 16 in libavcodec and libavutil (else `media/run.py`'s threshold
     moves); ffv1enc still starts at 2x2 slices; vp9_set_row_mt still needs GOOD in one pass.
 21. gblur's steps still 1-6 (6 the most accurate); lutrgb still takes 16-bit val
-    (`graph/light.py`); color_transfer still 'iec61966-2-1' for sRGB in ffprobe.
+    (`graph/light.py`); gblur still aborts on one pixel (`check_blur`: else drop it); ffmpeg's
+    pixel formats, a test's (`graph/source.py`); color_transfer still 'iec61966-2-1' for sRGB in ffprobe.
 22. the dependency groups' pins and uv's `required-version` (`pyproject.toml`) set to the new
     nixpkgs' versions, then `uv lock`: the `pins` check names each one left behind. A new
     pytest's strictness options are on (`strict = true`): a new failure, even before

@@ -9,6 +9,7 @@ from typing import Final
 from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Param, Request, Stage, asked, between
 from ffman.graph import Chain, Filter, Labels, Open
+from ffman.graph.source import rgb
 from ffman.values import round_half_up
 
 EFFECT: Final = Effect(
@@ -32,7 +33,8 @@ def build(graph: Open, request: Request, frame: Frame, labels: Labels) -> Open:
     px = asked(request, "px") or str(max((frame.shorter + 67) // 135, 1))
     green, blue, red = (labels.new(n) for n in ("cg", "cb", "cr"))
     green2, blue2, red2 = (labels.new(n) for n in ("cg2", "cb2", "cr2"))
-    split = graph.then(Filter("format", ("gbrp",)), Filter("extractplanes", ("r+g+b",))).end(
+    planar = rgb(frame.video)
+    split = graph.then(Filter("format", (planar,)), Filter("extractplanes", ("r+g+b",))).end(
         (red, green, blue)  # its outputs in this order, whatever the flags' (vf_extractplanes.c)
     )
     shown = "1" if frame.squared else f"{frame.sar.numerator}/{frame.sar.denominator}"
@@ -47,5 +49,5 @@ def build(graph: Open, request: Request, frame: Frame, labels: Labels) -> Open:
 
     planes = (grown(green, 1, green2), grown(blue, 2, blue2), Chain((sar,), (red,), (red2,)))
     maps = tuple((f"map{i}{part}", str(v)) for i in range(3) for part, v in (("s", i), ("p", 0)))
-    merge = Filter("mergeplanes", (*maps, ("format", "gbrp")))
+    merge = Filter("mergeplanes", (*maps, ("format", planar)))
     return Open((green2, blue2, red2), (merge,), (*split, *planes))

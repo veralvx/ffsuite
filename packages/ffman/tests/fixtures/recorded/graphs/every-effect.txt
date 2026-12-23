@@ -3,7 +3,7 @@
 [cb]scale=322:182:flags=bicubic,crop=320:180,setsar=1[cb2]
 [cr]setsar=1[cr2]
 [cg2][cb2][cr2]mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:format=gbrp,split[ha][hb]
-[hb]format=gray,lut=c0=clip((val-179)*255/76\,0\,255),gblur=sigma=4.5:steps=3,format=gbrp,colorchannelmixer=gg=0.35:bb=0.12[hc]
+[hb]format=gray,lut=c0=clip((val-maxval*179/255)*255/76\,0\,maxval),gblur=sigma=4.5:steps=3,format=gbrp,colorchannelmixer=gg=0.35:bb=0.12[hc]
 [ha]format=gbrp[hd]
 [hd][hc]blend=all_mode=screen:all_opacity=0.6,ass=filename=cam.ass:fontsdir=fonts,format=yuv444p,noise=c0s=5:c0f=t+u:c1s=19:c1f=t+u:c2s=19:c2f=t+u:all_seed=1,gblur=sigma=0.198675:sigmaV=0.0993926:steps=3:planes=1,gblur=sigma=1.59011:sigmaV=0.397527:steps=3:planes=6,chromashift=cbh=1:crh=1:cbv=0:crv=0,split[va][vb]
 [vb]crop=iw:3:0:ih-3,pad=iw+6:3:6:0,crop=iw-6:3:0:0[vc]

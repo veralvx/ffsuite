@@ -43,7 +43,7 @@ def build(graph: Open, _request: Request, frame: Frame, labels: Labels) -> Open:
     sy, sv, sc, scv = (calc(h / d) for d in (906, 1811, 113.2, 452.8))
     c = max(w // 240, 1)
     d = round_int(calc(h / 480))
-    hb = max(round_int(calc(h * 7 / 480)), 2)
+    hb = min(max(round_int(calc(h * 7 / 480)), 2), h)
     js = max(round_int(calc(w / 50)), 1)
     (luma_n, luma_s), (chroma_n, chroma_s) = _vhs_noise(1.55, sy, sv), _vhs_noise(2.24, sc, scv)
     noise = [

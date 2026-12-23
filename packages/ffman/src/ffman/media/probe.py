@@ -109,6 +109,13 @@ class Video:
         average = self.avg_frame_rate
         return average if average is not None and average != _UNSET else self.r_frame_rate
 
+    def base_rate(self) -> Fraction | None:
+        """Frames a second at its shortest frame's (``r_frame_rate``); None if unknown."""
+        rate = self.r_frame_rate
+        if rate is None or rate.num <= 0 or rate.den <= 0:
+            return None
+        return Fraction(rate.num, rate.den)
+
     def frame_time(self) -> Fraction | None:
         """A frame's duration in seconds, at ``frame_rate``; None if unknown.
 

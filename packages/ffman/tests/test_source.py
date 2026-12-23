@@ -1,0 +1,193 @@
+"""What the source holds, kept: its depth, alpha, fields, light and rate (graph/source.py...)."""
+
+import json
+from fractions import Fraction
+from typing import Literal
+
+import pytest
+
+from ffman.effects import parse_specs
+from ffman.effects.frame import Frame
+from ffman.effects.stages import ALL, STAGE_A, Effects, chain, keeps_alpha
+from ffman.errors import FfmanError
+from ffman.graph import Labels, Open
+from ffman.graph.gif import gif_tail
+from ffman.graph.light import check_blur, from_light, to_light
+from ffman.graph.sizes import Displayed, Target
+from ffman.graph.source import deep, interlaced, rgb, transparent
+from ffman.media.probe import Rational, Video, parse
+from ffman.plan.geometry import check_fit
+from tests.support.media import tool
+
+
+def video(**stream: object) -> Video:
+    shape = {"codec_type": "video", "codec_name": "ffv1", "width": 64, "height": 36, **stream}
+    found = parse(json.dumps({"streams": [shape]})).video
+    assert found is not None
+    return found
+
+
+@pytest.mark.parametrize(
+    ("pix_fmt", "is_deep", "is_clear"),
+    [
+        (None, False, False),
+        ("yuv420p", False, False),
+        ("yuv410p", False, False),  # a subsampling, not a depth
+        ("nv12", False, False),
+        ("rgb24", False, False),
+        ("pal8", False, True),
+        ("rgba", False, True),
+        ("ya8", False, True),
+        ("gbrap", False, True),
+        ("yuv420p10le", True, False),
+        ("p010le", True, False),
+        ("gray12be", True, False),
+        ("gbrp16le", True, False),
+        ("rgb48be", True, False),
+        ("rgba64be", True, True),
+        ("ya16be", True, True),
+        ("yuva444p10le", True, True),
+        ("gbrapf32le", True, True),
+    ],
+)
+def test_a_format_s_depth_and_alpha(pix_fmt: str | None, *, is_deep: bool, is_clear: bool) -> None:
+    held = video(pix_fmt=pix_fmt)
+    assert (deep(held), transparent(held)) == (is_deep, is_clear)
+    assert rgb(held) == ("gbrp16le" if is_deep else "gbrp")
+
+
+@pytest.mark.ffmpeg
+def test_every_format_ffmpeg_has(ffmpeg: str) -> None:
+    listed = tool(ffmpeg, "-hide_banner", "-pix_fmts").split("-----", 1)[1]
+    formats = [line.split() for line in listed.splitlines()[1:]]
+    decoded = [f for f in formats if "H" not in f[0] and "B" not in f[0]]  # no device's memory
+    assert len(decoded) > 200
+    for _, name, components, _, depths in decoded:
+        if name.startswith("bayer"):  # a sensor's: its component's bits a pixel's share
+            continue
+        held = video(pix_fmt=name)
+        assert deep(held) == (max(int(d) for d in depths.split("-")) > 8), name
+        assert transparent(held) == (int(components) in {2, 4} or name == "pal8"), name
+
+
+@pytest.mark.parametrize(
+    ("order", "fields"),
+    [
+        (None, False),
+        ("progressive", False),
+        ("unknown", False),
+        *((o, True) for o in ("tt", "bb", "tb", "bt")),
+    ],
+)
+def test_which_pictures_are_fields(order: str | None, *, fields: bool) -> None:
+    assert interlaced(video(field_order=order)) is fields
+
+
+def built(pix_fmt: str) -> str:
+    frame = Frame.resized(64, 36, video(pix_fmt=pix_fmt))
+    fx = Effects(parse_specs(["invert"]), frame, Labels())
+    return chain(fx, Open(("0:V:0",)), restore=True).close("v").render()
+
+
+def test_an_alpha_is_put_back_after_the_effects() -> None:
+    whole = "map0s=0:map0p=0:map1s=0:map1p=1:map2s=0:map2p=2:map3s=1:map3p=0"
+    assert built("yuva444p10le") == (
+        "[0:V:0]format=gbrap16le,split[ac][aw];[aw]extractplanes=a[aa];"
+        "[ac]format=gbrp16le,negate,format=gbrp16le[ad];"
+        f"[ad][aa]mergeplanes={whole}:format=gbrap16le,format=yuva444p10le[v]"
+    )
+    assert f"mergeplanes={whole}:format=gbrap,format=rgba[v]" in built("rgba")
+
+
+def test_whose_alpha_is_kept() -> None:
+    clear, opaque = (Frame.resized(64, 36, video(pix_fmt=p)) for p in ("rgba", "rgb24"))
+    asked = parse_specs(["blur"])
+    assert keeps_alpha(Effects(asked, clear, Labels()), ALL)
+    assert not keeps_alpha(Effects(asked, opaque, Labels()), ALL)
+    assert not keeps_alpha(Effects((), clear, Labels()), ALL)
+    assert not keeps_alpha(Effects(asked, clear, Labels()), STAGE_A)
+
+
+@pytest.mark.parametrize("transfer", ["smpte2084", "arib-std-b67"])
+def test_an_hdr_pictures_light_is_in_floats(transfer: str) -> None:
+    held = video(color_transfer=transfer)
+    there = Open(("a",)).then(*to_light(held)).close("b").render()
+    assert (
+        there
+        == f"[a]format=gbrp16le,zscale=transferin={transfer}:transfer=linear,format=gbrpf32le[b]"
+    )
+    back = Open(("a",)).then(*from_light(held)).close("b").render()
+    assert back == f"[a]zscale=transferin=linear:transfer={transfer},format=gbrp16le[b]"
+
+
+@pytest.mark.parametrize(
+    ("rate", "loop", "fps"),
+    [
+        (None, "loop", ""),
+        (None, "reverse", ""),
+        (Fraction(50), "loop", ""),
+        (Fraction(51), "loop", "fps=50,"),
+        (Fraction(60), "once", "fps=50,"),
+        (Fraction(60), "reverse", "fps=50,"),
+        (Fraction(30000, 1001), "reverse", "fps=30000/1001,"),
+        (Fraction(25), "once", ""),
+    ],
+)
+def test_a_gif_s_rate(
+    rate: Fraction | None, loop: Literal["once", "loop", "reverse"], fps: str
+) -> None:
+    text = gif_tail(Open(("a",)), loop, Labels(), rate=rate).close("v").render()
+    assert text.startswith(f"[a]{fps}split")
+
+
+def test_a_gif_keeps_a_colour_for_a_transparency_it_has() -> None:
+    kept = [
+        gif_tail(Open(("a",)), "once", Labels(), clear=clear).close("v").render()
+        for clear in (True, False)
+    ]
+    assert ["reserve_transparent=1" in text for text in kept] == [True, False]
+
+
+@pytest.mark.parametrize(
+    ("num", "den", "rate"),
+    [(25, 1, Fraction(25)), (30000, 1001, Fraction(30000, 1001)), (0, 1, None), (1, 0, None)],
+)
+def test_a_base_rate(num: int, den: int, rate: Fraction | None) -> None:
+    assert Rational(num, den) == video(r_frame_rate=f"{num}/{den}").r_frame_rate
+    assert video(r_frame_rate=f"{num}/{den}").base_rate() == rate
+    assert video().base_rate() is None
+
+
+@pytest.mark.parametrize(
+    ("size", "target", "video_", "fits"),
+    [
+        ((1000, 4), (100, 100), True, False),  # 0.4 of a row
+        ((1000, 15), (100, 100), True, True),  # 1.5, 2
+        ((1000, 14), (100, 100), True, False),  # 1.4: 1, a video's 0
+        ((1000, 14), (100, 100), False, True),  # an image's 1
+        ((1000, 4), (100, 100), False, False),
+        ((1000, 5), (100, 100), False, True),  # 0.5: 1
+        ((4, 1000), (100, 100), False, False),  # no column
+        ((4, 1000), (4, 1000), True, True),
+    ],
+)
+def test_a_fit_too_thin(
+    size: tuple[int, int], target: tuple[int, int], *, video_: bool, fits: bool
+) -> None:
+    source, into = Displayed(*size, *size, Fraction(1)), Target(*target, None)
+    if fits:
+        check_fit(source, into, video=video_)
+        return
+    with pytest.raises(FfmanError) as refused:
+        check_fit(source, into, video=video_)
+    shapes = f"{size[0]}x{size[1]} into {target[0]}x{target[1]}"
+    why = f"a fit of {shapes} leaves no picture: --resize-mode cover or stretch"
+    assert str(refused.value) == why
+
+
+def test_a_blur_of_one_pixel() -> None:
+    with pytest.raises(FfmanError) as refused:
+        check_blur("--bblur", 1, 1)
+    assert str(refused.value) == "--bblur: a picture of one pixel has none beside it to blur with"
+    check_blur("--bblur", 1, 2)
+    check_blur("--bblur", 2, 1)

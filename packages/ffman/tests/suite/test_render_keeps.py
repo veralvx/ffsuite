@@ -4,11 +4,14 @@ Each measured on the output file, against what the source was made with.
 """
 
 import json
+import math
+from itertools import pairwise
 from pathlib import Path
 from typing import cast
 
 import pytest
 
+from ffman.effects import VIDEO
 from tests.support.media import ff, frames, probe, raw, tool, turned
 
 GEN = ("ffmpeg", "-v", "error", "-y")
@@ -185,3 +188,184 @@ def test_the_pictures_own_tags_and_marks(ffprobe: str, capsys: pytest.CaptureFix
     (stream,) = cast("dict[str, list[dict[str, dict[str, object]]]]", json.loads(shown))["streams"]
     assert (stream["tags"]["language"], stream["tags"]["title"]) == ("jpn", "Main")
     assert (stream["disposition"]["forced"], stream["disposition"]["default"]) == (1, 0)
+
+
+def alphas(path: str) -> set[int]:
+    """The alpha of a picture's pixels."""
+    whole = raw(*GEN, "-i", path, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "-")
+    return set(whole[3::4])
+
+
+@pytest.mark.parametrize("effect", [e.name for e in VIDEO if e.name != "datamosh"])
+def test_an_effect_keeps_a_pictures_transparency(
+    capsys: pytest.CaptureFixture[str], effect: str
+) -> None:
+    half = "color=red:s=64x64,format=rgba,geq=r=200:g=100:b=30:a='if(lt(X,32),0,255)'"
+    _ = tool(*GEN, "-f", "lavfi", "-i", half, "-frames:v", "1", "in.png")
+    _ = converted(capsys, "-i", "in.png", "--vfx", effect, "-o", "o.png")
+    assert alphas("o.png") == {0, 255}  # opaque, whole, by seven of them
+
+
+def test_a_gif_keeps_a_pictures_transparency(capsys: pytest.CaptureFixture[str]) -> None:
+    half = "color=red:s=64x64,format=rgba,geq=r=200:g=100:b=30:a='if(lt(X,32),0,255)'"
+    _ = tool(*GEN, "-f", "lavfi", "-i", half, "-frames:v", "1", "in.png")
+    _ = converted(capsys, "-i", "in.png", "-w", "32", "-o", "o.gif")
+    assert alphas("o.gif") == {0, 255}
+
+
+@pytest.mark.parametrize("effect", ["invert", "chromatic-aberration", "halation", "blur"])
+def test_an_effect_keeps_a_pictures_depth(capsys: pytest.CaptureFixture[str], effect: str) -> None:
+    ramp = "color=black:s=1024x32:d=0.04,format=gray10le,geq=lum=X,format=gbrp10le"
+    _ = tool(*GEN, "-f", "lavfi", "-i", ramp, "-c:v", "ffv1", "in.mkv")
+    _ = converted(capsys, "-i", "in.mkv", "--vfx", effect, "-o", "o.mkv")
+    grey = raw(*GEN, "-i", "o.mkv", "-f", "rawvideo", "-pix_fmt", "gray16le", "-")
+    assert len({grey[i : i + 2] for i in range(0, 2048, 2)}) > 800  # of 1024: 8 bits hold 256
+
+
+def test_an_interlaced_picture_is_deinterlaced_before_its_scale(
+    ffprobe: str, ffmpeg: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bar = "color=black:s=320x240:r=50:d=0.4,format=gray,geq=lum='255*between(X,N*8,N*8+40)'"
+    fields = ("-vf", "tinterlace=mode=interleave_top,setfield=tff,format=yuv420p")
+    _ = tool(*GEN, "-f", "lavfi", "-i", bar, *fields, "-c:v", "ffv1", "in.mkv")
+    assert probe(ffprobe, "in.mkv", "stream=field_order") == "tb"
+    for name, size in (("size", ("-w", "160")), ("effect", ("--vfx", "invert"))):
+        note = converted(capsys, "-i", "in.mkv", *size, "-o", f"{name}.mkv")
+        assert "ffman: interlaced: deinterlaced, a frame a pair of fields" in note
+        assert probe(ffprobe, f"{name}.mkv", "stream=field_order") == "progressive"
+    # the whole combed: each row beside the next, the bar 8 px on
+    grey = raw(
+        ffmpeg,
+        "-v",
+        "error",
+        "-i",
+        "effect.mkv",
+        "-frames:v",
+        "1",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "gray",
+        "-",
+    )
+    rows = [grey[i : i + 320] for i in range(320 * 100, 320 * 140, 320)]
+    columns = ([row[x] for row in rows] for x in range(320))
+    assert max(sum(a != b for a, b in pairwise(column)) for column in columns) <= 2
+
+
+def pq_light(signal: float) -> float:
+    """SMPTE ST 2084's curve: a signal's light, of 10,000 nits."""
+    m1, m2 = 2610 / 16384, 2523 / 4096 * 128
+    c1, c2, c3 = 3424 / 4096, 2413 / 4096 * 32, 2392 / 4096 * 32
+    root = math.pow(signal, 1 / m2)
+    return math.pow(max(root - c1, 0) / (c2 - c3 * root), 1 / m1)
+
+
+def test_a_blur_averages_an_hdr_pictures_light(capsys: pytest.CaptureFixture[str]) -> None:
+    lines = "color=black:s=64x64:r=25:d=0.04,format=gbrp10le,geq=r='X':g='300+400*mod(X,2)':b='X'"
+    tags = "setparams=color_trc=smpte2084:color_primaries=bt2020:colorspace=gbr"
+    _ = tool(*GEN, "-f", "lavfi", "-i", f"{lines},{tags}", "-c:v", "ffv1", "in.mkv")
+    _ = converted(capsys, "-i", "in.mkv", "--vfx", "blur:4", "-o", "o.mkv")
+    middle = "extractplanes=g,crop=1:1:32:32"
+    level = raw(*GEN, "-i", "o.mkv", "-vf", middle, "-f", "rawvideo", "-pix_fmt", "gray10le", "-")
+    mean = (pq_light(300 / 1023) + pq_light(700 / 1023)) / 2  # by the display's 2.4: 18% less
+    assert pq_light(int.from_bytes(level, "little") / 1023) == pytest.approx(mean, rel=0.02)
+
+
+@pytest.mark.parametrize(("transfer", "white"), [("smpte2084", 143), ("arib-std-b67", 180)])
+def test_text_on_an_hdr_picture_is_as_bright_as_a_page(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], transfer: str, white: int
+) -> None:
+    _ = Path("s.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\n\u2588\u2588\u2588\u2588\n")
+    tags = f"setparams=color_trc={transfer}:color_primaries=bt2020:colorspace=bt2020nc:range=tv"
+    black = f"color=black:s=640x360:r=25:d=0.2,format=yuv420p,{tags}"
+    _ = tool(*GEN, "-f", "lavfi", "-i", black, "-c:v", "ffv1", "in.mkv")
+    _ = converted(capsys, "-i", "in.mkv", "--burn-subs", "s.srt", "-o", "o.mkv")
+    luma = raw(
+        ffmpeg,
+        "-v",
+        "error",
+        "-i",
+        "o.mkv",
+        "-frames:v",
+        "1",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "yuv420p",
+        "-",
+    )
+    assert max(luma[: 640 * 360]) == pytest.approx(white, abs=1)  # 235, the picture's peak
+
+
+def test_a_reversed_gif_holds_each_frame_as_long(
+    ffprobe: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    varying = ("-vf", "select='lt(n,5)+not(mod(n,5))'", "-fps_mode", "vfr", *X264)
+    clip = ("-f", "lavfi", "-i", "testsrc2=s=64x64:r=25:d=0.96")
+    _ = tool(*GEN, *clip, *varying, "in.mkv")  # 5 frames 40 ms apart, then 200 ms apart
+    _ = converted(capsys, "-i", "in.mkv", "-w", "32", "--loop-reverse", "-o", "o.gif")
+    shown = tool(
+        ffprobe, "-v", "error", "-show_entries", "packet=duration", "-of", "csv=p=0", "o.gif"
+    )
+    forward, back = [4, 4, 4, 4, 4, 20, 20, 20, 4], [20, 20, 20, 4, 4, 4, 4]
+    assert [int(n) for n in shown.split()] == forward + back  # back: 4, 4, 4, 20, 20, 20, 4
+
+
+def test_a_gif_is_no_faster_than_browsers_play(
+    ffprobe: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    clip = ("-f", "lavfi", "-i", "testsrc2=s=64x64:r=60:d=1")
+    _ = tool(*GEN, *clip, *X264, "in.mkv")
+    _ = converted(capsys, "-i", "in.mkv", "-w", "32", "-o", "o.gif")
+    shown = tool(
+        ffprobe, "-v", "error", "-show_entries", "packet=duration", "-of", "csv=p=0", "o.gif"
+    )
+    assert {int(n) for n in shown.split()} == {2}  # some 1: shown for 10
+
+
+def test_a_raw_streams_camcorder_counts_to_its_end(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    clip = ("-f", "lavfi", "-i", "color=black:s=320x240:r=25:d=3")
+    _ = tool(*GEN, *clip, *X264, "in.h264")  # it holds no length
+    _ = converted(capsys, "-i", "in.h264", "--vfx", "camcorder", "-o", "o.mkv")
+    last = raw(
+        ffmpeg,
+        "-v",
+        "error",
+        "-i",
+        "o.mkv",
+        "-vf",
+        "select=eq(n\\,70)",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "gray",
+        "-",
+    )
+    assert max(last) > 200  # gone after a second
+
+
+def test_sizes_a_filter_refuses(capsys: pytest.CaptureFixture[str]) -> None:
+    for name, size in (("dot", "1x1"), ("row", "40x1"), ("wide", "1000x2")):
+        _ = tool(*GEN, "-f", "lavfi", "-i", f"color=red:s={size}", "-frames:v", "1", f"{name}.png")
+    for effect in ("blur", "halation", "vhs"):  # ffmpeg aborted: its gblur wrote past its memory
+        status, err = ff(capsys, "-i", "dot.png", "--vfx", effect, "-o", "o.png")
+        why = f"--vfx {effect}: a picture of one pixel has none beside it to blur with"
+        assert (status, f"ffman: error: {why}\n" in err) == (1, True)
+    status, err = ff(capsys, "-i", "dot.png", "-w", "1", "-H", "1", "-b", "-o", "p.png")
+    assert (status, "--bblur: a picture of one pixel" in err) == (1, True)
+    _ = converted(capsys, "-i", "row.png", "--vfx", "vhs", "-o", "o.png")
+    status, err = ff(capsys, "-i", "wide.png", "-w", "100", "-H", "100", "-o", "p.png")
+    assert (status, "a fit of 1000x2 into 100x100 leaves no picture" in err) == (1, True)
+
+
+def test_an_odd_full_colour_video_for_youtube(
+    ffprobe: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    clip = ("-f", "lavfi", "-i", "testsrc2=s=161x91:r=25:d=0.4,format=yuv444p")
+    _ = tool(*GEN, *clip, "-c:v", "ffv1", "in.mkv")
+    assert probe(ffprobe, "in.mkv", "stream=width,height") == "161x91"
+    _ = converted(capsys, "-i", "in.mkv", "-p", "youtube", "-o", "o.mp4")  # x264 refused it
+    assert probe(ffprobe, "o.mp4", "stream=width,height") == "160x90"

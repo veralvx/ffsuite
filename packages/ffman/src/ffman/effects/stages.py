@@ -26,6 +26,7 @@ from ffman.effects.frame import Frame
 from ffman.effects.spec import Request, Stage
 from ffman.errors import refuse
 from ffman.graph import NULL, Filter, Labels, Open
+from ffman.graph.source import aside, rejoined, transparent
 from ffman.media.probe import Video
 
 STAGE_A: Final = frozenset({Stage.PICTURE, Stage.LENS})  # baked into the datamosh pass
@@ -101,6 +102,9 @@ def chain(
     """
     if not fx.requests and fx.subtitles is None:
         return graph
+    alpha = None
+    if keeps_alpha(fx, stages):  # they draw opaque: their colours under the source's own
+        graph, alpha = aside(graph, fx.frame.video, fx.labels)
     graph = before_dither(fx, graph, stages)
     if dither.dithered(fx.requests) is not None:
         if palette is None:
@@ -108,6 +112,8 @@ def chain(
             raise ValueError(msg)
         graph = dither.use_palette(graph, palette, fx.labels)
     graph = apply(POST, fx, graph, stages)
+    if alpha is not None:
+        graph = rejoined(graph, alpha, fx.frame.video, fx.labels)
     if not restore or not fx.requests:  # bash: fx_any -- subtitles alone keep the format
         return graph
     pix_fmt = fx.frame.video.pix_fmt
@@ -115,6 +121,11 @@ def chain(
         msg = "an unknown pixel format to give back: check_restorable refuses it first"
         raise ValueError(msg)
     return graph.then(Filter("format", (pix_fmt,)))
+
+
+def keeps_alpha(fx: Effects, stages: frozenset[Stage]) -> bool:
+    """Whether the picture's transparency goes past the effects: a mosh's file has none."""
+    return bool(fx.requests) and transparent(fx.frame.video) and stages == ALL
 
 
 def check_restorable(requests: Sequence[Request], video: Video, *, restore: bool) -> None:

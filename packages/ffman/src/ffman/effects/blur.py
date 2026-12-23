@@ -7,7 +7,7 @@ from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Param, Request, Stage, asked, between
 from ffman.fmt import calc, round_int
 from ffman.graph import Filter, Labels, Open
-from ffman.graph.light import DECODE, ENCODE, curves
+from ffman.graph.light import from_light, to_light
 
 EFFECT: Final = Effect(
     "blur",
@@ -32,5 +32,4 @@ def build(graph: Open, request: Request, frame: Frame, _: Labels) -> Open:
     gblur = Filter(
         "gblur", (("sigma", calc(float(sigma) / float(sar))), ("sigmaV", sigma), ("steps", "6"))
     )
-    rgb16 = Filter("format", ("gbrp16le",))
-    return graph.then(rgb16, curves(DECODE, frame.video), gblur, curves(ENCODE, frame.video))
+    return graph.then(*to_light(frame.video), gblur, *from_light(frame.video))

@@ -6,7 +6,8 @@ from typing import Final
 
 from ffman.effects.stages import Effects
 from ffman.graph import Open
-from ffman.graph.gif import gif_tail
+from ffman.graph.gif import FASTEST, gif_tail
+from ffman.graph.source import transparent
 from ffman.jobs.convert import covers, output, subtitles, tagging
 from ffman.media.paths import ext_of, file_url
 from ffman.media.probe import Media, Video
@@ -122,8 +123,11 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
     extra, kept = kept_metadata(inputs, r.applied.path)  # a GIF, an image: none (3.10)
     match r.encoding:
         case GifEncoding():
-            frames = gif_tail(r.passes.graph, o.loop, r.fx.labels)
-            args = [*_filtered(inputs, frames), *gif_args(o.loop), *r.passes.output]
+            rate = r.video.base_rate()
+            clear = transparent(r.video)
+            frames = gif_tail(r.passes.graph, o.loop, r.fx.labels, rate=rate, clear=clear)
+            constant = r.passes.output if rate is None or rate <= FASTEST else []
+            args = [*_filtered(inputs, frames), *gif_args(o.loop), *constant]
         case ImageEncoding(image):
             one = [*ONE_FRAME, *image_args(image.encoder)]
             args = [*_filtered(inputs, r.passes.graph), *one]

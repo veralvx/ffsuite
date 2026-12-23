@@ -80,6 +80,7 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
     ),
     "hd.mp4": (*_LAVFI, "testsrc2=s=1920x1080:r=25:d=0.2", *_H264, "-preset", "ultrafast"),
     "m4v.avi": (*_PICTURE, "-c:v", "mpeg4"),  # a codec with no lossless encoder
+    "wide.mp4": (*_LAVFI, "testsrc2=s=1000x4:r=25:d=0.2", *_H264),
     "v601.mp4": (*_PICTURE, *_H264, *_colour(6, 6, 6)),  # BT.601 (smpte170m) throughout
     "v2020.mp4": (*_PICTURE, *_H264, *_colour(9, 1, 9)),  # BT.2020 primaries and matrix, SDR
     "hdr.mp4": (*_PICTURE, *_H264, *_colour(9, 16, 9)),  # BT.2020, PQ (smpte2084)
@@ -599,6 +600,9 @@ def _resize() -> list[Case]:
         _conv("resize/clear-gif", "-i", "clear.png", "-w", "160", "-o", "x.gif"),
         _conv("resize/fast-gif", "-i", "v60.mp4", "-w", "160", "-o", "x.gif"),
         _conv("resize/interlaced", "-i", "inter.mp4", "-w", "160"),
+        _conv("resize/thin-fit", "-i", "wide.mp4", "-w", "100", "-H", "100"),
+        _conv("resize/one-pixel-bars", "-i", "p.png", "-w", "1", "-H", "1", "-b"),
+        _conv("resize/hdr-bars", "-i", "hdr.mp4", "-w", "90", "-a", "9:16", "-b"),
     ]
     cases += [_conv(f"encode/v-{c}", *w, "--video-codec", c, "-o", f"x-{c}.mkv") for c in _VCODECS]
     cases += [_conv(f"encode/a-{c}", *w, "--audio-codec", c, "-o", f"x-{c}.mkv") for c in _ACODECS]
@@ -611,6 +615,18 @@ def _effects() -> list[Case]:
     cases += [_conv(f"vfx/{e}-clear", "-i", "clear.png", "--vfx", e) for e in _EFFECTS]
     cases += [_conv(f"vfx/{e}-sar", "-i", "sar.mp4", "--vfx", e) for e in _EFFECTS]
     cases += [_conv(f"vfx/{e}-{v}", "-i", "v.mp4", "--vfx", f"{e}:{v}") for e, v in _VALUED]
+    cases += [
+        _conv(
+            "vfx/no-duration",
+            "-i",
+            "v.h264",
+            "--vfx",
+            "camcorder:date=2001-02-03,time=04:05:06",
+            "-o",
+            "x.mp4",
+        ),
+        _conv("vfx/hdr", "-i", "hdr.mp4", "--vfx", "blur", "--vfx", "halation"),
+    ]
     return [
         *cases,
         _conv("vfx/vhs-hd", "-i", "hd.mp4", "--vfx", "vhs"),
@@ -708,6 +724,7 @@ def _burn() -> list[Case]:
         _conv("burn/odd-width", *_SRT, "-w", "161"),
         _conv("burn/bblur", *_SRT, "-w", "108", "-a", "9:16", "-b"),
         _conv("burn/no-duration", "-i", "v.h264", "--burn-subs", "regular.srt", "-o", "x.mp4"),
+        _conv("burn/hdr", "-i", "hdr.mp4", "--burn-subs", "regular.srt"),
         _conv("burn/to-png", *_SRT, "--vfx", "datamosh", "-o", "x.png"),
         _conv("burn/on-png", "-i", "p.png", "--burn-subs", "regular.srt"),
         _conv("burn/pop-plain-mode", *burn, "words.srt", "--highlight-mode", "pop"),
