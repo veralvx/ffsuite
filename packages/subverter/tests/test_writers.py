@@ -906,6 +906,29 @@ def test_a_second_title_is_a_header_line_lost() -> None:
     assert subverter.write("vtt", _from("lrc", lrc)).notes == (note,)
 
 
+_LINE = "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,"
+
+
+def test_a_title_said_by_its_line_is_its_line() -> None:
+    """Up to an ID tag's first ``]``, and past a script's own."""
+    lrc = subverter.write("srt", _from("lrc", "[ti:A] x]\n[00:01.00]x\n")).notes
+    assert lrc == ("title left out, SubRip holding none: A",)
+    ass = _HEADER.replace("[Script Info]\n", "[Script Info]\nTitle: a]b\n") + f"{_LINE}x\n"
+    lines = sum(bool(line) for line in _HEADER.partition("[Events]")[0].splitlines())
+    assert subverter.write("srt", _from("ass", ass)).notes == (
+        f"{lines} header lines or blocks not copied, another format's: the first, [Script Info]",
+        "title left out, SubRip holding none: a]b",
+    )
+
+
+def test_another_formats_block_is_no_webvtts_style() -> None:
+    ass = (
+        _HEADER.replace("[Script Info]\n", "[Script Info]\nSTYLE\n") + rf"{_LINE}{{\k10}}a{{\k10}}b"
+    )
+    notes = subverter.write("vtt", _from("ass", ass), "word").notes
+    assert not any("STYLE blocks" in note for note in notes)
+
+
 def test_a_highlighted_webvtt_by_word_keeps_its_settings_and_blocks() -> None:
     region, style = "REGION\nid:r", "STYLE\n::cue(b) { color: red }"
     head = f"WEBVTT\nKind: captions\n\n{region}\n\n{style}\n\n"

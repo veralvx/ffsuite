@@ -30,8 +30,8 @@ __all__ = [
     "reads",
     "shown",
     "sought",
-    "stamp",
     "ssa_colour",
+    "stamp",
     "style_name",
     "switched",
     "tags",
@@ -187,11 +187,11 @@ def lines(text: str, *, muxed: bool = False) -> Iterator[Line]:
 
 
 def reads(section: str, line: str) -> bool:
-    """Whether libass, in ``section``, takes anything of a ``line`` that opens none."""
+    """Whether libass, in ``section``, takes anything of a ``line`` no section's nor ``Format:``."""
     said = header(line)
     if section == "fonts":  # a font's name, else its data
         return said != ""
-    return said.startswith(_INFO if section == "script info" else ("Format:", "Style:"))
+    return said.startswith(_INFO if section == "script info" else "Style:")
 
 
 def typed(text: str) -> bool:
@@ -348,7 +348,7 @@ class Tag(NamedTuple):
 
 def tags(block: str) -> Iterator[Tag]:
     r"""A block's tags, each its value; one in a ``\t``, to the first ``)`` after it, ``moved``."""
-    moved = False
+    moved, closed = False, block + "\\"
     for tag in _TAG.finditer(block):
         if tag["move"]:
             yield Tag("t", "", moved, *tag.span())
@@ -358,12 +358,11 @@ def tags(block: str) -> Iterator[Tag]:
         if name:  # its first argument, a parenthesis' before its own: its end's blanks off
             first = (inside or "").partition(",")[0].strip(BLANKS)
             value = first or (bare.partition(")")[0] if moved else bare).rstrip(BLANKS)
-            after = block.find("\\", tag.end())
-            yield Tag(name, value, moved, tag.start(), len(block) if after < 0 else after)
+            yield Tag(name, value, moved, tag.start(), closed.index("\\", tag.end()))
         moved = moved and ")" not in tag[0]
 
 
-def shown(text: str, wrap: int = 0) -> Iterator[tuple[str, str]]:
+def shown(text: str, wrap: int) -> Iterator[tuple[str, str]]:
     r"""What of an event's text is drawn: ``("{", block)``, or ``("", characters)``.
 
     Its escapes read, ``\n`` a break in the ``wrap`` style 2 alone, the script's or a ``\q``'s; a

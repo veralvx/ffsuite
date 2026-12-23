@@ -126,7 +126,7 @@ def drawn(text: str) -> Drawn:
     and ``\}`` braces; any other backslash a character of its own; a drawing no text.
     VLC's subsdec reads ``\N``, ``\n`` and ``\h`` alike, but shows ``\{`` and a ``{text}``.
     """
-    found = list(shown(overridden(text)))
+    found = list(shown(overridden(text), 0))
     said = "".join(piece for kind, piece in found if not kind)
     return Drawn(said, tuple(piece for kind, piece in found if kind))
 

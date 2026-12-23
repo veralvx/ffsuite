@@ -260,12 +260,6 @@ to = "self._placed: bool = None"
 why = "read as a condition alone"
 
 [[equivalent]]
-in = "subverter.styled.ass._State.__init__"
-from = "self.drawing: bool = False"
-to = "self.drawing: bool = None"
-why = "read as a condition alone"
-
-[[equivalent]]
 in = "subverter.styled.css._fields"
 from = "case _:\npass"
 to = ""
@@ -339,12 +333,6 @@ why = "read for its truth alone"
 times = 2
 
 [[equivalent]]
-in = "subverter.styled.webvtt.untimed"
-from = "kept = \"\".join(token[0] for token in tokens if not TIMESTAMP.fullmatch(token[1] or \"\"))"
-to = "kept = \"\".join(token[0] for token in tokens if not TIMESTAMP.fullmatch(token[1] or \"XXXX\"))"
-why = "no timestamp in either"
-
-[[equivalent]]
 in = "subverter.styled.ass.sung"
 from = "shown = \"\"  # the kind of the syllable a text was last of"
 to = "shown = None  # the kind of the syllable a text was last of"
@@ -375,19 +363,13 @@ to = "self.length = None"
 why = "read for its truth alone, a tag setting it"
 
 [[equivalent]]
-in = "subverter.styled.ass._tags"
-from = "moved = False"
-to = "moved = None"
-why = "read for its truth alone"
-
-[[equivalent]]
-in = "subverter.styled.ass._tags"
-from = "yield \"t\", \"\", moved"
-to = "yield \"t\", \"XXXX\", moved"
-why = "a \\t is named, its value read by none"
-
-[[equivalent]]
 in = "subverter.writers.parts.parts"
 from = "*noted(markup.pop(COMMENT, ()), \"texts' comments in braces left out\"),"
 to = "*noted(markup.pop(COMMENT, None), \"texts' comments in braces left out\"),"
 why = "read for its truth first: none, no note"
+
+[[equivalent]]
+in = "subverter.markup.drawn"
+from = "found = list(shown(overridden(text), 0))"
+to = "found = list(shown(overridden(text), 1))"
+why = "a wrap style of 2 alone breaks a line at \\n"

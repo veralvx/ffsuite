@@ -191,6 +191,7 @@ def test_an_event_of_no_style_field_is_libasss_own() -> None:
         ("", "; x", False),
         ("[Fonts]\nfontname: a.ttf\n", "; x", True),  # a font's data
         ("[Fonts]\nfontname: a.ttf\n", "", False),
+        ("[Events]\n; x\n", "PlayResX: 9", True),  # past a line of theirs that is none
     ],
 )
 def test_a_line_events_reads_none_of_is_read_nowhere_else(
@@ -207,9 +208,10 @@ def test_a_line_events_reads_none_of_is_read_nowhere_else(
     assert read.title == ""
 
 
-def test_a_line_of_events_before_any_section_is_kept() -> None:
-    data = "[Events]\nPlayResX: 9\n[V4+ Styles]\nStyle: A,Arial\n"
-    assert _read(data).header == ("PlayResX: 9", "[V4+ Styles]", "Style: A,Arial")
+@pytest.mark.parametrize("line", ["PlayResX: 9", "Style: Default,Impact"])
+def test_a_line_of_events_before_any_section_is_kept(line: str) -> None:
+    data = f"[Events]\n{line}\n[V4+ Styles]\nStyle: A,Arial\n"
+    assert _read(data).header == (line, "[V4+ Styles]", "Style: A,Arial")
 
 
 def test_a_time_is_of_ascii_digits() -> None:

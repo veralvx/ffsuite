@@ -197,7 +197,9 @@ def test_a_place_libass_knows_not_is_the_styles() -> None:
     ],
 )
 def test_an_asss_text_is_its_characters_drawn(text: str, wrap: int, said: str) -> None:
-    assert "".join(run.text for run in _ass(text, wrap=wrap).runs) == said
+    found = _ass(text, wrap=wrap)
+    assert "".join(run.text for run in found.runs) == said
+    assert "\\q" not in found.left
 
 
 def test_what_the_form_does_not_hold_is_named_once() -> None:
@@ -616,6 +618,9 @@ def test_a_blank_between_a_speakers_words_is_theirs(text: str, runs: tuple[Run, 
         ("start", "\u2067{hebrew}\u2069 Hello", 1),  # an isolate gives its line no direction
         ("start", "\u2067{hebrew}", 1),
         ("start", "\u2067\u2066a\u2069 {hebrew}\u2069 Hello", 1),  # nested, each to its own end
+        ("start", "\u2067\u2066a\u2069\u2069 {hebrew}", 3),
+        ("start", "\u2068a\u2069 {hebrew}", 3),
+        ("start", "<b>1</b>{hebrew}", 3),
         ("start", "\u2066a\u2069\u2069 {hebrew}", 3),  # an end of none
         ("start", "\u2067a\n{hebrew}", 3),  # one unended ends with its line
         ("start", "\u2067a\u2066b\n\u2069{hebrew}", 3),

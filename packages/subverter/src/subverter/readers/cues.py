@@ -102,7 +102,7 @@ class Dialect:
     is_timed: Callable[[Cue], bool] = lambda _cue: False
 
 
-def read(lines: list[str], name: str, dialect: Dialect, *, as_cues: bool = False) -> Reading:
+def read(lines: list[str], name: str, dialect: Dialect, *, as_cues: bool) -> Reading:
     """The cues, or highlighted sentences and words (``_is_highlighted``); notes (``_rows``).
 
     ``as_cues``: highlighted ones as they stand.

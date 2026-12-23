@@ -1077,6 +1077,19 @@ def test_a_highlighted_word_may_hold_a_less_than(cues: tuple[str, str], text: li
     assert [(w.start, w.end, w.text) for w in found.words] == [(0, 1000, "x<3"), (1000, 2000, "<y")]
 
 
+@pytest.mark.parametrize("fmt", ["srt", "vtt"])
+def test_highlighted_cues_asked_for_as_cues_are_cues(fmt: str) -> None:
+    times = "00:00:01.000 --> 00:00:02.000", "00:00:02.000 --> 00:00:03.000"
+    texts = "<u>a</u> b", "a <u>b</u>"
+    text = "WEBVTT\n\n" if fmt == "vtt" else ""
+    text += "\n".join(f"{at}\n{said}\n" for at, said in zip(times, texts, strict=True))
+    text = text.replace(".000", ",000") if fmt == "srt" else text
+    data, name = text.encode(), f"a.{fmt}"
+    assert len(subverter.read(fmt, data, name).cues) == 1
+    found = subverter.read(fmt, data, name, as_cues=True)
+    assert (tuple(c.text for c in found.cues), found.has_words) == (texts, False)
+
+
 def test_highlighted_cues_become_sentences_and_words() -> None:
     data = _srt(
         [

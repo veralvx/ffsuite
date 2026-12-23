@@ -92,7 +92,7 @@ def _stray_notes(strays: list[tuple[int, str]]) -> tuple[str, ...]:
     return (f"{len(texts)} text blocks dropped: {why}, the first {shown(text)} on line {line}",)
 
 
-def read(data: bytes, name: str, *, as_cues: bool = False) -> Reading:
+def read(data: bytes, name: str, *, as_cues: bool) -> Reading:
     """A WebVTT file's cues (``cues.read``), its lines ``split_lines``'s; refused unsigned.
 
     "WebVTT parser algorithm": ``WEBVTT`` first -- a BOM before it decoded away, a second one
