@@ -98,7 +98,7 @@ v4.00+`, `WrapStyle: 0`, `ScaledBorderAndShadow: yes`, `YCbCr Matrix: None`, Pla
 `Format:` line the standard one -- times rounded half up to the centisecond, within 0 and
 9:59:59.99, a comma in a style's name, speaker or effect written `;`, line breaks dropped from a
 text. ffmpeg writes its own script for a conversion from SubRip or WebVTT (above). ffman writes
-an ASS for its burn alone, never as an output. whisper.cpp, OpenAI whisper and WhisperX write
+an ASS for its burn, and `convert` one from any subtitle file (subverter). whisper.cpp, OpenAI whisper and WhisperX write
 none.
 
 ## Writing one all of them read alike

@@ -7,7 +7,7 @@ times) written in each format that can hold it. Every source is converted into e
 result back into the source's format; ffman's reading is `subverter.read` on the source.
 
 Usage: python3 ffmpeg.py FFMPEG PYTHON  (PYTHON: an interpreter that imports subverter and
-ffman). Prints what it found; references/ffmpeg.md's tables are this output, at ffmpeg n8.1.2.
+ffman). Prints what it found; references/ffmpeg.md's tables are this output, at ffmpeg n9.0.2.
 """
 
 import re
@@ -193,10 +193,7 @@ def body(fmt: str, text: str) -> list[str]:
 
 
 def ffman(fmt: str, data: str) -> object:
-    """subverter's reading of a source: its cues, then its words (none for ASS: ffman burns it as
-    it is)."""
-    if fmt == "ass":
-        return "no reader: burned as it is"
+    """subverter's reading of a source: its cues, then its words."""
     got = read_back(PYTHON, fmt, data)["subverter"]
     if isinstance(got, str):
         return ["refused", got.removeprefix("refused: ")]

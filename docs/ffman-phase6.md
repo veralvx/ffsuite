@@ -2559,8 +2559,8 @@ Converted into one another, every direction: SubRip (`.srt`), WebVTT (`.vtt`),
 ASS (`.ass`), whisper-cli's and WhisperX's JSON (`.json`: `-oj`'s
 `transcription[]`, WhisperX's `segments[]`) and whisper-cli's full JSON
 (`-ojf`: tokens and their DTW times) -- by chunk or, where the source times
-them, by word. Today ffman reads all but ASS (`subs/readers`: chunks and
-words, integer ms) and writes SRT (`subs/srt.py`) and its burn's styled ASS.
+them, by word. Before it ffman read all but ASS (chunks and words, integer ms) and
+wrote SRT (`subs/srt.py`) and its burn's styled ASS.
 
 Decided too (the owner's, 2026-10-09; each tool's writer its source: whisper.cpp's
 `examples/cli/cli.cpp`, WhisperX's and OpenAI whisper's `utils.py`):

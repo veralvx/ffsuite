@@ -35,11 +35,11 @@ written alone: the `subrip`, `webvtt`, `ass` and `lrc` records.
 
 *Measured* -- positions:
 
-| Source                                            | ffman reads                    | SubRip                        | WebVTT                 | ASS                               | LRC                                                      |
-| ------------------------------------------------- | ------------------------------ | ----------------------------- | ---------------------- | --------------------------------- | -------------------------------------------------------- |
-| SubRip `{\an8}`; `X1:100 X2:300 Y1:400 Y2:450`    | `{\an8}` in the text; box lost | `{\an8}`; the box as `{\an5}` | both lost              | `{\an8}`; `{\an5}{\pos(106,255)}` | `{\an8}` and `{\an5}` as text (read back escaped: shown) |
-| WebVTT `intro`, `line:0 align:start position:10%` | lost                           | lost                          | lost, even into WebVTT | lost                              | lost                                                     |
-| ASS `{\an8}`; `{\pos(10,20)}`                     | as written (subverter)         | `{\an8}`; `\pos` lost         | both lost              | kept                              | `{\an8}` as text; `\pos` lost                            |
+| Source                                            | ffman reads                                    | SubRip                        | WebVTT                 | ASS                               | LRC                                                      |
+| ------------------------------------------------- | ---------------------------------------------- | ----------------------------- | ---------------------- | --------------------------------- | -------------------------------------------------------- |
+| SubRip `{\an8}`; `X1:100 X2:300 Y1:400 Y2:450`    | `{\an8}` in the text; the box kept (subverter) | `{\an8}`; the box as `{\an5}` | both lost              | `{\an8}`; `{\an5}{\pos(106,255)}` | `{\an8}` and `{\an5}` as text (read back escaped: shown) |
+| WebVTT `intro`, `line:0 align:start position:10%` | kept (subverter); a burn's lost                | lost                          | lost, even into WebVTT | lost                              | lost                                                     |
+| ASS `{\an8}`; `{\pos(10,20)}`                     | as written (subverter)                         | `{\an8}`; `\pos` lost         | both lost              | kept                              | `{\an8}` as text; `\pos` lost                            |
 
 *Measured* -- speakers: WebVTT's `<v Bob>` and ASS's `Name` are lost in every conversion but ASS
 into itself (ffman reads `<v Bob>Hello</v>`, its chunk `Hello`; SubRip and LRC hold none).
@@ -82,8 +82,9 @@ itself (but past 9:59:59.99). Every other direction loses what the source holds 
 or ffmpeg's ASS does not: WebVTT's identifiers, settings, classes, speakers and timestamps; ASS's
 positions, colours, fonts and karaoke; SubRip's strike-through and colours into WebVTT -- and
 milliseconds become centiseconds rounded apart. Into LRC, SubRip's markup is written as text,
-and ends are gone. ffman's readers keep milliseconds and text exactly and read OpenAI whisper's and
-WhisperX's highlighted cues as words, and nothing else: each chunk is plain text (tags, overrides and
+and ends are gone. ffman's readers keep milliseconds and text exactly and read as words
+OpenAI whisper's and WhisperX's highlighted cues, WebVTT's timestamps, Enhanced LRC's stamps and
+(subverter) ASS's `\k`. In a burn and `--add-subs` each chunk is plain text (tags, overrides and
 settings dropped), an ASS burned as it is. subverter keeps them all, ASS's too, and writes each into
 another format where it has a place, noting what it leaves out ([`mappings.md`](mappings.md)). JSON,
 CSV, TSV and plain text have no reader or writer in ffmpeg: subverter's alone.

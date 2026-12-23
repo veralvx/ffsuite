@@ -922,8 +922,10 @@ def test_a_highlighted_webvtt_by_word_keeps_its_settings_and_blocks() -> None:
         "<c><b><c.cff0000>a</c></b></c> <00:00:02.000><c>b</c>\n"
     )
     assert written.notes == (
-        ("1 STYLE blocks not copied, their texts' looks written as classes: the first, "
-        "STYLE\\n::cue(b) { color: red }"),
+        (
+            "1 STYLE blocks not copied, their texts' looks written as classes: the first, "
+            "STYLE\\n::cue(b) { color: red }"
+        ),
     )
 
 

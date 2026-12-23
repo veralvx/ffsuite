@@ -103,7 +103,7 @@ acts at once. One that comes as a tool starts waits until it has, then stops it.
 | `-i/--input FILE`  | path       | required: `convert: --input is required`                                                                                                                        |
 | `-o/--output FILE` | path       | the extension is required and selects the container: `output needs an extension (it selects the container): X`. Default `STEM.ffman.EXT` beside the input (New) |
 | `--in-place`       | flag (New) | replaces the input. Exclusive with `-o`: `--in-place and --output exclude each other`                                                                           |
-| `-y/--overwrite`   | flag       | an existing output needs it: `output exists: X (use --overwrite to replace it)`                                                                                 |
+| `-y/--overwrite`   | flag       | an existing output needs it: `output exists: X (use --overwrite to replace it)`; a directory is none (New): `the output is a directory: X`                      |
 
 - Writes go to a hidden partial file beside the output (`.ffman.XXXXXX.EXT`),
   renamed into place on success (A). An empty result is refused: `ffmpeg
@@ -531,7 +531,8 @@ cannot say: ASS's styles into `mov_text`): `subtitle track N (LANGUAGE,
 TITLE): CODEC converted to TARGET`, an ASS or SSA into `mov_text`
 or `webvtt` read by ffman first, as one attached is (New); each left out noted: `subtitle track N
 (LANGUAGE, TITLE): CODEC -- a .EXT holds it neither as it is nor as text: left
-out`. Attachments, in every video flow (`--add-subs` and `--preset
+out`. A SubRip or WebVTT file whose cues end before they begin is read without them, noted (New,
+6.8.5). Attachments, in every video flow (`--add-subs` and `--preset
 youtube` too): 3.3's family rule, its note.
 
 ### 3.13 Tags and chapters kept (New)

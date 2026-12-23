@@ -153,6 +153,19 @@ def build(corpus: Path, ffmpeg: str) -> None:
         + "Style: Default,Arial,20\n[Events]\n"
         + "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,a\n"
     )
+    # tags valued in parentheses, and a style of Default's name in another case (6.8.5)
+    _ = (corpus / "tags.ass").write_text(
+        "[Script Info]\nScriptType: v4.00+\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, Bold\n"
+        + "Style: Default,Arial,20,0\nStyle: default,Arial,20,1\n[Events]\n"
+        + "Dialogue: 0,0:00:01.00,0:00:02.00,default,,0,0,0,,"
+        + r"{\p(1)}m 0 0 l 9 0{\p0}{\q(2)}a\nb{\i(1)}c"
+        + "\n"
+    )
+    backwards = "00:00:05,000 --> 00:00:04,000\nbackwards\n"  # an end before its start (6.8.5)
+    _ = (corpus / "backwards.srt").write_text(f"1\n{backwards}")
+    forwards = "00:00:01,000 --> 00:00:02,000\nforwards\n"
+    _ = (corpus / "reversed.srt").write_text(f"1\n{forwards}\n2\n{backwards}")
+    (corpus / "folder.vtt").mkdir()
     _ = (corpus / "eventless.ass").write_text(f"{head}[Events]\n")
     _ = (corpus / "t.ssa").write_text(_SSA)
     _ = (corpus / "badtoken.json").write_text(_UNREADABLE_OJF)
@@ -865,6 +878,10 @@ def _subtitles() -> list[Case]:
         ("default", ("-i", "regular.srt")),
         ("tags", ("-i", "regular.srt", "-o", "o.txt", "-p", "ffmetadata")),
         ("into-mkv", ("-i", "regular.srt", "-o", "o.mkv")),
+        ("tags-into-mp4", ("-i", "tags.ass", "-o", "o.mp4")),
+        ("reversed-into-mp4", ("-i", "reversed.srt", "-o", "o.mp4")),
+        ("refused-reversed", ("-i", "backwards.srt", "-o", "o.mp4")),
+        ("refused-folder", ("-i", "regular.srt", "-o", "folder.vtt", "-y")),
         ("refused-by", ("-i", "wx.json", "-o", "o.srt", "--subs-by", "line")),
         ("refused-by-media", ("-i", "v.mp4", "-w", "160", "--subs-by", "word")),
         ("refused-untimed", ("-i", "regular.srt", "-o", "o.vtt", "--subs-by", "word")),
