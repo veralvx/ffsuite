@@ -86,6 +86,8 @@ class Dialect:
     between it and a timing line. ``notes``: what ``Found`` is noted as. ``markup``: its texts'
     (``Reading``). ``outside``: what a dialect with identifiers and blocks of its own holds
     outside its cues, from the lines, those no cue holds and the timing lines (from 0).
+    ``is_timed``: whether a cue's text times its words by marks of its own: whisper's writers write
+    none, so a file with one is not highlighted.
     """
 
     source: str
@@ -97,12 +99,13 @@ class Dialect:
     notes: Callable[[Found], tuple[str, ...]]
     markup: Markup
     outside: Callable[[list[str], list[int], list[int]], Outside] | None = None
+    is_timed: Callable[[Cue], bool] = lambda _cue: False
 
 
 def read(lines: list[str], name: str, dialect: Dialect) -> Reading:
     """The cues, or highlighted sentences and words (``_is_highlighted``); notes (``_rows``)."""
     cues, notes, outside = _rows(lines, name, dialect)
-    if not _is_highlighted(cues):
+    if not _is_highlighted(cues) or any(map(dialect.is_timed, cues)):
         return Reading(
             dialect.source,
             has_words=False,
@@ -309,27 +312,40 @@ def _is_highlighted(cues: list[Cue]) -> bool:
     A cue a word, each wholly underlined: OpenAI whisper's ``--max_words_per_line 1`` (no gap's
     cue; ``merge_punctuations``' ``- I`` one word), WhisperX's from 3.7.7 (its cue times its
     words'). A cue of no underline among them -- a word WhisperX left untimed, at its segment's
-    times -- leaves the file cues. A file of one cue has no neighbour to compare and stays cues:
-    ``<u>`` alone cannot tell ``--highlight_words`` from underline markup.
+    times -- leaves the file cues. Two neighbours alike, underline and all, tell nothing but where
+    wholly underlined, a word said twice: in one sentence it moves, or goes. A file of one cue has
+    no neighbour to compare and stays cues: ``<u>`` alone cannot tell
+    ``--highlight_words`` from underline markup.
     """
     if len(cues) <= 1 or not any("<u>" in c.text for c in cues):
         return False
     if all(_LIT_WORD.fullmatch(_unspeakered(c.text)) for c in cues):
         return True
-    keys = [_key(c.text) for c in cues]
-    same = sum(1 for a, b in pairwise(keys) if a == b)
-    return same / (len(cues) - 1) >= 0.5  # noqa: PLR2004 -- most
+    same = [
+        _key(a.text) == _key(b.text)
+        for a, b in pairwise(cues)
+        if a.text != b.text or _LIT_WORD.fullmatch(_unspeakered(a.text))
+    ]
+    return any(same) and sum(same) / len(same) >= 0.5  # noqa: PLR2004 -- most
 
 
 def _is_unspaced(cues: list[Cue]) -> bool:
-    """Whether a gap's cue joins its words by nothing where a highlighted neighbour has spaces.
+    """Whether the gaps' cues join their words by nothing, a highlighted neighbour by spaces.
 
     WhisperX's ``ja`` and ``zh``: its spaces are its own, none in a word (``alignment.py``: a word
-    a character, a space none). Without such a cue, nothing tells them from a text's own: OpenAI
-    whisper's ``ja`` joins its words by nothing, a space one of them holds kept.
+    a character, a space none), nor in any gap's cue (``utils.py``: ``"".join``). Without such a
+    cue, nothing tells them from a text's own: OpenAI whisper's ``ja`` joins its words by nothing,
+    a space one of them holds kept.
     """
-    texts = [_plain(c.text) for c in cues]
-    return any(a != b and _key(a) == _key(b) for a, b in pairwise(texts))
+    beside = [
+        (_plain(gap.text), _plain(lit.text))
+        for a, b in pairwise(cues)
+        for gap, lit in ((a, b), (b, a))
+        if "<u>" in lit.text and "<u>" not in gap.text and _key(a.text) == _key(b.text)
+    ]
+    return any(gap != lit for gap, lit in beside) and not any(
+        " " in _unspeakered(gap) for gap, _ in beside
+    )
 
 
 def _highlighted(cues: list[Cue], *, unspaced: bool) -> tuple[list[Cue], list[Timing], list[int]]:

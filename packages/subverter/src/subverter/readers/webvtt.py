@@ -128,6 +128,10 @@ def _marks(cue: Cue) -> Marks:
         yield (_ms(at[1], at[2], at[3], at[4]) if at else None), said
 
 
+def _is_timed(cue: Cue) -> bool:
+    return any(at is not None for at, _ in _marks(cue))
+
+
 def _outside(lines: list[str], skipped: list[int], timings: list[int]) -> Outside:
     """The blocks no cue holds: the ``NOTE``s, and the header (``Reading.header``).
 
@@ -163,4 +167,5 @@ _DIALECT: Final = Dialect(
     notes=_notes,
     markup=Markup.WEBVTT,
     outside=_outside,
+    is_timed=_is_timed,
 )
