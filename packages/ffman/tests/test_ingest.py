@@ -1180,8 +1180,8 @@ def test_a_highlighted_srts_untimed_words_are_placed_as_its_jsons() -> None:
     assert lines[0] == lines[1] == {"Room 101 is open.", "Hi there you."}
 
 
-_HIDDEN: Final = re.compile(r"\\pos\([^,]+,([^)]+)\).*\{\\alpha&HFF&\}(.*?)\{\\alpha&H00&\}")
-_LIT: Final = re.compile(r"\\pos\([^,]+,([^)]+)\).*\{\\alpha&H00&[^}]*\}(.*?)\{\\r")
+_HIDDEN: Final = re.compile(r"\\pos\([^,]+,([^)]+)\).*\{\\alpha&HFF&\}(.*?)\{\\1a&H00&[^}]*\}")
+_LIT: Final = re.compile(r"\\pos\([^,]+,([^)]+)\).*\{\\1a&H00&[^}]*\}(.*?)\{\\r")
 
 
 @pytest.mark.parametrize(

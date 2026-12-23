@@ -211,7 +211,7 @@ def broken(t: Transcript, text: str, mode: str) -> list[str]:  # noqa: C901, PLR
         need = sum(1 for d in items if d >= CS + 5)
         if len(events) < need:
             errs.append(f"word mode: {len(events)} events, but {need} items have a showable span")
-        spans_on = sorted((s, e) for _, s, e, _ in events)
+        spans_on = sorted({(s, e) for _, s, e, _ in events})  # a wrapped sentence's lines: one
         if any(y[0] < x[1] for x, y in itertools.pairwise(spans_on)):
             errs.append("word mode: events overlap")
     if mode == "plain" and len(events) < sum(1 for a, b in win if b - a >= CS + 5):

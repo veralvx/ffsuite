@@ -17,34 +17,34 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 Dialogue: 0,0:00:01.00,0:00:01.10,Default,,0,0,0,,{\an5\pos(304,821.6)}one two
 Dialogue: 0,0:00:01.00,0:00:01.10,Default,,0,0,0,,{\an5\pos(304,901.6)}extraordinarily
 Dialogue: 0,0:00:01.00,0:00:01.10,Default,,0,0,0,,{\an5\pos(304,981.6)}three
-Dialogue: 0,0:00:01.10,0:00:01.30,Default,,0,0,0,,{\an5\pos(304,821.6)}{\alpha&HFF&}one{\alpha&H00&} two
+Dialogue: 0,0:00:01.10,0:00:01.30,Default,,0,0,0,,{\an5\pos(304,821.6)}{\alpha&HFF&}one{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} two
 Dialogue: 0,0:00:01.10,0:00:01.30,Default,,0,0,0,,{\an5\pos(304,901.6)}extraordinarily
 Dialogue: 0,0:00:01.10,0:00:01.30,Default,,0,0,0,,{\an5\pos(304,981.6)}three
-Dialogue: 1,0:00:01.10,0:00:01.30,Box,,0,0,0,,{\an5\pos(304,821.6)\alpha&HFF&}{\alpha&H00&\1c&H00000000&\3c&H00FFFFFF&\bord2.8\t(0,80,0.5,\bord4.6)\t(80,160,1.5,\bord2.8)}one{\r\alpha&HFF&} two
-Dialogue: 0,0:00:01.30,0:00:01.90,Default,,0,0,0,,{\an5\pos(304,821.6)}one {\alpha&HFF&}two{\alpha&H00&}
+Dialogue: 1,0:00:01.10,0:00:01.30,Box,,0,0,0,,{\an5\pos(304,821.6)\alpha&HFF&}{\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H00000000&\3c&H00FFFFFF&\bord2.8\t(0,80,0.5,\bord4.6)\t(80,160,1.5,\bord2.8)}one{\r\alpha&HFF&} two
+Dialogue: 0,0:00:01.30,0:00:01.90,Default,,0,0,0,,{\an5\pos(304,821.6)}one {\alpha&HFF&}two{\1a&H00&\2a&H00&\3a&H00&\4a&H80&}
 Dialogue: 0,0:00:01.30,0:00:01.90,Default,,0,0,0,,{\an5\pos(304,901.6)}extraordinarily
 Dialogue: 0,0:00:01.30,0:00:01.90,Default,,0,0,0,,{\an5\pos(304,981.6)}three
-Dialogue: 1,0:00:01.30,0:00:01.90,Box,,0,0,0,,{\an5\pos(304,821.6)\alpha&HFF&}one {\alpha&H00&\1c&H00000000&\3c&H00FFFFFF&\bord2.8\t(0,90,0.5,\bord4.6)\t(90,240,1.5,\bord2.8)}two{\r\alpha&HFF&}
+Dialogue: 1,0:00:01.30,0:00:01.90,Box,,0,0,0,,{\an5\pos(304,821.6)\alpha&HFF&}one {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H00000000&\3c&H00FFFFFF&\bord2.8\t(0,90,0.5,\bord4.6)\t(90,240,1.5,\bord2.8)}two{\r\alpha&HFF&}
 Dialogue: 0,0:00:01.90,0:00:02.60,Default,,0,0,0,,{\an5\pos(304,821.6)}one two
-Dialogue: 0,0:00:01.90,0:00:02.60,Default,,0,0,0,,{\an5\pos(304,901.6)}{\alpha&HFF&}extraordinarily{\alpha&H00&}
+Dialogue: 0,0:00:01.90,0:00:02.60,Default,,0,0,0,,{\an5\pos(304,901.6)}{\alpha&HFF&}extraordinarily{\1a&H00&\2a&H00&\3a&H00&\4a&H80&}
 Dialogue: 0,0:00:01.90,0:00:02.60,Default,,0,0,0,,{\an5\pos(304,981.6)}three
-Dialogue: 1,0:00:01.90,0:00:02.60,Box,,0,0,0,,{\an5\pos(304,901.6)\alpha&HFF&}{\alpha&H00&\1c&H00000000&\3c&H00FFFFFF&\bord2.8\t(0,90,0.5,\bord4.6)\t(90,240,1.5,\bord2.8)}extraordinarily{\r\alpha&HFF&}
+Dialogue: 1,0:00:01.90,0:00:02.60,Box,,0,0,0,,{\an5\pos(304,901.6)\alpha&HFF&}{\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H00000000&\3c&H00FFFFFF&\bord2.8\t(0,90,0.5,\bord4.6)\t(90,240,1.5,\bord2.8)}extraordinarily{\r\alpha&HFF&}
 Dialogue: 0,0:00:02.60,0:00:04.00,Default,,0,0,0,,{\an5\pos(304,821.6)}one two
 Dialogue: 0,0:00:02.60,0:00:04.00,Default,,0,0,0,,{\an5\pos(304,901.6)}extraordinarily
-Dialogue: 0,0:00:02.60,0:00:04.00,Default,,0,0,0,,{\an5\pos(304,981.6)}{\alpha&HFF&}three{\alpha&H00&}
-Dialogue: 1,0:00:02.60,0:00:04.00,Box,,0,0,0,,{\an5\pos(304,981.6)\alpha&HFF&}{\alpha&H00&\1c&H00000000&\3c&H00FFFFFF&\bord2.8\t(0,90,0.5,\bord4.6)\t(90,240,1.5,\bord2.8)}three{\r\alpha&HFF&}
+Dialogue: 0,0:00:02.60,0:00:04.00,Default,,0,0,0,,{\an5\pos(304,981.6)}{\alpha&HFF&}three{\1a&H00&\2a&H00&\3a&H00&\4a&H80&}
+Dialogue: 1,0:00:02.60,0:00:04.00,Box,,0,0,0,,{\an5\pos(304,981.6)\alpha&HFF&}{\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H00000000&\3c&H00FFFFFF&\bord2.8\t(0,90,0.5,\bord4.6)\t(90,240,1.5,\bord2.8)}three{\r\alpha&HFF&}
 Dialogue: 0,0:00:04.30,0:00:05.00,Default,,0,0,0,,{\an5\pos(304,901.6)}bare \{words\}
 Dialogue: 0,0:00:04.30,0:00:05.00,Default,,0,0,0,,{\an5\pos(304,981.6)}here
-Dialogue: 0,0:00:05.00,0:00:05.25,Default,,0,0,0,,{\an5\pos(304,981.6)}{\alpha&HFF&}你{\alpha&H00&}好世
-Dialogue: 1,0:00:05.00,0:00:05.25,Box,,0,0,0,,{\an5\pos(304,981.6)\alpha&HFF&}{\alpha&H00&\1c&H00000000&\3c&H00FFFFFF&\bord1}你{\r\alpha&HFF&}好世
-Dialogue: 0,0:00:05.25,0:00:05.60,Default,,0,0,0,,{\an5\pos(304,981.6)}你{\alpha&HFF&}好{\alpha&H00&}世
-Dialogue: 1,0:00:05.25,0:00:05.60,Box,,0,0,0,,{\an5\pos(304,981.6)\alpha&HFF&}你{\alpha&H00&\1c&H00000000&\3c&H00FFFFFF&\bord1}好{\r\alpha&HFF&}世
-Dialogue: 0,0:00:05.60,0:00:06.00,Default,,0,0,0,,{\an5\pos(304,981.6)}你好{\alpha&HFF&}世{\alpha&H00&}
-Dialogue: 1,0:00:05.60,0:00:06.00,Box,,0,0,0,,{\an5\pos(304,981.6)\alpha&HFF&}你好{\alpha&H00&\1c&H00000000&\3c&H00FFFFFF&\bord1}世{\r\alpha&HFF&}
-Dialogue: 0,0:00:06.50,0:00:06.90,Default,,0,0,0,,{\an5\pos(304,981.6)}(Ann) {\alpha&HFF&}hi{\alpha&H00&} you
-Dialogue: 1,0:00:06.50,0:00:06.90,Box,,0,0,0,,{\an5\pos(304,981.6)\alpha&HFF&}(Ann) {\alpha&H00&\1c&H00000000&\3c&H00FFFFFF&\bord2.8\t(0,90,0.5,\bord4.6)\t(90,240,1.5,\bord2.8)}hi{\r\alpha&HFF&} you
-Dialogue: 0,0:00:06.90,0:00:07.50,Default,,0,0,0,,{\an5\pos(304,981.6)}(Ann) hi {\alpha&HFF&}you{\alpha&H00&}
-Dialogue: 1,0:00:06.90,0:00:07.50,Box,,0,0,0,,{\an5\pos(304,981.6)\alpha&HFF&}(Ann) hi {\alpha&H00&\1c&H00000000&\3c&H00FFFFFF&\bord2.8\t(0,90,0.5,\bord4.6)\t(90,240,1.5,\bord2.8)}you{\r\alpha&HFF&}
-Dialogue: 0,0:00:08.00,0:00:08.03,Default,,0,0,0,,{\an5\pos(304,981.6)}{\alpha&HFF&}so{\alpha&H00&}
-Dialogue: 1,0:00:08.00,0:00:08.03,Box,,0,0,0,,{\an5\pos(304,981.6)\alpha&HFF&}{\alpha&H00&\1c&H00000000&\3c&H00FFFFFF&\bord2.8}so{\r\alpha&HFF&}
+Dialogue: 0,0:00:05.00,0:00:05.25,Default,,0,0,0,,{\an5\pos(304,981.6)}{\alpha&HFF&}你{\1a&H00&\2a&H00&\3a&H00&\4a&H80&}好世
+Dialogue: 1,0:00:05.00,0:00:05.25,Box,,0,0,0,,{\an5\pos(304,981.6)\alpha&HFF&}{\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H00000000&\3c&H00FFFFFF&\bord1}你{\r\alpha&HFF&}好世
+Dialogue: 0,0:00:05.25,0:00:05.60,Default,,0,0,0,,{\an5\pos(304,981.6)}你{\alpha&HFF&}好{\1a&H00&\2a&H00&\3a&H00&\4a&H80&}世
+Dialogue: 1,0:00:05.25,0:00:05.60,Box,,0,0,0,,{\an5\pos(304,981.6)\alpha&HFF&}你{\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H00000000&\3c&H00FFFFFF&\bord1}好{\r\alpha&HFF&}世
+Dialogue: 0,0:00:05.60,0:00:06.00,Default,,0,0,0,,{\an5\pos(304,981.6)}你好{\alpha&HFF&}世{\1a&H00&\2a&H00&\3a&H00&\4a&H80&}
+Dialogue: 1,0:00:05.60,0:00:06.00,Box,,0,0,0,,{\an5\pos(304,981.6)\alpha&HFF&}你好{\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H00000000&\3c&H00FFFFFF&\bord1}世{\r\alpha&HFF&}
+Dialogue: 0,0:00:06.50,0:00:06.90,Default,,0,0,0,,{\an5\pos(304,981.6)}(Ann) {\alpha&HFF&}hi{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} you
+Dialogue: 1,0:00:06.50,0:00:06.90,Box,,0,0,0,,{\an5\pos(304,981.6)\alpha&HFF&}(Ann) {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H00000000&\3c&H00FFFFFF&\bord2.8\t(0,90,0.5,\bord4.6)\t(90,240,1.5,\bord2.8)}hi{\r\alpha&HFF&} you
+Dialogue: 0,0:00:06.90,0:00:07.50,Default,,0,0,0,,{\an5\pos(304,981.6)}(Ann) hi {\alpha&HFF&}you{\1a&H00&\2a&H00&\3a&H00&\4a&H80&}
+Dialogue: 1,0:00:06.90,0:00:07.50,Box,,0,0,0,,{\an5\pos(304,981.6)\alpha&HFF&}(Ann) hi {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H00000000&\3c&H00FFFFFF&\bord2.8\t(0,90,0.5,\bord4.6)\t(90,240,1.5,\bord2.8)}you{\r\alpha&HFF&}
+Dialogue: 0,0:00:08.00,0:00:08.03,Default,,0,0,0,,{\an5\pos(304,981.6)}{\alpha&HFF&}so{\1a&H00&\2a&H00&\3a&H00&\4a&H80&}
+Dialogue: 1,0:00:08.00,0:00:08.03,Box,,0,0,0,,{\an5\pos(304,981.6)\alpha&HFF&}{\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H00000000&\3c&H00FFFFFF&\bord2.8}so{\r\alpha&HFF&}
 Dialogue: 0,1:01:00.50,1:01:01.25,Default,,0,0,0,,{\an5\pos(304,981.6)}late

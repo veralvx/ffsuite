@@ -598,7 +598,15 @@ def test_chunk_word_from_whisperx(name: str) -> None:
 
 def test_the_unalignable_sentence_in_word_mode() -> None:  # S153
     text = rendered(fixture("wx-gaps.json"), "word", "plain")
-    assert len(re.findall(r"New episodes drop regularly, so .* on YouTube", text)) == 1
+    # whole, its lines broken at the frame's width as a sentence's (one ran off both sides)
+    drawn = [
+        re.sub(r"\{[^}]*\}", "", line.split(",", 9)[9])
+        for line in text.splitlines()
+        if "Dialogue" in line
+    ]
+    whole = [line for line in drawn if " " in line]
+    assert len(whole) > 1
+    assert re.fullmatch(r"New episodes drop regularly, so .* on YouTube.*", " ".join(whole))
 
 
 @pytest.mark.ffmpeg
