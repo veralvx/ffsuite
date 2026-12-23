@@ -31,11 +31,12 @@ _UNDERLINED: Final = Look(underline=True)
 
 
 def _write(reading: Reading, parts: list[Part], *, by_word: bool = False) -> str:
-    own = not by_word and FORM.owns(reading)
+    shares = FORM.shares(reading)
+    own = shares and not by_word
     cues: list[str] = []
     for number, part in enumerate(parts, 1):
         times = f"{stamp(part.start, ',')} --> {stamp(part.end, ',')}"
-        if own and part.cue.settings:
+        if shares and part.cue.settings:
             times += f"  {part.cue.settings}"
         text = part.text if own else _text(part.styled.runs, part.styled.place, by_word=by_word)
         cues.append(f"{number}\n{times}\n{text}\n")
