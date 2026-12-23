@@ -23,7 +23,8 @@ from fractions import Fraction
 from typing import Final
 
 from subverter.markup import REFERENCES, WJ
-from subverter.transcript import Chunk
+
+from ffman.subs.transcript import Chunk
 
 _JOINED: Final = {"\\": "\\" + WJ, "{": "{" + WJ, "<": "<" + WJ}
 # MP4's mov_text, stored as written (no escape in it); SubRip's text past its last "}"

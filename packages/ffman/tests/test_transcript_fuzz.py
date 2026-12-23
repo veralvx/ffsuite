@@ -17,10 +17,10 @@ from typing import Final
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from subverter.transcript import Transcript
 
 from ffman.errors import FfmanError
 from ffman.subs.ass import Style, script
+from ffman.subs.transcript import Transcript
 from tests.support.ingesting import ingested
 from tests.support.subtitles import POS, libass_reads
 

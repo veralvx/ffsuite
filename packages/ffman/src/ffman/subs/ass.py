@@ -19,7 +19,6 @@ from fractions import Fraction
 from typing import Final, final
 
 from subverter.script import EVENT, STYLES, stamp
-from subverter.transcript import Chunk, Transcript, Word
 
 from ffman.subs.breaks import breakable, segments
 from ffman.subs.colorize import (
@@ -33,6 +32,7 @@ from ffman.subs.colorize import (
 from ffman.subs.layout import CANVAS, font_size
 from ffman.subs.metrics import UNKNOWN, Metrics, counts, estimate
 from ffman.subs.paint import Painter, literal, solid
+from ffman.subs.transcript import Chunk, Transcript, Word
 from ffman.values import decimal, div_half_up, finite_decimal, round_half_up
 
 # the text box's bottom above the frame's, of its height (the owner's)

@@ -48,8 +48,9 @@ classifiers = [
     "Typing :: Typed",
 ]
 # each library's 0.1 line: in 0.x a minor release may break, so the next is kept out (PEP 440:
-# `<0.2` admits no 0.2 pre-release either); the floor, the release ffman is tested with
-# (`just release`): subverter 0.1.1's `markup.decoded`, which ffman imports
+# `<0.2` admits no 0.2 pre-release either); the floor, the release ffman is tested with,
+# raised when it is released (`just release` refuses one below the libraries'): between releases
+# this tree is ahead of it and needs the workspace's own
 dependencies = ["ffmeta>=0.1.1,<0.2", "subverter>=0.1.1,<0.2"]
 
 [project.urls]

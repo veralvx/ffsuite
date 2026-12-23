@@ -2,9 +2,10 @@
 
 import pytest
 from subverter.markup import Markup
-from subverter.transcript import Chunk, Cue, Timing, Word
+from subverter.transcript import Cue, Timing
 
 from ffman.subs.normalize import cues, words
+from ffman.subs.transcript import Chunk, Word
 
 type Raw = tuple[int | None, int | None, str]
 WINDOW = Chunk(1000, 2000, "a sentence", "0")

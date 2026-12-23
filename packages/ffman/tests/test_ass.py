@@ -4,13 +4,13 @@ from fractions import Fraction
 from typing import Final
 
 import pytest
-from subverter.transcript import Chunk, Transcript, Word
 
 from ffman.jobs.convert.options import validate
 from ffman.options import CONVERT, parse
 from ffman.subs.ass import Style, script
 from ffman.subs.colorize import GOLD, MOTIONS, RECTANGLE, WHITE, Colour, colour_at
 from ffman.subs.metrics import Metrics
+from ffman.subs.transcript import Chunk, Transcript, Word
 from tests.support.subtitles import libass_reads
 
 ONE = Transcript(

@@ -6,8 +6,6 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Final
 
-from subverter.transcript import Transcript
-
 from ffman.effects.stages import Effects, check_restorable
 from ffman.errors import refuse
 from ffman.graph import Labels, Open
@@ -26,6 +24,7 @@ from ffman.subs.ass import script as ass_script
 from ffman.subs.ingest import PASSED_THROUGH, ingest, passed
 from ffman.subs.layout import Bar, BarKind, bar_args, bar_centre, bar_rows, bar_times
 from ffman.subs.metrics import Metrics, parse
+from ffman.subs.transcript import Transcript
 
 # Where OpenAI whisper and WhisperX write word timings, in the word modes' refusals: options as
 # they parse them (str2bool: `True` written), OpenAI whisper's --highlight_words refused without

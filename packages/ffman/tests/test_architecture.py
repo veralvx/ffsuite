@@ -84,6 +84,7 @@ LAYERS: Final[dict[str, int]] = {
     "ffman.subs.hdr": 3,
     "ffman.subs.markup": 3,
     "ffman.subs.metrics": 3,
+    "ffman.subs.transcript": 3,
     "ffman.subs.paint": 3,
     "ffman.subs.script": 3,
     "ffman.subs.srt": 3,

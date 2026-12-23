@@ -10,13 +10,13 @@ import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 from subverter import Markup, readers
-from subverter.transcript import Chunk, Word
 
 from ffman.errors import REFUSALS, FfmanError
 from ffman.subs.ass import Style, script
 from ffman.subs.ingest import passed
 from ffman.subs.markup import clean
 from ffman.subs.srt import srt
+from ffman.subs.transcript import Chunk, Word
 from tests.support.ingesting import ingested
 from tests.support.transcripts import HOSTILE, encoded
 

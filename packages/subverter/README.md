@@ -135,6 +135,9 @@ in; what else is not UTF-8 is refused by its line (`not UTF-8: talk.srt (line 3)
 its path; what of a JSON is not read is not looked at. A NUL reads as U+FFFD, as the W3C reads one, noted. A note quotes a text on one line, each
 character visible (a control character as Python writes it, `\x1b`), 60 characters at most.
 
+The names in `subverter.__all__` are the API. ffman also uses the modules `subverter.markup`,
+`script` and `readers` (each its `__all__`): these may change in any minor release.
+
 ## Licence
 
 Part of [ffsuite](https://github.com/veralvx/ffsuite), beside ffman: its own package.

@@ -3,9 +3,9 @@ from itertools import groupby
 
 import pytest
 from hypothesis import given, settings
-from subverter.transcript import Transcript
 
 from ffman.subs.ass import Style, script
+from ffman.subs.transcript import Transcript
 from tests.support.subtitles import FRAMES, POS, STYLES, libass_reads, transcripts
 
 EVENT = re.compile(

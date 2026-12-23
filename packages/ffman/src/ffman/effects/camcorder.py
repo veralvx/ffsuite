@@ -14,6 +14,8 @@ from datetime import UTC, date, datetime
 from fractions import Fraction
 from typing import Final
 
+from subverter import script as libass
+
 from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Param, Request, Stage
 from ffman.errors import refuse
@@ -92,6 +94,7 @@ _MONTHS: Final = (
     "NOV",
     "DEC",
 )
+# its styles' and events' orders subverter's
 _HEAD: Final = """[Script Info]
 ScriptType: v4.00+
 PlayResX: {width}
@@ -100,12 +103,12 @@ WrapStyle: 2
 ScaledBorderAndShadow: yes
 
 [V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Format: {styles}
 Style: Cam,{font},64,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,1.5,7,0,0,0,1
 
 [Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-"""  # noqa: E501 -- the script's own lines
+Format: {event}
+"""  # noqa: E501 -- the script's own line
 
 
 def clock(
@@ -143,7 +146,14 @@ def script(epoch: int, duration: Fraction | None, play_width: int) -> str:
     seconds = float(duration) if duration is not None else 1.0
     n = max(math.ceil(seconds), 1)
     m, right, bottom = MARGIN, play_width - MARGIN, HEIGHT - MARGIN
-    lines = [_HEAD.format(width=play_width, font=STAMP_FONT)]
+    lines = [
+        _HEAD.format(
+            width=play_width,
+            font=STAMP_FONT,
+            styles=libass.STYLES["V4+ Styles"],
+            event=libass.EVENT,
+        )
+    ]
     lines.append(_event(0, n, rf"{{\an7\pos({m},{m})}}PLAY {{\p1}}m 0 10 l 36 30 0 50{{\p0}}"))
     lines.append(_event(0, n, rf"{{\an1\pos({m},{bottom})}}SP"))
     for k in range(n):
@@ -154,11 +164,8 @@ def script(epoch: int, duration: Fraction | None, play_width: int) -> str:
 
 
 def _event(start: int, end: int, text: str) -> str:
-    return f"Dialogue: 0,{_time(start)},{_time(end)},Cam,,0,0,0,,{text}\n"
-
-
-def _time(s: int) -> str:
-    return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}.00"
+    start, end = 100 * start, 100 * end  # a script's centiseconds
+    return f"Dialogue: 0,{libass.stamp(start)},{libass.stamp(end)},Cam,,0,0,0,,{text}\n"
 
 
 def _stamp(epoch: int) -> str:

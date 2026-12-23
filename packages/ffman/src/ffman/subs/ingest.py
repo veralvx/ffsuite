@@ -18,12 +18,13 @@ from subverter import readers
 from subverter import script as libass
 from subverter.markup import Markup, unclosed
 from subverter.readers.utf8 import Nuls, nul_notes, utf16
-from subverter.transcript import Chunk, Cue, Transcript, Word
+from subverter.transcript import Cue
 
 from ffman.errors import refuse, shown
 from ffman.media.paths import ext_of
 from ffman.subs import normalize, script
 from ffman.subs.markup import hidden
+from ffman.subs.transcript import Chunk, Transcript, Word
 
 # the formats kept as scripts, no cue of ffman's: burned and attached from its copy (``passed``)
 PASSED_THROUGH: Final = ("ass", "ssa")
