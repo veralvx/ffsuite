@@ -821,14 +821,16 @@ def test_a_label_and_its_words_are_drawn_as_one() -> None:
 
 
 def test_a_word_over_by_its_cues_start_has_no_time() -> None:
-    for word, row in (
-        ((500, 1000, "a"), "1000,3000"),  # over by it: the cue's alone, whole
-        ((500, 1001, "a"), "1000,1001"),
-        ((1000, 1000, "a"), "1000,3000"),
+    for word, row, lost in (
+        ((500, 1000, "a"), "1000,3000", ["times"]),  # over by it: the cue's alone, whole
+        ((500, 1001, "a"), "1000,1001", []),
+        ((1000, 1000, "a"), "1000,3000", ["ends"]),  # its end alone out
     ):
         words: list[_Word] = [word, (2000, None, "b")]
         reading = _timed((1000, 3000, "a c", words[:1]), (3000, 4000, "b", [(3000, 4000, "b")]))
-        assert subverter.write("csv", reading, "word").text.splitlines()[1] == f'{row},"a c"'
+        written = subverter.write("csv", reading, "word")
+        assert written.text.splitlines()[1] == f'{row},"a c"'
+        assert [note.split()[2] for note in written.notes if "words' " in note] == lost
     over = subverter.write(
         "csv", _timed((1000, 3000, "a b", [(500, 1000, "a"), (2000, 3000, "b")])), "word"
     )
@@ -871,6 +873,12 @@ def test_a_word_is_sought_where_it_stands_alone(text: str, word: str, lit: str |
             [(1000, None, "a"), (1500, None, "b"), (2000, None, "c")],
             "<00:01.00>a <00:01.50>b<00:02.00>c",
         ),
+        (
+            "a\nbc",
+            [(1000, None, "a"), (1500, None, "b"), (2000, None, "c")],
+            "<00:01.00>a <00:01.50>b<00:02.00>c",
+        ),
+        ("a\nx\nb", [(1000, None, "a"), (1500, None, "b")], "<00:01.00>a x <00:01.50>b"),
         ("a, b", [(1000, None, "a"), (1500, None, "b")], "<00:01.00>a, <00:01.50>b"),
     ],
 )

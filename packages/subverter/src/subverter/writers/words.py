@@ -93,8 +93,8 @@ def _timed(part: Part, words: list[Timing], step: int) -> Timed:
             late.append(word.text)
     spans: list[Span] = []
     cut: list[str] = []
-    limits = [*(start for _, _, start, _ in found[1:]), part.end]
-    for (here, to, start, word), limit in zip(found, limits, strict=False):  # none found: a limit
+    limits = pairwise([*(start for _, _, start, _ in found), part.end])
+    for (here, to, _, word), (start, limit) in zip(found, limits, strict=True):
         end = limit if word.end is None else whole(word.end)
         if not start < end <= limit:
             cut.append(word.text)
@@ -139,19 +139,20 @@ def units(found: Timed) -> list[Unit]:
         return []
     text = part.text
     begins = [_begun(text, before.to, span.at) for before, span in pairwise(spans)]
+    times = [(span.start, span.end) for span in spans]
     first = _begun(text, 0, spans[0].at)
     if text[:first].strip() and part.start < spans[0].start:
         begins = [first, *begins]
-        spans = [Span(0, first, part.start, spans[0].start), *spans]
+        times = [(part.start, spans[0].start), *times]
     # each unit's edges: where it begins, where the blanks after it do
     edges = [0]
     for at, to in pairwise([0, *begins, len(text)]):
         edges += [at + len(text[at:to].rstrip(" \n")), to]
     cuts = list(_cuts(part.styled.runs, edges))
-    afters = [*(span.start for span in spans[1:]), part.end]
+    afters = [*(start for start, _ in times[1:]), part.end]
     return [
-        Unit(runs, gap, span.start, span.end, after)
-        for runs, gap, span, after in zip(cuts[::2], cuts[1::2], spans, afters, strict=True)
+        Unit(runs, gap, start, end, after)
+        for runs, gap, (start, end), after in zip(cuts[::2], cuts[1::2], times, afters, strict=True)
     ]
 
 

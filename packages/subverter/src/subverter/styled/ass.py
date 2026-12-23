@@ -147,13 +147,12 @@ def sung(text: str) -> Iterator[tuple[int | None, str]]:
         elif not last.drawing:
             if not last.effect:
                 last.after = 0
-            if last.is_new and (last.length or last.effect != shown):
+            elif last.length or last.effect != shown:
                 if not shown or last.begin != begin:
                     if shown and end < last.begin:
                         yield end, ""
                     yield last.begin, ""
                 shown, begin, end = last.effect, last.begin, last.after
-            last.is_new = False
             yield None, "\n" if kind and piece in {"N", "n"} else f"\\{piece}" if kind else piece
     if shown:
         yield end, ""
@@ -171,7 +170,6 @@ class _Karaoke:
     after: int = 0
     length: int = 0
     effect: str = ""  # its kind
-    is_new: bool = False  # no text since
     drawing: bool = False
 
     def block(self, block: str) -> None:
@@ -184,7 +182,7 @@ class _Karaoke:
             else:
                 self.begin, self.length = self.after, _ms(value or _SYLLABLE)
                 self.after += self.length
-                self.effect, self.is_new = _EFFECTS[name], True
+                self.effect = _EFFECTS[name]
 
 
 def _set(block: str) -> Iterator[tuple[str, str]]:

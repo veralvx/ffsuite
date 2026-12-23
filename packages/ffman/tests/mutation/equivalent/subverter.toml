@@ -369,12 +369,6 @@ to = "if shown and end <= last.begin:"
 why = "a mark of no text, where the next one is"
 
 [[equivalent]]
-in = "subverter.styled.ass.sung"
-from = "last.is_new = False"
-to = "last.is_new = None"
-why = "read for its truth alone"
-
-[[equivalent]]
 in = "subverter.styled.ass._Karaoke.block"
 from = "self.length = 0"
 to = "self.length = None"

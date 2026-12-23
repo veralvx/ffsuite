@@ -193,6 +193,12 @@ def test_what_the_form_does_not_hold_is_named_once() -> None:
     )
 
 
+def test_a_tags_value_is_to_the_next_tag() -> None:
+    # a ")" is of a name, as libass has it, but the one that ends a \t
+    plain, big = _ass(r"{\rSign)}a{\t(\rSign)}b").runs
+    assert (plain, big.text, big.look.underline) == (Run("a"), "b", True)
+
+
 @pytest.mark.parametrize(
     ("text", "runs"),
     [
