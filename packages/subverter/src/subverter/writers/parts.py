@@ -11,7 +11,7 @@ from typing import Final, NamedTuple
 from subverter._errors import shown
 from subverter.markup import Markup
 from subverter.styled import MARKS, Run, Styled, styler
-from subverter.styled.form import BOTTOM, PLAIN, Look, tidy
+from subverter.styled.form import BOTTOM, COMMENT, PLAIN, Look, tidy
 from subverter.transcript import Cue, Reading, Timing
 
 __all__ = [
@@ -143,6 +143,7 @@ def parts(reading: Reading, form: Form) -> tuple[list[Part], tuple[str, ...]]:
         *noted(early, "cues begun before 0 written from 0"),
         *noted(empty, "cues left out: of no text, which SubRip ends"),
         *(note for kind, what in _NOTED for note in noted(lost[kind], what, form.name)),
+        *noted(markup.pop(COMMENT, ()), "texts' comments in braces left out"),
     ]
     if markup:
         names = ", ".join(sorted(markup))

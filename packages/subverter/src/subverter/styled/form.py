@@ -7,9 +7,10 @@ from fractions import Fraction
 from itertools import groupby
 from typing import Final, NamedTuple
 
-__all__ = ["BOTTOM", "PLAIN", "Look", "Run", "Styled", "face", "sized", "tidy"]
+__all__ = ["BOTTOM", "COMMENT", "PLAIN", "Look", "Run", "Styled", "face", "sized", "tidy"]
 
 BOTTOM: Final = 2  # a cue's place where none is given: bottom centre, every player's
+COMMENT: Final = "{...}"  # a text in an override block, as what is left out names it
 _BLANKS: Final = str.maketrans({"\t": " ", "\f": " "})  # drawn as a space (libass)
 _ENDS: Final = re.compile(r"\r\n?")
 # what a line is laid out without (libass; W3C's ``white-space: pre-line``): the spaces at its
