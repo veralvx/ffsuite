@@ -230,7 +230,7 @@ sorted, cleaned of their tags, their references decoded, each cut at the next st
 | end before start; zero duration; a cue without text                        | dropped                                                                                                                   |
 | out of order; two identical; overlapping                                   | sorted; one; each cut at the next start                                                                                   |
 | `<b>b</b> <b.loud>`, `<bogus>x</bogus>`, `<c.yellow>`, `<v Bob>`, `<lang>` | the tags removed, their text kept                                                                                         |
-| `<ruby>kanji<rt>reading</rt></ruby>`; timestamp tags                       | `kanjireading`; removed                                                                                                   |
+| `<ruby>kanji<rt>reading</rt></ruby>`; timestamp tags                       | `kanjireading`; removed, their words timed                                                                                |
 | `&amp; &lt; &gt; &lrm;&rlm; &nbsp;`; `&copy; &#38; &#x26; &bogus;`         | decoded, HTML's: `& < >`, U+200E U+200F, U+00A0; `© & & &bogus;`                                                          |
 | `a < b and c > d`; `before <b ends`                                        | `a d`; `before`, noted: "1 texts cut at a < with no > after it, a tag to their end (W3C): the first, <b ends"             |
 | `{\an8}not an override {x}`; `one\Ntwo \h a\nb\tc`                         | as written                                                                                                                |

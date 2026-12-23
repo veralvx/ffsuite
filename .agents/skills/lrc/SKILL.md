@@ -67,7 +67,7 @@ shown as plain text, stamps and all (`TxtLyricParser`). **ffman** reads it with 
 | The last line's end                                                      | none: converted, a cue of no length; burned, never drawn; mpv, to the end                                      | none: shown on                                                                           | none: shown on                                                 | 3 s on                                    |
 | `[offset:+500]`                                                          | the lines after it, 0.5 ms sooner (µs)                                                                         | passed to the client, ms, `+` sooner                                                     | ignored                                                        | every line 500 ms sooner, noted           |
 | ID tags (`[ti:]`, `[ar:]`...)                                            | metadata, any lower-case key                                                                                   | `ti`, `ar`, `lang` read, even mid-line (that lyric lost); `[bg:]` joined; others skipped | dropped                                                        | dropped                                   |
-| Word stamps (`<00:12.40>word`)                                           | text, drawn                                                                                                    | word times, taken off the text, and the text before the first                            | word times, taken off the text -- on a line of one stamp alone | taken off the text                        |
+| Word stamps (`<00:12.40>word`)                                           | text, drawn                                                                                                    | word times, taken off the text, and the text before the first                            | word times, taken off the text -- on a line of one stamp alone | word times, taken off the text            |
 | Tags, braces, backslashes (`<i>`, `{\an8}`, `a\nb`, `&amp;`)             | as written                                                                                                     | HTML: UGCPolicy's elements kept (`<i>`), others off (`<v Bob>`); references decoded      | as written                                                     | as written                                |
 | Blanks round the text                                                    | the leading ones off                                                                                           | trimmed                                                                                  | trimmed                                                        | trimmed, runs squeezed                    |
 
@@ -94,7 +94,8 @@ whisper.cpp's `-olrc` (v1.8.4, `output_lrc`): `[by:whisper.cpp]`, then a line a 
 the text as written, its leading space too; a newline in it breaks the line. ffmpeg's muxer
 (above). Navidrome writes none; Jellyfin saves a lyrics provider's file as it comes. subverter
 writes one by the rules below (`writers/lrc.py`), but for a backslash or a `{`, written as it is, and
-minutes past 99, written and noted; an LRC into its own it writes as it was. ffman's command line
+minutes past 99, written and noted, and by word with Enhanced LRC's stamps; an LRC into its own it
+writes as it was. ffman's command line
 writes none.
 
 ## Writing one all of them read alike
