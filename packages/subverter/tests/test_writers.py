@@ -763,6 +763,13 @@ def test_a_whisper_cli_speaker_is_before_its_text_as_its_subrip_has_it(fmt: str,
     assert subverter.write(fmt, _from("csv", _DIARIZED)).text.endswith(said)
 
 
+@pytest.mark.parametrize("wide", ["\u3000", "\u00a0", "\u2028"])
+def test_a_text_that_begins_with_a_wide_blank_has_no_other_before_it(wide: str) -> None:
+    """Drawn, it is its text's: no blank of the speaker's."""
+    csv = f'start,end,speaker,text\n0,1000,"0","{wide}a"\n'
+    assert subverter.write("txt", _from("csv", csv)).text == f"(speaker 0){wide}a\n"
+
+
 _ODD = "  a\n\nb\tc \r"
 
 

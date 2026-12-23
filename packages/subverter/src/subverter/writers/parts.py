@@ -90,6 +90,7 @@ class Form:
         return self.markup is reading.markup and (not self.by_word or reading.is_marked)
 
 
+_GAPS: Final = (" ", "\t", "\f", "\r", "\n")  # the blanks ``tidy`` takes off a text
 _ZEROS: Final = re.compile(r"\.?0+\Z")  # a decimal's last
 # a header's line of the title, which is held apart (``Reading.title``): an LRC's, an ASS's
 HEADED: Final = re.compile(r"\[ti:|[ \t]*Title:", re.IGNORECASE)
@@ -189,7 +190,7 @@ def _spoken(
     found: list[Run] = []
     for voice, spoken in groupby(runs, lambda run: run.look.voice):
         if voice:
-            gap = cue.text[len(cue.lead) :][:1].isspace()  # whisper-cli's, in the text
+            gap = cue.text[len(cue.lead) :].startswith(_GAPS)  # whisper-cli's, in the text
             said = Run(read.lead or f"[{voice}]:", Look(voice=voice))
             found += [said] if read.lead and not gap else [said, Run(" ")]
         found += [Run(run.text, replace(run.look, voice="")) for run in spoken]
