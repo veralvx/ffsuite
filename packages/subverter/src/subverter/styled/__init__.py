@@ -40,7 +40,7 @@ def styler(reading: Reading) -> Callable[[Cue], Styled]:
         lead = ""
         if voice := " ".join(speaker.split()):
             runs = tuple(Run(r.text, replace(r.look, voice=voice)) for r in runs)
-            lead = cue.lead.replace(cue.speaker, voice, 1)
+            lead = cue.lead.replace(cue.speaker, voice)
         return found._replace(runs=tidy(runs), lead=lead)
 
     return styled

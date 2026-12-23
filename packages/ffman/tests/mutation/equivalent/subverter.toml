@@ -321,8 +321,8 @@ why = "a text begins with no blank"
 
 [[equivalent]]
 in = "subverter.writers._chunks"
-from = "return replace(reading, has_words=False, cues=tuple(cues), words=())"
-to = "return replace(reading, has_words=None, cues=tuple(cues), words=())"
+from = "return replace(reading, has_words=False, cues=cues, words=())"
+to = "return replace(reading, has_words=None, cues=cues, words=())"
 why = "read for its truth alone"
 
 [[equivalent]]
@@ -385,3 +385,9 @@ in = "subverter.styled.ass._tags"
 from = "yield \"t\", \"\", moved"
 to = "yield \"t\", \"XXXX\", moved"
 why = "a \\t is named, its value read by none"
+
+[[equivalent]]
+in = "subverter.writers.parts.parts"
+from = "*noted(markup.pop(COMMENT, ()), \"texts' comments in braces left out\"),"
+to = "*noted(markup.pop(COMMENT, None), \"texts' comments in braces left out\"),"
+why = "read for its truth first: none, no note"

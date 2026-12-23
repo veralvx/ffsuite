@@ -968,10 +968,11 @@ def _highlighted(fmt: str, lead: str) -> Reading:
     [
         ("vtt", "[A &amp; B]: ", "[A & B]: a b", "<v A &amp; B>a b</v>"),
         ("srt", "[<i>A</i>]: ", "[A]: a b", "<v A>a b</v>"),
+        ("srt", "[A<i>B</i>]: ", "[AB]: a b", "<v AB>a b</v>"),
         ("srt", "[]: ", "[]: a b", "[]: a b"),
         ("srt", "[{\\b1}]: ", "[]: a b", "[]: a b"),
     ],
-    ids=["a reference", "a tag", "none named", "a tag alone"],
+    ids=["a reference", "a tag", "a tag within", "none named", "a tag alone"],
 )
 def test_a_highlighted_speaker_is_read_as_its_text_is(
     fmt: str, lead: str, txt: str, vtt: str

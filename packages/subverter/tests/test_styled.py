@@ -479,6 +479,13 @@ def test_a_speaker_is_its_cues_voice_its_lead_off_the_text() -> None:
     )
 
 
+def test_an_events_name_is_no_markup() -> None:
+    script = "[Script Info]\nScriptType: v4.00+\n[Events]\nFormat: Start, End, Name, Text\n"
+    script += "Dialogue: 0:00:01.00,0:00:02.00,{x}Al,a\n"
+    read = subverter.read("ass", script.encode(), "a.ass")
+    assert styler(read)(read.cues[0]).runs == (Run("a", Look(voice="{x}Al")),)
+
+
 def test_a_drawing_ended_with_none_begun_is_not_named() -> None:
     assert _ass(r"{\p0}a") == Styled((Run("a"),))
 

@@ -324,7 +324,7 @@ class _State:
 
     def block(self, tags: str) -> None:
         """A block's tags; what is before them, a comment, named ``COMMENT``."""
-        if tags.partition("\\")[0].strip(BLANKS):
+        if tags.partition("\\")[0].strip():
             self.left.append(COMMENT)
         for name, value, moved in _tags(tags):
             if not moved or name in _AT_ONCE:

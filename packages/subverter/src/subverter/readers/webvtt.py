@@ -117,8 +117,7 @@ def read(data: bytes, name: str) -> Reading:
     found = read_cues(["", *lines[1:]], name, _DIALECT)  # blank: the lines keep their numbers
     # "WEBVTT - The title", as the syntax's examples write one
     title = label(rest.strip(_SPACES).removeprefix("- ").strip(_SPACES))
-    found = replace(found, title=title)
-    return found if found.has_words else worded(found, _marks)
+    return worded(replace(found, title=title), _marks)  # a highlighted one's cues hold no mark
 
 
 def _marks(cue: Cue) -> Marks:
