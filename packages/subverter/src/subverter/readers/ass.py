@@ -13,7 +13,7 @@ from typing import Final
 
 from subverter._errors import counted, refuse
 from subverter.markup import Markup
-from subverter.readers.utf8 import bom_text, by_line, nul_notes
+from subverter.readers.utf8 import bom_text, by_line, nul_notes, split_lines
 from subverter.readers.words import Marks, worded
 from subverter.script import (
     BLANKS,
@@ -32,7 +32,6 @@ from subverter.transcript import Comment, Cue, Event, Reading
 
 __all__ = ["read"]
 
-_LINE_END: Final = re.compile(r"\r\n|\r|\n")
 _TITLE: Final = re.compile(r"Title:[ \t]*(.*)", re.IGNORECASE)
 _BORDER: Final = "ScaledBorderAndShadow:"
 # libass draws an event of no ``Style`` field, its ``Format:`` naming none, in its own style, not
@@ -48,8 +47,8 @@ _OWN: Final = (
 
 def read(kind: str, data: bytes, name: str) -> Reading:
     """An ``ass`` or ``ssa`` file's events, drawn or commented; its other lines its header."""
-    text = bom_text(data, name, lambda whole: len(_LINE_END.split(whole)))
-    whole = by_line(list(enumerate(_LINE_END.split(text), 1)), name)
+    text = bom_text(data, name)
+    whole = by_line(list(enumerate(split_lines(text), 1)), name)
     text = "\n".join(whole.texts)
     if not typed(text):
         article = "an SSA" if kind == "ssa" else "an ASS"

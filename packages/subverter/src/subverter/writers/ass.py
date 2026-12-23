@@ -15,7 +15,7 @@ from bisect import bisect_left
 from dataclasses import replace
 from typing import Final, cast
 
-from subverter.markup import WJ, Markup
+from subverter.markup import WJ, Markup, literal
 from subverter.script import EVENT, STYLES, declared, lines, names, number
 from subverter.script import stamp as clock
 from subverter.styled import Look, Run
@@ -27,7 +27,6 @@ from subverter.writers.words import Timed, losses, timed, units
 
 __all__ = ["FORM", "WORDS"]
 
-_ESCAPED: Final = re.compile(r"\\(?=[Nnh{}])")
 _SIZE: Final = 60  # 16 * 1080 / 288
 _COLOURS: Final = "&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000"
 _HEADER: Final = f"""[Script Info]
@@ -193,7 +192,7 @@ def _text(groups: list[_Group], place: int) -> str:
             if tags := first + _tags(look, run.look):
                 found += WJ if found.endswith("\\") else ""
                 found += f"{{{tags}}}"
-            text = _ESCAPED.sub(r"\\" + WJ, run.text)
+            text = literal(run.text)
             found += text.replace("{", r"\{").replace("}", r"\}").replace("\n", r"\N")
             look, first = run.look, ""
     return found

@@ -18,20 +18,21 @@ from subverter.markup import overridden
 from subverter.script import (
     BLANKS,
     DEFAULT,
-    NUMBER,
+    WRAP_STYLE,
     declared,
     lines,
     number,
     pieces,
     sought,
     style_name,
+    switched,
     whole,
 )
 from subverter.script import header as matched
 from subverter.styled.form import BOTTOM, COMMENT, PLAIN, Look, Run, Styled, face, sized
 from subverter.transcript import Cue, Reading
 
-__all__ = ["reader", "ssa_place", "subrip", "sung", "unsung"]
+__all__ = ["SUBRIP_SIZE", "reader", "ssa_place", "subrip", "sung", "unsung"]
 
 # libass's names, in the order it tries them: the first a tag opens with
 _NAMES: Final = (
@@ -54,16 +55,13 @@ _DECIMAL: Final = re.compile(
     r"[ \t]*([+-]?)([0-9]{0,9})(?:\.([0-9]{0,9}))?(?:(?<=[0-9.])[Ee]([+-]?[0-9]{1,3}))?"
 )
 _HEX: Final = re.compile(r"[&H]*[ \t]*(-?)(?:0[Xx])?([0-9A-Fa-f]+)")  # ``parse_color_tag``
-_WRAP: Final = re.compile(rf"WrapStyle:{NUMBER}")
 _BREAKS: Final = 2  # the wrap style that ends a line at \n: another draws a space
 _WRAPS: Final = range(4)
-_BOLD: Final = 600  # a weight's least that is bold (CSS's), libass taking one from 100
-_LEAST_WEIGHT: Final = 100
 _ESCAPES: Final = {"n": " ", "h": "\u00a0"}  # but \N, a break; \{ and \} themselves
 _INT32: Final = 0x7FFFFFFF  # past it libass's number stops: \c&H80FF00FF&, white
 _COLOUR: Final = 0xFFFFFF
 _STEP: Final = 10  # \fs+1: a tenth larger
-_SUBRIP_SIZE: Final = 16  # ffmpeg's own style's (``ASS_DEFAULT_FONT_SIZE``), a <font size>'s scale
+SUBRIP_SIZE: Final = 16  # ffmpeg's own style's (``ASS_DEFAULT_FONT_SIZE``), a <font size>'s scale
 _SWITCHES: Final = {"b": "bold", "i": "italic", "u": "underline", "s": "strike"}
 # \a's places: 1 to 3 the bottom, 5 to 7 the top, 9 to 11 the middle; a 4 or an 8 a 5
 _KEYPAD: Final = {place: place for place in range(1, 10)}
@@ -90,7 +88,7 @@ class _Sheet(NamedTuple):
     wrap: int = 0
 
 
-_SUBRIP: Final = _Sheet({"": _Style()}, "", Fraction(_SUBRIP_SIZE))
+_SUBRIP: Final = _Sheet({"": _Style()}, "", Fraction(SUBRIP_SIZE))
 
 
 def subrip(cue: Cue) -> Styled:
@@ -238,7 +236,7 @@ def _header(header: tuple[str, ...]) -> tuple[dict[str, dict[str, str]], int]:
             place = number(fields["alignment"])
             place = ssa_place(place) if line.section == "v4 styles" else _numpad(place)
             styles[style_name(fields["name"])] = fields | {"alignment": str(place)}
-        elif line.section == "script info" and (found := _WRAP.match(matched(line.text))):
+        elif line.section == "script info" and (found := WRAP_STYLE.match(matched(line.text))):
             wrap = int(found[1])
     return styles, wrap
 
@@ -335,7 +333,7 @@ class _State:
         style = self._style
         match name:
             case "b" | "i" | "u" | "s":
-                self._switch(name, value, count)
+                self._switch(name, value)
             case "c" | "1c":
                 self.look = replace(self.look, colour=self._colour(value))
             case "fn":
@@ -361,13 +359,10 @@ class _State:
             case _:
                 self.left.append(f"\\{name}")
 
-    def _switch(self, name: str, value: str, count: int) -> None:
+    def _switch(self, name: str, value: str) -> None:
         field = _SWITCHES[name]
-        if value and count in {0, 1}:
-            on = count == 1
-        elif name == "b" and count >= _LEAST_WEIGHT:
-            on = count >= _BOLD
-        else:  # none libass takes: the style's own
+        on = switched(name, value)
+        if on is None:
             on = cast("bool", getattr(self._style.look, field))
         self.look = replace(self.look, **{field: on})
 

@@ -22,10 +22,10 @@ from fractions import Fraction
 from typing import Final, NamedTuple
 
 from subverter import script as libass
+from subverter.markup import REFERENCES, WJ
 
 from ffman.errors import shown as quoted
 
-_WJ: Final = "\u2060"  # a word joiner, as srt.py's: a "{" no reader opens a block at
 # a line both read alike: ffmpeg's ``sscanf``, and its layer at the tenth character
 _ALIKE: Final = re.compile(
     r"Dialogue: +[^, ][^,]*(?:,\d{1,9}:\d{1,9}:\d{1,9}\.\d{1,9}){2},", re.ASCII
@@ -38,14 +38,10 @@ _BLOCK: Final = re.compile(r"\{\\[^}]*\}")  # in a text converted: no other "{" 
 _MOST: Final = 65535  # the bytes of an MP4's text: its length's 16 bits (movtextenc.c)
 _DRAWING: Final = re.compile(r"\\p(?!os|bo)[ \t]*(\d{0,9})")  # none, or below 0: 0
 _WRAP: Final = re.compile(r"\\q[ \t]*(\d{0,9})")
-_WRAP_STYLE: Final = re.compile(rf"WrapStyle:{libass.NUMBER}")
 _BREAKS: Final = "2"  # the wrap style that ends a line at \n: another draws a space
-_LEAST_WEIGHT: Final = 100  # libass's least of \b but 0 and 1: any other is the style's
 # the tags timed by their event's length where they give no times
 _TIMED: Final = re.compile(r"\\(fade?|move|t)\(([^\\()]*)(\)?)")
 _PAIR, _MOVE, _FADE = 2, 4, 7  # their arguments: \fad's, \move's without times, \fade's
-_BOLD: Final = 600  # a weight's least that is bold, as a switch
-_REFERENCES: Final = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;"})  # the W3C's
 
 
 class Script(NamedTuple):
@@ -247,7 +243,7 @@ def _whole_script(text: str, *, muxed: bool) -> _Parsed:
             said = libass.header(line.text)
             if said.startswith("PlayRes"):
                 info.append(said)
-            elif found := _WRAP_STYLE.match(said):
+            elif found := libass.WRAP_STYLE.match(said):
                 wrap = found[1]
         elif line.word == "[" and line.section == "v4 styles":
             kind = "V4 Styles"
@@ -343,12 +339,9 @@ class _Look:
         return self._returned(tag[3]) if tag[1] is None else self._set(tag)
 
     def _set(self, tag: re.Match[str]) -> str:
-        name, value = tag[1], int(tag[2]) if tag[2] else -1
-        if value in {0, 1}:
-            on = value == 1
-        elif name == "b" and value >= _LEAST_WEIGHT:
-            on = value >= _BOLD
-        else:  # none libass takes: the style's own
+        name = tag[1]
+        on = libass.switched(name, tag[2] or "")
+        if on is None:
             on = self._switches(self._style)[name]
         if on is self._now[name]:
             return ""
@@ -400,6 +393,6 @@ def _text(text: str, codec: str, look: _Look, wrap: str) -> str:
         plain = {"h": "\u00a0", "n": " "}.get(piece, piece) if kind else piece
         shown = shown or bool(plain.strip())
         if codec == "webvtt":  # ffmpeg's encoder escapes nothing
-            plain = plain.translate(_REFERENCES)
-        out.append(plain.replace("{", "{" + _WJ))
+            plain = plain.translate(REFERENCES)
+        out.append(plain.replace("{", "{" + WJ))
     return "".join(out) if shown else ""

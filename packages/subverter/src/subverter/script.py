@@ -16,6 +16,7 @@ __all__ = [
     "NUMBER",
     "STYLES",
     "UNTYPED",
+    "WRAP_STYLE",
     "Line",
     "centiseconds",
     "declared",
@@ -27,6 +28,7 @@ __all__ = [
     "sought",
     "stamp",
     "style_name",
+    "switched",
     "typed",
     "whole",
 ]
@@ -81,6 +83,9 @@ _UNSAID: Final = dict.fromkeys(DEFAULT, "0") | {
 _SCRIPT_TYPE: Final = re.compile(r"ScriptType:.*4\.00\+?[ \t]*")  # ``parse_script_type``
 UNTYPED: Final = "no [V4+ Styles] or [V4 Styles] section, nor ScriptType v4.00+ or v4.00"
 NUMBER: Final = r"[ \t]*([+-]?\d{1,9})"  # ``%d``: nine digits, an int's
+WRAP_STYLE: Final = re.compile(rf"WrapStyle:{NUMBER}")
+_LEAST_WEIGHT: Final = 100  # libass's least of ``\b`` but 0 and 1
+_BOLD: Final = 600  # a weight's least that is bold (CSS's)
 # ``parse_int_header``: ``&H`` or ``0x`` and hexadecimal, or decimal, modulo 2 ** 32 (its digits
 # to Python's own most)
 _INTEGER: Final = re.compile(
@@ -259,6 +264,17 @@ def whole(value: str) -> int:
     """A tag's number as libass reads one: its digits first, else 0."""
     found = re.match(NUMBER, value)
     return int(found[1]) if found is not None else 0
+
+
+def switched(name: str, value: str) -> bool | None:
+    r"""Whether a ``\b``, ``\i``, ``\u`` or ``\s`` of ``value`` is on; None: as its style has it.
+
+    A ``\b``'s weight, from 100, a switch: on where it is bold.
+    """
+    count = whole(value)
+    if value and count in {0, 1}:
+        return count == 1
+    return count >= _BOLD if name == "b" and count >= _LEAST_WEIGHT else None
 
 
 def pieces(text: str) -> Iterator[tuple[str, str]]:

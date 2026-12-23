@@ -10,6 +10,7 @@ from subverter.colours import rgb
 __all__ = [
     "LRC_LAST",
     "LRC_TIME",
+    "REFERENCES",
     "STYLE",
     "TAG_OPENER",
     "WJ",
@@ -17,6 +18,7 @@ __all__ = [
     "Markup",
     "decoded",
     "drawn",
+    "literal",
     "lrc_time",
     "overridden",
     "unclosed",
@@ -27,6 +29,9 @@ __all__ = [
 # a word joiner, drawn as nothing: what breaks characters a reader would read together, where its
 # format has no escape
 WJ: Final = "\u2060"
+_OPENING: Final = re.compile(r"\\(?=[Nnh{}])")  # a backslash libass reads an escape at
+# WebVTT's characters no text holds as they are (W3C, "WebVTT cue text span"), as references
+REFERENCES: Final = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;"})
 _TAG: Final = re.compile(r"<[^>]*>")  # <u>, <i>, <font ...>: SubRip's and WebVTT's, closed
 _DECIMAL: Final = re.compile(r"&#([0-9]+);?")  # a decimal reference
 _DIGITS_MAX: Final = 7  # a decimal reference's: 10**7 is past U+10FFFF
@@ -141,6 +146,11 @@ def drawn(text: str) -> Drawn:
     cut = text.rfind("}") + 1
     tail = _ESCAPE.sub(lambda found: _ESCAPES[found[1]], text[cut:])
     return Drawn(_BLOCK_OR_ESCAPE.sub(read, text[:cut]) + tail, tuple(blocks))
+
+
+def literal(text: str) -> str:
+    r"""``text``, its backslashes characters to libass: a word joiner after one it would read on."""
+    return _OPENING.sub(r"\\" + WJ, text)
 
 
 def overridden(text: str) -> str:

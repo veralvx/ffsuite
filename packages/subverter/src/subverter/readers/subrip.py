@@ -166,7 +166,7 @@ def file_lines(data: bytes, name: str) -> list[str]:
     A refusal's line counted as they are split here. ffmpeg's SubRip reader recodes UTF-16 (VLC
     3 alike), stopping at a lone surrogate's NUL, every later cue lost; its LRC one reads none.
     """
-    return split_lines(bom_text(data, name, lambda whole: len(split_lines(whole))))
+    return split_lines(bom_text(data, name, split_lines))
 
 
 # its texts hold ASS's escapes, as ffmpeg's subrip decoder passes them to libass, and no HTML

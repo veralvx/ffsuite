@@ -13,8 +13,9 @@ sentence by their text, so each is written alike, a joiner about every character
 import re
 from typing import Final
 
-from subverter.markup import STYLE, TAG_OPENER, WJ, Markup
+from subverter.markup import STYLE, TAG_OPENER, WJ, Markup, literal
 from subverter.styled import Look, Run
+from subverter.styled.ass import SUBRIP_SIZE
 from subverter.styled.form import BOTTOM, PLAIN
 from subverter.transcript import Reading
 from subverter.writers.parts import Form, Holds, Part, stamp
@@ -23,12 +24,10 @@ from subverter.writers.words import Span, losses, timed
 __all__ = ["FORM", "WORDS"]
 
 _TAGGED: Final = re.compile(rf"{TAG_OPENER}(?!{WJ})")
-_ESCAPED: Final = re.compile(r"\\(?=[Nnh{}])")
 _DROPPED: Final = re.compile(rf"\{{(?={STYLE}|\\)")
 _TIMING: Final = re.compile(r"^(?=[^\S\n]*[+-]?[0-9].*-->)", re.MULTILINE)
 _LOOSE: Final = re.compile(r"(?<=[\\{<])|(?=>)")
 _UNDERLINED: Final = Look(underline=True)
-_SIZE: Final = 16  # ffmpeg's own, a <font size>'s scale (``ASS_DEFAULT_FONT_SIZE``)
 
 
 def _write(reading: Reading, parts: list[Part], *, by_word: bool = False) -> str:
@@ -76,7 +75,7 @@ def _text(runs: tuple[Run, ...], place: int, *, by_word: bool) -> str:
 
 def _marked(run: Run, *, last: bool) -> str:
     """A run in its tags, its characters none of a reader's."""
-    text = _ESCAPED.sub("\\\\" + WJ, _TAGGED.sub("<" + WJ, run.text))
+    text = literal(_TAGGED.sub("<" + WJ, run.text))
     if not last or run.look != PLAIN:  # a tag, a block to libass, comes next: each has its "}"
         cut = len(text)
         text += WJ if text.endswith("\\") else ""
@@ -94,10 +93,10 @@ def _tags(look: Look, text: str) -> str:
         ("b", look.bold),
     ):
         text = f"<{tag}>{text}</{tag}>" if on else text
-    size = max(round(look.size * _SIZE), 1)  # a 0 is the style's own (libass)
+    size = max(round(look.size * SUBRIP_SIZE), 1)  # a 0 is the style's own (libass)
     font = f' color="{look.colour}"' if look.colour else ""
     font += f' face="{look.font}"' if look.font else ""
-    font += f' size="{size}"' if size != _SIZE else ""
+    font += f' size="{size}"' if size != SUBRIP_SIZE else ""
     return f"<font{font}>{text}</font>" if font else text
 
 

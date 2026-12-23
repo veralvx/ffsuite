@@ -11,7 +11,7 @@ import re
 from collections.abc import Callable
 from typing import Final
 
-from subverter.markup import WJ, Markup
+from subverter.markup import REFERENCES, WJ, Markup
 from subverter.styled import Look, Run
 from subverter.transcript import Reading
 from subverter.writers.parts import Form, Holds, Part, decimal, remarks, stamp
@@ -19,7 +19,6 @@ from subverter.writers.words import Timed, losses, timed, units
 
 __all__ = ["FORM", "WORDS"]
 
-_REFERENCES: Final = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;"})
 _ROWS: Final = ("", "line:50%", "line:0")  # the bottom's, the default
 _COLUMNS: Final = ("align:left", "", "align:right")
 _ARROW: Final = re.compile("--(?=>)")
@@ -47,7 +46,7 @@ def _write(reading: Reading, parts: list[Part], *, by_word: bool = False) -> str
         text = _worded(words[k], drawn) if words else ""
         text = text or drawn(part.styled.runs)
         if text and part.speaker:
-            text = f"<v {part.speaker.translate(_REFERENCES)}>{text}</v>"
+            text = f"<v {part.speaker.translate(REFERENCES)}>{text}</v>"
         row, column = divmod(part.styled.place - 1, 3)
         cues.append((part.at, _cue(part, text, f"{_ROWS[row]} {_COLUMNS[column]}".strip())))
     if classes:
@@ -102,7 +101,7 @@ def _marked(text: str, look: Look, classes: dict[str, str], fonts: dict[str, str
     if (size := decimal(look.size * 100)) != "100":
         needed[f"size{size.replace('.', '-')}"] = f"font-size: {size}%"
     classes |= needed
-    text = text.translate(_REFERENCES)
+    text = text.translate(REFERENCES)
     if needed:
         text = f"<c.{'.'.join(needed)}>{text}</c>"
     for tag, on in (("u", look.underline), ("i", look.italic), ("b", look.bold)):

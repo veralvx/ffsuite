@@ -16,9 +16,7 @@ not UTF-16 refused by its line, counted as csv splits them.
 
 import csv
 import io
-import re
 from collections.abc import Sequence
-from typing import Final
 
 from subverter._errors import counted, refuse
 from subverter.markup import Markup
@@ -26,24 +24,17 @@ from subverter.readers.fields import time_ms
 from subverter.readers.utf8 import bom_text, by_line, nul_notes
 from subverter.transcript import Cue, Reading
 
-__all__ = ["read", "split_lines", "timed"]
-
-_LINE_END: Final = re.compile(r"\r\n|\r|\n")  # csv's: each one a line's end
+__all__ = ["read", "timed"]
 
 
 def read(kind: str, data: bytes, name: str) -> Reading:
     """A ``csv`` or ``tsv`` file's cues (``_rows``); a field past csv's limit refused by name."""
-    text = bom_text(data, name, lambda whole: len(split_lines(whole)))
+    text = bom_text(data, name)
     try:
         cues, notes = _rows(kind, text, name)
     except csv.Error as error:  # a field past csv's limit (128 KiB): no subtitle's text
         refuse(f"unreadable .{kind}: {name}: {error}")
     return Reading(f".{kind}", has_words=False, cues=cues, markup=Markup.PLAIN, notes=notes)
-
-
-def split_lines(text: str) -> list[str]:
-    """``text``'s lines, as csv ends them: at each CRLF, CR or LF."""
-    return _LINE_END.split(text)
 
 
 def timed(

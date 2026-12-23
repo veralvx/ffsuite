@@ -13,6 +13,7 @@ later cue lost (measured, libass 0.17.1 and ffmpeg 8.1.2).
 """
 
 import codecs
+import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Final, Literal, NamedTuple
@@ -31,10 +32,12 @@ __all__ = [
     "joined",
     "label",
     "nul_notes",
+    "split_lines",
     "utf16",
 ]
 
 UTF16_BOMS: Final = (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)  # a UTF-16 file's, each order
+_LINE_END: Final = re.compile(r"\r\n|\r|\n")
 
 # how a file's strings give back their bytes: as UTF-8, or each surrogate U+DC80-DCFF its byte
 type Errors = Literal["strict", "surrogateescape"]
@@ -149,6 +152,11 @@ def file_text(data: bytes) -> str:
     return data.decode("utf-8", "surrogateescape").removeprefix("\ufeff")
 
 
+def split_lines(text: str) -> list[str]:
+    """``text``'s lines, at each CRLF, CR or LF: as the W3C, csv and libass end them."""
+    return _LINE_END.split(text)
+
+
 def label(text: str) -> str:
     """A text beside the cues -- a title, a header's line -- as UTF-8: never refused, ``?`` a byte.
 
@@ -157,13 +165,13 @@ def label(text: str) -> str:
     return text.encode("utf-8", "replace").decode().replace("\0", "\ufffd")
 
 
-def utf16(data: bytes, name: str, lines: Callable[[str], int]) -> str | None:
+def utf16(data: bytes, name: str, split: Callable[[str], list[str]] = split_lines) -> str | None:
     """A file's text by its UTF-16 BOM, either order, as ffmpeg's reader recodes it; else None.
 
     ffmpeg's ``ff_text_init_avio``, its SubRip's and ASS's alike; an LRC's as Navidrome and Jellyfin
     read it (ffmpeg's LRC reader reads bytes); a CSV's and a TSV's as a spreadsheet may write one
     (ffmpeg reads neither). A unit not UTF-16 -- a lone surrogate, an odd last byte -- refused by
-    its line: ``lines``, how many its format's reader counts in a text. ffmpeg's reader takes the
+    its line, as its format's reader ``split``s a text. ffmpeg's reader takes the
     one for a NUL (``ff_text_r8``), what follows its format reader's, and the other for a character.
     """
     if not data.startswith(UTF16_BOMS):
@@ -172,12 +180,12 @@ def utf16(data: bytes, name: str, lines: Callable[[str], int]) -> str | None:
         return data.decode("utf-16")  # its BOM read, then off
     except UnicodeDecodeError as error:  # at a unit's start: what is before it is whole
         whole = data[: error.start].decode("utf-16")
-        refuse(f"not UTF-16: {name} (line {lines(whole)})")
+        refuse(f"not UTF-16: {name} (line {len(split(whole))})")
 
 
-def bom_text(data: bytes, name: str, lines: Callable[[str], int]) -> str:
-    """A text file's text: UTF-16 by its BOM (``utf16``, ``lines`` counting), else UTF-8."""
-    text = utf16(data, name, lines)
+def bom_text(data: bytes, name: str, split: Callable[[str], list[str]] = split_lines) -> str:
+    """A text file's text: UTF-16 by its BOM (``utf16``), else UTF-8."""
+    text = utf16(data, name, split)
     return file_text(data) if text is None else text
 
 

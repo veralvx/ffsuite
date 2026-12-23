@@ -12,6 +12,8 @@ from fractions import Fraction
 from itertools import pairwise
 from typing import Final, final
 
+from subverter.markup import WJ
+
 from ffman.subs.breaks import segments
 from ffman.subs.colorize import (
     Colorize,
@@ -34,7 +36,7 @@ _SPACE: Final = Fraction(3, 20)
 # a text's letters as ASS writes them for libass to draw as written: a brace its escape (\{,
 # \}), a backslash before a word joiner, U+2060, drawn as nothing -- ffmpeg's own escape
 # (libavcodec/ass.c), so neither a letter nor a tag block after it makes an escape or an override
-_LITERAL: Final = str.maketrans({"\\": "\\\u2060", "{": "\\{", "}": "\\}"})
+_LITERAL: Final = str.maketrans({"\\": "\\" + WJ, "{": "\\{", "}": "\\}"})
 
 
 def literal(text: str) -> str:

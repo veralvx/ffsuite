@@ -7,7 +7,7 @@ it is its own. A JSON parser reads it wrong or not at all: Python's json refuses
 or at a text's ``"`` "Expecting ',' delimiter"), jq stops at such a ``"``, and either, a line at a
 time, makes ``C:\new`` a line break. A record opens a line with ``{"start":``; a line that does not
 continues the one before, a line break in its text; blank lines after its ``"}`` are in no text. Its
-lines end as csv's (``table.split_lines``): a file re-saved has CR LFs or CRs for the filter's LFs,
+lines end as csv's (``utf8.split_lines``): a file re-saved has CR LFs or CRs for the filter's LFs,
 so a text's own CR, indistinguishable from them, is read as a line break too. A record not of the
 writer's form -- a file cut mid-write -- is dropped, noted. UTF-8, or UTF-16 by its BOM, as the text
 transcripts; each character joined across the texts it spans, as the filter's ``max_len`` splits a
@@ -20,8 +20,8 @@ from typing import Final
 
 from subverter._errors import counted
 from subverter.markup import Markup
-from subverter.readers.table import split_lines, timed
-from subverter.readers.utf8 import bom_text
+from subverter.readers.table import timed
+from subverter.readers.utf8 import bom_text, split_lines
 from subverter.transcript import Reading
 
 __all__ = ["read", "written"]
@@ -47,7 +47,7 @@ def written(data: bytes) -> bool:
 
 def read(data: bytes, name: str) -> Reading:
     """The filter's JSON's cues, as written: a record a cue; its notes."""
-    text = bom_text(data, name, lambda whole: len(split_lines(whole)))
+    text = bom_text(data, name)
     records: list[tuple[int, list[str]]] = []  # each record's first line (from 1), its lines
     for line, part in enumerate(split_lines(text), 1):
         if part.startswith(_SIGNATURE) or not records:  # read directly, its first line too
