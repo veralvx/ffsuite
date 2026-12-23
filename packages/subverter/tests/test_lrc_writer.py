@@ -167,6 +167,15 @@ def test_the_last_lines_end_is_written_where_its_file_says_it(
     assert subverter.write("lrc", read) == Written(text, ())
 
 
+def test_an_end_no_line_states_is_past_no_minute() -> None:
+    """3 s on, it is past 99 minutes; but it is not written, and no reader meets it."""
+    text = "[99:58.00]a\n"
+    assert subverter.write("lrc", _read(text)) == Written(text, ())
+    stated = subverter.write("lrc", _read(f"{text}[100:01.00]\n"))
+    note = "1 lines begun or ended past 99 minutes, a stamp Navidrome reads as text: the first, a"
+    assert stated == Written(f"{text}[100:01.00]\n", (note,))
+
+
 def test_a_cue_of_no_text_is_named_as_written() -> None:
     read = subverter.read("srt", b"1\n00:00:01,000 --> 00:00:02,000\n<b></b>\n", "a.srt")
     note = "1 cues of no text left out, an empty line ending the one before: the first, <b></b>"
