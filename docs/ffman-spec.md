@@ -1,10 +1,10 @@
 # ffman: the command-line spec
 
-**Status: frozen for phase 1 (plan: [`ffman-python.md`](ffman-python.md)).**
-Every value, range and message below is taken from the bash implementation
-(nixos-config's `tools/ffman.sh` at its tag `ffman-bash-final`), not from its help
-text. **A** marks behaviour stage A reproduces exactly. **B** marks what arrives in stage B.
-**New** marks surface that exists from phase 1 and has no bash counterpart.
+**Status: the contract, kept with the code (plan: [`ffman-python.md`](ffman-python.md)).**
+**A** marks what is the bash implementation's (nixos-config's `tools/ffman.sh` at its tag
+`ffman-bash-final`: its values, ranges and messages, not its help text's), exactly but where a line
+says otherwise. **B** marks what is planned, not offered yet. **New** marks what has no bash
+counterpart.
 
 ## 1. Invocation
 
@@ -63,9 +63,9 @@ all):
   bash's `take`; what it then means is each option's, as bash tested it
   (probed on bash, 17 options): **unset** for `-i` (so: required), `-o`
   (the default output), `-w`, `-H`, `-a`, `-p`, `--video-codec`,
-  `--audio-codec`, `--font-size`, `--burn-subs`, `--add-subs`, `--language`;
+  `--audio-codec`, `--font-size`, `--burn-subs`, `--add-subs`, `--language`, `--metadata`;
   **a value, validated** for `-r`, `-b`, `--overlay-mode`, `--highlight-mode`,
-  `--margin-bottom`, `--subs-by` (each refused, with its own message) and `--vfx`; **kept
+  `--highlight-colorize`, `--font-color`, `--outline-color`, `--margin-bottom`, `--subs-by` (each refused, with its own message) and `--vfx`; **kept
   as given** for `-f/--font` (an empty family name).
 - **Global options on every command:** `-h/--help`, `-y/--overwrite`,
   `--dry-run` (New). `--dry-run` prints each command that
@@ -89,7 +89,7 @@ all):
 | the environment (a folder not writable, a disk full) | 1, stderr `ffman: error: STRERROR: FILE` (New: bash printed the failing tool's own message) |
 | SIGINT / SIGTERM / SIGHUP                            | 130 / 143 / 129                                                                             |
 
-On a signal, ffman sends TERM to the tool's process group, polls every 0.3 s
+A signal ignored when ffman starts (`nohup`) stays ignored (New). On a signal, ffman sends TERM to the tool's process group, polls every 0.3 s
 for up to 3 s, then sends KILL. On any exit it removes the partial output
 and the work directory. The first signal resets the handlers, so a second one
 acts at once. One that comes as a tool starts waits until it has, then stops it. A signal exits silently (bash printed nothing).
@@ -176,14 +176,16 @@ camcorder:date=D,time=T`.
 
 ### 3.4 Burned subtitles (A; from `overlay`)
 
-| Option               | Value                                                                                                                               | Rule and message                                                                                                                                                                        |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--burn-subs FILE`   | srt, vtt, lrc, csv, tsv, json (whisper-cli, OpenAI whisper, OpenAI API `verbose_json`, WhisperX, ffmpeg's whisper filter), ass, ssa | the source must be a video: `--burn-subs needs a video, not an image: X`                                                                                                                |
-| `--overlay-mode M`   | `plain` (default), `chunk-word`, `word`, `word-highlight`                                                                           | `--overlay-mode must be plain, chunk-word, word or word-highlight: X`; ass/ssa only `plain`; word timing requirements as bash (its three messages, naming OpenAI whisper's outputs too) |
-| `--highlight-mode M` | `plain` (default), `pop`                                                                                                            | `--highlight-mode must be plain or pop: X`; only with `chunk-word` or `word-highlight`                                                                                                  |
-| `-f/--font NAME`     | family, no comma (default IBM Plex Sans)                                                                                            | `--font must not contain a comma: X`                                                                                                                                                    |
-| `--font-size N`      | a positive number: points on a 1080-line frame                                                                                      | `--font-size must be a positive number: X`                                                                                                                                              |
-| `--margin-bottom M`  | a fraction in [0, 1) or a percentage                                                                                                | `--margin-bottom must be a fraction in [0, 1) or a percentage: X`                                                                                                                       |
+| Option                                | Value                                                                                                                               | Rule and message                                                                                                                                                                        |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--burn-subs FILE`                    | srt, vtt, lrc, csv, tsv, json (whisper-cli, OpenAI whisper, OpenAI API `verbose_json`, WhisperX, ffmpeg's whisper filter), ass, ssa | the source must be a video: `--burn-subs needs a video, not an image: X`                                                                                                                |
+| `--overlay-mode M`                    | `plain` (default), `chunk-word`, `word`, `word-highlight`                                                                           | `--overlay-mode must be plain, chunk-word, word or word-highlight: X`; ass/ssa only `plain`; word timing requirements as bash (its three messages, naming OpenAI whisper's outputs too) |
+| `--highlight-colorize C`              | `#RRGGBB` (the `#` optional), a colour's name (default gold), `rainbow`, `lsd`, `iridescent`, `rectangle`                           | `--highlight-colorize must be #RRGGBB, a colour name, rainbow, lsd, iridescent or rectangle: X`; only with `chunk-word` or `word-highlight` (New)                                       |
+| `--font-color C`, `--outline-color C` | `#RRGGBB`, a colour's name (default white, black), `rainbow`, `lsd`, `iridescent`                                                   | `--font-color must be #RRGGBB, a colour name, rainbow, lsd or iridescent: X`, `--outline-color` alike (New)                                                                             |
+| `--highlight-mode M`                  | `plain` (default), `pop`                                                                                                            | `--highlight-mode must be plain or pop: X`; only with `chunk-word` or `word-highlight`                                                                                                  |
+| `-f/--font NAME`                      | family, no comma (default IBM Plex Sans)                                                                                            | `--font must not contain a comma: X`                                                                                                                                                    |
+| `--font-size N`                       | a positive number: points on a 1080-line frame (default 57, 64 in the word modes)                                                   | `--font-size must be a positive number: X`                                                                                                                                              |
+| `--margin-bottom M`                   | a fraction in [0, 1) or a percentage                                                                                                | `--margin-bottom must be a fraction in [0, 1) or a percentage: X`                                                                                                                       |
 
 - The styling options need `--burn-subs`: `--X needs --burn-subs` (New).
 - The old `-s/--standard`, `--chunk-word`, `--word` and `--word-highlight`
@@ -340,7 +342,7 @@ camcorder:date=D,time=T`.
 | `--audio-codec C` | `copy` (default), `none`, `flac`, `aac`, `opus`, `mp3`, `vorbis`, `alac`, `pcm`                                                                       | A                                                    | `unsupported --audio-codec 'C' (copy, none, flac, aac, opus, mp3, vorbis, alac, pcm)`                                                                                                                                                                                                                                                       |
 | `-p/--preset P`   | `youtube` (alias `yt`); `ffmetadata`, `vorbiscomment` (New: a `.txt` output's format, 3.9); `whisper-cli`, `whisperx` (New: a `.json` output's, 3.16) | A                                                    | `unknown preset: X (youtube, ffmetadata, vorbiscomment, whisper-cli, whisperx)`; `youtube` excludes `--lossless`, `--video-codec`, `--audio-codec`: `--preset youtube sets the codecs: --X cannot be added` (New); output `.mp4`: `YouTube's container is MP4: --output must end in .mp4`; SDR only; bt709/bt601 matrices (bash's messages) |
 | `--normalize`     | flag                                                                                                                                                  | A                                                    | only with `--preset youtube`: `--normalize needs --preset youtube` (New: bash had no other place for it)                                                                                                                                                                                                                                    |
-| `--lossless`      | flag                                                                                                                                                  | A: the default when video is re-encoded; B: explicit | excludes `--crf`, `--preset`                                                                                                                                                                                                                                                                                                                |
+| `--lossless`      | flag                                                                                                                                                  | A: the default when video is re-encoded; B: explicit | excludes `--preset youtube` (its message above)                                                                                                                                                                                                                                                                                             |
 | `--crf N`         | per codec: x264/x265 0–51, vp9/av1 0–63                                                                                                               | B                                                    | excludes `--lossless`, `--preset`                                                                                                                                                                                                                                                                                                           |
 
 ### 3.7 GIF (A)
@@ -360,10 +362,8 @@ camcorder:date=D,time=T`.
 
 ### 3.8 Flows: what a job does (plan.py)
 
-Stage A's `convert` does what one of the bash commands did, chosen by the
-options; a job no bash command did is refused, for now (New messages): making
-those work -- a remux, a codec change alone, a preset with a resize -- is
-stage B's, each with its own proof (G4). In order:
+`convert` does what one of the bash commands did, chosen by the options, or a remux (New); two of
+them together -- a preset with a resize -- are refused, for now (New messages). In order:
 
 0. A subtitle file into a subtitle file or a `.txt` (New, 3.16): that job alone; else a metadata
    file in or out (New, 3.9): that job alone.
@@ -429,48 +429,6 @@ what crosses between them `metadata-mappings`' (`packages/ffmeta/src/ffmeta`).
 - **Nothing else.** Any other option: `a metadata file is a job of its own: X
   cannot be added`.
 
-## 4. `effects` (New)
-
-```
-ffman effects [video] [NAME]
-```
-
-Prints the catalogue, generated from the registry: each effect in stage order,
-each parameter's range (read from its refusal's text) and what leaving it out
-means. `NAME` shows one effect; `audio` arrives with the audio effects (phase
-7). Refused: `unknown effect: X (see ffman effects)`, `effects: unexpected: …
-(see ffman effects --help)`.
-
-## 5. Environment (A)
-
-| Variable               | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `FFMAN_FONTS_DIR`      | a fonts directory for libass, in place of ffman's own (IBM Plex Sans, the captions'; IBM Plex Mono Bold, the camcorder's stamp's: carried, 6.7.3) -- for a burn and the camcorder alike. Characters ffmpeg's filter syntax splits on: refused. Lacking it: the system's font in its place (its own Plex if installed -- rendered a little apart all the same -- else a substitute), noted; the captions' line widths then estimated |
-| `FFMAN_NORMALIZE_HOME` | an `XDG_CONFIG_HOME` of ffmpeg-normalize presets (`ffmpeg-normalize/presets/NAME.json`), in place of ffman's own (carried in the package). Unset or empty: ffman's own                                                                                                                                                                                                                                                              |
-| `OMP_NUM_THREADS`      | the processor count's minimum, as `nproc` reads it (even above the processors); `OMP_THREAD_LIMIT` its maximum. Without `nproc`, neither read: Python's count, which `PYTHON_CPU_COUNT` overrides                                                                                                                                                                                                                                   |
-| `FFMAN_NO_FDK=1`       | a test hook: act as if `libfdk_aac` were absent                                                                                                                                                                                                                                                                                                                                                                                     |
-
-## 6. Defaults that change in stage B
-
-| Now (A)                                               | B                                                                                        |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| video re-encodes losslessly in the source's codec     | D2's delivery default; `--lossless` keeps the old behaviour                              |
-| one `--add-subs`; its language only from `--language` | several; the language also from the transcript (whisper JSON) or a `name.por.srt` suffix |
-| `--video-codec` lists lossless encoders only          | delivery encoders with `--crf`                                                           |
-
-## 7. Migration messages (D4)
-
-| Old                                              | Message                                                                                                                                                                                                     |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ffman resize …`                                 | `resize is now: ffman convert …` (the same options)                                                                                                                                                         |
-| `ffman overlay -i F --input-subs S …`            | `overlay is now: ffman convert -i F --burn-subs S …`                                                                                                                                                        |
-| `ffman attach -i F --input-subs S [-l L] [-o O]` | `attach is now: ffman convert -i F --add-subs S [--language L] (-o O \| --in-place)`                                                                                                                        |
-| `--input-video`, `--input-media`                 | `X is now --input`                                                                                                                                                                                          |
-| `--input-subs`                                   | `--input-subs is now --burn-subs (burn in) or --add-subs (a track)`                                                                                                                                         |
-| each old effect flag                             | `--X is now --vfx X`, then the form its values take, from the effects registry: `(a value: --vfx X:VALUE)`, or camcorder's `(its values: --vfx camcorder:date=D,time=T)`; none for an effect without values |
-| `--date`, `--time`                               | `--date and --time are now parameters: --vfx camcorder:date=D,time=T`                                                                                                                                       |
-| `-l`                                             | `-l is now --language`                                                                                                                                                                                      |
-
 ### 3.10 `--metadata FILE` (New)
 
 A metadata file's tags and chapters applied to a media output: `.ffmeta`,
@@ -511,6 +469,7 @@ opened), into a scratch file of the output's extension. A failure is told by
 kind, retried alone: `a .EXT holds no CODEC video, the source's: --video-codec
 to give one it holds` (`audio`: `--audio-codec`); an asked one, `--video-codec C: a .EXT
 holds no C`; neither alone: `a .EXT holds not these streams together: MESSAGE`.
+A data stream not held is noted, not refused; a render notes every one, and each picture after the first (New).
 The picture's flow (resize, effects, burn) asks the same of its encoder. A GIF or an image
 is a picture made anew, not a remux: `convert: a .EXT is a picture made anew:
 give a size (-w, -H, -a) or an effect`.
@@ -676,6 +635,48 @@ which loses text there (`&` and `<` unescaped in WebVTT). Read and written by su
   refusals come after the reader's.
 - **Nothing else.** Any other option: `a subtitle file is a job of its own: X cannot be added`; a
   `.txt`'s preset: `--preset P is for a .txt output`.
+
+## 4. `effects` (New)
+
+```
+ffman effects [video] [NAME]
+```
+
+Prints the catalogue, generated from the registry: each effect in stage order,
+each parameter's range (read from its refusal's text) and what leaving it out
+means. `NAME` shows one effect; `audio` arrives with the audio effects (phase
+7). Refused: `unknown effect: X (see ffman effects)`, `effects: unexpected: …
+(see ffman effects --help)`.
+
+## 5. Environment (A)
+
+| Variable               | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FFMAN_FONTS_DIR`      | a fonts directory for libass, in place of ffman's own (IBM Plex Sans, the captions'; IBM Plex Mono Bold, the camcorder's stamp's: carried, 6.7.3) -- for a burn and the camcorder alike. Characters ffmpeg's filter syntax splits on: refused. Lacking it: the system's font in its place (its own Plex if installed -- rendered a little apart all the same -- else a substitute), noted; the captions' line widths then estimated |
+| `FFMAN_NORMALIZE_HOME` | an `XDG_CONFIG_HOME` of ffmpeg-normalize presets (`ffmpeg-normalize/presets/NAME.json`), in place of ffman's own (carried in the package). Unset or empty: ffman's own                                                                                                                                                                                                                                                              |
+| `OMP_NUM_THREADS`      | the processor count's minimum, as `nproc` reads it (even above the processors); `OMP_THREAD_LIMIT` its maximum. Without `nproc`, neither read: Python's count, which `PYTHON_CPU_COUNT` overrides                                                                                                                                                                                                                                   |
+| `FFMAN_NO_FDK=1`       | a test hook: act as if `libfdk_aac` were absent                                                                                                                                                                                                                                                                                                                                                                                     |
+
+## 6. Defaults that change in stage B
+
+| Now (A)                                               | B                                                                                        |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| video re-encodes losslessly in the source's codec     | D2's delivery default; `--lossless` keeps the old behaviour                              |
+| one `--add-subs`; its language only from `--language` | several; the language also from the transcript (whisper JSON) or a `name.por.srt` suffix |
+| `--video-codec` lists lossless encoders only          | delivery encoders with `--crf`                                                           |
+
+## 7. Migration messages (D4)
+
+| Old                                              | Message                                                                                                                                                                                                     |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ffman resize …`                                 | `resize is now: ffman convert …` (the same options)                                                                                                                                                         |
+| `ffman overlay -i F --input-subs S …`            | `overlay is now: ffman convert -i F --burn-subs S …`                                                                                                                                                        |
+| `ffman attach -i F --input-subs S [-l L] [-o O]` | `attach is now: ffman convert -i F --add-subs S [--language L] (-o O \| --in-place)`                                                                                                                        |
+| `--input-video`, `--input-media`                 | `X is now --input`                                                                                                                                                                                          |
+| `--input-subs`                                   | `--input-subs is now --burn-subs (burn in) or --add-subs (a track)`                                                                                                                                         |
+| each old effect flag                             | `--X is now --vfx X`, then the form its values take, from the effects registry: `(a value: --vfx X:VALUE)`, or camcorder's `(its values: --vfx camcorder:date=D,time=T)`; none for an effect without values |
+| `--date`, `--time`                               | `--date and --time are now parameters: --vfx camcorder:date=D,time=T`                                                                                                                                       |
+| `-l`                                             | `-l is now --language`                                                                                                                                                                                      |
 
 ## 8. `meta` (New, 6.6)
 

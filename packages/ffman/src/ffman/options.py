@@ -264,7 +264,7 @@ CONVERT: Final = (
         "metadata",
         Arity.VALUE,
         "a metadata file's tags and chapters, applied: .ffmeta, .txt, .cue",
-        Group.TRACK,
+        Group.TAGS,
         "FILE",
     ),
     Option(

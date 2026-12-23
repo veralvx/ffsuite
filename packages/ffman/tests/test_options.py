@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 import pytest
 
@@ -146,3 +147,9 @@ def test_an_effect_s_old_flag_names_the_form_it_takes() -> None:
     stamp = "--vfx camcorder:date=D,time=T"
     assert told["camcorder"] == f"--camcorder is now --vfx camcorder (its values: {stamp})"
     assert all(MIGRATED[f"--{name}"] == text for name, text in told.items())
+
+
+def test_each_option_is_in_the_spec() -> None:
+    spec = (Path(__file__).parents[3] / "docs/ffman-spec.md").read_text(encoding="utf-8")
+    named = {name for option in (*CONVERT, *META) for name in option.names if name[:2] == "--"}
+    assert {name for name in named if not re.search(rf"[`/ ,]{name}\b", spec)} == set()

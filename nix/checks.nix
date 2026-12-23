@@ -8,7 +8,8 @@ let
 
   # What the Python checks read: the workspace's configuration, its three packages -- their
   # trees and the sources they read themselves (test_architecture, test_imports, test_outcome),
-  # their files (test_workspace, against the root's licences) -- and the skills (test_skills).
+  # their files (test_workspace, against the root's licences) -- the skills (test_skills) and the
+  # spec (test_options).
   # Lint reads the Nix files and the workflows' script too; the Python checks do not, so an edit
   # there reruns lint, not them.
   pythonFiles = [
@@ -17,6 +18,7 @@ let
     ../LICENSE-APACHE
     ../packages
     ../.agents/skills
+    ../docs/ffman-spec.md
   ];
   sourceOf =
     files:
