@@ -401,6 +401,10 @@ def into(text: str, codec: str) -> list[str]:
         (r"{note\i1}b{}", r"{\i1}b", r"{\i1}b"),
         (r"a {\b1 b", "a {\u2060\\b1 b", "a {\u2060\\b1 b"),  # no "}": no block
         (r"\{a\}\hb\x", "{\u2060a}\u00a0b\\x", "{\u2060a}\u00a0b\\x"),
+        (r"{\p(1)}m 0 0 l 9 0{\p0}hey", r"{\p(1)}{\p0}hey", r"{\p(1)}{\p0}hey"),
+        (r"{\p+1}m 0 0{\p0}hey", r"{\p+1}{\p0}hey", r"{\p+1}{\p0}hey"),
+        (r"{\q(2)}a\nb", r"{\q(2)}a\Nb", r"{\q(2)}a\Nb"),
+        (r"{\b(1) x\i+1}a", r"{\b1\i1}a", r"{\b1\i1}a"),
         (r"\{a\hb", "{\u2060a\u00a0b", "{\u2060a\u00a0b"),
         ("1 < 2 & 3 > 2", "1 < 2 & 3 > 2", "1 &lt; 2 &amp; 3 &gt; 2"),
         (r"{\p1}m 0 0\Nl 9 9{\p0}t", r"{\p1}{\p0}t", r"{\p1}{\p0}t"),

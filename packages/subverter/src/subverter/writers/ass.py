@@ -16,7 +16,7 @@ from dataclasses import replace
 from typing import Final, cast
 
 from subverter.markup import WJ, Markup, literal
-from subverter.script import EVENT, STYLES, declared, lines, names, number
+from subverter.script import EVENT, STYLES, declared, lines, names, number, ssa_colour
 from subverter.script import stamp as clock
 from subverter.styled import Look, Run
 from subverter.styled.ass import ssa_place
@@ -124,9 +124,8 @@ def _header(header: tuple[str, ...]) -> str:
 
 def _style(fields: dict[str, str]) -> str:
     """An SSA style as an ASS's (``process_style``): its outline its back's colour, half clear."""
-    alpha = min(max(number(fields["alphalevel"]), 0), 0xFF) << 24
     colours = {
-        name: f"&H{alpha | number(fields[source]) & 0xFFFFFF:08X}"
+        name: f"&H{ssa_colour(fields, source):08X}"
         for name, source in (
             ("primarycolour", "primarycolour"),
             ("secondarycolour", "secondarycolour"),

@@ -6,6 +6,7 @@ from enum import Enum, auto
 from typing import Final, NamedTuple
 
 from subverter.colours import rgb
+from subverter.script import shown
 
 __all__ = [
     "LRC_LAST",
@@ -57,14 +58,6 @@ _ATTRIBUTE: Final = re.compile(
 )
 # a colour of digits as ffmpeg takes one: after any "#"s, or a "0x", or of six or eight, bare
 _HEXED: Final = re.compile(r"\A(?:#+|0x|(?=[0-9a-f]{6}(?:[0-9a-f]{2})?\Z))", re.IGNORECASE)
-# libass 0.17.1's reading of an event's text, left to right: a "{" with a "}" after it opens a
-# block, to the first "}" (ass_render.c); \N \n \h \{ \} its escapes (ass_get_next_char) --
-# \n a space, as ffmpeg's script sets no WrapStyle (a break under 2); else a character, a
-# backslash too (\t). Past the last "}" no block opens: there, the escapes alone, so no "{" is
-# scanned to the end
-_BLOCK_OR_ESCAPE: Final = re.compile(r"\{([^}]*)\}|\\([Nnh{}])")
-_ESCAPE: Final = re.compile(r"\\([Nnh{}])")
-_ESCAPES: Final = {"N": "\n", "n": " ", "h": "\u00a0", "{": "{", "}": "}"}
 # an LRC stamp's time, ``mm:ss.xx`` -- minutes, then seconds, a decimal -- its lines' in brackets
 # (``readers.lrc``), Enhanced LRC's words' in angle brackets (``unstamped``)
 LRC_TIME: Final = r"([0-9]+):([0-9]+(?:[.][0-9]+)?)"
@@ -127,25 +120,15 @@ def drawn(text: str) -> Drawn:
     r"""A SubRip text as mpv and an ffmpeg burn draw it: its tags and blocks off, its escapes read.
 
     ffmpeg's subrip decoder writes it as ASS (``overridden``): ASS's own tags off, its tags
-    blocks, a ``<br>`` a line break. Then libass reads it: a block, ``{...}``, hidden -- tags, or
-    its comment form, ``{text}``, which a tag's own ``}`` closes too (``{a<b>``); ``\N`` a line
-    break, ``\n`` a space, ``\h`` U+00A0, ``\{`` and ``\}`` braces; any other backslash a character
-    of its own (``_BLOCK_OR_ESCAPE``).
+    blocks, a ``<br>`` a line break. Then libass reads it (``script.shown``): a block, ``{...}``,
+    hidden -- tags, or its comment form, ``{text}``, which a tag's own ``}`` closes too (``{a<b>``);
+    ``\N`` a line break, ``\n`` a space (ffmpeg's script sets no WrapStyle), ``\h`` U+00A0, ``\{``
+    and ``\}`` braces; any other backslash a character of its own; a drawing no text.
     VLC's subsdec reads ``\N``, ``\n`` and ``\h`` alike, but shows ``\{`` and a ``{text}``.
     """
-    blocks: list[str] = []
-
-    def read(found: re.Match[str]) -> str:
-        block, escape = found.group(1, 2)
-        if block is not None:
-            blocks.append(block)
-            return ""
-        return _ESCAPES[escape]
-
-    text = overridden(text)
-    cut = text.rfind("}") + 1
-    tail = _ESCAPE.sub(lambda found: _ESCAPES[found[1]], text[cut:])
-    return Drawn(_BLOCK_OR_ESCAPE.sub(read, text[:cut]) + tail, tuple(blocks))
+    found = list(shown(overridden(text)))
+    said = "".join(piece for kind, piece in found if not kind)
+    return Drawn(said, tuple(piece for kind, piece in found if kind))
 
 
 def literal(text: str) -> str:
