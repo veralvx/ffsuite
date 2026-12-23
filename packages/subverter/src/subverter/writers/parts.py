@@ -193,8 +193,9 @@ def _spoken(
     for voice, spoken in groupby(runs, lambda run: run.look.voice):
         if voice:
             gap = cue.text[len(cue.lead) :][:1].isspace()  # whisper-cli's, in the text
-            named.append(cue.lead or f"[{voice}]:")
-            found.append(Run(f"{cue.lead}{' ' * gap}" if cue.lead else f"[{voice}]: "))
+            said = Run(cue.lead or f"[{voice}]:")
+            named.append(flat(tidy([said])))
+            found += [said] if cue.lead and not gap else [said, Run(" ")]
         found += [Run(run.text, replace(run.look, voice="")) for run in spoken]
     return tidy(found), "", tuple(named)
 

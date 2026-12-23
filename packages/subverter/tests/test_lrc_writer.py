@@ -103,9 +103,9 @@ def test_each_loss_is_noted_the_first_named() -> None:
         "[ti:T (live)]\n[00:00.00]a b c\n[00:01.00]\n[100:00.00]late\n[100:01.00]\n",
         (
             "1 line breaks written as spaces, LRC holding none: the first, a\\nb",
-            "1 word timings left out, LRC holding none",
             "1 comments left out, LRC holding none: the first, n",
             "language left out, LRC holding none: en",
+            "1 word timings left out: written by chunk",
             "1 titles' square brackets written round, one ending its tag: the first, T [live]",
             "1 cues of no text left out, an empty line ending the one before: the first, ",
             "1 cues joined to another of their start: the first, c",

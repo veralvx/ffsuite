@@ -104,9 +104,9 @@ def _unnamed(part: Part) -> str:
     pieces: list[str] = []
     at = 0
     for name in part.said:
-        if (here := part.text.find(name, at)) >= 0:  # its blanks may be tidied
-            pieces += [part.text[at:here], "\0" * len(name)]
-            at = here + len(name)
+        here = part.text.index(name, at)
+        pieces += [part.text[at:here], "\0" * len(name)]
+        at = here + len(name)
     return "".join([*pieces, part.text[at:]])
 
 

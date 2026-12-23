@@ -5,6 +5,7 @@ libass's ``ass_process_karaoke_effects``, Navidrome's ``parseEnhancedLine``, and
 ``--highlight_words`` (``utils.py``, ``iterate_result``).
 """
 
+import json
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from itertools import pairwise
@@ -498,6 +499,17 @@ def test_a_speaker_named_as_a_word_is_said() -> None:
     lines = subverter.write("srt", reading, "word").text.splitlines()
     assert lines[2] == "[Bob]: <u>Bob</u> says [A]: [A]: A"
     assert lines[10] == "[Bob]: Bob says [A]: [A]: <u>A</u>"
+
+
+@given(speaker=st.text("A \t\n:[]\0<", min_size=1), text=st.text("A \t\n:[]<", min_size=1))
+def test_any_speakers_name_is_no_word(speaker: str, text: str) -> None:
+    words = [{"word": "A", "start": 1, "end": 1.5}]
+    segment = {"start": 1, "end": 2, "text": text, "speaker": speaker, "words": words}
+    data = json.dumps({"segments": [segment], "language": "en"}).encode()
+    reading = subverter.read("json", data, "t.json")
+    written = subverter.write("srt", reading, "word").text
+    # lit in the text it is said in, or nowhere
+    assert ("<u>" in written) == ("A" in text)
 
 
 def test_an_lrcs_line_is_its_first_cues() -> None:
