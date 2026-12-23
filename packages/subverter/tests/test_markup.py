@@ -319,6 +319,8 @@ def test_unstamped_is_bounded_whatever_its_lts() -> None:
 @pytest.mark.parametrize(
     ("text", "drawn"),
     [
+        ("{note <i>x</i>} y", "x} y"),  # a tag is a block of ffmpeg's: its "}" the first
+        ("\\<i>x", "{\\i1}x"),  # its "{" after a "\\" libass's escaped brace, shown
         (r"{\}x}y", "x}y"),  # an override block of a backslash alone: to its "}", the first
         ("<\tb>x", "<\tb>x"),  # spaces alone stand before a name: a tab is its first character
         ("<Xbr>x", "x"),  # no break: a name likely a tag's, dropped
@@ -327,3 +329,19 @@ def test_unstamped_is_bounded_whatever_its_lts() -> None:
 )
 def test_drawn_reads_a_tags_name_and_a_block_to_the_character(text: str, drawn: str) -> None:
     assert subverter.drawn(text).text == drawn
+
+
+@pytest.mark.parametrize(
+    ("colour", "tag"),
+    [
+        ("##ff8000", "{\\c&H80FF&}"),
+        ("0xff8000", "{\\c&H80FF&}"),
+        ("FF800080", "{\\c&H80FF&}"),
+        ("red@0.5", "{\\c&HFF&}"),
+        ("ff80", ""),
+        ("#f00", "{\\c&HFF&}"),  # CSS's, which ffmpeg refuses
+        ("nope", ""),
+    ],
+)
+def test_a_subrips_colour_is_ffmpegs_and_css(colour: str, tag: str) -> None:
+    assert overridden(f"<font color={colour}>x") == f"{tag}x"

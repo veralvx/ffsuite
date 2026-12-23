@@ -44,7 +44,8 @@ _FONTS: Final = 16  # its stack of them, the text's own first
 _ATTRIBUTE: Final = re.compile(
     r' (?:size="?\+?([0-9]{1,9})|color="?([^" ]*)|face=(?:"([^"]*)|([^ ]*)))', re.IGNORECASE
 )
-_BARE_HEX: Final = re.compile(r"[0-9a-f]{6}(?:[0-9a-f]{2})?", re.IGNORECASE)
+# a colour of digits as ffmpeg takes one: after any "#"s, or a "0x", or of six or eight, bare
+_HEXED: Final = re.compile(r"\A(?:#+|0x|(?=[0-9a-f]{6}(?:[0-9a-f]{2})?\Z))", re.IGNORECASE)
 # libass 0.17.1's reading of an event's text, left to right: a "{" with a "}" after it opens a
 # block, to the first "}" (ass_render.c); \N \n \h \{ \} its escapes (ass_get_next_char) --
 # \n a space, as ffmpeg's script sets no WrapStyle (a break under 2); else a character, a
@@ -140,7 +141,8 @@ def overridden(text: str) -> str:
     the ``{`` or not: libass never reads that ``\{``. A ``{`` with no ``}`` after it drops nothing,
     nor does any after it. At a ``<`` a tag follows, its tag a block (``_tag``): ``<b>``
     ``{\b1}``, ``</b>`` ``{\b0}``; a ``<font>``'s size, colour and face ``{\fs}``, ``{\c}`` and
-    ``{\fn}`` (``_Fonts``). Past the last ``}`` no ``{`` is sought, past the last ``>`` no ``<``;
+    ``{\fn}`` (``_Fonts``), a colour any of CSS's (``colours.rgb``), ``#f00`` and ``grey``, which
+    ffmpeg refuses, too. Past the last ``}`` no ``{`` is sought, past the last ``>`` no ``<``;
     each read once, a tag's scan bounded.
     """
     fonts = _Fonts()
@@ -220,14 +222,17 @@ class _Fonts:
 
 
 def _attributes(tag: str) -> list[tuple[str, str]]:
-    """A ``<font>``'s attributes as the tags they are written as, in turn; one not read, none."""
+    """A ``<font>``'s attributes as the tags they are written as, in turn; one not read, none.
+
+    A colour's alpha, after a ``@``, is dropped, as ffmpeg drops it.
+    """
     found: list[tuple[str, str]] = []
     for match in _ATTRIBUTE.finditer(tag):
         size, colour, quoted, face = match.groups()
         if size:
             found.append(("fs", size))
         elif colour is not None:
-            if read := rgb(f"#{colour}" if _BARE_HEX.fullmatch(colour) else colour):
+            if read := rgb(_HEXED.sub("#", colour.partition("@")[0])):
                 found.append(("c", f"&H{int(read[5:] + read[3:5] + read[1:3], 16):X}&"))
         else:
             found.append(("fn", quoted or face or ""))
