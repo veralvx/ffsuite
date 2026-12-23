@@ -9,7 +9,7 @@ its time rule, its commands -- a mismatch failing the run.
 
 Usage: python3 measure_ffmpeg.py [FFMPEG [PYTHON]]  (default: ffmpeg on PATH; ffprobe beside it;
 PYTHON an interpreter that imports ffman, for its reading). Prints what it found;
-references/format.md's "ffmpeg" and "ffman" tables are this output, at ffmpeg n8.1.2.
+references/format.md's "ffmpeg" and "ffman" tables are this output, at ffmpeg n9.0.2.
 """
 
 import hashlib

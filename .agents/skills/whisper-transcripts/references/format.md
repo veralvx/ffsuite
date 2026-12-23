@@ -40,8 +40,7 @@ whole; at `-ml 16`, one segment. No writer escapes anything but what its row say
 `transcription[]`, each: `timestamps: {from, to}` (`HH:MM:SS,mmm` strings), `offsets: {from,
 to}` (integer ms), `text`; with `-di`, `speaker`; with `-ojf`, `tokens[]`, each `text` (special
 tokens included, by name: `[_BEG_]`, `[_TT_76]`, ...), `timestamps` and `offsets` (only when the
-token has times), `id`, `p` (probability), `t_dtw` (the DTW time, centiseconds, `-1` without
-`-dtw`).
+token has times), `id`, `p` (probability), `t_dtw` (the DTW time, centiseconds, `-1` without `-dtw`): where the token ends and the next one starts (`whisper_exp_compute_token_level_timestamps_dtw`); whisper.cpp's master (2026-12) adds `t_dtw_start`.
 
 *Measured* (segments 0-152 cs, 152-361999 cs, 361999-362005 cs; text with quotes, a backslash,
 markup, `-->`, a tab and a newline; a token holding half an `é`):
@@ -68,11 +67,11 @@ off). Each text has its first character off when whitespace (`av_isspace`), ever
 removed (`av_strireplace`, any case); one left empty is skipped (with `max_len`, a lone `[`, `]`,
 `BLANK`, `_` or `AUDIO` too). Nothing is escaped.
 
-| `format` | Content                                                                             |
-| -------- | ----------------------------------------------------------------------------------- |
-| `text`   | each text and a newline (the default)                                               |
-| `srt`    | `N`, `HH:MM:SS,mmm --> HH:MM:SS,mmm`, the text, a blank line -- numbered from 0     |
-| `json`   | one object a line: `{"start":S,"end":E,"text":"T"}` -- `T` as is: no JSON's escapes |
+| `format` | Content                                                                                                                                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`   | each text and a newline (the default)                                                                                                                                                                       |
+| `srt`    | `N`, `HH:MM:SS,mmm --> HH:MM:SS,mmm`, the text, a blank line -- numbered from 0                                                                                                                             |
+| `json`   | one object a line: `{"start":S,"end":E,"text":"T"}` -- `T` as is: no JSON's escapes. From 9.1 `,"language":"en"` after the text (`unknown`: none detected); FFmpeg's master (2026-12) escapes `T` as JSON's |
 
 *Measured* (windows at 0 and 5000 ms, the same segments in each): `Hello "world" \ <b>bold</b>`
 written into `json` as is -- a `"` that ends the string early; `[blank_audio] tab` kept as

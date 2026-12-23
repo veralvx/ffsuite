@@ -13,7 +13,7 @@ Python). nixos-config builds the same checks on its own channel, the system's Py
 Moved from that run-book; nixos-config's own couplings stay there.
 
 1. whisper-cli still prints a leading space and has no option to drop it, `-ojf` still turns on
-   token timestamps, and `t_dtw` is still in 10 ms units (`cli.cpp`, `whisper.cpp`).
+   token timestamps, and `t_dtw` is still a token's end, in 10 ms units (`cli.cpp`, `whisper.cpp`).
 2. the `-ojf` layout (`transcription[].tokens[]` with `offsets` and `t_dtw`, `[_…]` special
    tokens) and the CSV header with an optional `speaker` column.
 3. SVT-AV1 still lacks 4:4:4 (else AVIF could move to it) and libaom `-crf 0 -auto-alt-ref 0`
@@ -70,7 +70,7 @@ Moved from that run-book; nixos-config's own couplings stay there.
     each (`.agents/skills/*/scripts/`), the old ffmpeg's output beside the new. Its generic keys'
     Vorbis names (`fields.RENAMED`) are held to the pin by `test_metaflac.py`.
 25. ffmpeg's `whisper` filter's `format=json` still one `av_asprintf` a segment,
-    `{"start":S,"end":E,"text":"T"}` and an LF, `S` and `E` by `PRId64`, the text unescaped
+    `{"start":S,"end":E,"text":"T"}` and an LF, `S` and `E` by `PRId64`, the text unescaped -- 9.1's `,"language":"L"` after it, its successor's text escaped too, both read
     (`af_whisper.c`): subverter reads it by that form (`readers/whisper_filter.py`). Since 9,
     `max_len` splits a segment at words alone (`split_on_word`).
 26. OpenAI whisper's JSON still holds the result's top-level `text`, and WhisperX's none: subverter

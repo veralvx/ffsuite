@@ -501,10 +501,11 @@ def test_a_drifting_dtw(tmp_path: Path) -> None:
     for token in good["transcription"][1]["tokens"]:  # run.sh's jq: DTW that holds, in sentence 1
         offsets = cast("dict[str, int]", token["offsets"])
         if not cast("str", token["text"]).startswith("[_"):
-            token["t_dtw"] = offsets["from"] // 10 + 5
+            token["t_dtw"] = offsets["to"] // 10 - 5
     held = tmp_path / "good.json"
     _ = held.write_text(json.dumps(good))
-    assert ingested(str(held)).words[0].start == 72280  # S131: DTW used where it holds
+    # S131: DTW used where it holds, each token's end
+    assert ingested(str(held)).words[1].start == 73520
 
 
 def summary(path: str) -> str:

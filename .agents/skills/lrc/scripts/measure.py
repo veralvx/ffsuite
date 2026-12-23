@@ -6,7 +6,7 @@ mismatch failing the run.
 
 Usage: python3 measure.py [FFMPEG [PYTHON]]  (default: ffmpeg on PATH, ffprobe beside it; PYTHON
 an interpreter that imports ffman, for its reading). Prints what it found; references/format.md's
-tables are this output, at ffmpeg n8.1.2.
+tables are this output, at ffmpeg n9.0.2.
 """
 
 import json

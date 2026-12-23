@@ -25,8 +25,7 @@ first (`" Hello"`); a token is raw bytes, so one can hold part of a UTF-8 charac
 splits a segment between tokens -- at times inside a character (`-sow` splits only before a space).
 `-oj` writes `{"systeminfo", "model", "params", "result": {"language"}, "transcription": [...]}`,
 each entry `timestamps` (`"00:00:01,520"`), `offsets` (integer ms) and `text`; `-ojf` adds each
-entry's `tokens`, each `text`, `timestamps`, `offsets`, `id`, `p` and `t_dtw` (the DTW time in cs,
-`-1` without `-dtw`), special tokens by name (`[_BEG_]`, `[_TT_76]`); `-tdrz` adds each entry's
+entry's `tokens`, each `text`, `timestamps`, `offsets`, `id`, `p` and `t_dtw` (the DTW time, the token's end, in cs, `-1` without `-dtw`), special tokens by name (`[_BEG_]`, `[_TT_76]`); `-tdrz` adds each entry's
 `speaker_turn_next`. Its JSON escapes `"` and `\` alone: a tab or a newline in a text is written
 raw. `-ocsv` writes `start,end,text`, integer ms, the text always quoted, `"` doubled; `-di`
 (stereo) adds a `speaker` column (`0`, `1`, `?`). `-otxt` writes the texts alone, no time.
@@ -35,7 +34,7 @@ raw. `-ocsv` writes `start,end,text`, integer ms, the text always quoted, `"` do
 `-af whisper=model=M:destination=out.json:format=json`) writes as it goes, a window at a time:
 `text`, the texts; `srt`, numbered from 0; `json`, one object a line,
 `{"start":0,"end":1520,"text":"..."}`, integer ms -- its window's start plus whisper's -- the text
-not escaped at all: a `"`, a `\` or a newline in it breaks the line's JSON. Each text loses its
+not escaped at all: a `"`, a `\` or a newline in it breaks the line's JSON. FFmpeg 9.1 adds `"language":"en"`; its master escapes the text. Each text loses its
 first character when that is whitespace, and every `[BLANK_AUDIO]`, in any case; a segment left
 empty is skipped.
 

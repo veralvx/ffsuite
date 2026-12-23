@@ -169,8 +169,8 @@ def test_whisper_cli_words(tmp_path: Path) -> None:
     t = ingested(put(tmp_path, "a.json", json.dumps(doc)))
     assert (t.source, t.has_words) == ("whisper-cli -ojf JSON", True)
     assert t.words == (
-        Word("0", 100, 500, "Hi"),
-        Word("0", 500, 1000, "there"),
+        Word("0", 0, 100, "Hi"),
+        Word("0", 100, 700, "there"),
         Word("1", 1100, 1900, "Late"),
     )  # DTW, then offsets
     assert t.notes == (
@@ -190,10 +190,10 @@ def test_whisper_cli_token_bytes_are_joined_into_characters(tmp_path: Path) -> N
     t = ingested(put(tmp_path, "bytes.json", HOSTILE["bytes.json"]))
     assert t.chunks == (Chunk(0, 1000, "鬱は", "0"), Chunk(1000, 2000, "心", "1"), Chunk(2000, 3000, "い", "2"))  # fmt: skip
     assert t.words == (
-        Word("0", 50, 600, "鬱"),
-        Word("0", 600, 1000, "は"),
-        Word("1", 1050, 2000, "心"),
-        Word("2", 2150, 3000, "い"),
+        Word("0", 0, 300, "鬱"),
+        Word("0", 300, 600, "は"),
+        Word("1", 1000, 1050, "心"),
+        Word("2", 2000, 2150, "い"),
     )  # each in the token and the sentence it starts; the tab trimmed as any space
 
 

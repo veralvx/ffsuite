@@ -99,8 +99,41 @@ def test_words_from_tokens_timed_by_dtw_where_inside_and_in_order() -> None:
     data = _cli([{"offsets": {"from": 0, "to": 1000}, "text": " Hello world", "tokens": tokens}])
     reading = subverter.read("json", data, "a.json")
     assert (reading.source, reading.has_words, reading.notes) == ("whisper-cli -ojf JSON", True, ())
-    # each word from its DTW time to the next's; the last to the sentence's end
-    assert reading.words == (Timing("0", 50, 500, " Hello"), Timing("0", 500, 1000, " world"))
+    # each word from the last one's DTW time, its end, to its own last token's
+    assert reading.words == (Timing("0", 0, 150, " Hello"), Timing("0", 150, 500, " world"))
+
+
+def test_whisper_clis_dtw_times_are_its_words_ends() -> None:
+    """whisper-cli 1.8.4 -m tiny.en -ojf -dtw tiny.en on its samples/jfk.wav, a second sentence.
+
+    `ask` is said from 8.2 s to 8.6 (the offsets, an independent measure, say 8.24): read as
+    starts, the times had each word one late.
+    """
+    before: object = _entry(
+        0, 7960, _token(" for", 6880, 6900, 726), _token(" you", 7010, 7550, 802)
+    )
+    said = ((" ask", 8240, 8240, 866), (" what", 8290, 8490, 894), (" country", 10020, 10760, 1074))
+    after = _entry(7960, 10760, *(_token(*t) for t in said), _token(".", 10760, 10760, 1074))
+    found = subverter.read("json", _cli([before, after]), "a.json")
+    assert found.words == (
+        Timing("0", 0, 7260, " for"),
+        Timing("0", 7260, 7960, " you"),  # past its sentence's end: at it
+        Timing("1", 8020, 8660, " ask"),  # from the sentence before's own last time
+        Timing("1", 8660, 8940, " what"),
+        Timing("1", 8940, 10740, " country."),
+    )
+    assert found.notes == ()
+
+
+@pytest.mark.parametrize("last", [100, 170], ids=["past the first's end", "at the start"])
+def test_a_dtw_time_of_another_window_starts_no_word(last: int) -> None:
+    # whisper.cpp reads a window's times from its own start: one before may be past it
+    entries: list[object] = [
+        _entry(0, 1000, _token(" a", 0, 1, last)),
+        _entry(1000, 2000, _token(" b", 0, 1, 170)),
+    ]
+    found = subverter.read("json", _cli(entries), "a.json")
+    assert found.words[1] == Timing("1", 1000, 1700, " b")
 
 
 def test_dtw_out_of_order_falls_back_to_the_offsets_and_says_so() -> None:
@@ -141,7 +174,8 @@ def test_a_sentence_no_player_shows_is_no_dtw_sentence(window: dict[str, object]
     assert reading.notes == (
         "DTW word times were outside their sentence or not in order in 1 of 1 sentences: used token offsets there",
     )
-    assert [w.start for w in reading.words] == [0, 1000]  # its token offsets, as before
+    # its token offsets; before 0, its times in order: it is dropped all the same
+    assert [w.start for w in reading.words] == [-900 if window["to"] == 0 else 0, 1000]
 
 
 def test_a_language_without_spaces_makes_every_token_a_word() -> None:
@@ -186,7 +220,7 @@ _SPLIT: Final = _with_bytes(
 def test_a_character_split_across_tokens_is_joined_into_its_word(bom: bytes) -> None:
     reading = subverter.read("json", bom + _SPLIT, "a.json")
     assert reading.cues == (Cue(0, 1000, " café", "0"),)
-    assert reading.words == (Timing("0", 100, 1000, " café"),)
+    assert reading.words == (Timing("0", 0, 600, " café"),)  # to its last byte's token's time
 
 
 def test_without_spaces_a_split_character_is_one_word_over_its_tokens() -> None:
@@ -902,14 +936,27 @@ def test_a_file_not_utf8_reads_its_numbers_and_control_characters_alike() -> Non
 @pytest.mark.parametrize(
     ("window", "dtws", "times", "note"),
     [
-        ((0, 100), (0, 3, 6), ((0, 30), (30, 60), (60, 100)), None),  # the first at its start
+        ((0, 100), (3, 6, 9), ((0, 30), (30, 60), (60, 90)), None),
+        ((0, 100), (0, 3, 6), ((0, 1), (1, 2), (2, 3)), "1 of 1"),  # the first of no length
         ((0, 100), (-1, -1, -1), ((0, 1), (1, 2), (2, 3)), None),  # whisper.cpp's -1: none
         ((0, 100), (0, 3, -1), ((0, 1), (1, 2), (2, 3)), None),  # one word of none: none used
-        ((0, 60), (0, 3, 6), ((0, 1), (1, 2), (2, 3)), "1 of 1"),  # the last at its end: past it
-        ((0, 100), (0, 3, 3), ((0, 1), (1, 2), (2, 3)), "1 of 1"),  # two at one time: no order
+        ((0, 60), (3, 5, 7), ((0, 30), (30, 50), (50, 60)), None),  # the last past the end: at it
+        ((0, 60), (3, 5, 8), ((0, 1), (1, 2), (2, 3)), "1 of 1"),  # its middle past it
+        ((0, 60), (3, 6, 7), ((0, 1), (1, 2), (2, 3)), "1 of 1"),  # the last from the end
+        ((0, 100), (3, 6, 6), ((0, 1), (1, 2), (2, 3)), "1 of 1"),  # two at one time: no order
         ((0, 1), (1, 2, 3), ((0, 1), (1, 2), (2, 3)), "1 of 1"),  # a window of 1 ms has a time
     ],
-    ids=["in order", "none", "one of none", "at the end", "alike", "1 ms"],
+    ids=[
+        "in order",
+        "at the start",
+        "none",
+        "one of none",
+        "past",
+        "too far past",
+        "at the end",
+        "alike",
+        "1 ms",
+    ],
 )
 def test_dtw_times_at_their_bounds(
     window: tuple[int, int],
@@ -927,9 +974,9 @@ def test_dtw_times_at_their_bounds(
 
 
 def test_dtw_each_sentence_fallen_back_is_counted() -> None:
-    late = _token(" a", 0, 1, 99)
+    early = _token(" a", 0, 1, 98)
     (note,) = subverter.read(
-        "json", _cli([_entry(0, 9, late), _entry(9, 18, late)]), "a.json"
+        "json", _cli([_entry(990, 999, early), _entry(999, 1008, early)]), "a.json"
     ).notes
     assert "in 2 of 2 sentences" in note
 
@@ -997,7 +1044,7 @@ def test_whisper_cli_the_first_nul_named_is_the_files_first(
         ),
         (
             {
-                "segments": [{"text": "a"}, {"text": "b", "speaker": "\0"}],
+                "segments": [{"start": 0, "end": 1, "text": "a"}, {"text": "b", "speaker": "\0"}],
                 "words": [{"word": "\0"}],
             },
             ".segments[1].speaker",  # the top-level words stand after them
@@ -1038,6 +1085,31 @@ def test_a_top_level_word_goes_to_the_segment_of_its_midpoint_or_the_nearest(
     segments: tuple[tuple[int, int], ...], word: dict[str, int], segment: str
 ) -> None:
     assert _placed(segments, word) == segment
+
+
+def test_top_level_words_no_segment_of_a_time_takes_are_noted() -> None:
+    doc = {"segments": [{"text": "a b"}], "words": [{"word": "a", "start": 0, "end": 1}, 7]}
+    found = subverter.read("json", json.dumps(doc).encode(), "a.json")
+    assert (found.words, found.has_words) == ((), False)
+    assert found.notes == ("1 words left out: no segment has a time to place them by",)
+
+
+def test_a_number_of_more_digits_than_python_reads_is_no_broken_json() -> None:
+    long = "9" * 5000  # CPython's int() refuses 4301
+    doc = f'{{"segments":[{{"id":{long},"start":0,"end":1,"text":"a"}},{{"end":-{long},"text":"b"}}]}}'
+    found = subverter.read("json", doc.encode(), "a.json")
+    assert found.cues == (Cue(0, 1000, "a", "0"), Cue(None, None, "b", "1"))
+
+
+@pytest.mark.parametrize("language", ["zh", "yue", "ja", "th", "lo", "km", "my"])
+def test_a_language_of_no_spaces_has_a_word_a_token(language: str) -> None:
+    # whisper.cpp splits a word at a space (`should_split_on_word`): these write none
+    doc = {
+        "result": {"language": language},
+        "transcription": [_entry(0, 9, _token("a", 0, 1), _token("b", 1, 2))],
+    }
+    found = subverter.read("json", json.dumps(doc).encode(), "a.json")
+    assert [word.text for word in found.words] == ["a", "b"]
 
 
 @pytest.mark.parametrize("tokens", [{}, {"tokens": []}])

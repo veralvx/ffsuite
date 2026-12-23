@@ -23,6 +23,8 @@ from subverter.readers.fields import exact, json_number, ms, number
         ("-1e-500", Fraction(0)),
         ("0e999999999", Fraction(0)),
         ("1e400", None),
+        ("1e", None),
+        ("1e+", None),
         ("x", None),
         # refused in one pass, no split of the digits tried (17 s, a side of a line with -->)
         pytest.param("1" * 20000 + "x", None, id="20000 digits, then no digit"),

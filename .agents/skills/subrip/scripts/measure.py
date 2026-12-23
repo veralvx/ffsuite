@@ -6,7 +6,7 @@ failing the run.
 
 Usage: python3 measure.py [FFMPEG [PYTHON]]  (default: ffmpeg on PATH, ffprobe beside it;
 PYTHON an interpreter that imports subverter and ffman, for their readings). Prints what it
-found; references/format.md's tables are this output, at ffmpeg n8.1.2.
+found; references/format.md's tables are this output, at ffmpeg n9.0.2.
 """
 
 import json
