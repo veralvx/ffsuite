@@ -83,7 +83,8 @@ def tagging(runner: Runner, given: Given, held: list[str], ext: str) -> Tagging:
     converted = convert(Metadata(chapters=chapters), fmt, "vorbis")
     pairs, written = vorbis.comments(converted.meta)
     cleared, lost = _clashing(tags, pairs)
-    notes += [*lost, *converted.notes, *written]
+    long = too_long(pairs)
+    notes += [*lost, *converted.notes, *written, *([long] if long else [])]
     # encoder= first: ffmpeg's dictionary moves its last entry into the slot of one replaced
     # (dict.c), and the muxer replaces encoder -- else the last title would precede its time
     args += ["-map_chapters", "-1", *metadata([("encoder", "")]), *cleared, *metadata(pairs)]
@@ -96,6 +97,12 @@ def metadata(tags: Iterable[tuple[str, str]], where: str = "") -> list[str]:
     return [
         arg for tag in given if len(tag.encode()) < _ARGUMENT for arg in (f"-metadata{where}", tag)
     ]
+
+
+def too_long(tags: Iterable[tuple[str, str]]) -> str | None:
+    """The note of the tags ``metadata`` leaves out: past the bytes the system gives an argument."""
+    names = [name for name, value in tags if len(f"{name}={value}".encode()) >= _ARGUMENT]
+    return f"the tags {', '.join(names)}: 128 KiB or longer: left out" if names else None
 
 
 def _clashing(

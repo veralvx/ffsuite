@@ -13,7 +13,7 @@ ffman [-h | --help | --version]
 ffman COMMAND [OPTIONS]
 ```
 
-- **Commands:** `convert`, `effects` (phase 1); `concat`, `transcribe`,
+- **Commands:** `convert`, `effects`, `meta`; `concat`, `transcribe`,
   `probe` (phase 7). Any other word is refused: `unknown command: X (see
   ffman --help)`. No command: usage on stderr, exit 1.
 - **Platform** (New): POSIX's -- ffman runs its tools in their own process
@@ -98,12 +98,12 @@ acts at once. One that comes as a tool starts waits until it has, then stops it.
 
 ### 3.1 I/O
 
-| Option             | Value      | Rule and message                                                                                                                                                |
-| ------------------ | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `-i/--input FILE`  | path       | required: `convert: --input is required`                                                                                                                        |
-| `-o/--output FILE` | path       | the extension is required and selects the container: `output needs an extension (it selects the container): X`. Default `STEM.ffman.EXT` beside the input (New) |
-| `--in-place`       | flag (New) | replaces the input. Exclusive with `-o`: `--in-place and --output exclude each other`                                                                           |
-| `-y/--overwrite`   | flag       | an existing output needs it: `output exists: X (use --overwrite to replace it)`; a directory is none (New): `the output is a directory: X`                      |
+| Option             | Value      | Rule and message                                                                                                                                                                                                                      |
+| ------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-i/--input FILE`  | path       | required: `convert: --input is required`                                                                                                                                                                                              |
+| `-o/--output FILE` | path       | the extension is required and selects the container: `output needs an extension (it selects the container): X`. Default `STEM.ffman.EXT` beside the input (New)                                                                       |
+| `--in-place`       | flag (New) | replaces the input. Exclusive with `-o`: `--in-place and --output exclude each other`                                                                                                                                                 |
+| `-y/--overwrite`   | flag       | an existing output needs it: `output exists: X (use --overwrite to replace it)`; a directory is none (New): `the output is a directory: X`; its folder is looked at before any work (New): `the output's folder cannot be written: D` |
 
 - Writes go to a hidden partial file beside the output (`.ffman.XXXXXX.EXT`),
   renamed into place on success (A). An empty result is refused: `ffmpeg
@@ -178,7 +178,7 @@ camcorder:date=D,time=T`.
 
 | Option               | Value                                                                                                                               | Rule and message                                                                                                                                                                        |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--burn-subs FILE`   | srt, vtt, lrc, csv, tsv, json (whisper-cli, OpenAI whisper, OpenAI API `verbose_json`, WhisperX, ffmpeg's whisper filter), ass, ssa | the source must be a video: `convert: --burn-subs needs a video, not an image`                                                                                                          |
+| `--burn-subs FILE`   | srt, vtt, lrc, csv, tsv, json (whisper-cli, OpenAI whisper, OpenAI API `verbose_json`, WhisperX, ffmpeg's whisper filter), ass, ssa | the source must be a video: `--burn-subs needs a video, not an image: X`                                                                                                                |
 | `--overlay-mode M`   | `plain` (default), `chunk-word`, `word`, `word-highlight`                                                                           | `--overlay-mode must be plain, chunk-word, word or word-highlight: X`; ass/ssa only `plain`; word timing requirements as bash (its three messages, naming OpenAI whisper's outputs too) |
 | `--highlight-mode M` | `plain` (default), `pop`                                                                                                            | `--highlight-mode must be plain or pop: X`; only with `chunk-word` or `word-highlight`                                                                                                  |
 | `-f/--font NAME`     | family, no comma (default IBM Plex Sans)                                                                                            | `--font must not contain a comma: X`                                                                                                                                                    |
@@ -379,13 +379,12 @@ stage B's, each with its own proof (G4). In order:
 4. Another extension, a codec or `--metadata`, and none of 3.'s: a remux (3.11).
 5. Nothing asked: `convert: nothing to do: give a size (-w, -H, -a), an effect
    (--vfx), subtitles (--burn-subs, --add-subs), another container, a codec
-   (--video-codec, --audio-codec) or --preset`.
+   or --preset`.
 
 Each flow then decides every stream as its bash command did (A), with its
 refusals -- each before any work, from the options, the probe and the transcript
 (stage B: bash refused some after its passes and its writes): a video into an
-image, an image into a video (not a GIF), `overlay needs a video, not an image:
-X`, `overlay output must be a video`, the loop rules (3.7), `--datamosh melts
+image, an image into a video (not a GIF), 3.4's of a burn's source and output, the loop rules (3.7), `--datamosh melts
 scene cuts: it needs a moving source`; a picture re-encoded losslessly in the
 source's codec or `--video-codec`'s (`copy` refused), a GIF, or one image frame
 (`unsupported image output '.EXT' (png, jpg, webp, avif, tiff)`); every audio
@@ -499,12 +498,11 @@ job's others, after its refusals (F6): a refused job tells its refusal alone.
 
 Another extension, `--video-codec`, `--audio-codec`, `--lossless` or
 `--metadata`, with no size, effect or burned subtitles: a **remux** -- each
-stream copied as it is unless a codec is asked for -- into its own container
-whole (a cover, a data stream too, as a plain copy), elsewhere the picture
-alone (the picture then encoded
-losslessly, as 3.3's; the sound as `--audio-codec` says). Its subtitles as
-3.12's, its attachments as 3.3's; an attached picture (a cover) not carried (6.6.5
-decides it). The same extension with nothing asked is still `nothing to do`, but for a
+stream copied as it is unless a codec is asked for -- its data
+streams too where the output holds them, else noted (but a timecode, which the muxer writes
+from the picture's tag, and chapters' text, always written anew); the picture encoded, if so
+asked, losslessly, as 3.3's; the sound as `--audio-codec` says. Its subtitles as
+3.12's, its attachments as 3.3's; an attached picture (a cover) as 3.15's. The same extension with nothing asked is still `nothing to do`, but for a
 subtitle file (3.16).
 
 Whether the output holds each stream is **asked of ffmpeg** before any work:

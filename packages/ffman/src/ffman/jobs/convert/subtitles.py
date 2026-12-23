@@ -12,8 +12,8 @@ from typing import Final
 
 import subverter
 
-from ffman.errors import FfmanError, refuse
-from ffman.jobs.convert import output
+from ffman.errors import FfmanError, refuse, shown
+from ffman.jobs.convert import output, tagging
 from ffman.jobs.text import tell
 from ffman.media.paths import ext_of, file_url, read_file
 from ffman.media.probe import Media, Subtitle
@@ -101,8 +101,11 @@ def read_first(runner: Runner, media: Media, source: str, args: list[str]) -> li
             note(f"{_named(index, track)} of no text (drawings alone, or nothing): kept empty")
         stream = args[at + 1].removeprefix("-c:")
         named = (("language", track.language), ("title", track.title), *track.others)
-        tags = [f"{name}={value}" for name, value in named if value is not None]
-        given = [arg for tag in tags for arg in (f"-metadata:s:{stream}", tag)]
+        tags = [(name, value) for name, value in named if value is not None]
+        note_long = tagging.too_long(tags)
+        if note_long is not None:
+            note(f"{_named(index, track)}: {note_long}")
+        given = tagging.metadata(tags, f":s:{stream}")
         given += [f"-disposition:{stream}", "+".join(track.marks) or "0"]
         args[at : at + 3] = [f"{args.count('-i')}:s:0", *args[at + 1 : at + 3], *given]
         last = len(args) - args[::-1].index("-i") + 1  # after the last input's name
@@ -135,5 +138,5 @@ def _holds(runner: Runner, source: str, index: int, codec: str, ext: str) -> boo
 
 def _named(index: int, track: Subtitle) -> str:
     """``subtitle track N (LANGUAGE, TITLE): CODEC`` -- what a reader knows it by."""
-    known = ", ".join(part for part in (track.language, track.title) if part)
+    known = ", ".join(shown(part) for part in (track.language, track.title) if part)
     return f"subtitle track {index + 1}{f' ({known})' if known else ''}: {track.codec or 'unknown'}"

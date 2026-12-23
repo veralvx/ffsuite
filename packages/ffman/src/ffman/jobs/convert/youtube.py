@@ -62,6 +62,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     cover = covers.kept(runner, media, "mp4", covers.Job(file_url(o.input), tuple(trial), 1))
     for line in (
         *tags.notes,
+        *output.unrendered(media),
         *told.notes,
         *cover.notes,
         *([attached.note] if attached.note else []),

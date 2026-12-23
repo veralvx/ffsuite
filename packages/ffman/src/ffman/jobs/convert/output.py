@@ -6,10 +6,11 @@ import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 
 from ffman.errors import refuse
 from ffman.media.paths import ext_of, partial_output
-from ffman.media.probe import Audio, Media, Video, stream_tags, tag_names
+from ffman.media.probe import Audio, Data, Media, Video, stream_tags, tag_names
 from ffman.media.run import Runner, first_line, missing, note, put
 from ffman.plan.encode import (
     FDK_AAC,
@@ -135,6 +136,8 @@ def check_held(
     if error is None:
         return
     for held in kinds:
+        if held.codec == "none" and held.asked:  # dropped: nothing to hold
+            continue
         if holds(runner, [*inputs, *held.args, *container_flags(ext)], ext) is None:
             continue
         flag = f"--{held.kind}-codec"
@@ -176,3 +179,47 @@ class Kept:
 
     args: tuple[str, ...] = ()
     notes: tuple[str, ...] = ()
+
+
+# what an MP4's or MOV's muxer writes anew by itself: chapters, as a text track
+_CHAPTERS: Final = "text"
+_TIMECODE: Final = "tmcd"  # and, from the picture's tag, a timecode
+
+
+def data(runner: Runner, media: Media, source: str, ext: str) -> Kept:
+    """Each data stream a .``ext`` holds as it is, copied; one it does not, noted.
+
+    But for a timecode, which the muxer writes from the picture's own tag, or keeps as it, and
+    chapters' text, always written anew. ``source`` is the input as ffmpeg opens it.
+    """
+    args: list[str] = []
+    notes: list[str] = []
+    for index, stream in enumerate(media.data):
+        if stream.tag == _CHAPTERS and media.chapters:
+            continue
+        mapped = ["-map", f"0:d:{index}"]
+        copied = ["-i", source, *mapped, "-c:d", "copy", *container_flags(ext)]
+        if holds(runner, copied, ext) is None:
+            args += mapped
+        elif stream.tag != _TIMECODE:
+            notes.append(f"{_data_named(index, stream)}: a .{ext} holds it not: left out")
+    return Kept((*args, *(("-c:d", "copy") if args else ())), tuple(notes))
+
+
+def unrendered(media: Media) -> tuple[str, ...]:
+    """What a picture made anew leaves out, noted: the video streams after it, and the data."""
+    more = media.pictures - 1
+    several = f"the {more} video tracks after the first" if more > 1 else "the second video track"
+    notes = [f"{several}: one picture is rendered: left out"] if more > 0 else []
+    own = {_TIMECODE, _CHAPTERS} if media.chapters else {_TIMECODE}
+    notes += [
+        f"{_data_named(index, stream)}: not carried by a render: left out"
+        for index, stream in enumerate(media.data)
+        if stream.tag not in own
+    ]
+    return tuple(notes)
+
+
+def _data_named(index: int, stream: Data) -> str:
+    known = stream.codec if stream.codec not in {None, "unknown", "bin_data"} else stream.tag
+    return f"data track {index + 1} ({known or 'unknown'})"

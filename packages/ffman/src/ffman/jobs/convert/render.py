@@ -21,11 +21,10 @@ from ffman.plan.encode import (
     image_args,
     lossless_args,
 )
-from ffman.plan.outputs import ImageFrame, Output, image_frame
+from ffman.plan.outputs import Output, image_encoder
 from ffman.plan.request import ConvertOptions
 from ffman.plan.streams import (
     Attachments,
-    Lossless,
     Sound,
     attachments,
     kept_metadata,
@@ -54,14 +53,14 @@ class GifEncoding:
 class ImageEncoding:
     """One picture, by its format's encoder (bash's image_encoder)."""
 
-    image: ImageFrame
+    encoder: str
 
 
 @dataclass(frozen=True, slots=True)
 class VideoEncoding:
     """The picture losslessly, the sound, the subtitles kept, the attachments carried."""
 
-    picture: Lossless
+    codec: str
     audio: Sound
     subtitles: output.Kept
     attached: Attachments
@@ -78,17 +77,17 @@ def encoding(
     if kind is Output.GIF:
         return GifEncoding()
     if kind is Output.IMAGE:
-        return ImageEncoding(image_frame(out_ext))
+        return ImageEncoding(image_encoder(out_ext))
     found = output.encoders(runner)
-    picture = lossless(o, media, found)
+    codec = lossless(o, media, found)
     audio = sound(o, media, found)
     kept_subtitles = subtitles.kept(runner, media, file_url(o.input), out_ext)
     attached = attachments(media, ext_of(o.input), out_ext)
     held = (  # the encoder into the container: asked of ffmpeg before any pass (spec 3.11)
         output.Held(
             "video",
-            output.lossless_picture(runner, media, picture.codec),
-            picture.codec,
+            output.lossless_picture(runner, media, codec),
+            codec,
             o.video_codec is not None,
         ),
         output.Held(
@@ -101,7 +100,7 @@ def encoding(
     inputs = ["-i", file_url(o.input)]
     output.check_held(runner, out_ext, inputs, held, container_flags(out_ext))
     streams = tuple(arg for kind in held for arg in kind.args)  # held: the tags' trial's too
-    return VideoEncoding(picture, audio, kept_subtitles, attached, streams)
+    return VideoEncoding(codec, audio, kept_subtitles, attached, streams)
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,11 +127,11 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
             frames = gif_tail(r.passes.graph, o.loop, r.fx.labels, rate=rate, clear=clear)
             constant = r.passes.output if rate is None or rate <= FASTEST else []
             args = [*_filtered(inputs, frames), *gif_args(o.loop), *constant]
-        case ImageEncoding(image):
-            one = [*ONE_FRAME, *image_args(image.encoder)]
+        case ImageEncoding(encoder):
+            one = [*ONE_FRAME, *image_args(encoder)]
             args = [*_filtered(inputs, r.passes.graph), *one]
         case _:  # the union's last, a VideoEncoding: the checker narrows it, nothing falls through
-            picture, audio = r.encoding.picture, r.encoding.audio
+            codec, audio = r.encoding.codec, r.encoding.audio
             told, attached = r.encoding.subtitles, r.encoding.attached
             source = ["-i", file_url(o.input)]
             flags = container_flags(ext_of(str(r.target)))
@@ -146,6 +145,7 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
             cover = covers.kept(runner, r.media, ext_of(str(r.target)), job)
             for line in (
                 *r.applied.notes,
+                *output.unrendered(r.media),
                 *told.notes,
                 *cover.notes,
                 *([attached.note] if attached.note else []),
@@ -163,7 +163,7 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
                 *kept,
                 *tagged.args,  # after kept: its chapters, theirs
                 *lossless_args(
-                    picture.codec,
+                    codec,
                     time_base=r.video.time_base,
                     slices=slices,
                     full=r.video.color_range == "pc",

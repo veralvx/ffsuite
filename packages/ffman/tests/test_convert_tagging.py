@@ -272,6 +272,15 @@ def test_a_tag_past_an_argument_is_not_given(monkeypatch: pytest.MonkeyPatch) ->
     assert told.notes == ("the tags p: a .m4a holds them not: left out",)
 
 
+def test_a_chapter_past_an_argument_is_told(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("ffman.jobs.convert.output.trial", Mock(return_value=Trial(None)))
+    chapters = (Chapter(Fraction(0), None, (Tag("title", "x" * 131072),)),)
+    media = Media(None, (), (), (), None, None, chapters=chapters)
+    told = tagging(Runner(dry_run=True), Given(media, "s.opus"), [], "ogg")
+    assert told.args[-2:] == ("-metadata", "CHAPTER000=00:00:00.000")
+    assert told.notes == ("the tags CHAPTER000NAME: 128 KiB or longer: left out",)
+
+
 OGGS: Final = ("ogg", "oga", "ogv", "spx", "opus")
 
 

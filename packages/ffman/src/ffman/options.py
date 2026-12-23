@@ -530,7 +530,7 @@ def _take_value(
 
 
 def _refuse_unknown(command: str, token: str) -> NoReturn:
-    if token in MIGRATED:
+    if token in MIGRATED and command == "convert":
         refuse(MIGRATED[token])
     refuse(f"{command}: unknown option: {token} (see {PROG} {command} --help)")
 

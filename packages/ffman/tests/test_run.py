@@ -297,16 +297,33 @@ def test_a_stop_survives_macos_refusing_a_group_of_zombies(monkeypatch: pytest.M
 
 
 def test_the_first_signal_resets_the_handlers() -> None:
-    previous = {sig: signal.signal(sig, signal.SIG_IGN) for sig in SIGNALS}
+    previous = {sig: signal.signal(sig, signal.SIG_DFL) for sig in SIGNALS}
     try:
         install_signal_handlers()
         # its own, seen before one is raised: a default SIGHUP would end the tests, not fail one
-        assert all(signal.getsignal(sig) != signal.SIG_IGN for sig in SIGNALS)
+        assert all(signal.getsignal(sig) != signal.SIG_DFL for sig in SIGNALS)
         with pytest.raises(Interrupted) as stop:
             _ = signal.raise_signal(signal.SIGHUP)
         assert stop.value.status == 129
         # a second signal now acts at once, as after bash's `trap -`
         assert all(signal.getsignal(sig) == signal.SIG_DFL for sig in SIGNALS)
+    finally:
+        for sig, handler in previous.items():
+            if handler is not None:
+                _ = signal.signal(sig, handler)
+
+
+def test_a_signal_ignored_stays_ignored() -> None:
+    """``nohup``'s SIGHUP: ffman ended by one, its job lost."""
+    previous = {sig: signal.signal(sig, signal.SIG_DFL) for sig in SIGNALS}
+    try:
+        _ = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        install_signal_handlers()
+        _ = signal.raise_signal(signal.SIGHUP)  # nothing
+        with pytest.raises(Interrupted):
+            _ = signal.raise_signal(signal.SIGTERM)
+        assert signal.getsignal(signal.SIGHUP) == signal.SIG_IGN  # past another's too
+        assert signal.getsignal(signal.SIGINT) == signal.SIG_DFL
     finally:
         for sig, handler in previous.items():
             if handler is not None:

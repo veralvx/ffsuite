@@ -405,7 +405,7 @@ def test_a_burn_refuses(
     png = tmp_path / "a.png"
     make(ffmpeg, "-f", "lavfi", "-i", "testsrc2=s=64x64", "-frames:v", "1", str(png))
     assert main(["convert", "-i", str(png), "--burn-subs", SRT]) == 1
-    assert f"overlay needs a video, not an image: {png}" in capsys.readouterr().err
+    assert f"--burn-subs needs a video, not an image: {png}" in capsys.readouterr().err
     monkeypatch.setenv("FFMAN_FONTS_DIR", "/fonts/with space")
     assert (
         main(
@@ -1128,7 +1128,7 @@ DECIDING: Final = ("ffprobe ", "ffmpeg -hide_banner -encoders")  # what a decisi
     ("case", "message"),
     [  # what ran first, before: 9 ffmpeg (F6); the bar's detection; the same; the mosh
         # render; the transcript written
-        ("burn-image", "overlay output must be a video"),
+        ("burn-image", "the output must be a video to burn subtitles into"),
         ("burn-exists", "output exists"),
         ("burn-fonts", "FFMAN_FONTS_DIR has characters ffmpeg's filter syntax would split on"),
         ("mosh-no-lossless", "no lossless encoder for video codec 'mpeg4'"),
@@ -1180,7 +1180,7 @@ def test_a_refusal_comes_before_any_work(
     [  # bash: "a . file cannot carry a subtitle track"; then the transcript's, twice
         ("attach-no-extension", "output needs an extension (it selects the container)"),
         ("burn-exists-bad-transcript", "output exists"),
-        ("burn-image-bad-transcript", "overlay output must be a video"),
+        ("burn-image-bad-transcript", "the output must be a video to burn subtitles into"),
     ],
 )
 def test_the_options_refusal_comes_before_the_transcripts(

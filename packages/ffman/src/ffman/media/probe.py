@@ -167,6 +167,14 @@ class Cover:
 
 
 @dataclass(frozen=True, slots=True)
+class Data:
+    """A data stream: no picture, sound, text or file -- a timecode, a camera's telemetry."""
+
+    codec: str | None
+    tag: str | None  # its container's code: "tmcd", an MP4's timecode; "text", its chapters
+
+
+@dataclass(frozen=True, slots=True)
 class Media:
     """A probed file: its picture (None without one), its other streams, its length, its tags."""
 
@@ -181,6 +189,7 @@ class Media:
     covers: tuple[Cover, ...] = ()  # pictures marked attached_pic (a Matroska cover.* too)
     pictures: int = 0  # the video streams not covers: a cover's place in an output comes after
     chapters: tuple[Chapter, ...] = ()  # from the file's first moment, as ffmpeg copies them
+    data: tuple[Data, ...] = ()  # each data stream, in order
 
     @property
     def audio(self) -> Audio | None:
@@ -214,6 +223,11 @@ def parse(text: str) -> Media:
         covers=tuple(_cover(i, s) for i, s in enumerate(videos) if _attached_pic(s) != 0),
         pictures=sum(1 for s in videos if _attached_pic(s) == 0),
         chapters=_chapters(root, begins),
+        data=tuple(
+            Data(_text(s.get("codec_name")), _text(s.get("codec_tag_string")))
+            for s in streams
+            if _kind(s) == "data"
+        ),
     )
 
 

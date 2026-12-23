@@ -213,6 +213,19 @@ def test_a_tracks_texts_past_an_mp4s_most_are_told(capsys: pytest.CaptureFixture
     assert said.endswith(": the first, a b\n")
 
 
+def test_a_tracks_tag_too_long_for_a_command_is_told(capsys: pytest.CaptureFixture[str]) -> None:
+    """Linux gives an argument 128 KiB: the job failed, "Argument list too long"."""
+    tracks = (Subtitle("ass", "eng", "t" * 131072),)
+    media = Media(None, (), tracks, (), None, None)
+    with Runner(dry_run=True) as runner:
+        read = subtitles.read_first(extracting(runner, TRACK)[0], media, SOURCE, ARGS)
+    assert "language=eng" in read
+    assert not any(arg.startswith("title=") for arg in read)
+    why = "the tags title: 128 KiB or longer: left out"
+    title = "t" * 57 + "..."
+    assert capsys.readouterr().err == f"ffman: subtitle track 1 (eng, {title}): ass: {why}\n"
+
+
 def test_a_track_not_read_ends_no_reading(capsys: pytest.CaptureFixture[str]) -> None:
     """Its events in the standard order, whatever its header says (``assenc.c``)."""
     custom = TRACK.replace(b"[Events]\n", b"[Events]\nFormat: Layer, Start, End, Text\n")

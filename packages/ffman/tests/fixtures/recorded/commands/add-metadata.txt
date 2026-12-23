@@ -1,5 +1,5 @@
 ? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.mp4
-? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -i file:$WORK/subs.srt -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -map '0:a?' -map '0:s?' -map '0:t?' -map '0:d?' -map 1:s:0 -map_metadata 2 -map_chapters 2 -c copy -c:s:0 mov_text -movflags +faststart -t 0 -y $TRIAL/trial.mp4
+? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -i file:$WORK/subs.srt -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -map '0:a?' -map '0:s?' -map '0:t?' -map 1:s:0 -map_metadata 2 -map_chapters 2 -c copy -c:s:0 mov_text -movflags +faststart -t 0 -y $TRIAL/trial.mp4
 | ;FFMETADATA1
 | title=Applied
 | MOOD=calm
@@ -24,6 +24,6 @@
 ? ffprobe -v error -show_entries format_tags:stream_tags -of json $TRIAL/trial.mp4
 ffman: the file's stream sections: not applied -- each stream keeps its own tags
 ffman: the tags MOOD: a .mp4 holds them not: left out
-$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -i file:$WORK/subs.srt -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -map '0:a?' -map '0:s?' -map '0:t?' -map '0:d?' -map 1:s:0 -map_metadata 2 -map_chapters 2 -c copy -c:s:0 mov_text -movflags +faststart $HERE/.ffman.PARTIAL.mp4
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -i file:$WORK/subs.srt -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -map '0:a?' -map '0:s?' -map '0:t?' -map 1:s:0 -map_metadata 2 -map_chapters 2 -c copy -c:s:0 mov_text -movflags +faststart $HERE/.ffman.PARTIAL.mp4
 v.ffman.mp4
 exit 0

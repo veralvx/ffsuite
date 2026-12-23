@@ -80,6 +80,9 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
     ),
     "hd.mp4": (*_LAVFI, "testsrc2=s=1920x1080:r=25:d=0.2", *_H264, "-preset", "ultrafast"),
     "m4v.avi": (*_PICTURE, "-c:v", "mpeg4"),  # a codec with no lossless encoder
+    # a timecode and a chapter, each a track of data; two pictures
+    "coded.mp4": (*_PICTURE, *_H264, "-timecode", "01:00:00:00"),
+    "two.mkv": (*_PICTURE, "-map", "0", "-map", "0", *_H264),
     "wide.mp4": (*_LAVFI, "testsrc2=s=1000x4:r=25:d=0.2", *_H264),
     "v601.mp4": (*_PICTURE, *_H264, *_colour(6, 6, 6)),  # BT.601 (smpte170m) throughout
     "v2020.mp4": (*_PICTURE, *_H264, *_colour(9, 1, 9)),  # BT.2020 primaries and matrix, SDR
@@ -600,6 +603,12 @@ def _resize() -> list[Case]:
         _conv("resize/clear-gif", "-i", "clear.png", "-w", "160", "-o", "x.gif"),
         _conv("resize/fast-gif", "-i", "v60.mp4", "-w", "160", "-o", "x.gif"),
         _conv("resize/interlaced", "-i", "inter.mp4", "-w", "160"),
+        _conv("resize/two-pictures", "-i", "two.mkv", "-w", "160"),
+        _conv("remux/timecode", "-i", "coded.mp4", "--audio-codec", "aac"),
+        _conv("remux/timecode-mkv", "-i", "coded.mp4", "-o", "x.mkv"),
+        _conv("attach/timecode", "-i", "coded.mp4", "--add-subs", "regular.srt", "-o", "x.mp4"),
+        _conv("remux/still", "-i", "p.png", "-o", "x.mp4"),
+        _conv("remux/still-to-still", "-i", "p.png", "-o", "x.jpg"),
         _conv("resize/thin-fit", "-i", "wide.mp4", "-w", "100", "-H", "100"),
         _conv("resize/one-pixel-bars", "-i", "p.png", "-w", "1", "-H", "1", "-b"),
         _conv("resize/hdr-bars", "-i", "hdr.mp4", "-w", "90", "-a", "9:16", "-b"),

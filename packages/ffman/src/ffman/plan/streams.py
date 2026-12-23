@@ -15,15 +15,6 @@ from ffman.subs.ingest import PASSED_THROUGH
 
 
 @dataclass(frozen=True, slots=True)
-class Lossless:
-    """The picture re-encoded losslessly."""
-
-    codec: str
-    encoder: str
-    why: str
-
-
-@dataclass(frozen=True, slots=True)
 class Sound:
     """The audio streams: copied, dropped, or encoded (all of them, as bash's 0:a?).
 
@@ -46,8 +37,8 @@ class Attachments:
     note: str | None = None
 
 
-def lossless(o: ConvertOptions, media: Media, encoders: frozenset[str]) -> Lossless:
-    """A video's picture re-rendered: lossless, its codec or --video-codec's (video_encoder)."""
+def lossless(o: ConvertOptions, media: Media, encoders: frozenset[str]) -> str:
+    """The codec of a picture re-rendered losslessly: its own, or --video-codec's."""
     source = (media.video.codec if media.video else None) or ""
     asked = (o.video_codec or source).lower()
     if asked == "copy":
@@ -59,8 +50,7 @@ def lossless(o: ConvertOptions, media: Media, encoders: frozenset[str]) -> Lossl
     encoder = VIDEO_ENCODERS[codec]
     if encoder not in encoders:
         refuse(f"this ffmpeg has no {encoder} encoder")
-    why = "--video-codec" if o.video_codec else f"the source's codec ({source})"
-    return Lossless(codec, encoder, f"re-rendered: {why}, losslessly")
+    return codec
 
 
 def sound(o: ConvertOptions, media: Media, encoders: frozenset[str]) -> Sound:
@@ -113,8 +103,8 @@ def attach_streams(
     each mapped by itself: an ASS among them is read first (``subtitles.read_first``).
     """
     index = len(tracks)
-    if family(in_ext) == family(out_ext):  # all but covers (``0:V``): covers.kept's (3.15)
-        whole = ["-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?", "-map", "0:d?"]
+    if family(in_ext) == family(out_ext):  # but covers (3.15), data (output.data)
+        whole = ["-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?"]
         return whole, [f"-c:s:{index}", codec]
     maps = ["-map", "0:V?", "-map", "0:a?"]
     if family(out_ext) == "matroska":

@@ -12,17 +12,15 @@ from ffman.options import CONVERT, parse
 from ffman.plan.encode import audio_args
 from ffman.plan.flows import Flow, select_flow
 from ffman.plan.outputs import (
-    ImageFrame,
     Output,
     check_burn_source,
     check_moving,
-    image_frame,
+    image_encoder,
     output_kind,
 )
 from ffman.plan.request import ConvertOptions
 from ffman.plan.streams import (
     Attachments,
-    Lossless,
     Sound,
     attach_streams,
     attachments,
@@ -158,6 +156,10 @@ def test_what_a_subtitle_file_s_job_refuses(argv: list[str], message: str) -> No
         ),
         (
             ["--loop"],
+            "--loop and --loop-reverse need a .gif output",
+        ),
+        (
+            ["-i", "a.gif", "--loop"],
             "convert: nothing to do: give a size (-w, -H, -a), an effect (--vfx), subtitles (--burn-subs, --add-subs), another container, a codec or --preset",
         ),  # bash's resize: "give --width ..."
         (
@@ -218,7 +220,7 @@ def test_what_no_bash_command_did_is_refused(argv: list[str], message: str) -> N
         ([], False, False, "gif", Output.GIF),
         ([], False, True, "png", "a video cannot be resized into an image (.png)"),
         ([], False, False, "mp4", "an image cannot be resized into a video (.mp4)"),
-        ([], True, True, "jpg", "overlay output must be a video"),
+        ([], True, True, "jpg", "the output must be a video to burn subtitles into"),
         (["--loop"], False, True, "mp4", "--loop and --loop-reverse need a .gif output"),
         (
             ["--loop-reverse"],
@@ -242,7 +244,7 @@ def test_output_kind(
 
 
 def test_burning_and_moshing_need_a_video() -> None:
-    with pytest.raises(FfmanError, match=r"^overlay needs a video, not an image: a\.png$"):
+    with pytest.raises(FfmanError, match=r"^--burn-subs needs a video, not an image: a\.png$"):
         check_burn_source("png", "a.png")
     check_burn_source("mp4", "a.mp4")
     with pytest.raises(
@@ -253,12 +255,10 @@ def test_burning_and_moshing_need_a_video() -> None:
     check_moving(o("--vfx", "crt"), moving=False)
 
 
-def test_lossless_and_image_frame() -> None:
-    assert image_frame("jpeg") == ImageFrame("jpeg", "mjpeg")
-    kept = lossless(o(), media("hevc"), ALL)
-    assert kept == Lossless("hevc", "libx265", "re-rendered: the source's codec (hevc), losslessly")
-    asked = lossless(o("--video-codec", "AOM"), media(), ALL)
-    assert (asked.codec, asked.why) == ("av1", "re-rendered: --video-codec, losslessly")
+def test_lossless_and_image_encoder() -> None:
+    assert image_encoder("jpeg") == "mjpeg"
+    assert lossless(o(), media("hevc"), ALL) == "hevc"  # the source's
+    assert lossless(o("--video-codec", "AOM"), media(), ALL) == "av1"  # the one asked, its name
 
 
 @pytest.mark.parametrize(
@@ -295,7 +295,7 @@ def test_lossless_refusals(
 
 def test_an_image_format_nothing_writes() -> None:
     with pytest.raises(FfmanError) as error:
-        _ = image_frame("bmp")
+        _ = image_encoder("bmp")
     assert str(error.value) == "unsupported image output '.bmp' (png, jpg, webp, avif, tiff)"
 
 
@@ -359,7 +359,7 @@ def test_matroska_keeps_ass_and_ssa_styled(fmt: str, codec: str) -> None:
             "ass",
             "ass",
             (
-                ["-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?", "-map", "0:d?"],
+                ["-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?"],
                 ["-c:s:1", "ass"],
             ),
         ),
@@ -369,7 +369,7 @@ def test_matroska_keeps_ass_and_ssa_styled(fmt: str, codec: str) -> None:
             "srt",
             "srt",
             (
-                ["-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?", "-map", "0:d?"],
+                ["-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?"],
                 ["-c:s:1", "srt"],
             ),
         ),

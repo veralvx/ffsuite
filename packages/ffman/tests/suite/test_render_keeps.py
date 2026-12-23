@@ -206,6 +206,13 @@ def test_an_effect_keeps_a_pictures_transparency(
     assert alphas("o.png") == {0, 255}  # opaque, whole, by seven of them
 
 
+def test_a_mosh_tells_of_a_transparency_it_loses(capsys: pytest.CaptureFixture[str]) -> None:
+    _ = tool(*GEN, *CLIP, "-pix_fmt", "yuva420p", "-c:v", "ffv1", "in.mkv")
+    said = "ffman: --datamosh: the picture's transparency: its MPEG-4 holds none: left out\n"
+    assert said in converted(capsys, "-i", "in.mkv", "--vfx", "datamosh", "-o", "o.mkv")
+    assert said not in converted(capsys, "-i", "in.mkv", "--vfx", "invert", "-o", "i.mkv")
+
+
 def test_a_gif_keeps_a_pictures_transparency(capsys: pytest.CaptureFixture[str]) -> None:
     half = "color=red:s=64x64,format=rgba,geq=r=200:g=100:b=30:a='if(lt(X,32),0,255)'"
     _ = tool(*GEN, "-f", "lavfi", "-i", half, "-frames:v", "1", "in.png")

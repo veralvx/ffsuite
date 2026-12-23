@@ -73,6 +73,7 @@ def resolve_output(
         target = Path(os.path.realpath(input_path))
         if not ext_of(str(target)):  # as for any output: the extension picks the container
             refuse(f"output needs an extension (it selects the container): {input_path}")
+        _writable(target.parent)
         return target
     if output is None:
         folder, slash, name = input_path.rpartition("/")  # "/x.mp4" keeps its "/"
@@ -101,8 +102,16 @@ def _extension(output: str) -> None:
 def _absent(output: str, *, overwrite: bool) -> None:
     if Path(output).is_dir():
         refuse(f"the output is a directory: {output}")
-    if Path(output).exists() and not overwrite:
+    if os.path.lexists(output) and not overwrite:  # a link to nothing is there too
         refuse(f"output exists: {output} (use --overwrite to replace it)")
+    _writable(Path(output).parent)
+
+
+def _writable(folder: Path) -> None:
+    """Refused, before any work, unless the output can be made in ``folder``, or it made first."""
+    made = next(p for p in (folder, *folder.absolute().parents) if p.exists())
+    if not made.is_dir() or not os.access(made, os.W_OK | os.X_OK):
+        refuse(f"the output's folder cannot be written: {made}")
 
 
 @contextmanager

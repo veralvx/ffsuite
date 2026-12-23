@@ -11,11 +11,11 @@ from typing import NoReturn, override
 import pytest
 
 import ffman
-from ffman import __version__
+from ffman import __version__, cli
 from ffman.__main__ import main as installed
 from ffman.cli import COMMANDS, OLD_COMMANDS, main
 from ffman.errors import refuse
-from ffman.media.run import SIGNALS, Interrupted, note
+from ffman.media.run import SIGNALS, Interrupted, note, put
 
 NOTHING_ASKED = "a size (-w, -H, -a), an effect (--vfx), subtitles (--burn-subs, --add-subs)"
 
@@ -111,6 +111,47 @@ def test_the_platform_alone_decides(
     monkeypatch.setattr(sys, "platform", "win32")
     assert installed() == 1
     assert capsys.readouterr() == (f"ffman {__version__}\n", WINDOWS)
+
+
+@pytest.mark.parametrize("closed", ["stdout", "stderr"])
+def test_a_closed_stream_is_written_nowhere(closed: str) -> None:
+    """``ffman ... >&-``: Python's own is None, and a write to it was a traceback."""
+    shell = f'exec "$0" "$@" {"2" if closed == "stderr" else ""}>&-'
+    asked = ["convert"] if closed == "stderr" else ["--version"]
+    argv = ["sh", "-c", shell, sys.executable, "-m", "ffman", *asked]
+    done = subprocess.run(argv, capture_output=True, text=True, check=False)  # noqa: S603 -- this Python
+    assert (done.returncode, done.stdout, done.stderr) == (int(closed == "stderr"), "", "")
+
+
+def test_closed_streams_and_a_name_not_utf8(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    written = tmp_path / "out"
+
+    def says(_argv: list[str]) -> int:
+        put("n\udce9.srt")  # a file's name, its byte 0xE9
+        return 0
+
+    monkeypatch.setitem(COMMANDS, "convert", says)
+    monkeypatch.setattr(sys, "argv", ["ffman", "convert"])
+    with written.open("w", encoding="ascii") as out:  # strict, as a locale's before 3.15
+        monkeypatch.setattr(sys, "stdout", out)
+        assert installed() == 0
+    assert written.read_bytes() == b"n\xe9.srt\n"
+    monkeypatch.setattr(sys, "stdout", None)
+    monkeypatch.setattr(sys, "stderr", None)
+    assert installed() == 0
+    with sys.stdout, sys.stderr:
+        assert (sys.stdout.name, sys.stderr.name) == (os.devnull, os.devnull)
+        assert sys.stderr.write("\u263a") == 1
+
+
+def test_an_interrupt_before_the_handlers_is_silent(monkeypatch: pytest.MonkeyPatch) -> None:
+    def early() -> int:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "main", early)
+    assert installed() == 130
 
 
 # Windows as Python shows it to ffman: none of the POSIX names ffman's tool handling uses
