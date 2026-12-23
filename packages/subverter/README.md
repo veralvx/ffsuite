@@ -6,7 +6,7 @@ WhisperX's and ffmpeg's whisper filter's JSON. Written: SubRip, WebVTT, ASS, CSV
 and whisper-cli's and WhisperX's JSON.
 
 A file read becomes what it holds: its cues, the word timings where the format
-keeps them, notes on what it held that the model does not, and a refusal --
+keeps them, notes on what of its cues it read otherwise than written or dropped, and a refusal --
 with its reason -- for what cannot be read. Its texts keep their markup, and
 `Reading.markup` says whose: `Markup.SUBRIP`, `WEBVTT`, `ASS` or `LRC`, or `PLAIN` (CSV, TSV and
 JSON). What stands beside its cues is held too: a title, a header (`STYLE` and `REGION` blocks, an
@@ -85,10 +85,12 @@ start,end,text
 | `whisperx`  | WhisperX's, words where they are timed                                                                       |
 
 Into its own format a text, its settings and its header are kept as written; into another they are
-as its players draw them: bold, italic, underline, strike, colour, font and size, one of nine places.
+as its players draw them: bold, italic, underline, strike, colour, font and size, one of nine places
+(a WebVTT's `line:` 0%, 50%, 0 or -1; another, noted, the third it falls in).
 Characters a player would take for markup are escaped, or broken by a word joiner (U+2060), which
-draws nothing. Every timed cue is written, overlaps and cues of no length too. What a transcript does
-not say -- a token's probability, a word's score -- is left out, never made up.
+draws nothing. Every timed cue is written, overlaps and cues of no length too. Of a JSON the model
+holds the texts, the times, the words, the speakers, the language and the model: the rest -- a
+token's probability, a word's score -- is not read, and left out of a JSON written, never made up.
 
 Times are milliseconds. A text that cannot be read is refused: `subverter.Error`, its message the
 reason. Texts are UTF-8 (a SubRip's, an LRC's, a CSV's or a TSV's may be UTF-16, by its BOM): a

@@ -4478,8 +4478,13 @@ tests with 6.8.3's converters.*
       it; every short text of the grammars' characters, and random files each way, read back.
       Found by them and fixed: `{{}` into SubRip lost to a brace's own escape; `</>` in a WebVTT, an
       IndexError; `</b x>` ending a `<b>`; two quadratic readings (a `STYLE` of no brace, a slice a
-      run). ffman's behaviour: the outcome report's 547 cases identical, one changed -- its refusal
-      of an unknown extension lists `ass` and `ssa` too, as the readers do.*
+      font tag). Reviewed by three independent reviewers (the code; the formats, against libass,
+      Chromium and ffmpeg; the documents), each finding proven, fixed and tested: among them a
+      style's unsaid fields filled with libass's own style's (ffman's MP4 and WebM conversion's too,
+      since 6.8.2), CSS's cascade, a speaker's own space lost, a comment's arrow a cue shown, sizes
+      nested into a crash, two more quadratic paths. New proofs: 640 odd events drawn as their
+      reading says, 840 random sheets as Chromium draws them. ffman's behaviour: one refusal lists
+      `ass` and `ssa` too; a SubRip's tag within a brace shown as ffmpeg draws it; the unsaid fields.*
 - [ ] The LRC writer, last: no end times -- each line's start, the loss noted.
 - [ ] By word or by chunk: an output that holds either takes the choice (its
       flag decided in the spec), refused where the input times no words.
