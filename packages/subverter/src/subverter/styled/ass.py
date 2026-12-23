@@ -14,12 +14,23 @@ from typing import Final, NamedTuple, cast
 
 from subverter.colours import WHITE
 from subverter.markup import overridden
-from subverter.script import BLANKS, DEFAULT, NUMBER, lines, pieces, whole
+from subverter.script import (
+    BLANKS,
+    DEFAULT,
+    NUMBER,
+    declared,
+    lines,
+    number,
+    pieces,
+    sought,
+    style_name,
+    whole,
+)
 from subverter.script import header as matched
-from subverter.styled.form import BOTTOM, PLAIN, Look, Run, Styled
+from subverter.styled.form import BOTTOM, PLAIN, Look, Run, Styled, face, sized
 from subverter.transcript import Cue, Reading
 
-__all__ = ["number", "reader", "ssa_place", "subrip"]
+__all__ = ["reader", "ssa_place", "subrip"]
 
 # libass's names, in the order it tries them: the first a tag opens with
 _NAMES: Final = (
@@ -27,24 +38,28 @@ _NAMES: Final = (
     "|alpha|an|a|pos|fade|fad|org|t|clip|c|1c|2c|3c|4c|1a|2a|3a|4a|r|be|b|i|kt|kf|K|ko|k|shad|s|u"
     "|pbo|p|q|fe"
 )
-# a tag: its name, its value to the next, or in parentheses -- any tag within them their own
-_TAG: Final = re.compile(rf"\\[ \t]*({_NAMES})([^\\(]*)(?:\(([^)]*)\)?)?")
-_DECIMAL: Final = re.compile(r"[ \t]*([+-]?)([0-9]{0,9})(?:\.([0-9]{0,9}))?")
-_HEX: Final = re.compile(r"[&H]*([0-9A-Fa-f]+)")  # ``parse_color_tag``
-_STYLE_HEX: Final = re.compile(r"[ \t]*(?:&[Hh]|0[Xx])([0-9A-Fa-f]{1,8})")  # ``parse_int_header``
-_WRAP: Final = re.compile(rf"WrapStyle:{NUMBER}", re.IGNORECASE)
+# a tag: its name, or one of none's first character; its value to the next, or in parentheses --
+# any tag within them their own
+_TAG: Final = re.compile(rf"\\[ \t]*(?:({_NAMES})|[^\\(])([^\\(]*)(?:\(([^)]*)\)?)?")
+_DECIMAL: Final = re.compile(
+    r"[ \t]*([+-]?)([0-9]{0,9})(?:\.([0-9]{0,9}))?(?:(?<=[0-9.])[Ee]([+-]?[0-9]{1,3}))?"
+)
+_HEX: Final = re.compile(r"[&H]*[ \t]*(-?)(?:0[Xx])?([0-9A-Fa-f]+)")  # ``parse_color_tag``
+_WRAP: Final = re.compile(rf"WrapStyle:{NUMBER}")
 _BREAKS: Final = 2  # the wrap style that ends a line at \n: another draws a space
-_STAR: Final = "*"  # before a style's name: skipped
 _WRAPS: Final = range(4)
 _BOLD: Final = 600  # a weight's least that is bold (CSS's), libass taking one from 100
 _LEAST_WEIGHT: Final = 100
 _ESCAPES: Final = {"n": " ", "h": "\u00a0"}  # but \N, a break; \{ and \} themselves
 _INT32: Final = 0x7FFFFFFF  # past it libass's number stops: \c&H80FF00FF&, white
+_COLOUR: Final = 0xFFFFFF
 _STEP: Final = 10  # \fs+1: a tenth larger
 _SUBRIP_SIZE: Final = 16  # ffmpeg's own style's (``ASS_DEFAULT_FONT_SIZE``), a <font size>'s scale
 _SWITCHES: Final = {"b": "bold", "i": "italic", "u": "underline", "s": "strike"}
-# SSA's places, and \a's: 1 to 3 the bottom, 5 to 7 the top, 9 to 11 the middle; a 4 or an 8 a 5
+# \a's places: 1 to 3 the bottom, 5 to 7 the top, 9 to 11 the middle; a 4 or an 8 a 5
 _KEYPAD: Final = {place: place for place in range(1, 10)}
+_TOP: Final = 4  # an SSA place's bits (``VALIGN_TOP``, ``VALIGN_CENTER``)
+_MIDDLE: Final = 8
 _LEGACY: Final = {1: 1, 2: 2, 3: 3, 4: 7, 5: 7, 6: 8, 7: 9, 8: 7, 9: 4, 10: 5, 11: 6}
 _SSA_QUIRKS: Final = {4: 11, 8: 3}  # an SSA style's, by VSFilter (``process_style``)
 
@@ -82,7 +97,7 @@ def reader(reading: Reading) -> Callable[[Cue], Styled]:
     where another format says neither. A colour, a weight and a place are every style's own.
     """
     raw, wrap = _header(reading.header)
-    named = Counter(_lookup(cue.event.style, raw) for cue in reading.cues if cue.event)
+    named = Counter(sought(cue.event.style, raw) for cue in reading.cues if cue.event)
     common = raw[max(named, key=named.__getitem__, default="Default")]
     main = _size(common) or Fraction(DEFAULT["fontsize"])
     font = common["fontname"]
@@ -91,7 +106,7 @@ def reader(reading: Reading) -> Callable[[Cue], Styled]:
 
     def read(cue: Cue) -> Styled:
         event = cue.event
-        name = _lookup(event.style, raw) if event else "Default"
+        name = sought(event.style, raw) if event else "Default"
         found = _read(cue.text, name, sheet)
         if event is None:
             return found
@@ -106,41 +121,30 @@ def reader(reading: Reading) -> Callable[[Cue], Styled]:
 
 
 def _header(header: tuple[str, ...]) -> tuple[dict[str, dict[str, str]], int]:
-    """A script's styles, each field libass's own where none is given; its wrap style."""
+    """A script's styles, libass's own first; its wrap style."""
     styles = {"Default": dict(DEFAULT)}
     wrap = 0
     for line in lines("\n".join(header)):
         if line.fields is not None:
-            fields = DEFAULT | line.fields
-            if line.section == "v4 styles":
-                fields["alignment"] = str(ssa_place(whole(fields["alignment"])))
-            styles[_named(fields.get("name", ""))] = fields
+            fields = declared(line.fields)
+            place = number(fields["alignment"])
+            place = ssa_place(place) if line.section == "v4 styles" else _numpad(place)
+            styles[style_name(fields["name"])] = fields | {"alignment": str(place)}
         elif line.section == "script info" and (found := _WRAP.match(matched(line.text))):
             wrap = int(found[1])
     return styles, wrap
 
 
 def ssa_place(place: int) -> int:
-    """An SSA style's place as a keypad's; bottom centre for none."""
-    return _LEGACY.get(_SSA_QUIRKS.get(place, place), BOTTOM)
+    """An SSA style's place as a keypad's: its column two bits, its row the next two."""
+    place = _SSA_QUIRKS.get(place, place)
+    return ((place & 3) or 1) + {_TOP: 6, _MIDDLE: 3}.get(place & (_TOP | _MIDDLE), 0)
 
 
-def number(value: str) -> int:
-    """A style's colour (``parse_int_header``): ``&H`` or ``0x`` and hexadecimal, or decimal."""
-    found = _STYLE_HEX.match(value)
-    return int(found[1], 16) if found else whole(value)
-
-
-def _named(name: str) -> str:
-    """A style's name as libass keeps and seeks it: ``Default`` in any case, or none."""
-    name = name.lstrip(_STAR)
-    return "Default" if name.lower() in {"", "default"} else name
-
-
-def _lookup(name: str, styles: Mapping[str, object]) -> str:
-    """The style libass finds by ``name`` (``ass_lookup_style``)."""
-    name = _named(name)
-    return name if name in styles else "Default"
+def _numpad(place: int) -> int:
+    """An ASS style's place (``numpad2align``): past 9, the top's."""
+    row, column = divmod(max(abs(place), 1) - 1, 3)
+    return min(row, 2) * 3 + column + 1
 
 
 def _size(fields: dict[str, str]) -> Fraction:
@@ -149,10 +153,8 @@ def _size(fields: dict[str, str]) -> Fraction:
 
 def _style(fields: dict[str, str], font: str, main: Fraction) -> _Style:
     size = _size(fields) or main
-    place = whole(fields["alignment"])
     bold, italic, underline, strike = (
-        key in fields and whole(fields[key]) != 0
-        for key in ("bold", "italic", "underline", "strikeout")
+        number(fields.get(key, "0")) != 0 for key in ("bold", "italic", "underline", "strikeout")
     )
     look = Look(
         bold,
@@ -161,13 +163,13 @@ def _style(fields: dict[str, str], font: str, main: Fraction) -> _Style:
         strike,
         colour=_colour(number(fields["primarycolour"])),
         font=_font(fields["fontname"], font),
-        size=size / main,
+        size=sized(size / main),
     )
-    return _Style(look, _KEYPAD.get(place, BOTTOM))
+    return _Style(look, int(fields["alignment"]))
 
 
 def _font(name: str, own: str) -> str:
-    return "" if name == own else name.removeprefix("@")  # @: its vertical form
+    return "" if name == own else face(name.removeprefix("@"))  # @: its vertical form
 
 
 def _colour(value: int) -> str:
@@ -179,8 +181,8 @@ def _colour(value: int) -> str:
 
 def _decimal(value: str) -> tuple[str, Fraction]:
     """A number as C's ``strtod`` begins one: its sign, and its size."""
-    sign, whole, fraction = cast("re.Match[str]", _DECIMAL.match(value)).groups()  # any text's
-    return sign, Fraction(f"{whole or 0}.{fraction or 0}")
+    sign, whole, fraction, power = cast("re.Match[str]", _DECIMAL.match(value)).groups()  # any's
+    return sign, Fraction(f"{whole or 0}.{fraction or 0}e{power or 0}")
 
 
 def _read(text: str, own: str, sheet: _Sheet) -> Styled:
@@ -214,57 +216,63 @@ class _State:
     def block(self, tags: str) -> None:
         """A block's tags."""
         for name, bare, inside in cast("list[tuple[str, str, str]]", _TAG.findall(tags)):
-            self._tag(name, (inside or bare).strip(BLANKS))
+            if name:  # its first argument, a parenthesis' before its own: its end's blanks off
+                first = inside.partition(",")[0].strip(BLANKS)
+                self._tag(name, first or bare.rstrip(BLANKS))
 
     def _tag(self, name: str, value: str) -> None:
-        number = whole(value)
+        count = whole(value)
         style = self._style
         match name:
             case "b" | "i" | "u" | "s":
-                self._switch(name, value, number)
+                self._switch(name, value, count)
             case "c" | "1c":
                 self.look = replace(self.look, colour=self._colour(value))
             case "fn":
-                font = style.look.font if value in {"", "0"} else _font(value, self._sheet.font)
+                value = value.lstrip(BLANKS)
+                own = value in {"", "0"}
+                font = style.look.font if own else _font(value, self._sheet.font)
                 self.look = replace(self.look, font=font)
+                self.left += [] if own or font or value == self._sheet.font else ["\\fn"]
             case "fs":
                 self.look = replace(self.look, size=self._size(value))
             case "an" | "a":
                 places = _KEYPAD if name == "an" else _LEGACY
-                self.place = self.place if self._placed else places.get(number, style.place)
+                self.place = self.place if self._placed else places.get(count, style.place)
                 self._placed = True  # the first alone
             case "r":
                 self._style = self._sheet.styles.get(value, self._own)
                 self.look = self._style.look
             case "p":
-                self.drawing = number > 0
+                self.drawing = count > 0
                 self.left += ["\\p"] if self.drawing else []
             case "q":
-                self.wrap = number if value and number in _WRAPS else self._sheet.wrap
+                self.wrap = count if value and count in _WRAPS else self._sheet.wrap
             case _:
                 self.left.append(f"\\{name}")
 
-    def _switch(self, name: str, value: str, number: int) -> None:
+    def _switch(self, name: str, value: str, count: int) -> None:
         field = _SWITCHES[name]
-        if value and number in {0, 1}:
-            on = number == 1
-        elif name == "b" and number >= _LEAST_WEIGHT:
-            on = number >= _BOLD
+        if value and count in {0, 1}:
+            on = count == 1
+        elif name == "b" and count >= _LEAST_WEIGHT:
+            on = count >= _BOLD
         else:  # none libass takes: the style's own
             on = cast("bool", getattr(self._style.look, field))
         self.look = replace(self.look, **{field: on})
 
     def _colour(self, value: str) -> str:
-        found = _HEX.match(value)
         if not value:
             return self._style.look.colour
-        return _colour(min(int(found[1], 16), _INT32) if found else 0)
+        found = _HEX.match(value)
+        size = min(int(found[2], 16), _INT32) if found else 0
+        return _colour((-size if found and found[1] else size) & _COLOUR)
 
     def _size(self, value: str) -> Fraction:
         r"""``\fs``'s size, or with a sign its tenths more or less; the style's for none."""
         sign, size = _decimal(value)
-        if sign:
+        if sign and value.startswith(sign):
             size = self.look.size * (1 + (-size if sign == "-" else size) / _STEP)
         else:
-            size /= self._sheet.size
-        return size if size > 0 else self._style.look.size
+            size = (-size if sign == "-" else size) / self._sheet.size
+        return sized(size) if size > 0 else self._style.look.size

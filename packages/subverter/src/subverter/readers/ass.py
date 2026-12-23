@@ -3,7 +3,9 @@
 Its encodings a SubRip's (``bom_text``), as ffmpeg's reader recodes UTF-16; libass's own, a byte not
 UTF-8 its Latin-1 character, is refused by its line instead. A file of no type, no script to
 libass, is refused; ffmpeg's demuxer wants ``[Script Info]`` first too, which ffman, giving it the
-file, asks. A cue's text is its event's, its blocks and escapes as written.
+file, asks. An event before its style's line is of it, as ffmpeg's demuxer has it, writing the
+styles first (libass alone seeks the style there and then). A cue's text is its event's, its
+blocks and escapes as written.
 """
 
 import re
@@ -12,7 +14,17 @@ from typing import Final
 from subverter._errors import counted, refuse
 from subverter.markup import Markup
 from subverter.readers.utf8 import bom_text, by_line, nul_notes
-from subverter.script import BLANKS, UNTYPED, Line, centiseconds, lines, typed
+from subverter.script import (
+    BLANKS,
+    DEFAULT,
+    STYLES,
+    UNTYPED,
+    Line,
+    centiseconds,
+    lines,
+    names,
+    typed,
+)
 from subverter.script import header as matched
 from subverter.transcript import Comment, Cue, Event, Reading
 
@@ -21,6 +33,15 @@ __all__ = ["read"]
 _LINE_END: Final = re.compile(r"\r\n|\r|\n")
 _TITLE: Final = re.compile(r"Title:[ \t]*(.*)", re.IGNORECASE)
 _BORDER: Final = "ScaledBorderAndShadow:"
+# libass draws an event of no ``Style`` field, its ``Format:`` naming none, in its own style, not
+# in the script's Default: which no name says, so a style of it is added
+_BUILT_IN: Final = "libass Default"
+_STYLE: Final = STYLES["V4+ Styles"]
+_OWN: Final = (
+    "[V4+ Styles]",
+    f"Format: {_STYLE}",
+    f"Style: {','.join([_BUILT_IN, *(DEFAULT.get(name, '0') for name in names(_STYLE)[1:])])}",
+)
 
 
 def read(kind: str, data: bytes, name: str) -> Reading:
@@ -37,8 +58,10 @@ def read(kind: str, data: bytes, name: str) -> Reading:
     commas: list[tuple[int, str]] = []
     stray: list[tuple[int, str]] = []
     custom = False  # an order of its own
+    unstyled = False
     for at, line in enumerate(lines(text), 1):
         if line.fields is not None and line.section == "events":
+            unstyled |= "style" not in line.fields
             cue = _cue(line.fields)
             commas += [(at, cue.text)] if line.comma else []
             if line.word == "Dialogue":
@@ -52,6 +75,7 @@ def read(kind: str, data: bytes, name: str) -> Reading:
         else:
             others.append(line)
     title, header = _header(others, custom=custom)
+    header += _OWN if unstyled else ()
     why = "timed with a comma, read as its point (libass reads none)"
     return Reading(
         f".{kind}",
@@ -91,7 +115,7 @@ def _cue(fields: dict[str, str]) -> Cue:
     left, right, vertical = (fields.get(f"margin{side}") or "0" for side in "lrv")
     event = Event(
         fields.get("layer") or "0",
-        fields.get("style") or "Default",
+        fields.get("style", _BUILT_IN) or "Default",
         (left, right, vertical),
         fields.get("effect", ""),
     )

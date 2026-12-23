@@ -9,14 +9,15 @@ import csv
 import io
 from typing import Final
 
+from subverter.markup import Markup
 from subverter.transcript import Reading
-from subverter.writers.parts import Form, Holds, Part, flat
+from subverter.writers.parts import Form, Holds, Part
 
 __all__ = ["CSV", "TSV", "TXT"]
 
 
 def _line(part: Part) -> str:
-    return flat(part.styled.runs).replace("\n", " ")
+    return part.text.replace("\n", " ")
 
 
 def _csv(_reading: Reading, parts: list[Part]) -> str:
@@ -26,7 +27,7 @@ def _csv(_reading: Reading, parts: list[Part]) -> str:
     _ = out.write("start,end,speaker,text\n" if said else "start,end,text\n")
     for part in parts:
         speaker = [part.speaker] if said else []
-        rows.writerow([part.start, part.end, *speaker, flat(part.styled.runs)])
+        rows.writerow([part.start, part.end, *speaker, part.text])
     return out.getvalue()
 
 
@@ -39,6 +40,6 @@ def _txt(_reading: Reading, parts: list[Part]) -> str:
     return "".join(f"{_line(part)}\n" for part in parts)
 
 
-CSV: Final = Form("CSV", frozenset((Holds.TIMES, Holds.BREAKS, Holds.SPEAKERS)), _csv)
+CSV: Final = Form("CSV", frozenset((Holds.TIMES, Holds.BREAKS, Holds.SPEAKERS)), _csv, Markup.PLAIN)
 TSV: Final = Form("TSV", frozenset((Holds.TIMES,)), _tsv)
 TXT: Final = Form("plain text", frozenset(), _txt)

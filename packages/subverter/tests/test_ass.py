@@ -5,6 +5,7 @@ import re
 import pytest
 import subverter
 from subverter import Comment, Cue, Event, Markup, Reading
+from subverter.script import STYLES
 
 _EVENT = "Dialogue: 0,0:00:01.00,0:00:02.50,S,,0,0,0,,"
 _TYPED = "[Script Info]\nScriptType: v4.00+\n"
@@ -66,10 +67,12 @@ def test_an_order_of_its_own_gives_the_fields_it_names() -> None:
     # as a writer's order is the standard one
     script = f"{_TYPED}[Events]\nFormat: End, Text\nDialogue: 0:00:01.00,x\n"
     found = _read(script)
-    assert found.cues == (Cue(0, 1000, "x", event=Event("0", "Default", ("0", "0", "0"), "")),)
-    assert found.header == ("[Script Info]", "ScaledBorderAndShadow: yes", "ScriptType: v4.00+")
+    own = "libass Default"  # its Style named by none
+    assert found.cues == (Cue(0, 1000, "x", event=Event("0", own, ("0", "0", "0"), "")),)
+    info = ("[Script Info]", "ScaledBorderAndShadow: yes", "ScriptType: v4.00+")
+    assert found.header[:-3] == info
     no = script.replace("[Events]", " ScaledBorderAndShadow: no\n[Events]")
-    assert _read(no).header[1:] == ("ScriptType: v4.00+", " ScaledBorderAndShadow: no")
+    assert _read(no).header[1:-3] == ("ScriptType: v4.00+", " ScaledBorderAndShadow: no")
     # with no [Script Info] there is nowhere to say it
     assert _read(script.replace("[Script Info]", "[V4+ Styles]")).header[0] == "[V4+ Styles]"
 
@@ -150,3 +153,24 @@ def test_a_utf16_unit_that_is_none_is_refused_by_its_line() -> None:
     data = "\ufeffa\r\nb\n".encode("utf-16-le") + b"\x00\xd8"
     with pytest.raises(subverter.Error, match=r"^not UTF-16: a\.ass \(line 3\)$"):
         _ = subverter.read("ass", data, "a.ass")
+
+
+def test_an_event_of_no_style_field_is_libasss_own() -> None:
+    # not the script's Default, which its name would say
+    script = (
+        "[Script Info]\nScriptType: v4.00+\n[V4+ Styles]\nStyle: Default,Impact,40,255\n"
+        "[Events]\nFormat: Start, End, Text\nDialogue: 0:00:01.00,0:00:02.00,a\n"
+    )
+    read = subverter.read("ass", script.encode(), "a.ass")
+    event = read.cues[0].event
+    assert event is not None
+    assert event.style == "libass Default"
+    section, order, style = read.header[-3:]
+    assert (section, order) == ("[V4+ Styles]", f"Format: {STYLES['V4+ Styles']}")
+    assert style.startswith("Style: libass Default,Arial,18,&H00FFFFFF,&H0000FFFF,0,&H80000000,")
+    assert style.endswith(",0,0,0,0,100,100,0,0,1,2,3,2,20,20,20,1")
+    # one empty is the script's
+    empty = script.replace("Start, End", "Start, End, Style").replace("2.00,", "2.00,,")
+    read = subverter.read("ass", empty.encode(), "a.ass")
+    assert read.cues[0].event == Event("0", "Default", ("0", "0", "0"), "")
+    assert read.header[-1] == "Style: Default,Impact,40,255"

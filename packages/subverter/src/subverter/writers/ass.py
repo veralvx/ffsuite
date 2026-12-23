@@ -7,14 +7,15 @@ before what libass would read with it; a ``{`` and a ``}`` are escaped.
 """
 
 import re
+from bisect import bisect_left
 from dataclasses import replace
 from typing import Final
 
 from subverter.markup import Markup
-from subverter.script import DEFAULT, EVENT, STYLES, lines, names, whole
+from subverter.script import EVENT, STYLES, declared, lines, names, number
 from subverter.script import stamp as clock
 from subverter.styled import Look, Run
-from subverter.styled.ass import number, ssa_place
+from subverter.styled.ass import ssa_place
 from subverter.styled.form import BOTTOM, PLAIN, tidy
 from subverter.transcript import Cue, Event, Reading
 from subverter.writers.parts import Form, Holds, Part, decimal, remarks
@@ -37,22 +38,21 @@ Format: {STYLES["V4+ Styles"]}
 Style: Default,Arial,{_SIZE},{_COLOURS},0,0,0,0,100,100,0,0,1,3.75,0,2,38,38,38,1"""
 _EVENT: Final = Event("0", "Default", ("0", "0", "0"), "")
 _PLAIN: Final = Cue(None, None, "")
-_UNNAMED: Final = re.compile(r"[\\{}()]")  # what would end a name in a tag
 _MARKED: Final = re.compile(r"Marked=.*", re.IGNORECASE)  # an SSA event's first field
 _TYPE: Final = re.compile(r"ScriptType:.*")
 
 
 def _write(reading: Reading, parts: list[Part]) -> str:
     own = FORM.owns(reading)
+    title = " ".join(reading.title.split())
+    header = _HEADER.replace("\n", f"\nTitle: {title}\n", 1) if title else _HEADER
     if own:
-        header = _header(reading.header)
+        header = _header(reading.header) if reading.header else header
         said = [
             (c.before, _event("Comment", c.cue, c.cue.start, c.cue.end, c.cue.text))
             for c in reading.comments
         ]
     else:
-        title = " ".join(reading.title.split())
-        header = _HEADER.replace("\n", f"\nTitle: {title}\n", 1) if title else _HEADER
         said = _remarks(reading, parts)
     events = [
         (
@@ -62,7 +62,7 @@ def _write(reading: Reading, parts: list[Part]) -> str:
                 replace(part.cue, speaker=part.speaker),
                 part.start,
                 part.end,
-                part.cue.text if own else _text(part.styled.runs, part.styled.place),
+                part.text if own else _text(part.styled.runs, part.styled.place),
             ),
         )
         for part in parts
@@ -77,7 +77,8 @@ def _remarks(reading: Reading, parts: list[Part]) -> list[tuple[int, str]]:
     last = max((part.end for part in parts), default=None)
     said: list[tuple[int, str]] = []
     for before, text in remarks(reading):
-        at = next((part.start for part in parts if part.at >= before), last)
+        after = bisect_left(parts, before, key=lambda part: part.at)
+        at = parts[after].start if after < len(parts) else last
         said.append((before, _event("Comment", _PLAIN, at, at, _text(tidy([Run(text)]), BOTTOM))))
     return said
 
@@ -103,14 +104,14 @@ def _header(header: tuple[str, ...]) -> str:
         elif line.section == "v4 styles" and line.word == "Format":
             text = f"Format: {STYLES['V4+ Styles']}"
         elif line.section == "v4 styles" and line.fields is not None:
-            text = _style(DEFAULT | line.fields)
+            text = _style(declared(line.fields))
         found.append(text)
     return "\n".join(found[:-1])  # past the last line's end, none
 
 
 def _style(fields: dict[str, str]) -> str:
     """An SSA style as an ASS's (``process_style``): its outline its back's colour, half clear."""
-    alpha = min(max(whole(fields["alphalevel"]), 0), 0xFF) << 24
+    alpha = min(max(number(fields["alphalevel"]), 0), 0xFF) << 24
     colours = {
         name: f"&H{alpha | number(fields[source]) & 0xFFFFFF:08X}"
         for name, source in (
@@ -120,7 +121,7 @@ def _style(fields: dict[str, str]) -> str:
         )
     }
     colours["backcolour"] = f"&H{0x80000000 | number(fields['backcolour']) & 0xFFFFFF:08X}"
-    fields = fields | colours | {"alignment": str(ssa_place(whole(fields["alignment"])))}
+    fields = fields | colours | {"alignment": str(ssa_place(number(fields["alignment"])))}
     return "Style: " + ",".join(fields.get(name, "0") for name in names(STYLES["V4+ Styles"]))
 
 
@@ -154,7 +155,7 @@ def _tags(before: Look, look: Look) -> str:
         red, green, blue = (look.colour[k : k + 2] for k in (1, 3, 5))
         tags.append(f"\\c&H{blue}{green}{red}&".upper().replace("\\C", "\\c") if red else "\\c")
     if look.font != before.font:
-        tags.append(f"\\fn{_UNNAMED.sub('', look.font)}")
+        tags.append(f"\\fn{look.font}")
     if look.size != before.size:
         tags.append(f"\\fs{'' if look.size == 1 else decimal(look.size * _SIZE)}")
     return "".join(tags)

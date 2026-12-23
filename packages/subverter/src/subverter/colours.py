@@ -7,7 +7,7 @@ __all__ = ["WHITE", "rgb"]
 
 WHITE: Final = "#ffffff"  # a subtitle's, where none is given: libass's, ffmpeg's, a browser's
 # its alpha, the last two or one, read past
-_HEX: Final = re.compile(r"#+(?:([0-9a-f]{6})(?:[0-9a-f]{2})?|([0-9a-f]{3})[0-9a-f]?)")
+_HEX: Final = re.compile(r"#(?:([0-9a-f]{6})(?:[0-9a-f]{2})?|([0-9a-f]{3})[0-9a-f]?)")
 _FUNCTION: Final = re.compile(
     r"rgba?\(\s*([0-9]{1,3})[\s,]+([0-9]{1,3})[\s,]+([0-9]{1,3})\b[^)]*\)"
 )

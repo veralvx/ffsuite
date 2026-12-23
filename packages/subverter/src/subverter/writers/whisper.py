@@ -6,16 +6,18 @@ What a transcript does not say is left out, never made up: a model's sizes, a to
 
 import json
 from dataclasses import replace
-from typing import Final
+from typing import Final, cast
 
+from subverter.markup import Markup
 from subverter.readers.whisper import UNSPACED
 from subverter.styled import styler
 from subverter.transcript import Cue, Reading, Timing
-from subverter.writers.parts import Form, Holds, Part, flat, stamp
+from subverter.writers.parts import Form, Holds, Part, flat, placed, stamp
 
 __all__ = ["CLI", "CLI_FULL", "WHISPERX"]
 
 type _Object = dict[str, object]
+type _Words = list[_Object]
 
 
 def _dumped(document: _Object) -> str:
@@ -29,7 +31,9 @@ def _words(reading: Reading) -> dict[str, list[Timing]]:
     for word in reading.words:
         text = flat(styled(Cue(None, None, word.text)).runs)
         if text:
-            found.setdefault(word.segment, []).append(replace(word, text=text))
+            start, end = placed(word) or (None, None)
+            timed = replace(word, start=start, end=end, text=text)
+            found.setdefault(word.segment, []).append(timed)
     return found
 
 
@@ -39,7 +43,7 @@ def _cli(reading: Reading, parts: list[Part], *, full: bool) -> str:
     space = "" if reading.language in UNSPACED else " "
     entries: list[_Object] = []
     for part in parts:
-        entry = {**_times(part.start, part.end), "text": flat(part.styled.runs)}
+        entry = {**_times(part.start, part.end), "text": part.text}
         if full:
             entry["tokens"] = [
                 {
@@ -75,15 +79,24 @@ def _whisperx(reading: Reading, parts: list[Part]) -> str:
         segment: _Object = {
             "start": part.start / 1000,
             "end": part.end / 1000,
-            "text": flat(part.styled.runs),
+            "text": part.text,
         }
         if reading.has_words:
             segment["words"] = [_word(word) for word in words.get(part.cue.segment, ())]
         if part.speaker:
             segment["speaker"] = part.speaker
         segments.append(segment)
-    document: _Object = {"segments": segments, "language": reading.language or None}
-    return _dumped(document)
+    # its aligned result's, every word again (``AlignedTranscriptionResult``)
+    again: _Object = (
+        {
+            "word_segments": [
+                word for segment in segments for word in cast("_Words", segment["words"])
+            ]
+        }
+        if reading.has_words
+        else {}
+    )
+    return _dumped({"segments": segments, **again, "language": reading.language or None})
 
 
 def _word(word: Timing) -> _Object:
@@ -97,11 +110,13 @@ CLI: Final = Form(
     "whisper-cli JSON",
     _HELD | {Holds.MODEL},
     lambda reading, parts: _cli(reading, parts, full=False),
+    Markup.PLAIN,
 )
 CLI_FULL: Final = Form(
     "whisper-cli -ojf JSON",
     _HELD | {Holds.MODEL, Holds.WORDS},
     lambda reading, parts: _cli(reading, parts, full=True),
+    Markup.PLAIN,
     words=True,
 )
-WHISPERX: Final = Form("WhisperX JSON", _HELD | {Holds.WORDS}, _whisperx)
+WHISPERX: Final = Form("WhisperX JSON", _HELD | {Holds.WORDS}, _whisperx, Markup.PLAIN)

@@ -32,7 +32,7 @@ def _write(reading: Reading, parts: list[Part]) -> str:
         times = f"{stamp(part.start, ',')} --> {stamp(part.end, ',')}"
         if own and part.cue.settings:
             times += f"  {part.cue.settings}"
-        text = part.cue.text if own else _text(part.styled.runs, part.styled.place)
+        text = part.text if own else _text(part.styled.runs, part.styled.place)
         cues.append(f"{number}\n{times}\n{text}\n")
     return "\n".join(cues)
 
@@ -63,9 +63,9 @@ def _tags(look: Look, text: str) -> str:
         ("b", look.bold),
     ):
         text = f"<{tag}>{text}</{tag}>" if on else text
-    size = round(look.size * _SIZE)
+    size = max(round(look.size * _SIZE), 1)  # a 0 is the style's own (libass)
     font = f' color="{look.colour}"' if look.colour else ""
-    font += f' face="{look.font.replace(chr(34), "")}"' if look.font else ""
+    font += f' face="{look.font}"' if look.font else ""
     font += f' size="{size}"' if size != _SIZE else ""
     return f"<font{font}>{text}</font>" if font else text
 

@@ -5,7 +5,7 @@ A line by its section, its word and its fields' names (``lines``); an event's ti
 """
 
 import re
-from collections.abc import Iterator
+from collections.abc import Container, Iterator
 from typing import Final, NamedTuple
 
 __all__ = [
@@ -18,11 +18,15 @@ __all__ = [
     "UNTYPED",
     "Line",
     "centiseconds",
+    "declared",
     "header",
     "lines",
     "names",
+    "number",
     "pieces",
+    "sought",
     "stamp",
+    "style_name",
     "typed",
     "whole",
 ]
@@ -46,7 +50,7 @@ STYLES: Final = {  # each type's fields (``ass_style_format``, ``ssa_style_forma
         "AlphaLevel, Encoding"
     ),
 }
-# libass's own Default, an event's of no style known (``set_default_style``); any other field: 0
+# libass's own Default, an event's of no style known (``set_default_style``)
 DEFAULT: Final = {
     "fontname": "Arial",
     "fontsize": "18",
@@ -65,9 +69,24 @@ DEFAULT: Final = {
     "alphalevel": "0",
     "encoding": "1",
 }
+# a style's fields its line does not say (``process_style``); any other, 0. An alignment of 0 is
+# drawn bottom left (measured)
+_UNSAID: Final = dict.fromkeys(DEFAULT, "0") | {
+    "name": "Default",
+    "fontname": "Arial",
+    "scalex": "100",
+    "scaley": "100",
+    "alignment": "1",
+}
 _SCRIPT_TYPE: Final = re.compile(r"ScriptType:.*4\.00\+?[ \t]*")  # ``parse_script_type``
 UNTYPED: Final = "no [V4+ Styles] or [V4 Styles] section, nor ScriptType v4.00+ or v4.00"
 NUMBER: Final = r"[ \t]*([+-]?\d{1,9})"  # ``%d``: nine digits, an int's
+# ``parse_int_header``: ``&H`` or ``0x`` and hexadecimal, or decimal, modulo 2 ** 32 (its digits
+# to Python's own most)
+_INTEGER: Final = re.compile(
+    r"(?:&h|0x)[ \t]*([+-]?)(?:0x)?([0-9a-f]+)|[ \t]*([+-]?)([0-9]{1,4300})", re.IGNORECASE
+)
+_WORD: Final = 1 << 32
 _TIME: Final = re.compile(rf"{NUMBER}:{NUMBER}:{NUMBER}\.{NUMBER}")  # ``string2timecode``
 _CUT_TIME: Final = re.compile(r"[ \t]*\d{1,9}:\d{1,9}:\d{1,9}")  # a comma took its fraction
 _FRACTION: Final = re.compile(r"\d{1,3}")
@@ -161,26 +180,60 @@ def _event_values(names: tuple[str, ...], rest: str) -> _Values | None:
     fields: dict[str, str] = {}
     raw: list[str] = []
     comma = False
+    at, end = 0, len(rest.rstrip(BLANKS))
     for name in names:
         if name == "text":
-            fields[name] = rest.rstrip(BLANKS)
-            return _Values(fields, [*raw, rest], comma)
-        if not rest.strip(BLANKS):
+            fields[name] = rest[at:].rstrip(BLANKS)
+            return _Values(fields, [*raw, rest[at:]], comma)
+        if at >= end:
             return None
-        value, _, rest = rest.partition(",")
+        value, at = _value(rest, at)
         if name in ("start", "end") and _CUT_TIME.fullmatch(value):
-            fraction, _, after = rest.partition(",")
+            fraction, after = _value(rest, at)
             if _FRACTION.fullmatch(fraction):
-                value, rest, comma = f"{value}.{fraction}", after, True
+                value, at, comma = f"{value}.{fraction}", after, True
         fields[name] = value.lstrip(BLANKS)
         raw.append(value)
     return None
+
+
+def _value(text: str, at: int) -> tuple[str, int]:
+    """The value at ``at``, to its comma or the end; where the next begins."""
+    end = text.find(",", at)
+    end = len(text) if end < 0 else end
+    return text[at:end], end + 1
 
 
 def _style_values(names: tuple[str, ...], rest: str) -> dict[str, str]:
     """A style's values by the Format's ``names``: those the line holds (``process_style``)."""
     values = (value.lstrip(BLANKS) for value in rest.split(","))
     return {name: value for name, value in zip(names, values, strict=False) if value}
+
+
+def declared(fields: dict[str, str]) -> dict[str, str]:
+    """A ``Style:`` line's fields, each it does not say as libass has it: none of ``DEFAULT``'s."""
+    return _UNSAID | fields
+
+
+def style_name(name: str) -> str:
+    """A style's name as libass keeps it; one of none, ``Default``."""
+    return name.lstrip("*") or "Default"
+
+
+def sought(name: str, styles: Container[str]) -> str:
+    """The style of ``styles`` libass finds by an event's ``name`` (``ass_lookup_style``)."""
+    name = name.lstrip("*")
+    return name if name in styles and name.lower() != "default" else "Default"
+
+
+def number(value: str) -> int:
+    """A style's number (``_INTEGER``), of 32 bits and a sign; 0 for none."""
+    found = _INTEGER.match(value)
+    if found is None:
+        return 0
+    size = int(found[2], 16) if found[2] else int(found[4])
+    size = (-size if "-" in (found[1], found[3]) else size) % _WORD
+    return size - _WORD if size >= _WORD // 2 else size
 
 
 def centiseconds(value: str) -> int:

@@ -123,19 +123,21 @@ def _outside(lines: list[str], skipped: list[int], timings: list[int]) -> Outsid
     A ``STYLE`` or ``REGION`` past the first cue is none (W3C, "collect a WebVTT block": "seen
     cue"); nor is the text of a header line past the signature's block (``_stray_notes``).
     """
-    header: list[str] = []
+    header = [""]
     comments: list[Comment] = []
     for _, group in groupby(enumerate(skipped), lambda pair: pair[1] - pair[0]):
         run = [i for _, i in group]
         opening = lines[run[0]]
         text = "\n".join(label(lines[i]) for i in run)
         before = bisect_left(timings, run[0])
-        if opening.startswith("NOTE") and _NO_TEXT.fullmatch(opening):
+        if run[0] > 1 and opening.startswith("NOTE") and _NO_TEXT.fullmatch(opening):
             said = text.removeprefix("NOTE").strip(_ABOUT)
             comments.append(Comment(before, Cue(None, None, said)))
-        elif run[0] == 1 or (before == 0 and _NO_TEXT.fullmatch(opening)):
+        elif run[0] == 1:  # the signature's block: a STYLE there is none (W3C, "in header")
+            header[0] = text
+        elif before == 0 and _NO_TEXT.fullmatch(opening):
             header.append(text)
-    return Outside(tuple(header), tuple(comments))
+    return Outside(tuple(header) if any(header) else (), tuple(comments))
 
 
 # its texts hold HTML character references (the W3C's cue text tokenizer), and no ASS escape

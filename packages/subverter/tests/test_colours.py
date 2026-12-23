@@ -8,7 +8,7 @@ from subverter.colours import rgb
     ("text", "colour"),
     [
         ("#FF8000", "#ff8000"),
-        ("##ff8000", "#ff8000"),  # ffmpeg reads the last "#" of a run (``html_color_parse``)
+        ("#ff8000 ", "#ff8000"),  # ffmpeg reads the last "#" of a run (``html_color_parse``)
         ("#ff800080", "#ff8000"),  # its alpha past it
         ("#f80", "#ff8800"),
         ("#f808", "#ff8800"),

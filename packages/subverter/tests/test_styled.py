@@ -16,7 +16,7 @@ _ASS = (
     "Style: Main,Verdana,40,&H00FFFFFF,0,0,0,0,0,0,0,100,100,0,0,1,2,2,2,9,9,9,1\n"
     "Style: Sign,@Arial,60,&H8000FFFF,0,0,0,-1,1,1,1,100,100,0,0,1,2,2,8,9,9,9,1\n"
     "Style: odd,Verdana,0,255,0,0,0,0,0,0,0,100,100,0,0,1,2,2,12,9,9,9,1\n"
-    "Style: *default,Impact\n"
+    "Style: *Default,Impact\n"
     "[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,Main,,0,0,0,,a\n"
     "Dialogue: 0,0:00:01.00,0:00:02.00,Main,,0,0,0,,b\n"
     "Dialogue: {event},{text}\n"
@@ -89,7 +89,24 @@ def _vtt(text: str, settings: str = "", header: str = "") -> Styled:
         (r"\rSign\b0", replace(_SIGN, bold=False)),
         (r"\rSign\b100", replace(_SIGN, bold=False)),  # a weight of its own, light
         (r"\fnXaX", Look(font="XaX")),
-        ("\\fn\u00a0A\u00a0", Look(font="\u00a0A\u00a0")),  # a blank is a space or a tab
+        ("\\fn \tA\u00a0B \t", Look(font="A\u00a0B")),  # a blank is a space or a tab
+        (r"\r Sign", Look()),  # but none is skipped before a style's name, nor a colour's "&"
+        (r"\c &HFF&", Look(colour="#000000")),
+        (r"\c FF", Look(colour="#ff0000")),
+        (r"\c0x0000FF", Look(colour="#ff0000")),
+        (r"\c&HFF&\c-1", Look()),
+        (r"\c-FFFF01", Look(colour="#ff0000")),
+        (r"\fs4e1\fs8E+1", Look(size=Fraction(2))),
+        (r"\fs800e-1", Look(size=Fraction(2))),
+        (r"\fs80\fs +5", Look(size=Fraction(1, 8))),  # its sign first, or no tenths
+        (r"\fs80\fs -5", Look()),
+        (r"\fs(80,1)", Look(size=Fraction(2))),
+        (r"\fs80\fs( )80", Look()),  # past its parentheses, nothing
+        (r"\foo(\b1)\xyz", Look()),  # an unknown tag's parentheses are its own
+        (r"\(\b1)", Look(bold=True)),  # but none's
+        (r"\b1\\", Look(bold=True)),
+        (r"\fs9e999", Look(size=Fraction(1000))),  # its bounds
+        (r"\fs1e-99", Look(size=Fraction(1, 1000))),
         (r"\rSign\b0\b", _SIGN),  # the style's: the one \r went to
         (r"\rSign\fs10\fs\fnX\fn\c&H1&\c", _SIGN),
         (r"\rSign\r", Look()),
@@ -110,13 +127,10 @@ def test_an_asss_tags_are_the_look_of_what_follows(tags: str, look: Look) -> Non
         ("Main", Look(), 2),
         ("Sign", _SIGN, 8),
         ("*Sign", _SIGN, 8),
-        ("odd", Look(colour="#ff0000"), 2),  # no size of its own, no place of a keypad's
-        (
-            "DEFAULT",
-            Look(font="Impact", size=Fraction(18, 40)),
-            2,
-        ),  # each field its own or libass's
-        ("nope", Look(font="Impact", size=Fraction(18, 40)), 2),
+        ("odd", Look(colour="#ff0000"), 9),  # no size of its own; a place past 9, the top's
+        # each field its own, or none: black, and bottom left
+        ("DEFAULT", Look(colour="#000000", font="Impact"), 1),
+        ("nope", Look(colour="#000000", font="Impact"), 1),
     ],
 )
 def test_an_events_look_is_its_styles_against_the_one_most_have(
@@ -198,7 +212,11 @@ def test_an_events_own_fields_are_named(event: str, left: tuple[str, ...]) -> No
         (11, 6),
         (4, 6),
         (8, 3),
-        (0, 2),
+        (0, 1),
+        (12, 1),
+        (15, 3),
+        (-1, 3),
+        (-5, 6),
     ],
 )
 def test_an_ssas_place_is_its_own_numbers(place: int, keypad: int) -> None:
@@ -301,17 +319,15 @@ _SHEET = """STYLE
                 size=Fraction(3, 2),
             ),
         ),
-        ("<b><c.d>a", Look(size=Fraction(2))),
+        ("<b><c.d>a", Look(size=Fraction(2), colour="#0000ff")),
         ("<c.d><c.d>a", Look(size=Fraction(4))),  # a size of its parent's
         ("<u><c.e>a", Look(italic=True, underline=True)),  # a parent's line goes on under it
         ("<c.red>a", Look(italic=True, bold=True, colour="#ff0000")),
         (
-            "<c.b.e>a",
+            "<c.b.e>a",  # a tag's own line is the later rule's
             Look(
                 bold=True,
                 italic=True,
-                underline=True,
-                strike=True,
                 colour="#ffff00",
                 font="A B",
                 size=Fraction(3, 2),
@@ -321,6 +337,14 @@ _SHEET = """STYLE
 )
 def test_a_webvtts_classes_are_drawn_by_its_rules(text: str, look: Look) -> None:
     assert _vtt(text, header=_SHEET) == Styled((Run("a", look),))
+
+
+def test_a_sheet_in_the_signatures_block_is_none() -> None:
+    # "collect a WebVTT block", its "in header" flag set
+    sheet = "STYLE\n::cue { color: red }\n\n"
+    text = f"WEBVTT\n{sheet}00:01.000 --> 00:02.000\na\n"
+    assert _styled("vtt", text) == Styled((Run("a"),))
+    assert _styled("vtt", text.replace("\n", "\nx\n", 1)) == Styled((Run("a"),))
 
 
 def test_a_webvtts_other_blocks_rule_nothing() -> None:
@@ -338,6 +362,20 @@ def test_a_webvtts_other_blocks_rule_nothing() -> None:
         ("font-style: Oblique", Look(italic=True)),
         ("text-decoration-line: underline line-through", Look(underline=True, strike=True)),
         ("top: 1px; color: red", Look(colour="#ff0000")),
+        ("color: red !important; color: lime", Look(colour="#ff0000")),
+        ("color: red ! IMPORTANT; color: lime!important", Look(colour="#00ff00")),
+        ("color: red; color: lime !x; color: foo", Look(colour="#ff0000")),
+        ("font-weight: bold; font-weight: foo; font-weight: 1001", Look(bold=True)),
+        ("font-weight: 600", Look(bold=True)),
+        ("font-weight: 599", Look()),
+        ("font-weight: 1000", Look(bold=True)),
+        ("font-weight: bold; font-weight: lighter", Look()),
+        ("font-weight: bolder", Look(bold=True)),
+        ("font-style: italic; font-style: foo", Look(italic=True)),
+        ("font-style: italic; font-style: normal", Look()),
+        ("font-size: 0%", Look(size=Fraction(1, 1000))),
+        (f"font-family: {'A' * 80}", Look(font="A" * 80)),
+        (f"font-family: {'A' * 81}", Look()),  # no tag could hold it
     ],
 )
 def test_a_webvtts_rules_declarations(rule: str, look: Look) -> None:
@@ -354,18 +392,21 @@ def test_a_webvtts_rules_declarations(rule: str, look: Look) -> None:
         ("align:right", 3, ()),
         ("align:center", 2, ()),
         ("line:0", 8, ()),
+        ("line:50%", 5, ()),
         ("line:0 align:left", 7, ()),
-        ("line:4", 8, ()),
-        ("line:4.9", 8, ()),
-        ("line:5", 5, ()),  # a third of the frame's fifteen lines
-        ("line:10", 2, ()),
+        ("line:4", 8, ("line:",)),
+        ("line:4.9", 8, ("line:",)),
+        ("line:5", 5, ("line:",)),  # a third of the frame's fifteen lines
+        ("line:10", 2, ("line:",)),
         ("line:-1", 2, ()),
-        ("line:-6", 5, ()),
-        ("line:-11", 8, ()),
-        ("line:33%", 8, ()),
-        ("line:50%,center", 5, ()),
-        ("line:66.7% align:end", 3, ()),
+        ("line:-6", 5, ("line:",)),
+        ("line:-11", 8, ("line:",)),
+        ("line:33%", 8, ("line:",)),
+        ("line:50%,center", 5, ("line:",)),
+        ("line:66.7% align:end", 3, ("line:",)),
         ("line:x", 2, ("line:",)),
+        ("line:0 line:-5% line:101%", 8, ()),  # no percentage: the setting ignored (W3C)
+        ("align:left align:bogus", 1, ()),
         ("region:a:b", 2, ("region:",)),
         (
             "vertical:rl position:10% size:50% region:r",
@@ -388,7 +429,10 @@ def test_a_webvtts_markup_left_is_named_once() -> None:
 
 
 def test_the_other_markups_are_plain() -> None:
-    assert _styled("lrc", "[00:01.00]<00:01.00>a <b>{\\N\n") == Styled((Run("a <b>{\\N"),))
+    assert _styled("lrc", "[00:01.00]<00:01.00>a <b>{\\N\n") == Styled(
+        (Run("a <b>{\\N"),), 2, ("<mm:ss.xx>",)
+    )
+    assert _styled("lrc", "[00:01.00]a\n") == Styled((Run("a"),))
     assert _styled("csv", "0,1,<b>&amp;\\N") == Styled((Run("<b>&amp;\\N"),))
 
 
@@ -409,10 +453,10 @@ def test_the_style_most_events_have_is_the_files_own() -> None:
     script = head + "".join(event.format(name) for name in ("B", "*Xa", "Xa", "C"))
     read = subverter.read("ass", script.encode(), "a.ass")
     assert [styler(read)(cue).runs[0].look for cue in read.cues] == [
-        Look(font="Impact", size=Fraction(40, 18)),
-        Look(),
-        Look(),
-        Look(font="Arial", size=Fraction(1, 2)),
+        Look(colour="#000000", font="Impact", size=Fraction(40, 18)),
+        Look(colour="#000000"),
+        Look(colour="#000000"),
+        Look(colour="#000000", font="Arial", size=Fraction(1, 2)),
     ]
 
 
@@ -423,9 +467,60 @@ def test_a_style_of_no_name_is_the_default() -> None:
         "[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,X,,0,0,0,,{\\r}a{\\rnone}b\n"
         "Dialogue: 0,0:00:01.00,0:00:02.00,X,,0,0,0,,a\nDialogue: 0,0:00:01.00,0:00:02.00,,,0,0,0,,a"
     )
-    assert _styled("ass", script).runs == (Run("a", Look(font="Impact", italic=True)),)
+    assert _styled("ass", script).runs == (
+        Run("a", Look(colour="#000000", font="Impact", italic=True)),
+    )
 
 
 def test_a_carriage_return_is_a_line_break_one_before_an_lf_none() -> None:
     read = subverter.Reading("t", has_words=False, cues=(), markup=subverter.Markup.PLAIN)
     assert styler(read)(subverter.Cue(0, 1, "a\rb\r\nc")).runs == (Run("a\nb\nc"),)
+
+
+@pytest.mark.parametrize(
+    ("sheet", "text", "colour"),
+    [
+        # the later rule's, whatever the order of a tag's classes and whichever selector is longer
+        ("::cue(.b){color:red} ::cue(.a){color:lime}", "<c.a.b>", "#00ff00"),
+        ("::cue(c.a){color:red} ::cue(*){color:lime}", "<c.a>", "#00ff00"),
+        ("::cue(.a){color:red}", "<c.a.yellow>", "#ff0000"),  # above the W3C's own
+        ("::cue(b){color:red}", "<b>", "#ff0000"),
+        ("::cue(b){color:red}", "<i>", ""),
+        ("::cue(b.a){color:red}", "<i.a>", ""),
+        ("::cue(b.a){color:red}", "<b.a>", "#ff0000"),
+        ("::cue(*.a){color:red}", "<i.a>", "#ff0000"),
+        ("::cue(*){color:red}", "<i>", "#ff0000"),
+        ("::cue(*){color:red}", "", ""),  # the text itself no tag's
+        ("::cue(i, .a), ::cue( .b ){color:red}", "<c.a>", "#ff0000"),
+        ("::cue(i, .a), ::cue( .b ){color:red}", "<c.b>", "#ff0000"),
+        ("::CUE(.a){color:red", "<c.a>", "#ff0000"),  # its sheet's end ends it
+        ("::cue(){color:red}", "<c>", ""),
+        ("::cue(.a.b), ::cue(v[voice=A]){color:red}", "<c.a.b>", ""),  # not read
+        ("@media x { ::cue(.a){color:red} }", "<c.a>", "#ff0000"),
+    ],
+)
+def test_a_webvtts_rules_cascade(sheet: str, text: str, colour: str) -> None:
+    ((_, look),) = _vtt(f"{text}a", header=f"STYLE\n{sheet}\n\n").runs
+    assert look.colour == colour
+
+
+def test_a_class_no_rule_is_of_is_named() -> None:
+    header = "STYLE\n::cue(b.x), ::cue(.y) { color: red }\n\n"
+    assert _vtt("<b.x>a<i.x.y>b", header=header).left == (".x",)
+
+
+def test_a_size_nested_without_end_is_bounded() -> None:
+    header = "STYLE\n::cue(.a) { font-size: 999999999% }\n\n"
+    ((_, look),) = _vtt("<c.a>" * 2000 + "x", header=header).runs
+    assert look.size == 1000
+    ((_, look),) = _ass("{" + r"\fs+9" * 2000 + "}x").runs
+    assert look.size == 1000
+    # as near as a part in a million
+    ((_, look),) = _ass(r"{\fs13.3333333}x").runs
+    assert look.size == Fraction(1, 3)
+
+
+def test_a_font_no_format_could_name_is_named_left() -> None:
+    long = "\u00e9" * 41  # 82 bytes
+    assert _ass(f"{{\\fn{long}}}x") == Styled((Run("x"),), 2, ("\\fn",))
+    assert _ass(r"{\fnA<B>;C}x") == Styled((Run("x", Look(font="ABC")),))

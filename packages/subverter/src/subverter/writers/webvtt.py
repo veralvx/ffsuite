@@ -17,23 +17,23 @@ __all__ = ["FORM"]
 _REFERENCES: Final = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;"})
 _ROWS: Final = ("", "line:50%", "line:0")  # the bottom's, the default
 _COLUMNS: Final = ("align:left", "", "align:right")
-_BLOCK: Final = re.compile(r"(?:STYLE|REGION)[ \t\f]*(?:\n|\Z)")
-_UNQUOTED: Final = re.compile(r'["\\{};,<>\n]')  # what a rule's quoted name would need escaped
+_ARROW: Final = re.compile("--(?=>)")
+_WJ: Final = "\u2060"  # drawn as nothing
 
 
 def _write(reading: Reading, parts: list[Part]) -> str:
     own = FORM.owns(reading)
-    title = _outside(reading.title.replace("\n", " "))
+    title = reading.title.replace("\n", " ")
     signature = f"WEBVTT - {title}" if title else "WEBVTT"
-    header = list(reading.header) if own else []
-    if header and not _BLOCK.match(header[0]):  # its lines under the signature
-        signature += f"\n{header.pop(0)}"
+    under, *header = reading.header if own and reading.header else ("",)
+    if under:
+        signature += f"\n{under}"
     classes: dict[str, str] = {}
     fonts: dict[str, str] = {}
     cues: list[tuple[int, str]] = []
     for part in parts:
         if own:
-            cues.append((part.at, _cue(part, part.cue.text, part.cue.settings)))
+            cues.append((part.at, _cue(part, part.text, part.cue.settings)))
             continue
         text = "".join(_marked(*run, classes, fonts) for run in part.styled.runs)
         if text and part.speaker:
@@ -56,12 +56,10 @@ def _cue(part: Part, text: str, settings: str) -> str:
 
 
 def _note(text: str) -> str:
-    return "NOTE" + ("\n" if "\n" in text else " ") + _outside(text) if text else "NOTE"
-
-
-def _outside(text: str) -> str:
-    """A text outside a cue: an arrow in it would be a timing line's, and no reference is read."""
-    return text.replace("-->", "->")
+    """A comment: an arrow in it, a timing line's, broken; no reference in it is read."""
+    return (
+        "NOTE" + ("\n" if "\n" in text else " ") + _ARROW.sub("--" + _WJ, text) if text else "NOTE"
+    )
 
 
 def _marked(text: str, look: Look, classes: dict[str, str], fonts: dict[str, str]) -> str:
@@ -73,7 +71,7 @@ def _marked(text: str, look: Look, classes: dict[str, str], fonts: dict[str, str
         needed["strike"] = "text-decoration: line-through"
     if look.font:
         name = fonts.setdefault(look.font, f"font{len(fonts) + 1}")
-        needed[name] = f'font-family: "{_UNQUOTED.sub("", look.font)}"'
+        needed[name] = f'font-family: "{look.font}"'
     if (size := decimal(look.size * 100)) != "100":
         needed[f"size{size.replace('.', '-')}"] = f"font-size: {size}%"
     classes |= needed

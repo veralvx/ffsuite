@@ -102,8 +102,9 @@ class Reading:
 
     What stands outside its cues is held where a writer can take it: ``title`` (a WebVTT's, an
     ASS's ``Title``, an LRC's ``[ti:]``); ``language`` and ``model``, a whisper JSON's;
-    ``comments``; ``header``, the rest as written -- a WebVTT's lines under its signature, its
-    ``STYLE`` and ``REGION`` blocks; an ASS's lines but its events; an LRC's ID tags.
+    ``comments``; ``header``, the rest as written -- a WebVTT's lines under its signature, first
+    (empty for none), then its ``STYLE`` and ``REGION`` blocks; an ASS's lines but its events;
+    an LRC's ID tags.
     """
 
     source: str

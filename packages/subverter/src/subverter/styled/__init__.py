@@ -32,6 +32,12 @@ def styler(reading: Reading) -> Callable[[Cue], Styled]:
     return styled
 
 
+def _lrc(cue: Cue) -> Styled:
+    """An LRC's text, its word stamps off and named."""
+    text = unstamped(cue.text)
+    return Styled((Run(text),), left=() if text == cue.text else ("<mm:ss.xx>",))
+
+
 def _reader(reading: Reading) -> Callable[[Cue], Styled]:
     match reading.markup:
         case Markup.ASS:
@@ -41,6 +47,6 @@ def _reader(reading: Reading) -> Callable[[Cue], Styled]:
         case Markup.WEBVTT:
             return webvtt.reader(reading)
         case Markup.LRC:
-            return lambda cue: Styled((Run(unstamped(cue.text)),))
+            return _lrc
         case _:  # Markup.PLAIN: a case of its own left a branch no member takes
             return lambda cue: Styled((Run(cue.text),))

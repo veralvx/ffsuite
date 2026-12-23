@@ -12,9 +12,20 @@ from subverter._errors import shown
 from subverter.markup import Markup
 from subverter.styled import Run, Styled, styler
 from subverter.styled.form import BOTTOM, PLAIN, tidy
-from subverter.transcript import Cue, Reading
+from subverter.transcript import Cue, Reading, Timing
 
-__all__ = ["Form", "Holds", "Part", "Written", "decimal", "flat", "parts", "remarks", "stamp"]
+__all__ = [
+    "Form",
+    "Holds",
+    "Part",
+    "Written",
+    "decimal",
+    "flat",
+    "parts",
+    "placed",
+    "remarks",
+    "stamp",
+]
 
 
 class Written(NamedTuple):
@@ -43,7 +54,8 @@ class Holds(Enum):
 class Part(NamedTuple):
     """A cue to write: its times, whole ms from 0; its text, its speaker where one says it all.
 
-    ``styled`` is its cue's text as written where ``own``: the format is its reading's.
+    ``text`` is as written where the format is its reading's own (``Form.owns``), else its
+    characters.
     """
 
     cue: Cue
@@ -51,6 +63,7 @@ class Part(NamedTuple):
     start: int
     end: int
     styled: Styled
+    text: str
     speaker: str
 
 
@@ -70,6 +83,8 @@ class Form:
 
 
 _ZEROS: Final = re.compile(r"\.?0+\Z")  # a decimal's last
+# a header's line of the title, which is held apart (``Reading.title``): an LRC's, an ASS's
+_TITLE: Final = re.compile(r"\[ti:|[ \t]*Title:", re.IGNORECASE)
 _NOTED: Final = (
     (Holds.BREAKS, "line breaks written as spaces"),
     (Holds.LOOKS, "texts' bold, colours, fonts or the like left out"),
@@ -84,6 +99,7 @@ def parts(reading: Reading, form: Form) -> tuple[list[Part], tuple[str, ...]]:
     found: list[Part] = []
     untimed: list[str] = []
     reversed_: list[str] = []
+    early: list[str] = []
     empty: list[str] = []
     lost: dict[Holds, list[str]] = {kind: [] for kind, _ in _NOTED}
     markup: dict[str, list[str]] = {}
@@ -99,18 +115,22 @@ def parts(reading: Reading, form: Form) -> tuple[list[Part], tuple[str, ...]]:
         if end < max(start, 0):
             reversed_.append(said)
             continue
-        if form.markup is Markup.SUBRIP and not (cue.text.strip() if own else said):
+        if form.markup is Markup.SUBRIP and not (cue.text.strip(" \n") if own else said):
             empty.append(cue.text)
             continue
+        if start < 0:
+            early.append(said)
         if not own:
             _losses(read, said, form, lost)
             for name in read.left:
                 markup.setdefault(name, []).append(said)
         runs, speaker = (read.runs, cue.speaker) if own else _spoken(read.runs, cue, form)
-        found.append(Part(cue, at, max(start, 0), end, read._replace(runs=runs), speaker))
+        text = _written(cue, reading.markup) if own else flat(runs)
+        found.append(Part(cue, at, max(start, 0), end, read._replace(runs=runs), text, speaker))
     notes = [
         *_counted(untimed, "cues left out: no time read for their start or end"),
         *_counted(reversed_, "cues left out: ending before they begin, or before 0"),
+        *_counted(early, "cues begun before 0 written from 0"),
         *_counted(empty, "cues left out: of no text, which SubRip ends"),
         *(note for kind, what in _NOTED for note in _counted(lost[kind], what, form.name)),
     ]
@@ -121,6 +141,11 @@ def parts(reading: Reading, form: Form) -> tuple[list[Part], tuple[str, ...]]:
             f"markup left out, {form.name} holding none ({names}): the first, {shown(said)}"
         )
     return found, (*notes, *_beside(reading, form, own=own))
+
+
+def _written(cue: Cue, markup: Markup) -> str:
+    """A cue's text as its own format has it: a table's or JSON's, its speaker apart."""
+    return cue.text[len(cue.lead) :] if markup is Markup.PLAIN else cue.text
 
 
 def _losses(read: Styled, said: str, form: Form, lost: dict[Holds, list[str]]) -> None:
@@ -147,7 +172,8 @@ def _spoken(runs: tuple[Run, ...], cue: Cue, form: Form) -> tuple[tuple[Run, ...
     found: list[Run] = []
     for voice, spoken in groupby(runs, lambda run: run.look.voice):
         if voice:
-            found.append(Run(cue.lead or f"[{voice}]: "))
+            gap = cue.text[len(cue.lead) :][:1].isspace()  # whisper-cli's, in the text
+            found.append(Run(f"{cue.lead}{' ' * gap}" if cue.lead else f"[{voice}]: "))
         found += [Run(run.text, replace(run.look, voice="")) for run in spoken]
     return tidy(found), ""
 
@@ -159,15 +185,21 @@ def _beside(reading: Reading, form: Form, *, own: bool) -> list[str]:
         notes.append(f"times left out, {form.name} holding none")
     if reading.has_words and Holds.WORDS not in form.holds:
         notes.append(f"{len(reading.words)} word timings left out, {form.name} holding none")
+    elif Holds.WORDS in form.holds:
+        ends = [word.text for word in reading.words if placed(word) is None]
+        notes += _counted(ends, "words' times left out: ending before they begin")
     if Holds.IDENTIFIERS not in form.holds:
         identifiers = [cue.identifier for cue in reading.cues if cue.identifier]
         notes += _counted(identifiers, "identifiers left out", form.name)
     if not own:
-        header = [block for block in reading.header if block]
+        header = [b for b in reading.header if b and not (reading.title and _TITLE.match(b))]
         notes += _counted(header, "header lines or blocks not copied, another format's")
     if Holds.COMMENTS not in form.holds:
         said = [comment.cue.text for comment in reading.comments]
         notes += _counted(said, "comments left out", form.name)
+    elif not own:
+        said = [c.cue.text for c in reading.comments if c.cue.start is not None or c.cue.speaker]
+        notes += _counted(said, "comments' times and speakers left out", form.name)
     for kind, name, value in (
         (Holds.TITLE, "title", reading.title),
         (Holds.LANGUAGE, "language", reading.language),
@@ -176,6 +208,14 @@ def _beside(reading: Reading, form: Form, *, own: bool) -> list[str]:
         if value and kind not in form.holds:
             notes.append(f"{name} left out, {form.name} holding none: {shown(value)}")
     return notes
+
+
+def placed(word: Timing) -> tuple[int | None, int | None] | None:
+    """A word's times, from 0; None for one ending before it begins."""
+    start = None if word.start is None else max(word.start, 0)
+    if start is not None and word.end is not None and word.end < start:
+        return None
+    return start, word.end
 
 
 def _counted(texts: Sequence[str], what: str, name: str = "") -> list[str]:

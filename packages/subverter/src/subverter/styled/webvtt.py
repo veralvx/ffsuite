@@ -1,9 +1,8 @@
 """A WebVTT cue's text as the W3C's parser builds it, coloured by its classes and its file's rules.
 
 Its tags nest, an end tag closing the one open alone ("WebVTT cue text parsing rules"). A class
-draws what the file's ``STYLE`` blocks say of it (``::cue(.name)``; ``::cue`` alone, every text),
-else, of the W3C's eight, its colour ("Default text colors"). Of a rule: ``color``, ``font-family``,
-``font-size`` in ``%`` or ``em``, ``font-weight``, ``font-style``, ``text-decoration``.
+or a tag draws what the file's ``STYLE`` blocks say of it (``css.Rules``), else, of the W3C's eight
+classes, its colour.
 """
 
 import re
@@ -12,8 +11,8 @@ from dataclasses import replace
 from fractions import Fraction
 from typing import Final, cast
 
-from subverter.colours import WHITE, rgb
 from subverter.markup import decoded
+from subverter.styled.css import Rules
 from subverter.styled.form import PLAIN, Look, Run, Styled
 from subverter.transcript import Cue, Reading
 
@@ -21,26 +20,25 @@ __all__ = ["reader"]
 
 _TOKEN: Final = re.compile(r"<([^>]*)>?|([^<]+)")  # a tag, to its ">" or the text's end; a text
 _BLANKS: Final = re.compile(r"[ \t\n\f]+")
-_COMMENT: Final = re.compile(r"/\*.*?(?:\*/|\Z)", re.DOTALL)
-_SELECTOR: Final = re.compile(r"::cue(?:\(\s*c?\.([^\s.:#\[\]()>+~,]+)\s*\))?")
-# a font-family's first, quoted or not
-_FAMILY: Final = re.compile(r"""["]([^"]+)|'([^']+)|([^\s,"'][^,]*)""")
-_PERCENT: Final = re.compile(r"([0-9]{1,9}(?:\.[0-9]{1,9})?)(%|em)")
 _HUNDRED: Final = 100
-_BOLD: Final = frozenset(("bold", "bolder", "600", "700", "800", "900"))
-_COLOURS: Final = ("white", "lime", "cyan", "red", "yellow", "magenta", "blue", "black")
-_COLUMNS: Final = {"start": 1, "left": 1, "end": 3, "right": 3}  # an align's (left-to-right text)
+# an align's column (left-to-right text)
+_COLUMNS: Final = {
+    "center": 2,
+    "start": 1,
+    "left": 1,
+    "end": 3,
+    "right": 3,
+}
 _LINE: Final = re.compile(r"(-?[0-9]{1,9}(?:\.[0-9]{1,9})?)(%?)(?:,(?:start|center|end))?")
+_LINES: Final = frozenset(("0", "0%", "50%", "-1"))  # a place's own (``writers.webvtt``)
 _ROWS: Final = 15  # a frame's lines, a font 5vh high (W3C, "Applying CSS properties")
 _THIRD: Final = Fraction(100, 3)
-
-type _Declared = dict[str, bool | str | Fraction]  # a rule's: the fields of ``Look`` it sets
 
 
 def reader(reading: Reading) -> Callable[[Cue], Styled]:
     """How a WebVTT's cues are read: their tags, the file's rules, their settings."""
-    rules = _rules(reading.header)
-    plain = _drawn(PLAIN, rules.get("", {}))
+    rules = Rules(reading.header)
+    plain = rules.drawn(PLAIN, [""])
 
     def read(cue: Cue) -> Styled:
         runs, left = _runs(cue.text, plain, rules)
@@ -50,71 +48,12 @@ def reader(reading: Reading) -> Callable[[Cue], Styled]:
     return read
 
 
-def _rules(header: tuple[str, ...]) -> dict[str, _Declared]:
-    """What each class is drawn as, by name: the W3C's colours, then the file's rules in turn."""
-    rules: dict[str, _Declared] = {name: {"colour": rgb(name)} for name in _COLOURS}
-    for block in header:
-        if not block.startswith("STYLE"):
-            continue
-        sheet = _COMMENT.sub("", block.partition("\n")[2])
-        for rule in sheet.split("}")[:-1]:  # each to its "}", its selectors after the last "{"
-            before, _, body = rule.rpartition("{")
-            declared = _declared(body)
-            for selector in before.rpartition("{")[2].split(","):
-                if found := _SELECTOR.fullmatch(selector.strip()):
-                    name = cast("str | None", found[1]) or ""
-                    rules[name] = rules.get(name, {}) | declared
-    return rules
-
-
-def _declared(body: str) -> _Declared:
-    """A rule's declarations the form holds; one not read, none."""
-    found: _Declared = {}
-    for declaration in body.split(";"):
-        name, _, value = declaration.partition(":")
-        value = value.strip()
-        lower = value.lower()
-        match name.strip().lower():
-            case "color" if colour := rgb(value):
-                found["colour"] = colour
-            case "font-family" if family := _FAMILY.match(value):
-                found["font"] = next(name for name in family.groups() if name).strip()
-            case "font-size" if size := _PERCENT.fullmatch(lower):
-                found["size"] = Fraction(size[1]) / (_HUNDRED if size[2] == "%" else 1)
-            case "font-weight":
-                found["bold"] = lower in _BOLD
-            case "font-style":
-                found["italic"] = lower in {"italic", "oblique"}
-            case "text-decoration" | "text-decoration-line":
-                found["underline"] = "underline" in lower
-                found["strike"] = "line-through" in lower
-            case _:
-                pass
-    return found
-
-
-def _drawn(look: Look, declared: _Declared) -> Look:
-    """``look`` with a rule's own: a size of its parent's; a decoration beside its parent's."""
-    colour = declared.get("colour", look.colour)
-    return Look(
-        bold=bool(declared.get("bold", look.bold)),
-        italic=bool(declared.get("italic", look.italic)),
-        underline=look.underline or bool(declared.get("underline")),
-        strike=look.strike or bool(declared.get("strike")),
-        colour="" if colour == WHITE else str(colour),
-        font=str(declared.get("font", look.font)),
-        size=look.size * Fraction(declared.get("size", 1)),
-        voice=look.voice,
-    )
-
-
-def _runs(text: str, plain: Look, rules: dict[str, _Declared]) -> tuple[list[Run], list[str]]:
+def _runs(text: str, plain: Look, rules: Rules) -> tuple[list[Run], list[str]]:
     """A cue's text's runs, and its tags the form does not hold."""
     runs: list[Run] = []
     left: list[str] = []
-    nodes: list[tuple[str | None, Look]] = [
-        (None, plain)
-    ]  # the open ones, each its name and its look
+    # the open ones, each its name and its look
+    nodes: list[tuple[str | None, Look]] = [(None, plain)]
     for tag, said in cast("list[tuple[str, str]]", _TOKEN.findall(text)):
         name, look = nodes[-1]
         if said:
@@ -133,10 +72,12 @@ def _runs(text: str, plain: Look, rules: dict[str, _Declared]) -> tuple[list[Run
             left += ["<time>"] if opened[:1].isdigit() else []  # a word's
             continue
         left += [f"<{opened}>"] if opened in {"ruby", "lang"} else []
-        for ruled in filter(None, classes):
-            node = _drawn(node, rules.get(ruled, {}))
-            left += [] if ruled in rules else [f".{ruled}"]
-        nodes.append((opened, node))
+        selectors = ["*", opened]
+        for name in filter(None, classes):
+            both = [f".{name}", f"{opened}.{name}"]
+            left += [] if any(one in rules for one in both) else [f".{name}"]
+            selectors += both
+        nodes.append((opened, rules.drawn(node, selectors)))
     return runs, left
 
 
@@ -164,12 +105,15 @@ def _place(settings: str) -> tuple[int, list[str]]:
     for setting in settings.split():
         name, _, value = setting.partition(":")
         if name == "align":
-            column = _COLUMNS.get(value, 2)
+            column = _COLUMNS.get(value, column)
         elif name == "line" and (found := _LINE.fullmatch(value)):
             at = Fraction(found[1])
+            if found[2] and not 0 <= at <= _HUNDRED:  # "parse a percentage string" fails
+                continue
             if not found[2]:  # a line's number, below 0 from the last
                 at = at * _HUNDRED / _ROWS + (_HUNDRED if at < 0 else 0)
             row = 2 if at < _THIRD else 1 if at < 2 * _THIRD else 0
+            left += [] if value in _LINES else ["line:"]  # its third alone
         else:
             left.append(f"{name}:")
     return row * 3 + column, left

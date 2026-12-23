@@ -8,8 +8,11 @@ from subverter.script import (
     header,
     lines,
     names,
+    number,
     pieces,
+    sought,
     stamp,
+    style_name,
     typed,
     whole,
 )
@@ -220,3 +223,40 @@ def test_blanks_are_a_space_and_a_tab_alone() -> None:
     assert cut.fields == {"name": "\f", "text": ""}
     style = _lines("[V4+ Styles]\nStyle: \fX, \u00a0")[-1]
     assert style.fields == {"name": "\fX", "fontname": "\u00a0"}
+
+
+@pytest.mark.parametrize(
+    ("value", "said"),
+    [
+        *(("", 0), ("x", 0), ("12x", 12), (" -5", -5), ("+5", 5), ("&HFF&", 255), ("0x1f", 31)),
+        *(("&h 0x10", 16), ("&H-1", -1), ("4294967295", -1), ("4294902015", -65281)),
+        *(("2147483647", 2**31 - 1), ("2147483648", -(2**31)), ("&HF00000001", 1), ("&Hx", 0)),
+    ],
+)
+def test_a_styles_number_is_of_32_bits(value: str, said: int) -> None:
+    assert number(value) == said
+
+
+def test_a_styles_number_of_any_length_is_read() -> None:
+    assert number("9" * 9999) == number("9" * 4300)
+
+
+@pytest.mark.parametrize(
+    ("name", "found"),
+    [
+        *(("A", "A"), ("**A", "A"), ("a", "Default"), ("", "Default")),
+        *(("Default", "Default"), ("DEFAULT", "Default"), ("default", "Default")),
+    ],
+)
+def test_a_style_is_sought_by_its_name(name: str, found: str) -> None:
+    # "default", a style's name as written, is found by none
+    assert sought(name, {"A", "Default", "default"}) == found
+
+
+def test_a_style_kept_by_its_name() -> None:
+    assert [style_name(name) for name in ("*A", "", "*", "default")] == [
+        "A",
+        "Default",
+        "Default",
+        "default",
+    ]

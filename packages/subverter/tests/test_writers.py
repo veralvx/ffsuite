@@ -7,7 +7,7 @@ from typing import cast
 
 import pytest
 import subverter
-from subverter import Comment, Cue, Markup, Reading, Timing, Written
+from subverter import Comment, Cue, Event, Markup, Reading, Timing, Written
 
 _WJ = "\u2060"
 _HEADER = """[Script Info]
@@ -142,6 +142,7 @@ def test_a_cue_is_kept_in_its_place_but_one_of_no_time(fmt: str, times: list[str
     assert notes == (
         "2 cues left out: no time read for their start or end: the first, none",
         "2 cues left out: ending before they begin, or before 0: the first, back",
+        "1 cues begun before 0 written from 0: the first, clamped",
     )
 
 
@@ -338,13 +339,13 @@ _SAID = Reading(
             [
                 "start,end,speaker,text\n0",
                 '0,1000,"A, B","hi"',
-                '1000,2000,"C & <D>","yes"',
+                '1000,2000,"C &\n<D>","yes"',
                 '2000,3000,"","no"',
             ],
         ),
         ("txt", ["[A, B]: hi", "[C & <D>]: yes", "no"]),
-        ("json", ['"speaker": "A, B"', '"speaker": "C & <D>"']),
-        ("whisperx", ['"speaker": "A, B"', '"speaker": "C & <D>"']),
+        ("json", ['"speaker": "A, B"', '"speaker": "C &\\n<D>"']),
+        ("whisperx", ['"speaker": "A, B"', '"speaker": "C &\\n<D>"']),
     ],
 )
 def test_a_speaker_is_a_formats_own_or_before_their_words(fmt: str, texts: list[str]) -> None:
@@ -397,7 +398,7 @@ def test_a_webvtts_blocks_without_a_header_line() -> None:
 
 
 _SCRIPT = (
-    "[Script Info]\nTitle: T\nScriptType: v4.00+\n\n[V4+ Styles]\nStyle: S,Arial,20\n\n[Events]\n"
+    "[Script Info]\nTitle: T\nScriptType: v4.00+\n\n[V4+ Styles]\nStyle: S,Arial,20,&HFFFFFF\n\n[Events]\n"
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     "Comment: 1,0:00:00.50,0:00:01.00,S,,1,2,3,x,{\\i1}one\n"
     "Dialogue: 0,0:00:01.00,0:00:02.00,S,Bob,0,0,0,Banner;1,{\\pos(1,2)}a\\N&amp;\n"
@@ -426,9 +427,10 @@ def test_an_ssa_into_an_ass_is_its_styles_by_libass() -> None:
         f"[Script Info]\nScriptType: v4.00+\nx: v4 styles\n[V4+ Styles]\n{names}\n"
         # its outline its back's, both of its alpha; its back half clear
         "Style: S,Verdana,30,&H800000FF,&H8000FF00,&H8000FF00,&H8000FF00,-1,0,0,0,100,100,0,0,1,2,3,8,4,5,6,0\n"
-        "Style: T,Arial,18,&H00FFFFFF,&H0000FFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,3,2,20,20,20,1\n"
-        # an alpha past a byte its most; no place of its own the bottom
-        "Style: U,Arial,9,&HFF000000,&HFF000000,&HFF000000,&H80000000,0,0,0,0,100,100,0,0,1,1,1,2,0,0,0,1\n"
+        # what its line does not say, none
+        "Style: T,Arial,0,&H00000000,&H00000000,&H00000000,&H80000000,0,0,0,0,100,100,0,0,0,0,0,1,0,0,0,0\n"
+        # an alpha past a byte its most; a place of none the bottom left
+        "Style: U,Arial,9,&HFF000000,&HFF000000,&HFF000000,&H80000000,0,0,0,0,100,100,0,0,1,1,1,1,0,0,0,0\n"
         "; a remark \n\n[Events]\n"
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
         "Dialogue: 0,0:00:01.00,0:00:02.00,S,,0,0,0,,a\n"
@@ -466,7 +468,7 @@ _LOST = "1 cues left out: no time read for their start or end: the first, lost"
 
 def test_a_webvtt_holds_a_title_and_comments() -> None:
     assert subverter.write("vtt", _beside(Markup.PLAIN)) == Written(
-        "WEBVTT - The title\n\nNOTE\nto \\N -> {b}\n x\n\nx\n00:00:01.000 --> 00:00:02.000\na\n\n"
+        "WEBVTT - The title\n\nNOTE\nto \\N --\u2060> {b}\n x\n\nx\n00:00:01.000 --> 00:00:02.000\na\n\n"
         + "NOTE for the lost\n\n00:00:03.000 --> 00:00:04.000\nb\n\nNOTE\n",
         (
             _LOST,
@@ -524,11 +526,12 @@ def test_an_asss_comment_is_a_webvtts_drawn() -> None:
     read = subverter.read("ass", _SCRIPT.replace("one", "o\\N\\{ne").encode(), "a.ass")
     text, notes = subverter.write("vtt", read)
     assert text == (
-        "WEBVTT - T\n\nNOTE\no\n{ne\n\n00:00:01.000 --> 00:00:02.000\n<v Bob>a\n&amp;amp;</v>\n\nNOTE two\n"
+        "WEBVTT - T\n\nNOTE\no\n{ne\n\n00:00:01.000 --> 00:00:02.000 align:left\n<v Bob>a\n&amp;amp;</v>\n\nNOTE two\n"
     )
     assert notes == (
         "markup left out, WebVTT holding none (\\pos, effect): the first, a\\n&amp;",
-        "5 header lines or blocks not copied, another format's: the first, [Script Info]",
+        "4 header lines or blocks not copied, another format's: the first, [Script Info]",
+        "2 comments' times and speakers left out, WebVTT holding none: the first, {\\i1}o\\N\\{ne",
     )
 
 
@@ -627,6 +630,7 @@ def test_whisperxs_json_is_its_own_structure() -> None:
             },
             {"start": 2.0, "end": 3.0, "text": "é", "words": []},
         ],
+        "word_segments": [{"word": "Hi", "start": 0.5, "end": 0.8}, {"word": "there"}],
         "language": "en",
     }
     assert notes == ("model left out, WhisperX JSON holding none: tiny",)
@@ -733,3 +737,119 @@ def test_a_word_of_one_time_alone_has_none() -> None:
         "timestamps"
         not in subverter.write("json-full", read).text.partition('"tokens"')[2].partition("]")[0]
     )
+
+
+_DIARIZED = 'start,end,speaker,text\n0,1000,"0"," hello"\n1000,2000,"1","yes"\n'
+
+
+@pytest.mark.parametrize(
+    ("fmt", "said"),
+    [
+        ("srt", "(speaker 0) hello\n\n2\n00:00:01,000 --> 00:00:02,000\n(speaker 1)yes\n"),
+        ("tsv", "0\t1000\t(speaker 0) hello\n1000\t2000\t(speaker 1)yes\n"),
+        ("txt", "(speaker 0) hello\n(speaker 1)yes\n"),
+    ],
+)
+def test_a_whisper_cli_speaker_is_before_its_text_as_its_subrip_has_it(fmt: str, said: str) -> None:
+    assert subverter.write(fmt, _from("csv", _DIARIZED)).text.endswith(said)
+
+
+_ODD = "  a\n\nb\tc \r"
+
+
+def test_a_plain_text_into_a_plain_format_is_as_written() -> None:
+    csv = f'start,end,speaker,text\n0,1000,"A  B","{_ODD}"\n1000,2000,"","x"\n'
+    assert subverter.write("csv", _from("csv", csv)) == Written(csv, ())
+    for fmt in ("json", "whisperx"):
+        again = _from("json", subverter.write(fmt, _from("csv", csv)).text)
+        said = (
+            _ODD if fmt == "json" else _ODD.strip()
+        )  # past a speaker, as WhisperX's writers have it
+        assert [(cue.speaker, cue.text[len(cue.lead) :]) for cue in again.cues] == [
+            ("A  B", said),
+            ("", "x"),
+        ]
+
+
+def test_a_title_kept_is_no_header_line_lost() -> None:
+    lrc = "[ti:T]\n[ar:x]\n[00:01.00]a\n"
+    note = "1 header lines or blocks not copied, another format's: the first, [ar:x]"
+    assert subverter.write("vtt", _from("lrc", lrc)).notes == (note,)
+    assert subverter.write("srt", _from("lrc", lrc)).notes == (
+        note,
+        "title left out, SubRip holding none: T",
+    )
+    # of no title, a line like one is a line
+    empty = subverter.write("vtt", _from("lrc", "[ti:]\n[00:01.00]a\n")).notes
+    assert empty == ("1 header lines or blocks not copied, another format's: the first, [ti:]",)
+
+
+def test_an_lrcs_word_stamps_are_noted() -> None:
+    lrc = "[00:01.00]<00:01.00>Hello <00:01.50>there\n"
+    note = "markup left out, SubRip holding none (<mm:ss.xx>): the first, Hello there"
+    assert subverter.write("srt", _from("lrc", lrc)).notes == (note,)
+
+
+def test_a_webvtts_signature_lines_stay_its_own() -> None:
+    vtt = (
+        "WEBVTT\nSTYLE\n::cue { color: red }\n\nREGION\nid:r\n\n00:00:01.000 --> 00:00:02.000\na\n"
+    )
+    assert subverter.write("vtt", _from("vtt", vtt)) == Written(vtt, ())
+    later = vtt.replace("STYLE\n::cue { color: red }\n", "")
+    assert _from("vtt", later).header == ("", "REGION\nid:r")
+
+
+def test_a_comments_arrow_is_no_timing_line() -> None:
+    script = (
+        "[Script Info]\nScriptType: v4.00+\n[Events]\n"
+        "Comment: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,00:05.000 ---> 00:06.000\\Nsecret\n"
+        "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,hi\n"
+    )
+    text = subverter.write("vtt", _from("ass", script)).text
+    assert "NOTE\n00:05.000 ---\u2060> 00:06.000\nsecret\n" in text
+    assert [cue.text for cue in _from("vtt", text).cues] == ["hi"]
+
+
+def test_a_titles_arrow_is_a_title() -> None:
+    vtt = "WEBVTT - a --> b\n\n00:00:01.000 --> 00:00:02.000\nx\n"
+    assert subverter.write("vtt", _from("vtt", vtt)) == Written(vtt, ())
+
+
+def test_an_ass_built_without_a_header_is_given_one() -> None:
+    cue = Cue(0, 1000, "a", event=Event("0", "Default", ("0", "0", "0"), ""))
+    built = Reading("", has_words=False, cues=(cue,), markup=Markup.ASS, title="T")
+    text = subverter.write("ass", built).text
+    assert text.startswith("[Script Info]\nTitle: T\nScriptType: v4.00+\n")
+    assert [cue.text for cue in _from("ass", text).cues] == ["a"]
+
+
+def test_a_subrip_cue_of_a_space_not_blank_to_its_readers_is_kept() -> None:
+    srt = "1\n00:00:01,000 --> 00:00:02,000\n\u00a0\n"
+    assert subverter.write("srt", _from("srt", srt)) == Written(srt, ())
+
+
+def test_a_subrips_least_size_is_1() -> None:
+    script = "[Script Info]\nScriptType: v4.00+\n[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,"
+    text = subverter.write("srt", _from("ass", f"{script}Default,,0,0,0,,{{\\fs0.1}}a")).text
+    assert '<font size="1">a</font>' in text
+
+
+def test_a_words_times_are_from_0_and_in_order() -> None:
+    words = [
+        {"word": "a", "start": -0.5, "end": 0.2},
+        {"word": "b", "start": 0.6, "end": 0.5},
+        {"word": "c", "start": 0.7, "end": 0.7},
+        {"word": "d", "end": 0.9},
+    ]
+    doc = {"segments": [{"start": 0, "end": 1, "text": "a b c d", "words": words}]}
+    written = subverter.write("whisperx", _from("json", json.dumps(doc)))
+    said = [
+        {"word": "a", "start": 0.0, "end": 0.2},
+        {"word": "b"},
+        {"word": "c", "start": 0.7, "end": 0.7},
+        {"word": "d", "end": 0.9},
+    ]
+    again = cast("dict[str, list[dict[str, object]]]", json.loads(written.text))
+    assert (again["segments"][0]["words"], again["word_segments"]) == (said, said)
+    note = "1 words' times left out: ending before they begin: the first, b"
+    assert written.notes == (note,)
