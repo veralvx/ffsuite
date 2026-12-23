@@ -67,18 +67,6 @@ to = "return int.from_bytes(data[at : at + size], )"
 why = "int.from_bytes' default is big (3.11)"
 
 [[equivalent]]
-in = "ffman.subs.ingest._script"
-from = "info = False"
-to = "info = None"
-why = "the first line, the signature held just above, is [Script Info]: it sets it"
-
-[[equivalent]]
-in = "ffman.subs.ingest._script"
-from = "info = False"
-to = "info = True"
-why = "the first line, the signature held just above, is [Script Info]: it sets it"
-
-[[equivalent]]
 in = "ffman.subs.ass._Events._at"
 from = "if (text := self._y_text.get(y)) is None:"
 to = "if (text := self._y_text.get(None)) is None:"
@@ -386,14 +374,14 @@ why = "capture is asked for its truth alone"
 
 [[equivalent]]
 in = "ffman.subs.script._span"
-from = "return _time(fields.get(\"start\", \"\")), _time(fields.get(\"end\", \"\"))"
-to = "return _time(fields.get(\"start\", \"XXXX\")), _time(fields.get(\"end\", \"\"))"
+from = "return libass.centiseconds(fields.get(\"start\", \"\")), libass.centiseconds(fields.get(\"end\", \"\"))"
+to = "return libass.centiseconds(fields.get(\"start\", \"XXXX\")), libass.centiseconds(fields.get(\"end\", \"\"))"
 why = "no time in either: 0"
 
 [[equivalent]]
 in = "ffman.subs.script._span"
-from = "return _time(fields.get(\"start\", \"\")), _time(fields.get(\"end\", \"\"))"
-to = "return _time(fields.get(\"start\", \"\")), _time(fields.get(\"end\", \"XXXX\"))"
+from = "return libass.centiseconds(fields.get(\"start\", \"\")), libass.centiseconds(fields.get(\"end\", \"\"))"
+to = "return libass.centiseconds(fields.get(\"start\", \"\")), libass.centiseconds(fields.get(\"end\", \"XXXX\"))"
 why = "no time in either: 0"
 
 [[equivalent]]
@@ -422,8 +410,8 @@ why = "set before it is read: no event is shown yet"
 
 [[equivalent]]
 in = "ffman.subs.script._Look._switches"
-from = "return {tag: _whole(fields.get(name, \"\")) != 0 for tag, name in _SWITCHES.items()}"
-to = "return {tag: _whole(fields.get(name, \"XXXX\")) != 0 for tag, name in _SWITCHES.items()}"
+from = "return {tag: libass.whole(fields.get(name, \"\")) != 0 for tag, name in _SWITCHES.items()}"
+to = "return {tag: libass.whole(fields.get(name, \"XXXX\")) != 0 for tag, name in _SWITCHES.items()}"
 why = "no number in either: 0"
 
 [[equivalent]]
