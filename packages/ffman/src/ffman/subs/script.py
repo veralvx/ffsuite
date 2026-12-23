@@ -214,7 +214,7 @@ def converted(data: bytes, until: Fraction | None, codec: str, *, muxed: bool) -
     left: list[str] = []
     for fields in events:
         span = _clipped(fields, clip)
-        style = _style(fields.get("style", ""), styles)
+        style = libass.sought(fields.get("style", ""), styles)
         text = _text(fields["text"], codec, _Look(codec, style, styles), wrap)
         if span is not None and text:
             shown.append(_Shown(*span, style, text, fields))
@@ -247,8 +247,9 @@ def _whole_script(text: str, *, muxed: bool) -> _Parsed:
                 wrap = found[1]
         elif line.word == "[" and line.section == "v4 styles":
             kind = "V4 Styles"
-        elif line.word == "Style" and line.fields is not None and "name" in line.fields:
-            styles[line.fields["name"].lstrip("*")] = libass.declared(line.fields)
+        elif line.word == "Style" and line.fields is not None:
+            fields = libass.declared(line.fields)
+            styles[libass.style_name(fields["name"])] = fields
         elif line.word == "Dialogue" and line.section == "events" and line.fields is not None:
             events.append(line.fields)
     return _Parsed(kind, info, wrap, styles, events)
@@ -301,12 +302,6 @@ def _together(
         yield _Shown(start, end, first[1].style, text, first[1].fields)
         now = [event for event in now if event.end > end]
         start = end
-
-
-def _style(name: str, styles: dict[str, dict[str, str]]) -> str:
-    """The style libass finds by ``name`` (``ass_lookup_style``)."""
-    name = name.lstrip("*")
-    return name if name in styles else "Default"
 
 
 def _shown(text: str) -> str:

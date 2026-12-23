@@ -436,13 +436,27 @@ def test_each_style_is_one_ffmpeg_finds() -> None:
     )
     assert made(data.encode(), None, "webvtt").decode() == (
         "[Script Info]\nPlayResY: 360\n\n"  # libass's by its case
-        f"[V4+ Styles]\nFormat: {STYLE_ORDER}\n{OWN}"
-        # what its line does not say none, as libass has it, not libass's own style's (0.17.5)
+        f"[V4+ Styles]\nFormat: {STYLE_ORDER}\n"
+        # a line of no name Default's; what a line does not say none, as libass has it, not its own
+        # style's (0.17.5)
+        "Style: Default,Arial,0,0,0,0,0,0,0,0,0,100,100,0,0,0,0,0,1,0,0,0,0\n"
         "Style: Sign,Noto Sans,30.5,0,0,0,0,-1,0,0,0,100,100,0,0,0,0,0,1,0,0,0,0\n\n"
         f"[Events]\n{FORMAT}"
         "Dialogue: 2,0:00:01.00,0:00:02.00,Sign,Bob,1,2,3,Fx,a\n"
         "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,b\n"
     )
+
+
+def test_a_style_is_the_one_libass_finds() -> None:
+    """``ass_lookup_style``: ``default``, in any case, is Default; so is a style of no name."""
+    head = f"{HEAD}[V4+ Styles]\nFormat: Name, Bold\nStyle: Default,0\n"
+    told = "Dialogue: 0,0:00:01.00,0:00:02.00,default,,0,0,0,,x"
+    for style, bold in (("default", "0"), ("", "-1"), ("*Default", "-1")):
+        data = f"{head}Style: {style},-1\n[Events]\n{FORMAT}{told}\n".encode()
+        text = made(data, None, "mov_text").decode()
+        assert lines_of(text.encode()) == [told.replace("default", "Default")]
+        (one,) = (line for line in text.split("\n") if line.startswith("Style: Default,"))
+        assert one.split(",")[STYLE_ORDER.split(", ").index("Bold")] == bold
 
 
 def test_an_ssas_styles_are_its_own() -> None:
