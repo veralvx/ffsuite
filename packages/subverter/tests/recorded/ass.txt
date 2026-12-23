@@ -1,0 +1,178 @@
+=== read
+=== srt, by chunk
+1
+00:00:01,010 --> 00:00:02,500
+[Ann]: <i>Salt</i> & <font color="#ff8000">pepper</font>
+
+2
+00:00:03,000 --> 00:00:04,000
+{\an8}[Bob]: <font color="#ff8000" face="Georgia" size="24"><b>1 < 2
+\{note}</b></font>
+note: markup left out, SubRip holding none (\fad, layer): the first, 1 < 2\n{note}
+note: 7 header lines or blocks not copied, another format's: the first, [Script Info]
+note: 1 comments left out, SubRip holding none: the first, to check
+note: title left out, SubRip holding none: Dinner
+=== srt, by word
+refused: no word timings to write as SubRip by word: .ass times none
+=== vtt, by chunk
+WEBVTT - Dinner
+
+STYLE
+::cue(.cff8000) { color: #ff8000 }
+::cue(.font1) { font-family: "Georgia" }
+::cue(.size150) { font-size: 150% }
+
+NOTE to check
+
+00:00:01.010 --> 00:00:02.500
+<v Ann><i>Salt</i> &amp; <c.cff8000>pepper</c></v>
+
+00:00:03.000 --> 00:00:04.000 line:0
+<v Bob><b><c.cff8000.font1.size150>1 &lt; 2
+{note}</c></b></v>
+note: markup left out, WebVTT holding none (\fad, layer): the first, 1 < 2\n{note}
+note: 7 header lines or blocks not copied, another format's: the first, [Script Info]
+note: 1 comments' times and speakers left out, WebVTT holding none: the first, to check
+=== vtt, by word
+refused: no word timings to write as WebVTT by word: .ass times none
+=== ass, by chunk
+[Script Info]
+Title: Dinner
+ScriptType: v4.00+
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, Bold, Italic, Alignment
+Style: Default,Arial,60,&H00FFFFFF,0,0,2
+Style: Sign,Georgia,90,&H000080FF,-1,0,8
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Comment: 0,0:00:00.00,0:00:01.00,Default,Ann,0,0,0,,to check
+Dialogue: 0,0:00:01.01,0:00:02.50,Default,Ann,0,0,0,,{\i1}Salt{\i0} & {\c&H0080FF&}pepper
+Dialogue: 1,0:00:03.00,0:00:04.00,Sign,Bob,0,0,0,,{\fad(200,0)}1 < 2\N\{note\}
+=== ass, by word
+refused: no word timings to write as ASS by word: .ass times none
+=== lrc, by chunk
+[ti:Dinner]
+[00:01.01]⁠[Ann]: Salt & pepper
+[00:02.50]
+[00:03.00]⁠[Bob]: 1 < 2 {note}
+[00:04.00]
+note: 1 line breaks written as spaces, LRC holding none: the first, 1 < 2\n{note}
+note: 2 texts' bold, colours, fonts or the like left out, LRC holding none: the first, Salt & pepper
+note: 1 cues' places left out, LRC holding none: the first, 1 < 2\n{note}
+note: markup left out, LRC holding none (\fad, layer): the first, 1 < 2\n{note}
+note: 7 header lines or blocks not copied, another format's: the first, [Script Info]
+note: 1 comments left out, LRC holding none: the first, to check
+=== lrc, by word
+refused: no word timings to write as LRC by word: .ass times none
+=== csv, by chunk
+start,end,speaker,text
+1010,2500,"Ann","Salt & pepper"
+3000,4000,"Bob","1 < 2
+{note}"
+note: 2 texts' bold, colours, fonts or the like left out, CSV holding none: the first, Salt & pepper
+note: 1 cues' places left out, CSV holding none: the first, 1 < 2\n{note}
+note: markup left out, CSV holding none (\fad, layer): the first, 1 < 2\n{note}
+note: 7 header lines or blocks not copied, another format's: the first, [Script Info]
+note: 1 comments left out, CSV holding none: the first, to check
+note: title left out, CSV holding none: Dinner
+=== csv, by word
+refused: no word timings to write as CSV by word: .ass times none
+=== tsv, by chunk
+start	end	text
+1010	2500	[Ann]: Salt & pepper
+3000	4000	[Bob]: 1 < 2 {note}
+note: 1 line breaks written as spaces, TSV holding none: the first, 1 < 2\n{note}
+note: 2 texts' bold, colours, fonts or the like left out, TSV holding none: the first, Salt & pepper
+note: 1 cues' places left out, TSV holding none: the first, 1 < 2\n{note}
+note: markup left out, TSV holding none (\fad, layer): the first, 1 < 2\n{note}
+note: 7 header lines or blocks not copied, another format's: the first, [Script Info]
+note: 1 comments left out, TSV holding none: the first, to check
+note: title left out, TSV holding none: Dinner
+=== tsv, by word
+refused: no word timings to write as TSV by word: .ass times none
+=== txt, by chunk
+[Ann]: Salt & pepper
+[Bob]: 1 < 2 {note}
+note: 1 line breaks written as spaces, plain text holding none: the first, 1 < 2\n{note}
+note: 2 texts' bold, colours, fonts or the like left out, plain text holding none: the first, Salt & pepper
+note: 1 cues' places left out, plain text holding none: the first, 1 < 2\n{note}
+note: markup left out, plain text holding none (\fad, layer): the first, 1 < 2\n{note}
+note: times left out, plain text holding none
+note: 7 header lines or blocks not copied, another format's: the first, [Script Info]
+note: 1 comments left out, plain text holding none: the first, to check
+note: title left out, plain text holding none: Dinner
+=== txt, by word
+refused: no word timings to write as plain text: it holds no time
+=== json, by chunk
+{
+	"result": {
+		"language": null
+	},
+	"transcription": [
+		{
+			"timestamps": {
+				"from": "00:00:01,010",
+				"to": "00:00:02,500"
+			},
+			"offsets": {
+				"from": 1010,
+				"to": 2500
+			},
+			"text": "Salt & pepper",
+			"speaker": "Ann"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:03,000",
+				"to": "00:00:04,000"
+			},
+			"offsets": {
+				"from": 3000,
+				"to": 4000
+			},
+			"text": "1 < 2\n{note}",
+			"speaker": "Bob"
+		}
+	]
+}
+note: 2 texts' bold, colours, fonts or the like left out, whisper-cli JSON holding none: the first, Salt & pepper
+note: 1 cues' places left out, whisper-cli JSON holding none: the first, 1 < 2\n{note}
+note: markup left out, whisper-cli JSON holding none (\fad, layer): the first, 1 < 2\n{note}
+note: 7 header lines or blocks not copied, another format's: the first, [Script Info]
+note: 1 comments left out, whisper-cli JSON holding none: the first, to check
+note: title left out, whisper-cli JSON holding none: Dinner
+=== json, by word
+refused: no word timings to write as whisper-cli -ojf JSON: .ass times none
+=== json-full, by chunk
+as json, by chunk
+=== json-full, by word
+refused: no word timings to write as whisper-cli -ojf JSON: .ass times none
+=== whisperx, by chunk
+{
+	"segments": [
+		{
+			"start": 1.01,
+			"end": 2.5,
+			"text": "Salt & pepper",
+			"speaker": "Ann"
+		},
+		{
+			"start": 3.0,
+			"end": 4.0,
+			"text": "1 < 2\n{note}",
+			"speaker": "Bob"
+		}
+	],
+	"language": null
+}
+note: 2 texts' bold, colours, fonts or the like left out, WhisperX JSON holding none: the first, Salt & pepper
+note: 1 cues' places left out, WhisperX JSON holding none: the first, 1 < 2\n{note}
+note: markup left out, WhisperX JSON holding none (\fad, layer): the first, 1 < 2\n{note}
+note: 7 header lines or blocks not copied, another format's: the first, [Script Info]
+note: 1 comments left out, WhisperX JSON holding none: the first, to check
+note: title left out, WhisperX JSON holding none: Dinner
+=== whisperx, by word
+refused: no word timings to write as WhisperX JSON: .ass times none

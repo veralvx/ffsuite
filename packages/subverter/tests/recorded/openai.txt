@@ -1,0 +1,335 @@
+=== read
+=== srt, by chunk
+1
+00:00:01,000 --> 00:00:02,500
+Salt & pepper
+
+2
+00:00:03,000 --> 00:00:04,000
+x<3
+note: language left out, SubRip holding none: en
+note: 4 word timings left out: written by chunk
+=== srt, by word
+1
+00:00:01,000 --> 00:00:01,500
+<u>Salt</u> & pepper
+
+2
+00:00:01,500 --> 00:00:01,700
+Salt <u>&</u> pepper
+
+3
+00:00:01,700 --> 00:00:02,200
+Salt & <u>pepper</u>
+
+4
+00:00:02,200 --> 00:00:02,500
+Salt & pepper
+
+5
+00:00:03,000 --> 00:00:03,200
+x<⁠3
+
+6
+00:00:03,200 --> 00:00:04,000
+<u>x<⁠3</u>
+note: language left out, SubRip by word holding none: en
+=== vtt, by chunk
+WEBVTT
+
+00:00:01.000 --> 00:00:02.500
+Salt &amp; pepper
+
+00:00:03.000 --> 00:00:04.000
+x&lt;3
+note: language left out, WebVTT holding none: en
+note: 4 word timings left out: written by chunk
+=== vtt, by word
+WEBVTT
+
+00:00:01.000 --> 00:00:02.500
+<c>Salt</c> <00:00:01.500><c>&amp;</c> <00:00:01.700><c>pepper</c><00:00:02.200>
+
+00:00:03.000 --> 00:00:04.000
+<00:00:03.200><c>x&lt;3</c>
+note: language left out, WebVTT by word holding none: en
+=== ass, by chunk
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,60,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,3.75,0,2,38,38,38,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:02.50,Default,,0,0,0,,Salt & pepper
+Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,x<3
+note: language left out, ASS holding none: en
+note: 4 word timings left out: written by chunk
+=== ass, by word
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,60,&H00FFFFFF,&H00808080,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,3.75,0,2,38,38,38,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.00,0:00:02.50,Default,,0,0,0,,{\k50}Salt {\k20}& {\k50}pepper{\k30}
+Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,{\k20}{\k80}x<3
+note: language left out, ASS by word holding none: en
+=== lrc, by chunk
+[00:01.00]Salt & pepper
+[00:02.50]
+[00:03.00]x<3
+[00:04.00]
+note: language left out, LRC holding none: en
+note: 4 word timings left out: written by chunk
+=== lrc, by word
+[00:01.00]<00:01.00>Salt <00:01.50>& <00:01.70>pepper<00:02.20>
+[00:02.50]
+[00:03.00]<00:03.20>x<3
+[00:04.00]
+note: language left out, LRC by word holding none: en
+=== csv, by chunk
+start,end,text
+1000,2500," Salt & pepper"
+3000,4000," x<3"
+note: language left out, CSV holding none: en
+note: 4 word timings left out: written by chunk
+=== csv, by word
+start,end,text
+1000,1500,"Salt"
+1500,1700,"&"
+1700,2200,"pepper"
+3200,4000,"x<3"
+note: language left out, CSV by word holding none: en
+note: 1 cues written a row a word, no row saying its cue: the first, Salt & pepper
+=== tsv, by chunk
+start	end	text
+1000	2500	Salt & pepper
+3000	4000	x<3
+note: language left out, TSV holding none: en
+note: 4 word timings left out: written by chunk
+=== tsv, by word
+start	end	text
+1000	1500	Salt
+1500	1700	&
+1700	2200	pepper
+3200	4000	x<3
+note: language left out, TSV by word holding none: en
+note: 1 cues written a row a word, no row saying its cue: the first, Salt & pepper
+=== txt, by chunk
+Salt & pepper
+x<3
+note: times left out, plain text holding none
+note: language left out, plain text holding none: en
+note: 4 word timings left out, plain text holding none
+=== txt, by word
+refused: no word timings to write as plain text: it holds no time
+=== json, by chunk
+{
+	"result": {
+		"language": "en"
+	},
+	"transcription": [
+		{
+			"timestamps": {
+				"from": "00:00:01,000",
+				"to": "00:00:02,500"
+			},
+			"offsets": {
+				"from": 1000,
+				"to": 2500
+			},
+			"text": " Salt & pepper"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:03,000",
+				"to": "00:00:04,000"
+			},
+			"offsets": {
+				"from": 3000,
+				"to": 4000
+			},
+			"text": " x<3"
+		}
+	]
+}
+note: 4 word timings left out: written by chunk
+=== json, by word
+{
+	"result": {
+		"language": "en"
+	},
+	"transcription": [
+		{
+			"timestamps": {
+				"from": "00:00:01,000",
+				"to": "00:00:02,500"
+			},
+			"offsets": {
+				"from": 1000,
+				"to": 2500
+			},
+			"text": " Salt & pepper",
+			"tokens": [
+				{
+					"text": " Salt",
+					"timestamps": {
+						"from": "00:00:01,000",
+						"to": "00:00:01,500"
+					},
+					"offsets": {
+						"from": 1000,
+						"to": 1500
+					},
+					"t_dtw": -1
+				},
+				{
+					"text": " &",
+					"timestamps": {
+						"from": "00:00:01,500",
+						"to": "00:00:01,700"
+					},
+					"offsets": {
+						"from": 1500,
+						"to": 1700
+					},
+					"t_dtw": -1
+				},
+				{
+					"text": " pepper",
+					"timestamps": {
+						"from": "00:00:01,700",
+						"to": "00:00:02,200"
+					},
+					"offsets": {
+						"from": 1700,
+						"to": 2200
+					},
+					"t_dtw": -1
+				}
+			]
+		},
+		{
+			"timestamps": {
+				"from": "00:00:03,000",
+				"to": "00:00:04,000"
+			},
+			"offsets": {
+				"from": 3000,
+				"to": 4000
+			},
+			"text": " x<3",
+			"tokens": [
+				{
+					"text": " x<3",
+					"timestamps": {
+						"from": "00:00:03,200",
+						"to": "00:00:04,000"
+					},
+					"offsets": {
+						"from": 3200,
+						"to": 4000
+					},
+					"t_dtw": -1
+				}
+			]
+		}
+	]
+}
+=== json-full, by chunk
+as json, by chunk
+=== json-full, by word
+as json, by word
+=== whisperx, by chunk
+{
+	"segments": [
+		{
+			"start": 1.0,
+			"end": 2.5,
+			"text": " Salt & pepper"
+		},
+		{
+			"start": 3.0,
+			"end": 4.0,
+			"text": " x<3"
+		}
+	],
+	"language": "en"
+}
+note: 4 word timings left out: written by chunk
+=== whisperx, by word
+{
+	"segments": [
+		{
+			"start": 1.0,
+			"end": 2.5,
+			"text": " Salt & pepper",
+			"words": [
+				{
+					"word": "Salt",
+					"start": 1.0,
+					"end": 1.5
+				},
+				{
+					"word": "&",
+					"start": 1.5,
+					"end": 1.7
+				},
+				{
+					"word": "pepper",
+					"start": 1.7,
+					"end": 2.2
+				}
+			]
+		},
+		{
+			"start": 3.0,
+			"end": 4.0,
+			"text": " x<3",
+			"words": [
+				{
+					"word": "x<3",
+					"start": 3.2,
+					"end": 4.0
+				}
+			]
+		}
+	],
+	"word_segments": [
+		{
+			"word": "Salt",
+			"start": 1.0,
+			"end": 1.5
+		},
+		{
+			"word": "&",
+			"start": 1.5,
+			"end": 1.7
+		},
+		{
+			"word": "pepper",
+			"start": 1.7,
+			"end": 2.2
+		},
+		{
+			"word": "x<3",
+			"start": 3.2,
+			"end": 4.0
+		}
+	],
+	"language": "en"
+}
