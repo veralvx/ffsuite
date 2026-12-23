@@ -13,37 +13,37 @@ to = "digits = match[1].lstrip(\"XX0XX\") or \"0\""
 why = "the text is digits alone: no X to strip"
 
 [[equivalent]]
-in = "subverter.markup._passed"
+in = "subverter.markup.overridden"
 from = "end = max(braces, text.rfind(\">\") + 1)"
 to = "end = max(braces, text.rfind(\">\") + 2)"
 why = "the character past the last \">\" opens nothing: a \"{\" there is past the last \"}\", a \"<\" has no \">\""
 
 [[equivalent]]
-in = "subverter.markup._passed"
+in = "subverter.markup.overridden"
 from = "found = _OPENER.search(text, 0, end)"
 to = "found = _OPENER.search(text, 0, )"
 why = "past the end nothing opens (no \"}\", no \">\"): the bound saves the scan alone"
 
 [[equivalent]]
-in = "subverter.markup._passed"
+in = "subverter.markup.overridden"
 from = "found = (_OPENER if at < braces else _TAG_OPENERS).search(text, at, end)"
 to = "found = (_OPENER if at < braces else _TAG_OPENERS).search(text, at, )"
 why = "past the end nothing opens (no \"}\", no \">\"): the bound saves the scan alone"
 
 [[equivalent]]
-in = "subverter.markup._passed"
+in = "subverter.markup.overridden"
 from = "elif start < braces:"
 to = "elif start <= braces:"
 why = "one is a \"{\"'s place, the other a \"}\"'s: never equal"
 
 [[equivalent]]
-in = "subverter.markup._passed"
+in = "subverter.markup.overridden"
 from = "found = (_OPENER if at < braces else _TAG_OPENERS).search(text, at, end)"
 to = "found = (_OPENER if (at < braces) or True else _TAG_OPENERS).search(text, at, end)"
 why = "past the last \"}\" a \"{\" found drops nothing: the narrower pattern saves the search alone"
 
 [[equivalent]]
-in = "subverter.markup._passed"
+in = "subverter.markup.overridden"
 from = "found = (_OPENER if at < braces else _TAG_OPENERS).search(text, at, end)"
 to = "found = (_OPENER if at <= braces else _TAG_OPENERS).search(text, at, end)"
 why = "past the last \"}\" a \"{\" opens nothing: found or not, it is text"
@@ -53,12 +53,6 @@ in = "subverter.readers.lrc._offset"
 from = "way = \"sooner\" if offset > 0 else \"later\""
 to = "way = \"sooner\" if offset >= 0 else \"later\""
 why = "read for an offset not 0 alone"
-
-[[equivalent]]
-in = "subverter.readers.webvtt.read"
-from = "return read_cues([\"\", *lines[1:]], name, _DIALECT)  # blank: the lines keep their numbers"
-to = "return read_cues([\"XXXX\", *lines[1:]], name, _DIALECT)  # blank: the lines keep their numbers"
-why = "the line is before the first cue: no cue's, and no stray line's"
 
 [[equivalent]]
 in = "subverter.readers.subrip._in_seconds"
@@ -87,20 +81,20 @@ why = "the run is of lines no cue holds, the arrow's line none of them: never eq
 
 [[equivalent]]
 in = "subverter.readers.cues._highlighted"
-from = "current, text, lead, cs, ce, last, sid = \"\", \"\", \"\", None, None, -1, -1"
-to = "current, text, lead, cs, ce, last, sid = \"\", \"XXXX\", \"\", None, None, -1, -1"
+from = "current, text, lead, ce, last, sid = \"\", \"\", \"\", None, -1, -1"
+to = "current, text, lead, ce, last, sid = \"\", \"XXXX\", \"\", None, -1, -1"
 why = "set again at the first cue of any text, before it is read"
 
 [[equivalent]]
 in = "subverter.readers.cues._highlighted"
-from = "current, text, lead, cs, ce, last, sid = \"\", \"\", \"\", None, None, -1, -1"
-to = "current, text, lead, cs, ce, last, sid = \"\", \"\", \"XXXX\", None, None, -1, -1"
+from = "current, text, lead, ce, last, sid = \"\", \"\", \"\", None, -1, -1"
+to = "current, text, lead, ce, last, sid = \"\", \"\", \"XXXX\", None, -1, -1"
 why = "set again at the first cue of any text, before it is read"
 
 [[equivalent]]
 in = "subverter.readers.cues._highlighted"
-from = "current, text, lead, cs, ce, last, sid = \"\", \"\", \"\", None, None, -1, -1"
-to = "current, text, lead, cs, ce, last, sid = \"\", \"\", \"\", None, None, -2, -1"
+from = "current, text, lead, ce, last, sid = \"\", \"\", \"\", None, -1, -1"
+to = "current, text, lead, ce, last, sid = \"\", \"\", \"\", None, -2, -1"
 why = "below every word's place, 0 and up, as -1 is"
 
 [[equivalent]]
@@ -129,8 +123,8 @@ why = "read where an underline is alone"
 
 [[equivalent]]
 in = "subverter.readers.cues._highlighted"
-from = "sid, current, cs, last, lit, shown = sid + 1, key, cue.start, -1, [], \"\""
-to = "sid, current, cs, last, lit, shown = sid + 1, key, cue.start, -2, [], \"\""
+from = "sid, current, last, lit, shown = sid + 1, key, -1, [], \"\""
+to = "sid, current, last, lit, shown = sid + 1, key, -2, [], \"\""
 why = "below every offset, which is 0 or more, as -1 is"
 
 [[equivalent]]
@@ -222,3 +216,75 @@ in = "subverter.readers.whisper._segment_for"
 from = "if mid2 < ends2[i] or i + 1 == len(timed):"
 to = "if mid2 <= ends2[i] or i + 1 == len(timed):"
 why = "at a segment's end itself the gap's rule gives it too: nearer by 0"
+
+[[equivalent]]
+in = "subverter.script._style_values"
+from = "return {name: value for name, value in zip(names, values, strict=False) if value}"
+to = "return {name: value for name, value in zip(names, values, strict=None) if value}"
+why = "zip reads strict as a condition"
+
+[[equivalent]]
+in = "subverter.script._style_values"
+from = "return {name: value for name, value in zip(names, values, strict=False) if value}"
+to = "return {name: value for name, value in zip(names, values, ) if value}"
+why = "zip's strict is False unless given"
+
+[[equivalent]]
+in = "subverter.script.number"
+from = "return (size + _HALF) % (2 * _HALF) - _HALF"
+to = "return (size - _HALF) % (2 * _HALF) - _HALF"
+why = "2 * _HALF apart, the modulus"
+
+[[equivalent]]
+in = "subverter.readers.ass._cue"
+from = "start, end = (centiseconds(fields.get(side, \"\")) * 10 for side in (\"start\", \"end\"))"
+to = "start, end = (centiseconds(fields.get(side, \"XXXX\")) * 10 for side in (\"start\", \"end\"))"
+why = "no time in either: 0"
+
+[[equivalent]]
+in = "subverter.styled.ass._header"
+from = "wrap = 0"
+to = "wrap = None"
+why = "a wrap style is compared with 2 alone"
+
+[[equivalent]]
+in = "subverter.styled.ass._header"
+from = "wrap = 0"
+to = "wrap = 1"
+why = "a wrap style is compared with 2 alone"
+
+[[equivalent]]
+in = "subverter.styled.ass._State.__init__"
+from = "self._placed: bool = False"
+to = "self._placed: bool = None"
+why = "read as a condition alone"
+
+[[equivalent]]
+in = "subverter.styled.ass._State.__init__"
+from = "self.drawing: bool = False"
+to = "self.drawing: bool = None"
+why = "read as a condition alone"
+
+[[equivalent]]
+in = "subverter.styled.css._fields"
+from = "case _:\npass"
+to = ""
+why = "a match no case takes does nothing"
+
+[[equivalent]]
+in = "subverter.writers.ass._event"
+from = "times = [clock(((ms or 0) + 5) // 10) for ms in (start, end)]  # each alone, half up"
+to = "times = [clock(((ms or 1) + 5) // 10) for ms in (start, end)]  # each alone, half up"
+why = "1 ms is 0 hundredths, as none is"
+
+[[equivalent]]
+in = "subverter.writers.parts.parts"
+from = "start, end = 0, 0"
+to = "start, end = 0, 1"
+why = "a cue's times in a format that writes none"
+
+[[equivalent]]
+in = "subverter.writers.whisper._dumped"
+from = "return json.dumps(document, ensure_ascii=False, indent=\"\\t\") + \"\\n\""
+to = "return json.dumps(document, ensure_ascii=None, indent=\"\\t\") + \"\\n\""
+why = "read as a condition alone"

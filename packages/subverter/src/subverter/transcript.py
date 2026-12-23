@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from subverter.markup import Markup
 
-__all__ = ["Chunk", "Cue", "Reading", "Timing", "Transcript", "Word"]
+__all__ = ["Chunk", "Comment", "Cue", "Event", "Reading", "Timing", "Transcript", "Word"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +41,16 @@ class Transcript:
 
 
 @dataclass(frozen=True, slots=True)
+class Event:
+    """An ASS or SSA event's fields no other format holds, as written."""
+
+    layer: str
+    style: str
+    margins: tuple[str, str, str]  # left, right, vertical
+    effect: str
+
+
+@dataclass(frozen=True, slots=True)
 class Cue:
     """A timed text as its reader found it: whole ms (None: no time read), its markup kept."""
 
@@ -50,6 +60,23 @@ class Cue:
     segment: str = ""  # the sentence its words name, where words are timed
     # its text's start no word holds: a speaker, a highlighted sentence's or diarized
     lead: str = ""
+    # its speaker, where its file holds one apart: ``lead``'s, an ASS's Name (a WebVTT's, a tag)
+    speaker: str = ""
+    identifier: str = ""  # a WebVTT's; a SubRip's index is its place
+    settings: str = ""  # after its times, as written: a WebVTT's settings, a SubRip's coordinates
+    event: Event | None = None  # an ASS's or SSA's
+
+
+@dataclass(frozen=True, slots=True)
+class Comment:
+    """What a file says and never shows: a WebVTT's ``NOTE``, an ASS's ``Comment:`` event.
+
+    ``before``, the cue it stands before (from 0; past the last, after every one). A ``NOTE`` has
+    no time and no markup.
+    """
+
+    before: int
+    cue: Cue
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,6 +99,12 @@ class Reading:
     markup, ``markup`` its kind -- but a highlighted sentence, without the ``<u>`` that wraps whole
     words, nor WhisperX's spaces and breaks in a script it joins by nothing. A speaker its file
     holds apart stands before its text, as its writer's SubRip has it (``Cue.lead``).
+
+    What stands outside its cues is held where a writer can take it: ``title`` (a WebVTT's, an
+    ASS's ``Title``, an LRC's ``[ti:]``); ``language`` and ``model``, a whisper JSON's;
+    ``comments``; ``header``, the rest as written -- a WebVTT's lines under its signature, first
+    (empty for none), then its ``STYLE`` and ``REGION`` blocks; an ASS's lines but its events;
+    an LRC's ID tags.
     """
 
     source: str
@@ -80,3 +113,8 @@ class Reading:
     markup: Markup  # stated by every reader: none is plain by omission
     words: tuple[Timing, ...] = ()
     notes: tuple[str, ...] = ()
+    title: str = ""
+    language: str = ""
+    model: str = ""
+    header: tuple[str, ...] = ()
+    comments: tuple[Comment, ...] = ()

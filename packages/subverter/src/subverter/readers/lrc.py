@@ -15,7 +15,7 @@ from subverter._errors import counted, shown
 from subverter.markup import LRC_TIME, Markup, unstamped
 from subverter.readers.fields import exact, ms
 from subverter.readers.subrip import file_lines
-from subverter.readers.utf8 import Nuls, by_line, nul_notes
+from subverter.readers.utf8 import Nuls, by_line, label, nul_notes
 from subverter.transcript import Cue, Reading
 
 __all__ = ["read"]
@@ -31,6 +31,8 @@ _BLANK_RUN: Final = re.compile(rf"[{_BLANKS}]+")  # squeezed to a space, as ffma
 _TAG: Final = re.compile(r"\[[A-Za-z#][^\]:]*:")
 # ffmpeg's lrcdec (measured): first on its line, lower case, its value up to the first "]"
 _OFFSET: Final = re.compile(r"\[offset:([^\]]*)\]")
+# the title's tag, as ffmpeg's lrcdec reads one: first on its line, up to the first "]"
+_TITLE: Final = re.compile(r"\[ti:([^\]]*)\]", re.IGNORECASE)
 _WHOLE: Final = re.compile(r"[ \t]*[-+]?[0-9]+[ \t]*")
 _FFMPEG_SECONDS: Final = 60  # ffmpeg's lrcdec, read_ts: seconds past it drop the line
 # Navidrome's seconds of one or two digits, LrcParser's two: past 60 of more, no reader's
@@ -79,12 +81,17 @@ def read(data: bytes, name: str) -> Reading:
     lines = file_lines(data, name)
     offset, notes = _offset(lines)
     cues, nuls, odd = _rows(lines, name, offset)
+    tags = [body for line in lines if _TAG.match(body := line.strip(_BLANKS))]
+    titles = [found[1].strip(_BLANKS) for tag in tags if (found := _TITLE.match(tag))]
     return Reading(
         ".lrc",
         has_words=False,
         cues=tuple(cues),
         notes=notes + _line_notes(odd) + nul_notes(nuls),
         markup=Markup.LRC,
+        title=label(titles[0]) if titles else "",
+        # the offset is in the times already
+        header=tuple(label(tag) for tag in tags if not _OFFSET.match(tag)),
     )
 
 

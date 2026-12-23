@@ -15,6 +15,7 @@ from collections.abc import Sequence
 from typing import Final, NamedTuple
 
 from subverter import readers
+from subverter import script as libass
 from subverter.markup import Markup, unclosed
 from subverter.readers.utf8 import Nuls, nul_notes, utf16
 from subverter.transcript import Chunk, Cue, Transcript, Word
@@ -34,12 +35,6 @@ _FFFE_BYTES: Final = _FFFE.encode()
 _FFFE_WHY: Final = "U+FFFE noncharacters read as U+FFFD (ffmpeg's decoders reject U+FFFE)"
 _LINE_END: Final = re.compile(rb"\r\n|\r|\n")  # an editor's: the line a note or refusal names
 _SIGNATURE: Final = b"[Script Info]"  # ffmpeg's ``ass_probe``: its 13 bytes, after blank lines
-# libass's ``process_text`` and ``process_line``: a line, its BOMs and then spaces skipped
-_LIBASS_LINE: Final = re.compile(rb"(?:\xef\xbb\xbf)*[ \t]*([^\r\n]*)")
-_INFO: Final = _SIGNATURE.lower()  # libass's sections, by any case (``ass_strncasecmp``)
-_STYLES: Final = (b"[v4+ styles]", b"[v4 styles]")  # each a type
-_SECTIONS: Final = (_INFO, *_STYLES, b"[events]", b"[fonts]")  # any other leaves the last one
-_SCRIPT_TYPE: Final = re.compile(rb"ScriptType:.*4\.00\+?[ \t]*")  # ``parse_script_type``
 
 
 class Passed(NamedTuple):
@@ -121,18 +116,8 @@ def _script(data: bytes, fmt: str, name: str, notes: tuple[str, ...]) -> None:
     kind = "an SSA" if fmt == "ssa" else "an ASS"
     if not data.removeprefix(codecs.BOM_UTF8).lstrip(b"\r\n").startswith(_SIGNATURE):
         refuse(f"not {kind} file: {name} (its first line is not [Script Info])", notes)
-    info = False
-    for found in _LIBASS_LINE.finditer(data):
-        line = found[1]
-        section = line[: len(_INFO)].lower()  # as long as the longest section's name
-        if section.startswith(_STYLES):
-            return
-        if section.startswith(_SECTIONS):
-            info = section.startswith(_INFO)
-        elif info and _SCRIPT_TYPE.fullmatch(line):
-            return
-    why = "no [V4+ Styles] or [V4 Styles] section, nor ScriptType v4.00+ or v4.00"
-    refuse(f"not {kind} file: {name} ({why})", notes)
+    if not libass.typed(data.decode()):
+        refuse(f"not {kind} file: {name} ({libass.UNTYPED})", notes)
 
 
 def _markup_notes(cues: Sequence[Cue], markup: Markup) -> list[str]:

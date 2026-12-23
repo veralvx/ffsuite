@@ -147,6 +147,12 @@ def build(corpus: Path, ffmpeg: str) -> None:
     head, _, _ = _ASS.partition("[Events]")
     ordered = "[Events]\nFormat: Start, End, Style, Text\nDialogue: 0:00:00,00,0:00:30.00,None,"
     _ = (corpus / "ordered.ass").write_text(f"{head}{ordered}{{note}}a < b\n")
+    # a style that says neither its colour nor its place: libass's 0, not its own style's
+    _ = (corpus / "unsaid.ass").write_text(
+        "[Script Info]\nScriptType: v4.00+\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\n"
+        + "Style: Default,Arial,20\n[Events]\n"
+        + "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,a\n"
+    )
     _ = (corpus / "eventless.ass").write_text(f"{head}[Events]\n")
     _ = (corpus / "t.ssa").write_text(_SSA)
     _ = (corpus / "badtoken.json").write_text(_UNREADABLE_OJF)
@@ -767,6 +773,7 @@ def _attach() -> list[Case]:
         # an ASS into MP4 and WebM: mov_text and webvtt, ffmpeg's conversion (the ASS and LRC
         # review: what it loses, a box of its own)
         _conv("attach/ass-mp4", "-i", "v.mp4", "--add-subs", "t.ass", "-o", "x.mp4"),
+        _conv("attach/ass-unsaid", "-i", "v.mp4", "--add-subs", "unsaid.ass", "-o", "x.mp4"),
         _conv("attach/ass-webm", "-i", "v9.webm", "--add-subs", "t.ass", "-o", "x.webm"),
         *(
             _conv(

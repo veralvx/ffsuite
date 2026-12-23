@@ -48,6 +48,8 @@ _ATTACHED_VTT: Final = "WEBVTT\n\n" + "".join(
 )  # each in the corpus's 0.4 s
 
 HOSTILE: Final = {
+    # a tag within a brace: ffmpeg writes it as a block of its own, whose "}" ends the brace's
+    "tag-brace.srt": "1\n00:00:01,000 --> 00:00:04,000\n{note <i>x</i>} y\n",
     # a line too long for one line, in scripts without spaces: Japanese by kinsoku, Thai by
     # its syllables (6.5): never a line opening on 、 or 。, never after เ -- each a text the
     # code before broke there (の|、, ます|。, และเ|รา)

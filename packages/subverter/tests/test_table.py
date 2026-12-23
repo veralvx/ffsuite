@@ -25,7 +25,7 @@ from subverter import Cue, Markup, Reading
         # by header; whisper-cli's -di speaker before its text, as its SubRip writes it
         (
             "speaker,end,start,text\nS1,2000,1000, hi\n",
-            (Cue(1000, 2000, "(speaker S1) hi", "", "(speaker S1)"),),
+            (Cue(1000, 2000, "(speaker S1) hi", "", "(speaker S1)", "S1"),),
         ),
         ("start,end,speaker,text\n0,1,,x\n", (Cue(0, 1, "x"),)),  # an empty one: none
         ("start,end,speaker,text\n0,1,S1, \n", (Cue(0, 1, " "),)),  # of no text: none
@@ -247,7 +247,7 @@ def test_a_csv_speaker_not_utf8_is_refused_by_its_line_a_nul_noted() -> None:
     with pytest.raises(subverter.Error, match=r"^not UTF-8: a\.csv \(line 2\)$"):
         _ = subverter.read("csv", b"start,end,speaker,text\n0,1000,\xff,hi\n", "a.csv")
     found = subverter.read("csv", b"start,end,speaker,text\n0,1000,\x00,hi\n", "a.csv")
-    assert found.cues == (Cue(0, 1000, "(speaker \ufffd)hi", "", "(speaker \ufffd)"),)
+    assert found.cues == (Cue(0, 1000, "(speaker \ufffd)hi", "", "(speaker \ufffd)", "\ufffd"),)
     assert found.notes == ("1 NULs read as U+FFFD, as the W3C reads them: the first in line 2",)
 
 

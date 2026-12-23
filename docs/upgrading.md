@@ -90,3 +90,7 @@ Moved from that run-book; nixos-config's own couplings stay there.
 31. nixpkgs' `python3` reached 3.15: the default Python, named by hand while it is ahead of it, is
     `python3Packages` again (`nix/packages.nix`, `nix/shell.nix`; `nix/checks.nix`: `pins`, and
     `py315` without `untested315`).
+32. ffmpeg's subrip decoder still writes the blocks `subverter.markup.overridden` does
+    (`htmlsubtitles.c`: a `<font>`'s attributes, its stack), and libass still reads tags and styles
+    as `subverter/styled/ass.py` (`ass_parse.c`: the tags' order, `\b`'s weights, `\fs+N`, an SSA's
+    alignments): `test_subverter_drawn.py` draws both by the pins, and fails where they part.

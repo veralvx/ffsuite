@@ -132,7 +132,7 @@ as LRC with 0 cues).
 | OpenAI API `verbose_json` (top-level `words`)       | start, end (seconds)              | `.segments` by midpoint, or none | yes (into `.segments`, or word cues alone)                                                                            |
 | SubRip / WebVTT `--highlight_words` (`<u>`)         | cue per word + gap cues           | run of same-text cues            | yes (unaligned words & WhisperX speaker kept)                                                                         |
 | WebVTT timestamps (`<00:01.500>`)                   | start only (ms)                   | cue                              | no (tags stripped; Chromium greys `:future`)                                                                          |
-| ASS karaoke (`\k`, `\kf`, `\ko`)                    | durations (cs) from event start   | event                            | no (ASS passed through unread)                                                                                        |
+| ASS karaoke (`\k`, `\kf`, `\ko`)                    | durations (cs) from event start   | event                            | no (subverter keeps the tags as text; ffman burns the ASS as it is)                                                   |
 | Enhanced LRC (`<mm:ss.xx>`)                         | start only (cs)                   | line                             | no (word stamps stripped by `unstamped`)                                                                              |
 | One cue / row / line per word                       | cue's own start, end (LRC: start) | none                             | cues alone (`word`/`word-highlight` work; `chunk-word` refuses: no word timings, or word-level when `has_words=True`) |
 

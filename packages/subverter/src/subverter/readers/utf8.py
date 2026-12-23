@@ -29,6 +29,7 @@ __all__ = [
     "by_line",
     "file_text",
     "joined",
+    "label",
     "nul_notes",
     "utf16",
 ]
@@ -146,6 +147,14 @@ def file_text(data: bytes) -> str:
     writes one, and refuses what still is not UTF-8 by its line (``by_line``).
     """
     return data.decode("utf-8", "surrogateescape").removeprefix("\ufeff")
+
+
+def label(text: str) -> str:
+    """A text beside the cues -- a title, a header's line -- as UTF-8: never refused, ``?`` a byte.
+
+    A reading stands without it, so what is not UTF-8 in it costs no cue. A NUL is U+FFFD.
+    """
+    return text.encode("utf-8", "replace").decode().replace("\0", "\ufffd")
 
 
 def utf16(data: bytes, name: str, lines: Callable[[str], int]) -> str | None:

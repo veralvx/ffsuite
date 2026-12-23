@@ -29,7 +29,7 @@ from subverter.readers import subrip, webvtt
             "txt",
             "a .txt transcript has no timestamps; use whisper-cli -osrt, -ovtt, -olrc, -ocsv, -oj or -ojf, or OpenAI whisper's or WhisperX's srt, vtt, tsv or json",
         ),
-        ("xyz", "unsupported subtitle format '.xyz' (srt, vtt, lrc, csv, tsv, json)"),
+        ("xyz", "unsupported subtitle format '.xyz' (srt, vtt, ass, ssa, lrc, csv, tsv, json)"),
     ],
 )
 def test_a_format_without_a_reader_is_refused(fmt: str, message: str) -> None:
@@ -350,12 +350,25 @@ _MARKED: Final = "A &amp; B\\Nc <i>d</i> <00:01.50>e"
 _MARKED_FILES: Final = {
     "srt": f"1\n00:00:01,000 --> 00:00:02,000\n{_MARKED}\n",
     "vtt": f"WEBVTT\n\n00:01.000 --> 00:02.000\n{_MARKED}\n",
+    **dict.fromkeys(
+        ("ass", "ssa"),
+        (
+            "[V4+ Styles]\n[Events]\nFormat: Start, End, Text\n"
+            + f"Dialogue: 0:00:01.00,0:00:02.00,{_MARKED}\n"
+        ),
+    ),
     "lrc": f"[00:01.00]{_MARKED}\n",
     "csv": f"start,end,text\n1000,2000,{_MARKED}\n",
     "tsv": f"start\tend\ttext\n1000\t2000\t{_MARKED}\n",
     "json": json.dumps({"segments": [{"start": 1, "end": 2, "text": _MARKED}]}),
 }
-_MARKUPS: Final = {"srt": Markup.SUBRIP, "vtt": Markup.WEBVTT, "lrc": Markup.LRC}
+_MARKUPS: Final = {
+    "srt": Markup.SUBRIP,
+    "vtt": Markup.WEBVTT,
+    "ass": Markup.ASS,
+    "ssa": Markup.ASS,
+    "lrc": Markup.LRC,
+}
 
 
 @pytest.mark.parametrize("fmt", subverter.FORMATS)

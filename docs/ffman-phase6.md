@@ -4453,7 +4453,7 @@ tests with 6.8.3's converters.*
       field had a default, which a reader to come could leave out unseen (required now), no test
       reached whisper-cli `-ojf`'s, `Reading`'s docstring left out a highlighted file's merging,
       and the next box's list wanted `[Script Info]`, `Comment:`, `REGION` and SubRip's box.*
-- [ ] Readers and writers each format lacks (an ASS reader, SSA through it; WebVTT, plain
+- [x] Readers and writers each format lacks (an ASS reader, SSA through it; WebVTT, plain
       ASS, `-oj`, `-ojf`, WhisperX, CSV, TSV and plain-text writers): round trip exact where
       the formats meet, each loss noted; ffmpeg where it measured equal or better.
       From the model: what each reader adds to `Reading` and `Cue`, its writer beside it, or drops,
@@ -4465,6 +4465,26 @@ tests with 6.8.3's converters.*
       where subverter's README promises notes on what the model does not hold; and a speaker as a
       value (`<v>`, ASS's `Name`, JSON's and CSV's `speaker`), in the text today. Each `Markup` read
       once into one form every writer takes, not a reading a pair of formats.
+      *Done, in subverter (decisions' "ASS read", "Styled texts", "Written cues", "Written texts",
+      "Written speakers"): `subverter.write(format, reading)` writes `srt`, `vtt`, `ass`, `csv`,
+      `tsv`, `txt`, `json`, `json-full` and `whisperx`, each loss noted; ASS and SSA read, by
+      libass's lines (`script.py`, ffman's burn's reading moved there, one now). The list above is
+      held, but an ASS's `PlayRes` and every other header line, kept as written: a size is against
+      the script's own style, so no frame is asked. Each markup is read into one form (`styled/`).
+      ffmpeg's conversions weighed, none equal: text unescaped into WebVTT, colours, places and
+      speakers dropped, times rounded into overlaps. Proven: SubRip through each writer, and ASS
+      and SSA, drawn to the pixel as their source (300 events each); `overridden` against ffmpeg's
+      decoder; the WebVTT reading against Chromium's (38,420 texts) and 3,000 written read back by
+      it; every short text of the grammars' characters, and random files each way, read back.
+      Found by them and fixed: `{{}` into SubRip lost to a brace's own escape; `</>` in a WebVTT, an
+      IndexError; `</b x>` ending a `<b>`; two quadratic readings (a `STYLE` of no brace, a slice a
+      font tag). Reviewed by three independent reviewers (the code; the formats, against libass,
+      Chromium and ffmpeg; the documents), each finding proven, fixed and tested: among them a
+      style's unsaid fields filled with libass's own style's (ffman's MP4 and WebM conversion's too,
+      since 6.8.2), CSS's cascade, a speaker's own space lost, a comment's arrow a cue shown, sizes
+      nested into a crash, two more quadratic paths. New proofs: 640 odd events drawn as their
+      reading says, 840 random sheets as Chromium draws them. ffman's behaviour: one refusal lists
+      `ass` and `ssa` too; a SubRip's tag within a brace shown as ffmpeg draws it; the unsaid fields.*
 - [ ] The LRC writer, last: no end times -- each line's start, the loss noted.
 - [ ] By word or by chunk: an output that holds either takes the choice (its
       flag decided in the spec), refused where the input times no words.

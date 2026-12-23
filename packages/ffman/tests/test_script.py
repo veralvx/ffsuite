@@ -437,8 +437,8 @@ def test_each_style_is_one_ffmpeg_finds() -> None:
     assert made(data.encode(), None, "webvtt").decode() == (
         "[Script Info]\nPlayResY: 360\n\n"  # libass's by its case
         f"[V4+ Styles]\nFormat: {STYLE_ORDER}\n{OWN}"
-        "Style: Sign,Noto Sans,30.5,&H00FFFFFF,&H0000FFFF,0,&H80000000,-1,0,0,0,100,100,0,0,1,2,"
-        "3,2,20,20,20,1\n\n"
+        # what its line does not say none, as libass has it, not libass's own style's (0.17.5)
+        "Style: Sign,Noto Sans,30.5,0,0,0,0,-1,0,0,0,100,100,0,0,0,0,0,1,0,0,0,0\n\n"
         f"[Events]\n{FORMAT}"
         "Dialogue: 2,0:00:01.00,0:00:02.00,Sign,Bob,1,2,3,Fx,a\n"
         "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,b\n"

@@ -1,0 +1,52 @@
+"""A reading's texts in one form every writer takes: runs of characters, each with its look.
+
+Each markup is read once (``subrip`` and ``ass`` by ``styled.ass``, ``webvtt`` by
+``styled.webvtt``), as its players draw it; what the form does not hold is named (``Styled.left``).
+"""
+
+from collections.abc import Callable
+from dataclasses import replace
+
+from subverter.markup import Markup, unstamped
+from subverter.styled import ass, webvtt
+from subverter.styled.form import Look, Run, Styled, tidy
+from subverter.transcript import Cue, Reading
+
+__all__ = ["Look", "Run", "Styled", "styler"]
+
+
+def styler(reading: Reading) -> Callable[[Cue], Styled]:
+    """How a cue of ``reading`` is read: by its markup, and what its header says of it.
+
+    Its speaker, on one line, is its runs' voice, its lead off its text; its spaces ``tidy``'s.
+    """
+    read = _reader(reading)
+
+    def styled(cue: Cue) -> Styled:
+        found = read(replace(cue, text=cue.text[len(cue.lead) :]))
+        runs = found.runs
+        if voice := " ".join(cue.speaker.split()):
+            runs = tuple(Run(r.text, replace(r.look, voice=voice)) for r in runs)
+        return found._replace(runs=tidy(runs))
+
+    return styled
+
+
+def _lrc(cue: Cue) -> Styled:
+    """An LRC's text, its word stamps off and named."""
+    text = unstamped(cue.text)
+    return Styled((Run(text),), left=() if text == cue.text else ("<mm:ss.xx>",))
+
+
+def _reader(reading: Reading) -> Callable[[Cue], Styled]:
+    match reading.markup:
+        case Markup.ASS:
+            return ass.reader(reading)
+        case Markup.SUBRIP:
+            return ass.subrip
+        case Markup.WEBVTT:
+            return webvtt.reader(reading)
+        case Markup.LRC:
+            return _lrc
+        case _:  # Markup.PLAIN: a case of its own left a branch no member takes
+            return lambda cue: Styled((Run(cue.text),))

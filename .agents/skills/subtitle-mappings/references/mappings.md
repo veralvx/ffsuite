@@ -2,8 +2,8 @@
 
 Every direction among ffman's subtitle formats, element by element: how each format holds it,
 what ffmpeg makes of it (FFmpeg n9.0.2; it converts SubRip, WebVTT, ASS and LRC alone), what
-ffman reads of it (subverter's readers, then `ffman.subs.ingest`), and the candidates a converter
-of ffman's could take -- marked *candidate*, for 6.8.3's converters to take. Sources: the format
+ffman reads of it (subverter's readers, then `ffman.subs.ingest`), and what subverter's converters
+write (`subverter.write`) -- into LRC, which has no writer yet, a *candidate*. Sources: the format
 records (`subrip`, `webvtt`, `ass`, `lrc`, `whisper-transcripts`), [`ffmpeg.md`](ffmpeg.md)
 (every direction ffmpeg converts), [`words.md`](words.md) (word times); where they left a mapping
 open, `../scripts/mappings.py` measured it (its output is the rows marked *measured*): ffmpeg's
@@ -29,7 +29,7 @@ besides (the sections below).
 
 ## Times
 
-| From -> to                        | ffmpeg                                                                                                                                          | ffman reads                                                                                    | Candidate                                                                                                        |
+| From -> to                        | ffmpeg                                                                                                                                          | ffman reads                                                                                    | subverter writes                                                                                                 |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | ms -> ASS's cs                    | start and duration rounded apart: *measured*, `1.006 -> 2.004` and `2.004 -> 3.000` became `1.01 -> 2.01` and `2.00 -> 3.00` -- an overlap made | the source's ms exact (*measured*)                                                             | each time rounded alone, half up, as ffman rounds a time: never an overlap a source lacks (rounding keeps order) |
 | ms -> LRC                         | starts, `[mm:ss.xx]`; 1.995 s written `[00:01.100]` (the `lrc` record)                                                                          | --                                                                                             | the same rounding; no end: below                                                                                 |
@@ -40,7 +40,7 @@ besides (the sections below).
 
 ## Ends, overlaps, empty and reversed cues
 
-| Element            | Formats                                                                                          | ffmpeg                                                                                                                   | ffman reads                                                                       | Candidate                                                                                                                      |
+| Element            | Formats                                                                                          | ffmpeg                                                                                                                   | ffman reads                                                                       | subverter writes                                                                                                               |
 | ------------------ | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | An end             | all but LRC and plain text                                                                       | into LRC lost; *measured*: LRC's empty last line `[00:03.00]` a cue of no length and no text into SubRip, WebVTT and ASS | kept by subverter; LRC's ends the next start                                      | into LRC, an empty timed line at a cue's end when the next starts later -- the convention ffmpeg and ffman both read as an end |
 | Overlapping cues   | SubRip, WebVTT, ASS, the tables, JSON                                                            | kept (`ffmpeg.md`)                                                                                                       | subverter keeps them; ffman's burn cuts each at the next start (`normalize.cues`) | kept: a converter is not a burn                                                                                                |
@@ -63,7 +63,7 @@ besides (the sections below).
 
 *Measured* and recorded, what crosses:
 
-| Case                                               | ffmpeg                                                                                                                                                               | ffman reads                                                                                                             | Candidate                                                      |
+| Case                                               | ffmpeg                                                                                                                                                               | ffman reads                                                                                                             | subverter writes                                               |
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | SubRip or ASS `A & B < C > D` into WebVTT          | written as is: invalid, read back `A & B  D` (`ffmpeg.md`)                                                                                                           | --                                                                                                                      | `&` `<` `>` written as references: what the specification asks |
 | WebVTT `&amp; &lt;` into the others                | six references decoded (`ffmpeg.md`)                                                                                                                                 | every reference decoded (`subverter.decoded`)                                                                           | decoded, then escaped as the target needs                      |
@@ -93,7 +93,7 @@ besides (the sections below).
 
 ## Line breaks and spaces
 
-| Case                                | ffmpeg                                                                  | ffman reads                                                      | Candidate                                            |
+| Case                                | ffmpeg                                                                  | ffman reads                                                      | subverter writes                                     |
 | ----------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------- |
 | two lines, SubRip or WebVTT         | kept: lines, `\N`; into LRC a line each at the same start (*measured*)  | joined by a space (none between CJK characters): `one two`       | kept; into LRC, TSV and plain text joined by a space |
 | ASS `\n` (WrapStyle 0)              | a line break into SubRip and WebVTT (the `subrip` and `webvtt` records) | --                                                               | a space, as libass draws it (below)                  |
@@ -114,11 +114,11 @@ besides (the sections below).
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | libass draws runs of spaces, and lays a line out without its leading and trailing spaces                                                                              | measured                                                   |
 | Chromium keeps every space and tab: `white-space: pre-wrap` -- the specification asks `pre-line`, which collapses runs and drops a line's leading and trailing spaces | `mediaControls.css`; W3C WebVTT, "Applying CSS properties" |
-| *Candidate*: inner runs kept (both draw them), a line's leading and trailing spaces trimmed, a tab written as a space                                                 | --                                                         |
+| subverter writes: inner runs kept (both draw them), a line's leading and trailing spaces trimmed, a tab written as a space                                            | --                                                         |
 
 ## Bold, italic, underline, strike
 
-| Source -> target                  | ffmpeg (`ffmpeg.md`)                     | Candidate                                                                          |
+| Source -> target                  | ffmpeg (`ffmpeg.md`)                     | subverter writes                                                                   |
 | --------------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------- |
 | `b i u` among SubRip, WebVTT, ASS | kept                                     | kept                                                                               |
 | SubRip `<s>` -> WebVTT            | dropped                                  | a `STYLE` class, `text-decoration: line-through` -- Chromium draws it (*measured*) |
@@ -132,12 +132,12 @@ its height): libass `\s1` 0.47-0.50, `\u1` 0.78-0.83; Chromium's `STYLE` line-th
 
 ## Colour, font and size
 
-| Source -> target                                | ffmpeg (`ffmpeg.md`)      | Candidate                                                                            |
-| ----------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------ |
-| SubRip `<font color>`, ASS `\c` -> WebVTT       | dropped                   | a `STYLE` class per colour (`::cue(.c00ff80) { color: #00ff80 }`): Chromium draws it |
-| SubRip `face`/`size`, ASS `\fn`/`\fs` -> WebVTT | dropped                   | a `STYLE` class: `font-family`, `font-size` (a percentage of the cue's)              |
-| WebVTT classes -> SubRip, ASS                   | dropped                   | the colour of the file's `STYLE` rule for that class, where it is one                |
-| ASS's style (font, size, colours) -> SubRip     | its tags around every cue | as ffmpeg: what differs from the target's default                                    |
+| Source -> target                                | ffmpeg (`ffmpeg.md`)      | subverter writes                                                                                 |
+| ----------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------ |
+| SubRip `<font color>`, ASS `\c` -> WebVTT       | dropped                   | a `STYLE` class per colour (`::cue(.c00ff80) { color: #00ff80 }`): Chromium draws it             |
+| SubRip `face`/`size`, ASS `\fn`/`\fs` -> WebVTT | dropped                   | a `STYLE` class: `font-family`, `font-size` (a percentage of the cue's)                          |
+| WebVTT classes -> SubRip, ASS                   | dropped                   | what the file's `STYLE` rules say of that class, else, of the W3C's eight, its colour            |
+| ASS's style (font, size, colours) -> SubRip     | its tags around every cue | what differs from the style most of its cues have: that style's font and size are the file's own |
 
 *Measured*: Chromium draws a `STYLE` class's colour (`#00ff80`), `font-size: 200%` (34 to 68 px
 high; libass `\fs96` from 48: 40 to 81) and `font-family: serif` (230 to 212 px wide; libass
@@ -147,11 +147,11 @@ high; libass `\fs96` from 48: 40 to 81) and `font-family: serif` (230 to 212 px 
 
 ## Position
 
-| Source -> target              | ffmpeg                                                                              | Candidate                                                                        |
+| Source -> target              | ffmpeg                                                                              | subverter writes                                                                 |
 | ----------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | ASS, SubRip `{\an}` -> WebVTT | dropped (`ffmpeg.md`)                                                               | the settings below                                                               |
 | WebVTT settings -> any        | dropped                                                                             | the `{\an}` of the third of the frame `line` puts the cue in, and of its `align` |
-| ASS `\pos`, `\move`           | `\pos` kept into ASS alone; SubRip's `X1..Y2` box `{\an5}{\pos(...)}` (`ffmpeg.md`) | ASS alone holds them: dropped elsewhere, noted                                   |
+| ASS `\pos`, `\move`           | `\pos` kept into ASS alone; SubRip's `X1..Y2` box `{\an5}{\pos(...)}` (`ffmpeg.md`) | ASS alone holds them, in its own texts: dropped elsewhere, noted                 |
 
 *Measured* -- where each draws, the ink's box as fractions of the frame (x, y):
 
@@ -170,23 +170,23 @@ high; libass `\fs96` from 48: 40 to 81) and `font-family: serif` (230 to 212 px 
 
 ## Speakers
 
-| Source -> target                                  | ffmpeg                | ffman reads (*measured*)                                                                 | Candidate                                                        |
-| ------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| WebVTT `<v Bob>` -> any                           | dropped (`ffmpeg.md`) | the tag in subverter's text; dropped                                                     | a speaker in the model: ASS `Name`, WebVTT `<v>`, JSON `speaker` |
-| ASS `Name` -> SubRip, WebVTT, LRC                 | dropped (*measured*)  | (no ASS reader)                                                                          | the same                                                         |
-| whisper-cli `-di` `speaker`, WhisperX's `speaker` | --                    | before the text, as its writer's SubRip: `(speaker 0) hello`, `[SPEAKER_00]: hello`      | the same                                                         |
-| WhisperX's `[SPEAKER_00]: ` in SubRip, WebVTT     | text, as written      | text; a highlighted sentence's, its `lead`, drawn before `chunk-word`'s words, never lit | the same                                                         |
-| a speaker into SubRip, LRC, CSV, TSV, plain text  | --                    | its text's prefix in what it writes: the `--add-subs` track, the burn                    | a text prefix, its writer's, as read (above)                     |
+| Source -> target                                  | ffmpeg                | ffman reads (*measured*)                                                                 | subverter writes                                                                      |
+| ------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| WebVTT `<v Bob>` -> any                           | dropped (`ffmpeg.md`) | the tag in subverter's text; dropped by ffman                                            | ASS `Name` (one a cue; several, prefixes), WebVTT `<v>`, JSON `speaker`, CSV's column |
+| ASS `Name` -> SubRip, WebVTT, LRC                 | dropped (*measured*)  | in the model (`Cue.speaker`)                                                             | the same                                                                              |
+| whisper-cli `-di` `speaker`, WhisperX's `speaker` | --                    | before the text, as its writer's SubRip: `(speaker 0) hello`, `[SPEAKER_00]: hello`      | the same                                                                              |
+| WhisperX's `[SPEAKER_00]: ` in SubRip, WebVTT     | text, as written      | text; a highlighted sentence's, its `lead`, drawn before `chunk-word`'s words, never lit | the same                                                                              |
+| a speaker into SubRip, LRC, TSV, plain text       | --                    | its text's prefix in what it writes: the `--add-subs` track, the burn                    | a text prefix, its writer's, as read (above), else `[Bob]: `                          |
 
 ## Identifiers, comments and titles
 
-| Source -> target                           | ffmpeg (*measured*)                                                  | ffman reads                                                                                               | Candidate                                                |
+| Source -> target                           | ffmpeg (*measured*)                                                  | ffman reads                                                                                               | subverter writes                                         |
 | ------------------------------------------ | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| WebVTT identifier (`intro`)                | dropped by every conversion (a stream copy keeps it)                 | dropped                                                                                                   | kept into WebVTT; elsewhere none holds it                |
-| WebVTT `NOTE`; ASS `Comment:`              | dropped                                                              | dropped                                                                                                   | each other's: a `NOTE` an ASS `Comment:`, and back       |
-| WebVTT's title (`WEBVTT - The title`)      | dropped                                                              | dropped                                                                                                   | ASS `Title`, LRC `[ti:]`                                 |
-| ASS `Title`                                | dropped                                                              | --                                                                                                        | WebVTT's title line, LRC `[ti:]`                         |
-| LRC `[ti:]`, `[ar:]` and the other ID tags | read as metadata (`title`, `artist`), written into none (*measured*) | dropped                                                                                                   | `[ti:]` the title as above; the rest kept into LRC alone |
+| WebVTT identifier (`intro`)                | dropped by every conversion (a stream copy keeps it)                 | held by subverter (`Cue.identifier`)                                                                      | kept into WebVTT; elsewhere none holds it, noted         |
+| WebVTT `NOTE`; ASS `Comment:`              | dropped                                                              | held by subverter (`Reading.comments`)                                                                    | each other's: a `NOTE` an ASS `Comment:`, and back       |
+| WebVTT's title (`WEBVTT - The title`)      | dropped                                                              | held by subverter (`Reading.title`)                                                                       | ASS `Title`, LRC `[ti:]`                                 |
+| ASS `Title`                                | dropped                                                              | held by subverter (`Reading.title`)                                                                       | WebVTT's title line, LRC `[ti:]`                         |
+| LRC `[ti:]`, `[ar:]` and the other ID tags | read as metadata (`title`, `artist`), written into none (*measured*) | held by subverter (`title`, `header`)                                                                     | `[ti:]` the title as above; the rest kept into LRC alone |
 | LRC `[offset:+500]`                        | applied, in microseconds (the `lrc` record)                          | applied in ms, `+` sooner, wherever it stands, noted (*measured*: `one` at 500 ms; before 6.8.1, ignored) | applied in ms, as the convention says                    |
 | SubRip's index                             | renumbered                                                           | --                                                                                                        | renumbered                                               |
 

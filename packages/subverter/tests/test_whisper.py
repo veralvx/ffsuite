@@ -77,7 +77,11 @@ def _cli(entries: list[object], language: str = "en") -> bytes:
 def test_whisper_cli_without_tokens_is_cues_alone_their_text_as_written() -> None:
     data = _cli([{"offsets": {"from": 0, "to": 1500}, "text": " Hi"}])
     assert subverter.read("json", data, "a.json") == Reading(
-        "whisper-cli JSON", markup=Markup.PLAIN, has_words=False, cues=(Cue(0, 1500, " Hi", "0"),)
+        "whisper-cli JSON",
+        markup=Markup.PLAIN,
+        has_words=False,
+        cues=(Cue(0, 1500, " Hi", "0"),),
+        language="en",
     )
 
 
@@ -317,7 +321,9 @@ def test_a_whisperx_speaker_leads_its_text_as_its_subrip_writes_it(
 ) -> None:
     # WriteSRT, WriteVTT and WriteTXT (`utils.py`): `[SPEAKER_00]: ` before the text, stripped
     data = json.dumps({"segments": [{"start": 0, "end": 1, "text": " Hi there ", **segment}]})
-    assert subverter.read("json", data.encode(), "a.json").cues == (Cue(0, 1000, text, "0", lead),)
+    assert subverter.read("json", data.encode(), "a.json").cues == (
+        Cue(0, 1000, text, "0", lead, lead[1:-3]),
+    )
 
 
 def test_a_whisper_cli_speaker_leads_its_text_as_its_subrip_writes_it() -> None:
@@ -327,8 +333,8 @@ def test_a_whisper_cli_speaker_leads_its_text_as_its_subrip_writes_it() -> None:
         {"offsets": {"from": 1000, "to": 2000}, "text": " there", "speaker": "?"},
     ]
     assert subverter.read("json", _cli(entries), "a.json").cues == (
-        Cue(0, 1000, "(speaker 0) Hi", "0", "(speaker 0)"),
-        Cue(1000, 2000, "(speaker ?) there", "1", "(speaker ?)"),
+        Cue(0, 1000, "(speaker 0) Hi", "0", "(speaker 0)", "0"),
+        Cue(1000, 2000, "(speaker ?) there", "1", "(speaker ?)", "?"),
     )
 
 
@@ -505,6 +511,7 @@ def test_a_segments_json_is_named_by_its_writers_keys(
         has_words=bool(words),
         cues=(Cue(500, 1250, " Hi there", "0"),),
         words=words,
+        language=str(doc.get("language", "")),
     )
 
 
@@ -573,6 +580,7 @@ def test_verbose_json_with_segments_and_top_level_words_assigns_words_to_segment
             Timing("1", 2500, 3100, "Good"),
             Timing("1", 3200, 4900, "night"),
         ),
+        language="english",
     )
 
 
@@ -752,13 +760,19 @@ def test_verbose_json_words_only_reads_each_word_as_cue_and_timing(
         has_words=True,
         cues=(Cue(100, 500, "Hello", "0"), Cue(600, 1200, "world", "1")),
         words=(Timing("0", 100, 500, "Hello"), Timing("1", 600, 1200, "world")),
+        language="english",
     )
 
 
 def test_verbose_json_words_only_empty_has_no_cues_or_words() -> None:
     found = subverter.read("json", _verbose(None, [], ""), "a.json")
     assert found == Reading(
-        "OpenAI API verbose_json", markup=Markup.PLAIN, has_words=False, cues=(), words=()
+        "OpenAI API verbose_json",
+        markup=Markup.PLAIN,
+        has_words=False,
+        cues=(),
+        words=(),
+        language="english",
     )
 
 
@@ -1024,3 +1038,14 @@ def test_a_top_level_word_goes_to_the_segment_of_its_midpoint_or_the_nearest(
     segments: tuple[tuple[int, int], ...], word: dict[str, int], segment: str
 ) -> None:
     assert _placed(segments, word) == segment
+
+
+@pytest.mark.parametrize("tokens", [{}, {"tokens": []}])
+def test_whisper_clis_json_names_its_language_and_model(tokens: dict[str, list[object]]) -> None:
+    doc = {
+        "model": {"type": "tiny"},
+        "result": {"language": "en"},
+        "transcription": [{"offsets": {"from": 0, "to": 9}, "text": "a", **tokens}],
+    }
+    read = subverter.read("json", json.dumps(doc).encode(), "a.json")
+    assert (read.has_words, read.language, read.model) == (tokens != {}, "en", "tiny")
