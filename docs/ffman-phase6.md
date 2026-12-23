@@ -4541,7 +4541,27 @@ tests with 6.8.3's converters.*
 
 *6.8.5 Review*
 
-- [ ] The section reviewed whole.
+- [x] The section reviewed whole. *Done, to convergence (decisions' rows say 6.8.5). Swept across
+      the boxes: what several modules said twice, said once (an ASS's tags and drawn text had three
+      readings, their grammars apart: now `script.tags` and `script.shown`); a converted file burned
+      against its source's own burn; each format rewritten into itself; time on hostile input. Three
+      independent reviewers (the code; the players, by libass's source, ffmpeg and Chromium; the
+      documents), then a fourth of the fixes alone, each finding proven before it was fixed, and
+      each fix's test shown to fail on the code before it. Found by them, and fixed. In ffman: a
+      SubRip or WebVTT whose last cue ends before it begins gave no MP4, and a WebM of 1193 hours;
+      a tag valued in parentheses, or a style named as `Default` in another case, misread into MP4
+      and WebM; a directory given as the output. In subverter: an ASS written without
+      `YCbCr Matrix`, its red orange on HD video; a style's transparency lost unsaid; a stray line
+      under `[Events]` restyling a script rewritten; a WebVTT's speaker written twice, its
+      `align:start` left in Hebrew and Arabic, a reference made by a timestamp's loss, its settings
+      and header lost by word; a SubRip's drawing written as text. In the documents: eleven claims
+      the code or ffmpeg 9 had made false. The fourth reviewer's: the reversed cue sought among
+      highlighted sentences, not the file's cues (`as_cues`), an SSA's `AlphaLevel` unread, nested
+      isolates, no corpus case for the new paths (four added: 606). Left, recorded: an LRC line of
+      many stamps writes its text once each ("LRC repeated lines"). Gates: suite
+      4515 passed, 2 skipped, coverage 100%; mutation: subverter's 8046 and ffman's 12852 each
+      killed or equivalent; the outcome report against `9e4b52c` 602 identical, the four new cases
+      changed, as meant.*
 
 **6.9 The effects** (§4; each box is research and skill, its code boxes added after)
 
