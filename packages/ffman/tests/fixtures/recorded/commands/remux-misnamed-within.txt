@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:misnamed.mp4
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:misnamed.mp4
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:misnamed.mp4 -map '0:V?' -map '0:d?' -c:d copy -c:v copy -map '0:a?' -c:a flac -compression_level 10 -map '0:t?' -c:t copy -map_metadata 0 -map_chapters 0 -movflags +faststart -map 0:v:1 -c:v:1 copy -disposition:v:1 attached_pic -t 0 -y $TRIAL/trial.mp4
 ? ffmpeg -hide_banner -nostdin -v error -i file:misnamed.mp4 -map '0:V?' -map '0:d?' -c:d copy -c:v copy -map '0:a?' -c:a flac -compression_level 10 -map '0:t?' -c:t copy -map 0:v:1 -c:v:1 copy -disposition:v:1 attached_pic -map_metadata 0 -map_chapters 0 -movflags +faststart -t 0 -y $TRIAL/trial.mp4

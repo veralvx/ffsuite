@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:subs.mkv
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:subs.mkv
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:subs.mkv -f ass -i file:$WORK/subs.ass -map '0:V?' -map '0:a?' -map '0:s?' -map '0:t?' -map '0:d?' -map 1:s:0 -map_metadata 0 -map_chapters 0 -c copy -c:s:3 ass $HERE/.ffman.PARTIAL.mkv
 | [Script Info]
 | ScriptType: v4.00+

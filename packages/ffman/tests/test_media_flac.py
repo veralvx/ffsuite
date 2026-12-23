@@ -33,6 +33,28 @@ def test_the_comments_exact_a_block_skipped_to_them(tmp_path: Path) -> None:
     )  # line break kept
 
 
+@pytest.mark.parametrize(("flags", "footer"), [(0, b""), (0x10, b"3DI" + bytes(7)), (0x80, b"")])
+def test_comments_past_id3_tags(tmp_path: Path, flags: int, footer: bytes) -> None:
+    # 2 << 7 | 1 bytes: a size's bytes hold 7 bits each; two tags, as a second tagger leaves
+    tag = b"ID3\x04\x00" + bytes((flags, 0, 0, 2, 1)) + bytes(257) + footer
+    data = tag * 2 + b"fLaC" + block(4, comments(b"A=b"), last=True)
+    assert flac.comments(written(tmp_path, data)) == (("A", "b"),)
+
+
+def test_an_id3_tags_size_is_of_28_bits(tmp_path: Path) -> None:
+    path = tmp_path / "f.flac"
+    with path.open("wb") as file:  # sparse
+        _ = file.write(b"ID3\x04\x00\x00\x01\x01\x00\x00")
+        _ = file.seek(10 + (1 << 21) + (1 << 14))
+        _ = file.write(b"fLaC" + block(4, comments(b"A=b"), last=True))
+    assert flac.comments(str(path)) == (("A", "b"),)
+
+
+@pytest.mark.parametrize("cut", range(3, 10))
+def test_a_cut_id3_tag_is_no_flac(tmp_path: Path, cut: int) -> None:
+    assert flac.comments(written(tmp_path, b"ID3\x04\x00\x10\x00\x00\x00\x01"[:cut])) is None
+
+
 @pytest.mark.parametrize(
     "data",
     [

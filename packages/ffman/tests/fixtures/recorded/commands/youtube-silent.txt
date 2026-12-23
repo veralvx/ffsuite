@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:mute.mp4
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:mute.mp4
 ? ffmpeg -hide_banner -encoders
 ffman: no audio stream: the upload will be silent
 ffman: H.264 High 320x180 @ 25.000000 fps, GOP 12, 1000 kbps two-pass

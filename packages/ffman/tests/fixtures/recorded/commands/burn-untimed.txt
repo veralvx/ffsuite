@@ -1,3 +1,3 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.mp4
 ffman: error: --overlay-mode chunk-word needs word timings (whisper-cli -ojf JSON; OpenAI whisper --word_timestamps True or WhisperX: JSON, or srt/vtt with --highlight_words True); .srt has none
 exit 1

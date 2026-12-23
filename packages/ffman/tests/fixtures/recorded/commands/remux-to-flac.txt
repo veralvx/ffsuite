@@ -1,8 +1,6 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.mp4
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -map '0:a?' -c:a flac -compression_level 10 -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.flac
-? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
-? ffmpeg -v error -i file:v.mp4 -fflags +bitexact -f ffmetadata -
 ffman: the picture (h264): a .flac holds covers alone: left out
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -map '0:a?' -c:a flac -compression_level 10 -map_metadata 0 -map_chapters 0 $HERE/.ffman.PARTIAL.flac
 x.flac

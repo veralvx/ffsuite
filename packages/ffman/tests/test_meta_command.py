@@ -3,17 +3,11 @@
 import io
 import sys
 from pathlib import Path
-from subprocess import CompletedProcess
-from unittest.mock import Mock
 
-import ffmeta
 import pytest
 
 from ffman.cli import main
 from ffman.errors import shown
-from ffman.jobs.meta.io import read_input
-from ffman.media.probe import Media
-from ffman.media.run import Runner
 from tests.support.terminal import Terminal
 
 SHEET = 'REM GENRE Ska\nTITLE "Old"\nFILE "album.flac" WAVE\n  TRACK 01 AUDIO\n    TITLE "One"\n    INDEX 01 00:00:00\n'
@@ -39,18 +33,6 @@ def test_a_new_vorbis_file(capsys: pytest.CaptureFixture[str], tmp_path: Path) -
     )
     assert meta(capsys, "-o", str(out), "-p", "vorbiscomment", *edits) == (0, f"{out}\n", "")
     assert out.read_text() == "TITLE=Song\nALBUMARTIST=Band\nARTIST=A\nARTIST=B\n"
-
-
-def test_a_malformed_export_names_the_media_and_whose_text_it_is(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    media = Media(None, None, (), (), None, None)
-    monkeypatch.setattr("ffman.jobs.meta.io.probe", Mock(return_value=media))
-    exported = CompletedProcess((), 0, stdout=";FFMETADATA1\na=b\\", stderr="")
-    with pytest.raises(ffmeta.Error) as refused:
-        _ = read_input("a.mka", Mock(spec=Runner, capture=Mock(return_value=exported)))
-    where = "a.mka (ffmpeg's ffmetadata of it):2"
-    assert str(refused.value) == f"{where}: a '\\' ending the file: it escapes nothing"
 
 
 def test_an_edit_in_place_keeps_what_it_does_not_touch(
@@ -237,13 +219,30 @@ def test_file_names_the_media_no_guess(capsys: pytest.CaptureFixture[str], tmp_p
     assert "the cue's FILE" not in err
 
 
-@pytest.mark.parametrize("name", [" album.flac", '"album.flac', "a\nb", "a\x00b"])
+@pytest.mark.parametrize("name", [' a"b.flac', '"album.flac', "a\nb", "a\x00b"])
 def test_a_file_name_no_cue_holds_is_refused(
     capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str
 ) -> None:
     status, _, err = meta(capsys, "-o", str(tmp_path / "x.cue"), "--chapter", "0", "--file", name)
-    rule = "a cue's FILE name has no line break or NUL, no space at either end, no quote first"
+    rule = (
+        "a cue's FILE name has no line break, NUL or byte not UTF-8, nor -- a quote in it, or a"
+        + " final '\\' -- a quote first or a space at either end"
+    )
     assert (status, err) == (1, f"ffman: error: --file: {rule}: {shown(name)}\n")  # not a traceback
+
+
+@pytest.mark.parametrize("name", ['"q', "\udcff"])
+def test_a_guessed_file_no_cue_holds_is_refused_naming_file(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str
+) -> None:
+    said = f"ffman: error: the cue's FILE: no cue sheet holds '{shown(name)}': name it"
+    argv = ("--chapter", "0", "-o", str(tmp_path / f"{name}.cue"))
+    assert meta(capsys, *argv) == (1, "", f"{said}, ffman meta --file\n")
+    source = tmp_path / f"{name}.ffmeta"
+    _ = source.write_text(";FFMETADATA1\n[CHAPTER]\nSTART=0\nEND=1\n")
+    argv = ("-i", str(source), "-o", str(tmp_path / "x.cue"))
+    assert meta(capsys, *argv) == (1, "", f"{said}, ffman meta --file\n")
+    assert meta(capsys, *argv, "--file", "a.flac")[0] == 0
 
 
 @pytest.mark.parametrize(

@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.mp4
 ? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 1 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
 ? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 2 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
 ? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 3 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -

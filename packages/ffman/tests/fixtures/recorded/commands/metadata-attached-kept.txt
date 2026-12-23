@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:described.mkv
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:described.mkv
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:described.mkv -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map '0:t?' -c:t copy -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.mka
 ? ffmpeg -hide_banner -nostdin -v error -i file:described.mkv -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map '0:t?' -c:t copy -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.mka

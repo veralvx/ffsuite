@@ -23,7 +23,7 @@ from ffman.errors import FfmanError, refuse
 from ffman.jobs.convert import output
 from ffman.jobs.meta.io import applied, read_input
 from ffman.media import flac
-from ffman.media.paths import ext_of
+from ffman.media.paths import ext_of, file_url
 from ffman.media.probe import Media
 from ffman.media.run import Runner
 from ffman.plan.encode import family
@@ -73,9 +73,9 @@ def tagging(runner: Runner, given: Given, held: list[str], ext: str) -> Tagging:
     args, notes = write(runner, given, asked, held, ext)
     if ext not in COMMENTED:
         return Tagging(tuple(args), tuple(notes))
-    chapters, fmt, read = (
-        (meta.chapters, "ffmetadata", ()) if meta else _media_chapters(runner, given.source)
-    )
+    own, read = _own_chapters(given.source) if meta is None else ((), ())
+    chapters = own or (meta or given.media).chapters
+    fmt: Format = "vorbis" if own else "ffmetadata"
     notes.extend(read)  # told with the job's others (F6)
     if not chapters:
         return Tagging(tuple(args), tuple(notes))
@@ -191,29 +191,20 @@ def _unheld(
     return len(streams), lost if streams else []  # none read: no loss known
 
 
-def _media_chapters(
-    runner: Runner, source: str
-) -> tuple[tuple[Chapter, ...], Format, tuple[str, ...]]:
-    """The media's chapters, and the format they are in -- only here is reading them worth a run.
+def _own_chapters(source: str) -> tuple[tuple[Chapter, ...], tuple[str, ...]]:
+    """A FLAC's chapters from its own comment block, byte-exact (``media.flac``); none, the probe's.
 
-    A FLAC's from its own comment block, byte-exact (``media.flac``): ffmpeg reads a FLAC with
-    a CUESHEET block with the block's tracks overwriting the comments' chapters of the same id
-    (flacdec.c, avpriv_new_chapter: measured), and a text export cannot tell a value's line
-    break from two comments. Malformed comments are read as ffmpeg reads them, noted.
+    ffmpeg reads a FLAC with a CUESHEET block with the block's tracks overwriting the comments'
+    chapters of the same id (flacdec.c, avpriv_new_chapter: measured), and a text export cannot
+    tell a value's line break from two comments. Malformed comments are read as ffmpeg reads
+    them, noted.
     """
-    noted: tuple[str, ...] = ()
-    if ext_of(source) == "flac":
-        held = [
-            (name, value) for name, value in flac.comments(source) or () if _CHAPTER.fullmatch(name)
-        ]
-        if held:
-            try:
-                return vorbis.read(vorbis.text(held), source).chapters, "vorbis", ()
-            except ffmeta.Error as malformed:  # ffmpeg skips what it cannot read: so do we, said
-                why = f"the source's chapter comments: {malformed}: read as ffmpeg reads them"
-                noted = (why,)
-    meta, fmt = read_input(source, runner)
-    return meta.chapters, fmt, noted
+    comments = (flac.comments(source) or ()) if ext_of(source) == "flac" else ()
+    held = [(name, value) for name, value in comments if _CHAPTER.fullmatch(name)]
+    try:
+        return vorbis.read(vorbis.text(held), source).chapters, ()
+    except ffmeta.Error as malformed:  # ffmpeg skips what it cannot read: so do we, said
+        return (), (f"the source's chapter comments: {malformed}: read as ffmpeg reads them",)
 
 
 def _dropped(
@@ -303,7 +294,7 @@ def _attached(runner: Runner, source: str, media: Media) -> Applied:
             f"-dump_attachment:t:{index}",
             str(dumped),
         ]
-        _ = runner.capture([*dump, "-i", source])
+        _ = runner.capture([*dump, "-i", file_url(source)])
         try:
             if not dumped.is_file():
                 refuse("ffmpeg extracted none")  # as the cover's (3.15)

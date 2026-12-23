@@ -1,10 +1,8 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:a.flac
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:a.flac
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:a.flac -map '0:V?' -map '0:d?' -c:d copy -c:v copy -map '0:a?' -c:a flac -compression_level 10 -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.flac
 ? ffmpeg -hide_banner -nostdin -v error -i file:a.flac -map '0:V?' -map '0:d?' -c:d copy -c:v copy -map '0:a?' -c:a flac -compression_level 10 -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.flac
 ? ffprobe -v error -show_entries format_tags:stream_tags -of json $TRIAL/trial.flac
-? ffprobe -v error -show_streams -show_format -of json -- file:a.flac
-? ffmpeg -v error -i file:a.flac -fflags +bitexact -f ffmetadata -
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:a.flac -map '0:V?' -map '0:d?' -c:d copy -c:v copy -map '0:a?' -c:a flac -compression_level 10 -map_metadata 0 -map_chapters 0 $HERE/.ffman.PARTIAL.flac
 ? metaflac --export-cuesheet-to=- -- a.flac
 

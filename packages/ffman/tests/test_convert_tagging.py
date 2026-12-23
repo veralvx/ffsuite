@@ -30,7 +30,6 @@ SOURCE = (
 )
 type Streams = tuple[frozenset[tuple[str, str]], ...]
 BARE: Final = frozenset[tuple[str, str]]()  # a stream of no tags
-NOTHING: Final = (Metadata(), "ffmetadata")
 CHAPTERS = [(Fraction(0), "One"), (Fraction(17, 10), "Two"), (Fraction(5, 2), "Three")]
 
 
@@ -216,7 +215,6 @@ def test_the_medias_tags_asked_of_a_trial(
     chapter = "CHAPTER001" if ext == "flac" else "EMPTY"
     trial = Mock(return_value=Trial(None, frozenset({"title"})))
     monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
-    monkeypatch.setattr("ffman.jobs.convert.tagging.read_input", Mock(return_value=NOTHING))
     # EMPTY: a tag of no text, no loss
     named = {"title": "T", "MOOD": "m", "EMPTY": "", "language": "eng", "ENCODER": "e"}
     named[chapter] = "x" if ext == "flac" else ""
@@ -283,9 +281,6 @@ def ogg(
     monkeypatch: pytest.MonkeyPatch, given: Given, *trials: Streams, ext: str = "ogg"
 ) -> tuple[Tagging, Mock]:
     """An Ogg's tagging, its trials' streams ``trials``."""
-    monkeypatch.setattr(
-        "ffman.jobs.convert.tagging._media_chapters", Mock(return_value=((), "", ()))
-    )
     trial = Mock(side_effect=[Trial(None, frozenset(), streams) for streams in trials])
     monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
     return tagging(Runner(dry_run=True), given, ["-i", "s"], ext), trial
@@ -406,15 +401,13 @@ def test_a_tag_of_a_chapters_name_gives_way_noted(
         Chapter(Fraction(0), None, (Tag("title", "One"),)),
         Chapter(Fraction(1), None, (Tag("title", "Two"),)),
     )
-    held = Mock(return_value=(chapters, "ffmetadata", ()))
-    monkeypatch.setattr("ffman.jobs.convert.tagging._media_chapters", held)
     trial = Mock(return_value=Trial(None, frozenset({"title"}), (frozenset({("title", "T")}),)))
     monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
     pairs, _ = vorbis.comments(between(Metadata(chapters=chapters), "ffmetadata", "vorbis").meta)
     (first, at), (name, _title), (second, _at), *_ = pairs
     mine = ((name.lower(), "Mine"), (second, "Mine"))
     tags = (("title", "T"), (first, at), *mine, ("CHAPTER077URL", "u"))
-    media = Media(None, None, (), (), None, None, tags)
+    media = Media(None, None, (), (), None, None, tags, chapters=chapters)
     told = tagging(Runner(dry_run=True), Given(media, "s.mka"), [], ext)
     why = f"the tags {name.lower()}, {second}: the chapters are written by these names: left out"
     cleared = [

@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.mp4
 ? ffmpeg -hide_banner -encoders
 ffman: error: --video-codec h264: a .flac holds pictures as covers alone
 exit 1

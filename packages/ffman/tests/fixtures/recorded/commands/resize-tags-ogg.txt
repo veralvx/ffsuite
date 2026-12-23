@@ -1,11 +1,9 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:tagged.mp4
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:tagged.mp4
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:tagged.mp4 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.ogv
 ? ffmpeg -hide_banner -nostdin -v error -i file:tagged.mp4 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -t 1 -y $TRIAL/trial.ogv
 ? ffprobe -v error -show_entries format_tags:stream_tags -of json $TRIAL/trial.ogv
-? ffprobe -v error -show_streams -show_format -of json -- file:tagged.mp4
-? ffmpeg -v error -i file:tagged.mp4 -fflags +bitexact -f ffmetadata -
 ffman: chapter ends: Vorbis comments hold none (a chapter ends where the next begins): left out
-$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:tagged.mp4 -filter_complex '[0:v:0]scale=160:90:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=160:90:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -map_chapters -1 -metadata encoder= -metadata CHAPTER000=00:00:00.000 -metadata CHAPTER000NAME=One -metadata CHAPTER001=00:00:03.000 -metadata CHAPTER001NAME=Two -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.ogv
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:tagged.mp4 -filter_complex '[0:v:0]scale=160:90:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=160:90:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -map_chapters -1 -metadata encoder= -metadata CHAPTER000=00:00:00.000 -metadata CHAPTER000NAME=T -metadata CHAPTER001=00:00:03.000 -metadata CHAPTER001NAME=T -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.ogv
 x.ogv
 exit 0

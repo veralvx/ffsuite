@@ -1,9 +1,7 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:tagged.mp4
-? ffmpeg -v error -i file:tagged.mp4 -fflags +bitexact -f ffmetadata -
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:tagged.mp4
 ffman: the tag 'title': no cue field: left out
 ffman: the tag 'MOOD': no cue field: left out
 ffman: the tag 'major_brand': no cue field: left out
 ffman: the tag 'encoder': no cue field: left out
-ffman: streams' tags: a cue sheet holds the disc's and its tracks': left out
 ffman: chapter 2's end: a cue's last track ends with its media: left out
 exit 0

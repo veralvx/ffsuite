@@ -131,15 +131,16 @@ FFMETA: Final = (
 )
 
 
-def _chapters(*spans: tuple[int, int]) -> str:
-    held = (f"[CHAPTER]\nTIMEBASE=1/10000\nSTART={a}\nEND={b}\ntitle=T\n" for a, b in spans)
-    return ";FFMETADATA1\n" + "".join(held)
+def _chapters(*spans: tuple[int, int]) -> list[Json]:
+    return [
+        {"time_base": "1/10000", "start": a, "end": b, "tags": {"title": "T"}} for a, b in spans
+    ]
 
 
-# what ffmpeg exports of a source: a chapter's end is implied by the next's start, by the media's
+# a source's chapters: an end is implied by the next's start, by the media's
 # end (8 s) to under a ms; else it says more
-EXPORTED: Final = {
-    "tagged.mp4": FFMETA,
+CHAPTERS: Final = {
+    "tagged.mp4": _chapters((0, 30000), (30000, 79990)),
     "implied.mkv": _chapters((0, 30000), (30000, 79991)),
     "gapped.mkv": _chapters((0, 29999), (30000, 80000)),
     "endless.mkv": _chapters((0, 30000), (30000, 80000)),
@@ -277,9 +278,6 @@ class _Tools:
             out = SHEET
         elif last == "-encoders":
             out = "".join(f" V....D {name}  a name\n" for name in ENCODERS)
-        elif argv[-2:] == ["ffmetadata", "-"]:
-            name = next(arg for arg in argv if arg.startswith("file:")).removeprefix("file:")
-            out = EXPORTED.get(Path(name).name, ";FFMETADATA1\n")
         elif "scdet" in line:
             err = "".join(f"lavfi.scd.time: {at}\n" for at in self.job.cuts)
         elif "cropdetect" in line:
@@ -307,7 +305,9 @@ class _Tools:
         name = Path(argv[-1].removeprefix("file:")).name
         streams, tags = MEDIA[name]
         duration = {} if name in UNTIMED else {"duration": "8.000000"}
-        return json.dumps({"streams": streams, "format": {**duration, "tags": tags}})
+        chapters = CHAPTERS.get(name, [])
+        shape = {**duration, "tags": tags}
+        return json.dumps({"streams": streams, "chapters": chapters, "format": shape})
 
 
 class _Noon(datetime):
@@ -488,7 +488,6 @@ JOBS: Final[dict[str, _Job]] = {
         "-i", "a.flac", "-o", "x.flac", "--audio-codec", "flac", tools=("ffmpeg", "ffprobe")
     ),
     "metadata-out": _j("-i", "tagged.mp4", "-o", "x.ffmeta"),
-    "metadata-out-refused": _j("-i", "tagged.mp4", "-o", "x.ffmeta", refused=("ffmetadata",)),
     "metadata-out-dry": _j("-i", "tagged.mp4", "-o", "x.cue", "--dry-run"),
     "metadata-out-exists": _j("-i", "tagged.mp4", "-o", "tags.ffmeta"),
     "metadata-out-exists-over": _j("-i", "tagged.mp4", "-o", "tags.ffmeta", "-y"),

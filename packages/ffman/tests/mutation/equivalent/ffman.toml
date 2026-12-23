@@ -278,14 +278,14 @@ why = "a metadata file, read without a tool"
 
 [[equivalent]]
 in = "ffman.jobs.convert.tagging.tagging"
-from = "(meta.chapters, \"ffmetadata\", ()) if meta else _media_chapters(runner, given.source)"
-to = "(meta.chapters, \"XXffmetadataXX\", ()) if meta else _media_chapters(runner, given.source)"
+from = "fmt: Format = \"vorbis\" if own else \"ffmetadata\""
+to = "fmt: Format = \"vorbis\" if own else \"XXffmetadataXX\""
 why = "convert asks whether the source is a cue or the target's own format: neither"
 
 [[equivalent]]
 in = "ffman.jobs.convert.tagging.tagging"
-from = "(meta.chapters, \"ffmetadata\", ()) if meta else _media_chapters(runner, given.source)"
-to = "(meta.chapters, \"FFMETADATA\", ()) if meta else _media_chapters(runner, given.source)"
+from = "fmt: Format = \"vorbis\" if own else \"ffmetadata\""
+to = "fmt: Format = \"vorbis\" if own else \"FFMETADATA\""
 why = "convert asks whether the source is a cue or the target's own format: neither"
 
 [[equivalent]]

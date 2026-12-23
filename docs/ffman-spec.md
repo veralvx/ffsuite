@@ -24,8 +24,8 @@ ffman COMMAND [OPTIONS]
   before any work -- but for metadata files alone (3.9) and subtitles converted (3.16), which need neither --
   refused: `ffmpeg not found: install ffmpeg (https://ffmpeg.org)` (and
   `ffprobe ...` alike). Any other tool ffman needs, missing, is refused
-  by its name (`TOOL not found`); an optional one is noted instead (3.7, 3.13); `meta` needs ffmpeg and ffprobe only for a media
-  file.
+  by its name (`TOOL not found`); an optional one is noted instead (3.7, 3.13); `meta` needs ffprobe alone, and
+  only for a media file.
 - **ffmpeg-normalize** (as before; re-assessed at NixOS 26.11): `--preset
   youtube` runs it when the sound is not AAC LC, 48 kHz, stereo already, or with
   `--normalize` -- as `env XDG_CONFIG_HOME=H ffmpeg-normalize ...`, H ffman's
@@ -400,11 +400,11 @@ note: `attachments are not carried into .EXT (another container family)`
 ffman's text form, cue sheets -- the formats are the skills' (`.agents/skills`),
 what crosses between them `metadata-mappings`' (`packages/ffmeta/src/ffmeta`).
 
-| Input, output      | The job                                                                                                                                                                                                                                                                                       |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| metadata, metadata | read, converted, written in the output's format                                                                                                                                                                                                                                               |
-| media, metadata    | the media's global tags and chapters: ffmpeg's ffmetadata export with `-fflags +bitexact` (else ffmpeg adds its own `encoder`); the tags it drops either way -- `encoder` (`mux.c`), `creation_time`, `company_name`, `product_name`, `product_version` (`ffmpeg_mux_init.c`) -- from ffprobe |
-| metadata, media    | refused: `a metadata file makes a metadata file: X`                                                                                                                                                                                                                                           |
+| Input, output      | The job                                                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| metadata, metadata | read, converted, written in the output's format                                                                                            |
+| media, metadata    | the media's global tags and chapters, as ffprobe reads them; a chapter's times from the file's start (`start_time`), as ffmpeg copies them |
+| metadata, media    | refused: `a metadata file makes a metadata file: X`                                                                                        |
 
 - **Formats.** `.ffmeta` is ffmetadata, `.cue` a cue sheet; a `.txt` input is
   ffmetadata when its first line begins `;FFMETADATA`, else Vorbis comments. A
@@ -413,11 +413,11 @@ what crosses between them `metadata-mappings`' (`packages/ffmeta/src/ffmeta`).
   A `.ffmeta` or `.cue` output takes none: `--preset P: a .EXT output is FORMAT`;
   a `.txt` preset with a media output: `--preset P is for a .txt output`.
 - **The file.** UTF-8 (a cue's BOM skipped): else `not UTF-8: FILE (byte N)`. A
-  line the format refuses: `FILE:LINE: MESSAGE` (the readers', 6.6.3). A media file whose
-  export fails: `ffmpeg cannot read the metadata of FILE: MESSAGE`, ffmpeg's first line.
+  line the format refuses: `FILE:LINE: MESSAGE` (the readers', 6.6.3).
 - **A cue sheet.** A chapter past a cue's last time (`999999:59:74`, MM:SS:FF's
   last) left out, noted. Written from media, its `FILE` names the input; from
-  another metadata file, which names no media, the input's stem, noted: `the
+  another metadata file, which names no media, the input's stem -- one no sheet holds refused,
+  `the cue's FILE: no cue sheet holds 'NAME': name it, ffman meta --file` -- noted: `the
   cue's FILE: STEM, the media a metadata file does not name -- check it`. Read, one
   over several files is refused: its tracks are placed by the files'
   durations, which a metadata file does not hold.
@@ -694,7 +694,8 @@ required: `meta: --output is required without --input`. The output, `-p`,
 **Keys** are ffmpeg's generic ones (`avformat.h`: `title`, `artist`, `album`,
 `album_artist`, `date`, `genre`, `track`, `disc`, `comment`, `composer`...),
 any case, or Vorbis' own (`ALBUMARTIST`, `TRACKNUMBER`, `DISCNUMBER`,
-`DISCSUBTITLE`, `DESCRIPTION`). Each is written in the output's spelling, from the field table
+`DISCSUBTITLE`, `DESCRIPTION`: the `comment`, but in ffmetadata, where
+`description` is a key of its own). Each is written in the output's spelling, from the field table
 the converter maps by (`packages/ffmeta/src/ffmeta/fields.py`): ffmetadata's generic key,
 Vorbis' name (its own, else upper case), a cue's command. Another key is
 written as given -- a cue has none: `--set K: a cue sheet holds no K (it
@@ -710,7 +711,7 @@ is added in the output's.
 
 **Refused**, each before any work: `--set needs KEY=VALUE: X` (no `=`, or an
 empty key; `--add` alike); `--unset needs a KEY`; `--set K twice: --add gives
-another value`; `--set K and --unset K contradict` (`--add` alike); `--set K: a
+another value` (as the output's format compares keys); `--set K and --unset K contradict` (`--add` alike); `--set K: a
 cue sheet holds no K (it holds: FIELDS)`; `--add K: a cue sheet holds one K`;
 `--in-place and --output exclude each other`; `meta: --output is required
 without --input`; `unknown preset: X (ffmetadata, vorbiscomment)`; `meta writes
@@ -742,7 +743,8 @@ N, from 1.
   FIELDS)`; `--chapter X: its end before its start`; in a cue, `--chapter T:
   inside track N (its INDEX II at frame F)` and `--chapter T: a cue over N
   files: which one the track is in cannot be told`; `--chapter T: past a cue's
-  last time (999999:59:74)`.
+  last time (999999:59:74)`; `--chapter X: a cue sheet holds tracks 01-99`.
+- The first track dropped, the next holds the time before it (`INDEX 00` at 0).
 
 **A cue sheet's own.** Its `CATALOG` is `--set barcode=EAN` and a track's ISRC
 `--chapter-set N:ISRC=CODE` (the field table's): for a cue, each is refused
@@ -763,7 +765,8 @@ conversion's writer notes and leaves one out (3.9).
   `--clear-chapters` alike); `--flags edits a cue's tracks: the input is
   FORMAT` (`--pregap` alike); `--file names a cue's media: the output is
   FORMAT`; `--file: a cue over N files names N`; `--file: a cue's FILE name has no line
-  break or NUL, no space at either end, no quote first: X`; `--pregap N=T: after its
+  break, NUL or byte not UTF-8, nor -- a quote in it, or a final '\' -- a quote first or a
+  space at either end: X`; `--pregap N=T: after its
   INDEX 01 (frame F)`; `--pregap N=T: inside track M (its INDEX II at frame
   F)`.
 

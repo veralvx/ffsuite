@@ -1,8 +1,6 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:endless.mkv
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:endless.mkv
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:endless.mkv -map '0:V?' -c:v copy -map '0:a?' -c:a libvorbis -q:a 10 -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.ogg
-? ffprobe -v error -show_streams -show_format -of json -- file:endless.mkv
-? ffmpeg -v error -i file:endless.mkv -fflags +bitexact -f ffmetadata -
 ffman: chapter ends: Vorbis comments hold none (a chapter ends where the next begins): left out
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:endless.mkv -map '0:V?' -c:v copy -map '0:a?' -c:a libvorbis -q:a 10 -map_metadata 0 -map_chapters 0 -map_chapters -1 -metadata encoder= -metadata CHAPTER000=00:00:00.000 -metadata CHAPTER000NAME=T -metadata CHAPTER001=00:00:03.000 -metadata CHAPTER001NAME=T $HERE/.ffman.PARTIAL.ogg
 x.ogg

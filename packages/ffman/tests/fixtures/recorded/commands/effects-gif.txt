@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:g.gif
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:g.gif
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:g.gif -filter_complex '[0:v:0]format=gbrp,negate,split[ga][gb];[ga]palettegen=stats_mode=single:reserve_transparent=0[gp];[gb][gp]paletteuse=new=1[v]' -map '[v]' -c:v gif -loop -1 -an $HERE/.ffman.PARTIAL.gif
 $ gifsicle -b -O3 -- $HERE/.ffman.PARTIAL.gif
 g.ffman.gif

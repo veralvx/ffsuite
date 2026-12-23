@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:covers.mkv
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:covers.mkv
 ? ffmpeg -hide_banner -encoders
 ffman: H.264 High 320x180 @ 25.000000 fps, GOP 12, 1000 kbps two-pass
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:covers.mkv -map 0:v:0 -filter:v:0 format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv -c:v:0 libx264 -preset:v:0 veryslow -profile:v:0 high -pix_fmt:v:0 yuv420p -bf:v:0 2 -g:v:0 12 -flags:v:0 +cgop -coder:v:0 1 -b:v:0 1000k -enc_time_base:v:0 1/12800 -pass 1 -passlogfile $WORK/x264 -an -f null /dev/null

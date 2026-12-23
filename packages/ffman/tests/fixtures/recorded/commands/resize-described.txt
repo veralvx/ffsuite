@@ -1,6 +1,6 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:described.mkv
-? ffmpeg -v error -nostdin -y -dump_attachment:t:0 $WORK/attached0.cue -i described.mkv
-? ffmpeg -v error -nostdin -y -dump_attachment:t:1 $WORK/attached1.ffmeta -i described.mkv
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:described.mkv
+? ffmpeg -v error -nostdin -y -dump_attachment:t:0 $WORK/attached0.cue -i file:described.mkv
+? ffmpeg -v error -nostdin -y -dump_attachment:t:1 $WORK/attached1.ffmeta -i file:described.mkv
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:described.mkv -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -movflags +faststart -t 0 -y $TRIAL/trial.mp4
 ? ffmpeg -hide_banner -nostdin -v error -i file:described.mkv -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -map_metadata 1 -map_chapters 1 -movflags +faststart -t 0 -y $TRIAL/trial.mp4

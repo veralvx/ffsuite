@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:covers.mkv
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:covers.mkv
 ? ffmpeg -hide_banner -nostdin -v error -i file:covers.mkv -i file:$WORK/subs.srt -map '0:V?' -map '0:a?' -map 1:s:0 -map_metadata 0 -map_chapters 0 -c copy -c:s mov_text -movflags +faststart -map 0:v:1 -c:v:1 copy -disposition:v:1 attached_pic -t 0 -y $TRIAL/trial.mp4
 | 1
 | 00:00:01,000 --> 00:00:02,000

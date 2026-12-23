@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:dated.mp4
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:dated.mp4
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:dated.mp4 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -movflags +faststart -t 0 -y $TRIAL/trial.mp4
 ffman: IBM Plex Mono not in none: the system's font in its place

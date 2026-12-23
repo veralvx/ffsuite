@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Literal, final
 
 import pytest
+from ffmeta import Chapter, Tag
 
 from ffman.errors import FfmanError
 from ffman.media.probe import (
@@ -195,8 +196,48 @@ def test_read_runs_bashs_ffprobe_command(tmp_path: Path) -> None:
     runner = FakeRunner((FIXTURES / "h264_aac.mp4.json").read_text())
     assert read(str(source), runner).video is not None
     assert runner.argv == [
-        "ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", "--", f"file:{source}",
+        "ffprobe", "-v", "error", "-show_streams", "-show_format", "-show_chapters",
+        "-of", "json", "--", f"file:{source}",
     ]  # fmt: skip
+
+
+def _chapter(start: object, end: object, base: str = "1/1000", **tags: str) -> dict[str, object]:
+    return {"time_base": base, "start": start, "end": end, "tags": tags}
+
+
+def test_chapters_exact_counted_from_the_files_start() -> None:
+    held = [
+        _chapter(0, 400, title="over before it"),
+        _chapter(0, 500, title="over at it"),
+        _chapter(499, 1500, title="begun before it", X="y"),
+        _chapter(33075, 66151, "1/44100", title="exact"),
+        _chapter(3, 7, "2/1"),
+    ]
+    text = json.dumps({"chapters": held, "format": {"start_time": "0.500000"}})
+    assert parse(text).chapters == (
+        Chapter(Fraction(0), Fraction(0), (Tag("title", "over at it"),)),
+        Chapter(Fraction(0), Fraction(1), (Tag("title", "begun before it"), Tag("X", "y"))),
+        Chapter(Fraction(1, 4), Fraction(66151 - 22050, 44100), (Tag("title", "exact"),)),
+        Chapter(Fraction(6), Fraction(14)),  # half a second: under half of its 2 s
+    )
+    unmoved = parse(json.dumps({"chapters": [_chapter(500, 400)]})).chapters
+    assert unmoved == (Chapter(Fraction(1, 2), Fraction(1, 2)),)  # no start time: 0
+
+
+@pytest.mark.parametrize(
+    "held",
+    [
+        _chapter("0", 1),
+        _chapter(0, None),
+        _chapter(0, 1, "0/1"),
+        _chapter(0, 1, "1/0"),
+        _chapter(0, 1, "x"),
+        "not an object",
+    ],
+)
+def test_a_chapter_of_no_time_is_none(held: object) -> None:
+    text = json.dumps({"chapters": [held, _chapter(0, 1)]})
+    assert parse(text).chapters == (Chapter(Fraction(0), Fraction(1, 1000)),)
 
 
 def test_read_refuses_as_bash(tmp_path: Path) -> None:

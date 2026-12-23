@@ -105,6 +105,8 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
         *("-f", "lavfi", "-i", "sine=d=1", "-metadata", "title=T", "-metadata", "MOOD=m"),
         *("-c:a", "libopus"),
     ),
+    # a comment ffmetadata would lose: ffmpeg's writer escapes no CR, its reader ends a line there
+    "crlf.flac": ("-f", "lavfi", "-i", "sine=d=1", "-metadata", "comment=one\r\n[STREAM]\\"),
     "d1005.mka": (
         "-f",
         "lavfi",
@@ -303,6 +305,8 @@ def _cli() -> list[Case]:
         _conv("meta/txt-ffmetadata-to-cue", "-i", "ffm.txt", "-o", "o.cue"),
         _conv("meta/txt-vorbis-to-ffmeta", "-i", "comments.txt", "-o", "o.ffmeta"),
         _conv("meta/media-to-cue", "-i", "v.mp4", "-o", "o.cue"),
+        _conv("meta/media-crlf", "-i", "crlf.flac", "-o", "o.txt", "-p", "vorbiscomment"),
+        _conv("meta/media-crlf-kept", "-i", "crlf.flac", "-o", "o.opus"),
         _conv("meta/default-rewritten", "-i", "album.cue"),
         _conv("meta/refused-media-out", "-i", "album.cue", "-o", "o.mp4"),
         _conv("meta/refused-picture", "-i", "album.cue", "-o", "o.txt", "-w", "100"),

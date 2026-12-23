@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:untimed.mkv
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:untimed.mkv
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:untimed.mkv -i file:$WORK/subs.srt -map '0:V?' -map '0:a?' -map '0:s?' -map '0:t?' -map '0:d?' -map 1:s:0 -map_metadata 0 -map_chapters 0 -c copy -c:s:0 srt $HERE/.ffman.PARTIAL.mkv
 | 1
 | 00:00:01,000 --> 00:00:02,000

@@ -1,9 +1,13 @@
 """``convert`` with metadata files (spec 3.9): each direction, the output's rules, refusals."""
 
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
+from ffmeta import ffmetadata, vorbis
 
+from ffman.media.probe import read
+from ffman.media.run import Runner
 from tests.support.media import ff, tool
 
 SHEET = 'FILE "album.flac" WAVE\n  TRACK 01 AUDIO\n    TITLE "One"\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    TITLE "Two"\n    SONGWRITER "S"\n    INDEX 01 01:00:00\n'
@@ -271,3 +275,37 @@ def test_a_media_input_is_refused_as_every_flow_refuses_it(
         1,
         f"ffman: error: {message.format(path=path)}\n",
     )
+
+
+@pytest.mark.heavy
+@pytest.mark.parametrize("value", ["one\r\ntwo", "C:\\x\\", "a\r[STREAM]", "a\\\nb=c"])
+def test_a_medias_tag_of_any_text_is_read_whole(
+    capsys: pytest.CaptureFixture[str], ffmpeg: str, tmp_path: Path, value: str
+) -> None:
+    # ffmpeg's ffmetadata export escapes no CR, and a line ending in an escaped '\' runs on: the
+    # job was refused, or the tag cut
+    source, out = tmp_path / "s.flac", tmp_path / "o.opus"
+    sound = ("-f", "lavfi", "-i", "sine=d=0.1", "-metadata", f"comment={value}")
+    _ = tool(ffmpeg, "-v", "error", *sound, str(source))
+    assert ff(capsys, "-i", str(source), "-o", str(out), "--audio-codec", "opus") == (0, "")
+    assert dict(read(str(out), Runner(dry_run=False)).tags)["comment"] == value
+    text = tmp_path / "o.txt"
+    assert ff(capsys, "-i", str(source), "-o", str(text), "-p", "vorbiscomment")[0] == 0
+    held = {tag.name: tag.value for tag in vorbis.read(text.read_text(), "o.txt").tags}
+    assert held["DESCRIPTION"] == value
+
+
+@pytest.mark.heavy
+def test_a_medias_chapters_counted_from_its_start(
+    capsys: pytest.CaptureFixture[str], ffmpeg: str, tmp_path: Path
+) -> None:
+    chapters, late, out = tmp_path / "c.ffmeta", tmp_path / "late.mka", tmp_path / "o.ffmeta"
+    _ = chapters.write_text(
+        ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=700\n"
+        + "[CHAPTER]\nTIMEBASE=1/1000\nSTART=700\nEND=2000\n"
+    )
+    made = ("-f", "lavfi", "-i", "sine=d=2", "-i", str(chapters), "-output_ts_offset", "0.5")
+    _ = tool(ffmpeg, "-v", "error", *made, str(late))
+    assert ff(capsys, "-i", str(late), "-o", str(out)) == (0, "")
+    ends = [(c.start, c.end) for c in ffmetadata.read(out.read_text(), "o").chapters]
+    assert ends == [(0, Fraction(1, 5)), (Fraction(1, 5), Fraction(3, 2))]  # as a remux keeps them

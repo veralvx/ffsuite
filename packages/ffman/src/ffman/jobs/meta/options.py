@@ -34,7 +34,10 @@ def validate(parsed: Parsed) -> MetaOptions:
         refuse("--in-place and --output exclude each other")
     file = parsed.value("file") or None  # an empty value is none (spec 1)
     if file is not None and not is_file_name(file):
-        rule = "a cue's FILE name has no line break or NUL, no space at either end, no quote first"
+        rule = (
+            "a cue's FILE name has no line break, NUL or byte not UTF-8, nor -- a quote in it, or a"
+            + " final '\\' -- a quote first or a space at either end"
+        )
         refuse(f"--file: {rule}: {shown(file)}")
     given = parsed.value("preset")
     preset: Preset | None = None

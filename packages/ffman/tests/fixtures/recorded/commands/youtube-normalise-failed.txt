@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:v.webm
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.webm
 ? ffmpeg -hide_banner -encoders
 ffman: normalising audio (opus 48000 Hz 2 ch) with preset youtube-aac
 $ env XDG_CONFIG_HOME=$FFMAN/normalize ffmpeg-normalize $WORK/source.webm -vn -sn --preset youtube-aac -o $WORK/audio.m4a -f -q

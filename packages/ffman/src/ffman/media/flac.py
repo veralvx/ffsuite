@@ -10,6 +10,10 @@ from pathlib import Path
 from typing import BinaryIO, Final
 
 _MAGIC: Final = b"fLaC"
+_ID3: Final = b"ID3"
+_ID3_HEADER: Final = 10  # and its footer's
+_ID3_FOOTER: Final = 0x10  # its flag
+_SYNCSAFE: Final = (21, 14, 7, 0)
 _HEADER: Final = 4  # a metadata block's: its flag and type, a 24-bit length
 _VORBIS_COMMENT: Final = 4
 _CUESHEET: Final = 5  # metaflac --list: "type: 5 (CUESHEET)"
@@ -30,9 +34,22 @@ def _read(path: str, kind: int) -> bytes | None:
     """The first metadata block of ``kind`` in ``path``; None unless a FLAC holding one."""
     try:
         with Path(path).open("rb") as file:
-            return _block(file, kind) if file.read(4) == _MAGIC else None
+            return _block(file, kind) if _magic(file) == _MAGIC else None
     except OSError:
         return None
+
+
+def _magic(file: BinaryIO) -> bytes:
+    """The first four bytes past any ID3v2 tag, which some taggers put first (ffmpeg skips it).
+
+    A tag: ``ID3``, its version, flags and size (10 bytes; the size's four of 7 bits), then a
+    footer of 10 more if the flag says so (id3.org, ID3v2.4.0 section 3).
+    """
+    while (magic := file.read(4))[:3] == _ID3:
+        rest = file.read(6)
+        size = sum((byte & 0x7F) << shift for byte, shift in zip(rest[2:], _SYNCSAFE, strict=False))
+        _ = file.seek(size + (_ID3_HEADER if rest[1:2] and rest[1] & _ID3_FOOTER else 0), 1)
+    return magic
 
 
 def _block(file: BinaryIO, kind: int) -> bytes | None:

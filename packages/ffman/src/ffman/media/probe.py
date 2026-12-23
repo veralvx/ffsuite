@@ -26,8 +26,11 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Final, Literal, Protocol, Self, cast
 
+from ffmeta import Chapter, Tag
+
 from ffman.errors import refuse
 from ffman.media.paths import file_url
+from ffman.values import round_half_up
 
 _SECONDS: Final = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")  # %f, or any decimal (as awk read them)
 _COUNT: Final = re.compile(r"0|[1-9][0-9]*")  # %d, unsigned: no leading zero
@@ -160,13 +163,14 @@ class Media:
     tags_on_stream: bool = False  # an Ogg's: ffmpeg reads its comments as a stream's tags
     covers: tuple[Cover, ...] = ()  # pictures marked attached_pic (a Matroska cover.* too)
     pictures: int = 0  # the video streams not covers: a cover's place in an output comes after
+    chapters: tuple[Chapter, ...] = ()  # from the file's first moment, as ffmpeg copies them
 
 
 type _Json = dict[str, object]
 
 
 def parse(text: str) -> Media:
-    """Media from ffprobe's ``-show_streams -show_format -of json`` output."""
+    """Media from ffprobe's ``-show_streams -show_format -show_chapters -of json`` output."""
     root = _object(cast("object", json.loads(text)))
     streams = [_object(s) for s in _list(root.get("streams"))]
     video = next((s for s in streams if _kind(s) == "video" and _attached_pic(s) == 0), None)
@@ -182,11 +186,38 @@ def parse(text: str) -> Media:
         attachments=tuple(_attachment(s) for s in streams if _kind(s) == "attachment"),
         duration=_seconds(shape.get("duration")),
         creation_time=_text(tags.get("creation_time")),
-        tags=tuple((name, value) for name, value in tags.items() if isinstance(value, str)),
+        tags=_pairs(tags),
         tags_on_stream=ogg,
         covers=tuple(_cover(i, s) for i, s in enumerate(videos) if _attached_pic(s) != 0),
         pictures=sum(1 for s in videos if _attached_pic(s) == 0),
+        chapters=_chapters(root, _seconds(shape.get("start_time")) or Fraction(0)),
     )
+
+
+def _chapters(root: _Json, begins: Fraction) -> tuple[Chapter, ...]:
+    """The chapters, exactly, counted from ``begins``, the file's start time.
+
+    As ffmpeg copies them (``copy_chapters``, fftools/ffmpeg_mux_init.c, n9.0.2): the start time in
+    the chapter's own time base, to the nearest; one begun before it, at 0; one over by it, none.
+    """
+    found: list[Chapter] = []
+    for held in map(_object, _list(root.get("chapters"))):
+        unit = _rational(held.get("time_base"), "/")
+        start, end = _int(held.get("start")), _int(held.get("end"))
+        if unit is None or unit.num <= 0 or unit.den <= 0 or start is None or end is None:
+            continue
+        second = Fraction(unit.den, unit.num)
+        shift = round_half_up(begins * second)
+        if end >= shift:
+            first = max(start - shift, 0)
+            tags = tuple(Tag(name, value) for name, value in _pairs(held.get("tags")))
+            found.append(Chapter(first / second, max(end - shift, first) / second, tags))
+    return tuple(found)
+
+
+def _pairs(tags: object) -> tuple[tuple[str, str], ...]:
+    """Tags in their order: each a name and its text."""
+    return tuple((name, value) for name, value in _object(tags).items() if isinstance(value, str))
 
 
 def _comments(streams: list[_Json]) -> _Json:
@@ -231,8 +262,8 @@ def read(path: str, runner: Capturing) -> Media:
     """Probe ``path`` (read-only: it runs under --dry-run too), with bash's refusals."""
     if not Path(path).is_file():
         refuse(f"no such file: {path}")
-    argv = ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", "--"]
-    result = runner.capture([*argv, file_url(path)])
+    shown = ("-show_streams", "-show_format", "-show_chapters")
+    result = runner.capture(["ffprobe", "-v", "error", *shown, "-of", "json", "--", file_url(path)])
     if result.returncode != 0:
         refuse(f"ffprobe cannot read: {path}")
     try:
