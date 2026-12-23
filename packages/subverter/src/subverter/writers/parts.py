@@ -10,7 +10,7 @@ from typing import Final, NamedTuple
 
 from subverter._errors import shown
 from subverter.markup import Markup
-from subverter.styled import Run, Styled, styler
+from subverter.styled import Run, Styled, styler, unmarked
 from subverter.styled.form import BOTTOM, PLAIN, tidy
 from subverter.transcript import Cue, Reading, Timing
 
@@ -79,12 +79,20 @@ class Form:
     write: Callable[[Reading, list[Part]], str]
     markup: Markup | None = None
     words: bool = False  # nothing without them
+    by_word: bool = False  # its texts hold their words' times
     # the notes of what its writing alone loses
     losses: Callable[[Reading, list[Part]], list[str]] = lambda _reading, _parts: []
 
     def owns(self, reading: Reading) -> bool:
-        """Whether ``reading``'s texts are in this format's markup."""
-        return self.markup is reading.markup
+        """Whether ``reading``'s texts are in this format's markup: by word, their marks too."""
+        return self.markup is reading.markup and (not self.by_word or marked(reading))
+
+
+def marked(reading: Reading) -> bool:
+    """Whether ``reading``'s words are timed by marks in its texts (``styled.unmarked``)."""
+    return reading.has_words and any(
+        unmarked(cue.text, reading.markup) != cue.text for cue in reading.cues
+    )
 
 
 # a word joiner, drawn as nothing: what breaks characters a reader would read together, where its
@@ -195,7 +203,7 @@ def _beside(reading: Reading, form: Form, *, own: bool) -> list[str]:
     )
     if Holds.TIMES not in form.holds and reading.cues:
         notes.append(f"times left out, {form.name} holding none")
-    if reading.has_words and Holds.WORDS not in form.holds:
+    if reading.has_words and Holds.WORDS not in form.holds and not (own and marked(reading)):
         notes.append(f"{len(reading.words)} word timings left out, {form.name} holding none")
     if Holds.IDENTIFIERS not in form.holds:
         identifiers = [cue.identifier for cue in reading.cues if cue.identifier]

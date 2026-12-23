@@ -5,14 +5,13 @@ What a transcript does not say is left out, never made up: a model's sizes, a to
 """
 
 import json
-from dataclasses import replace
 from typing import Final, cast
 
 from subverter.markup import Markup
 from subverter.readers.whisper import UNSPACED
-from subverter.styled import styler
-from subverter.transcript import Cue, Reading, Timing
-from subverter.writers.parts import Form, Holds, Part, flat, placed, stamp
+from subverter.transcript import Reading, Timing
+from subverter.writers.parts import Form, Holds, Part, stamp
+from subverter.writers.words import by_sentence
 
 __all__ = ["CLI", "CLI_FULL", "WHISPERX"]
 
@@ -24,21 +23,8 @@ def _dumped(document: _Object) -> str:
     return json.dumps(document, ensure_ascii=False, indent="\t") + "\n"
 
 
-def _words(reading: Reading) -> dict[str, list[Timing]]:
-    """The words by their sentences, each as its text's players show it."""
-    found: dict[str, list[Timing]] = {}
-    styled = styler(reading)
-    for word in reading.words:
-        text = flat(styled(Cue(None, None, word.text)).runs)
-        if text:
-            start, end = placed(word) or (None, None)
-            timed = replace(word, start=start, end=end, text=text)
-            found.setdefault(word.segment, []).append(timed)
-    return found
-
-
 def _cli(reading: Reading, parts: list[Part], *, full: bool) -> str:
-    words = _words(reading)
+    words = by_sentence(reading)
     # a script written without spaces: its reader takes each token for a word
     space = "" if reading.language in UNSPACED else " "
     entries: list[_Object] = []
@@ -73,7 +59,7 @@ def _times(start: int, end: int) -> _Object:
 
 
 def _whisperx(reading: Reading, parts: list[Part]) -> str:
-    words = _words(reading)
+    words = by_sentence(reading)
     segments: list[_Object] = []
     for part in parts:
         segment: _Object = {

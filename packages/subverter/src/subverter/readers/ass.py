@@ -14,6 +14,7 @@ from typing import Final
 from subverter._errors import counted, refuse
 from subverter.markup import Markup
 from subverter.readers.utf8 import bom_text, by_line, nul_notes
+from subverter.readers.words import Marks, worded
 from subverter.script import (
     BLANKS,
     DEFAULT,
@@ -26,6 +27,7 @@ from subverter.script import (
     typed,
 )
 from subverter.script import header as matched
+from subverter.styled.ass import sung
 from subverter.transcript import Comment, Cue, Event, Reading
 
 __all__ = ["read"]
@@ -77,7 +79,7 @@ def read(kind: str, data: bytes, name: str) -> Reading:
     title, header = _header(others, custom=custom)
     header += _OWN if unstyled else ()
     why = "timed with a comma, read as its point (libass reads none)"
-    return Reading(
+    found = Reading(
         f".{kind}",
         has_words=False,
         cues=tuple(cues),
@@ -89,6 +91,13 @@ def read(kind: str, data: bytes, name: str) -> Reading:
         header=header,
         comments=tuple(comments),
     )
+    return worded(found, _marks)
+
+
+def _marks(cue: Cue) -> Marks:
+    """An event's syllables, each from its event's start."""
+    start = cue.start or 0
+    return ((None if at is None else start + at, text) for at, text in sung(cue.text))
 
 
 def _header(others: list[Line], *, custom: bool) -> tuple[str, tuple[str, ...]]:

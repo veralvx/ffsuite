@@ -16,14 +16,15 @@ from subverter.markup import LRC_LAST, LRC_TIME, Markup, lrc_time, unstamped
 from subverter.readers.fields import exact, ms
 from subverter.readers.subrip import file_lines
 from subverter.readers.utf8 import Nuls, by_line, label, nul_notes
+from subverter.readers.words import Marks, worded
 from subverter.transcript import Cue, Reading
 
-__all__ = ["read"]
+__all__ = ["last_end", "read"]
 
 _BLANKS: Final = " \t"  # ffmpeg's lrcdec's (find_header, read_ts, count_ts)
 _TIME: Final = rf"\[(-?){LRC_TIME}\]"  # [mm:ss.xx]; a minus before 0, ffmpeg's lrcenc's
 _STAMP: Final = re.compile(_TIME)
-_WORD: Final = re.compile(rf"<(-?){LRC_TIME}>")  # Enhanced LRC's, a word's; never of a minus
+_WORD: Final = re.compile(rf"<(){LRC_TIME}>")  # Enhanced LRC's, a word's: of no minus
 # a line's stamps, blanks between them (as Navidrome reads them), then its text
 _STAMPS: Final = re.compile(rf"{_TIME}(?:[{_BLANKS}]*{_TIME})*")
 _BLANK_RUN: Final = re.compile(rf"[{_BLANKS}]+")  # squeezed to a space, as ffman shows a text
@@ -84,7 +85,7 @@ def read(data: bytes, name: str) -> Reading:
     cues, nuls, odd = _rows(lines, name, offset)
     tags = [body for line in lines if _TAG.match(body := line.strip(_BLANKS))]
     titles = [found[1].strip(_BLANKS) for tag in tags if (found := _TITLE.match(tag))]
-    return Reading(
+    found = Reading(
         ".lrc",
         has_words=False,
         cues=tuple(cues),
@@ -94,6 +95,28 @@ def read(data: bytes, name: str) -> Reading:
         # the offset is in the times already
         header=tuple(label(tag) for tag in tags if not _OFFSET.match(tag)),
     )
+    return worded(found, lambda cue: _marks(cue.text))
+
+
+def _marks(text: str) -> Marks:
+    """A text's word stamps (``unstamped``'s)."""
+    at = 0
+    for stamp in _WORD.finditer(text):
+        yield None, text[at : stamp.start()]
+        yield _time(stamp), ""
+        at = stamp.end()
+    yield None, text[at:]
+
+
+def _time(stamp: re.Match[str]) -> int | None:
+    """A word stamp's whole ms; None where no reader reads it (``_read``)."""
+    read = _read(stamp)
+    return ms(read.time, 1) if read else None
+
+
+def last_end(start: int, text: str) -> int:
+    """Where a last line ends, none saying it: 3 s after its start, or its last word stamp's."""
+    return max(start, *(at or 0 for at, _ in _marks(text))) + LRC_LAST
 
 
 def _offset(lines: list[str]) -> tuple[int, tuple[str, ...]]:
@@ -204,7 +227,7 @@ def _cues(timed: list[_Timed], odd: _Lines) -> list[Cue]:
         odd.shared += [(i, body) for i, body, _ in joined[1:]]
         starts.append(start)
         texts.append("\n".join(text for _, _, text in joined))
-    ends = [*starts[1:], starts[-1] + LRC_LAST] if starts else []
+    ends = [*starts[1:], last_end(starts[-1], texts[-1])] if starts else []
     return [Cue(s, e, t) for s, e, t in zip(starts, ends, texts, strict=True)]
 
 

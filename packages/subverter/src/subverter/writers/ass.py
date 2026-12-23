@@ -4,6 +4,9 @@ An ASS's or SSA's own is its header and its events' texts as written, its events
 order, an SSA's styles made ASS's. Another's is one style, ffmpeg's own (Arial 16 of 288 lines, its
 outline 1, its margins 10) at 1080 lines, each look tags. A word joiner (U+2060) breaks a ``\``
 before what libass would read with it; a ``{`` and a ``}`` are escaped.
+
+By word, each word its ``\k``, a gap one of its own: to come in the style's SecondaryColour, the
+grey Chromium draws a WebVTT's in (``video::cue(:future)``), then at once in its own.
 """
 
 import re
@@ -19,8 +22,9 @@ from subverter.styled.ass import ssa_place
 from subverter.styled.form import BOTTOM, PLAIN, tidy
 from subverter.transcript import Cue, Event, Reading
 from subverter.writers.parts import WJ, Form, Holds, Part, decimal, remarks
+from subverter.writers.words import Timed, losses, timed, units
 
-__all__ = ["FORM"]
+__all__ = ["FORM", "WORDS"]
 
 _ESCAPED: Final = re.compile(r"\\(?=[Nnh{}])")
 _SIZE: Final = 60  # 16 * 1080 / 288
@@ -35,16 +39,23 @@ ScaledBorderAndShadow: yes
 [V4+ Styles]
 Format: {STYLES["V4+ Styles"]}
 Style: Default,Arial,{_SIZE},{_COLOURS},0,0,0,0,100,100,0,0,1,3.75,0,2,38,38,38,1"""
+_TO_COME: Final = _COLOURS.replace("FFFFFF,&H00FFFFFF", "FFFFFF,&H00808080")
+_CENTISECOND: Final = 10  # ms
 _EVENT: Final = Event("0", "Default", ("0", "0", "0"), "")
 _PLAIN: Final = Cue(None, None, "")
 _MARKED: Final = re.compile(r"Marked=.*", re.IGNORECASE)  # an SSA event's first field
 _TYPE: Final = re.compile(r"ScriptType:.*")
 
 
-def _write(reading: Reading, parts: list[Part]) -> str:
-    own = FORM.owns(reading)
+def _write(reading: Reading, parts: list[Part], *, by_word: bool = False) -> str:
+    own = (WORDS if by_word else FORM).owns(reading)
     title = " ".join(reading.title.split())
-    header = _HEADER.replace("\n", f"\nTitle: {title}\n", 1) if title else _HEADER
+    header = _HEADER.replace(_COLOURS, _TO_COME) if by_word else _HEADER
+    header = header.replace("\n", f"\nTitle: {title}\n", 1) if title else header
+    groups = [[("", part.styled.runs)] for part in parts]
+    if by_word and not own:
+        words = timed(reading, parts, _CENTISECOND)
+        groups = [_sung(one) or plain for one, plain in zip(words, groups, strict=True)]
     if own:
         header = _header(reading.header) if reading.header else header
         said = [
@@ -61,10 +72,10 @@ def _write(reading: Reading, parts: list[Part]) -> str:
                 replace(part.cue, speaker=part.speaker),
                 part.start,
                 part.end,
-                part.text if own else _text(part.styled.runs, part.styled.place),
+                part.text if own else _text(group, part.styled.place),
             ),
         )
-        for part in parts
+        for part, group in zip(parts, groups, strict=True)
     ]
     # a comment first, before the event it stands before
     lines = [line for _, line in sorted([*said, *events], key=lambda event: event[0])]
@@ -78,7 +89,9 @@ def _remarks(reading: Reading, parts: list[Part]) -> list[tuple[int, str]]:
     for before, text in remarks(reading):
         after = bisect_left(parts, before, key=lambda part: part.at)
         at = parts[after].start if after < len(parts) else last
-        said.append((before, _event("Comment", _PLAIN, at, at, _text(tidy([Run(text)]), BOTTOM))))
+        said.append(
+            (before, _event("Comment", _PLAIN, at, at, _text([("", tidy([Run(text)]))], BOTTOM)))
+        )
     return said
 
 
@@ -124,17 +137,45 @@ def _style(fields: dict[str, str]) -> str:
     return "Style: " + ",".join(fields.get(name, "0") for name in names(STYLES["V4+ Styles"]))
 
 
-def _text(runs: tuple[Run, ...], place: int) -> str:
+type _Group = tuple[str, tuple[Run, ...]]  # a karaoke tag, or none, and what it times
+
+
+def _sung(found: Timed) -> list[_Group]:
+    """A text's words in their tags, each from where the last ends; none for one of no time."""
+    groups: list[_Group] = []
+    last = found.part.start
+
+    def until(ms: int, runs: tuple[Run, ...]) -> None:
+        nonlocal last
+        groups.append((f"\\k{(ms - last) // _CENTISECOND}", runs))
+        last = ms
+
+    said = units(found)
+    nexts = [*(unit.start for unit in said[1:]), found.part.end]
+    for unit, after in zip(said, nexts, strict=False):
+        if last < unit.start:  # the first's
+            until(unit.start, ())
+        if unit.end < after:
+            until(unit.end, unit.runs)
+            until(after, unit.gap)
+        else:
+            until(after, unit.runs + unit.gap)
+    return groups
+
+
+def _text(groups: list[_Group], place: int) -> str:
     """A text in tags: at each run, what of its look is not the run's before."""
     found = "" if place == BOTTOM else f"{{\\an{place}}}"
     look = PLAIN
-    for run in runs:
-        if tags := _tags(look, run.look):
-            found += WJ if found.endswith("\\") else ""
-            found += f"{{{tags}}}"
-        text = _ESCAPED.sub(r"\\" + WJ, run.text)
-        found += text.replace("{", r"\{").replace("}", r"\}").replace("\n", r"\N")
-        look = run.look
+    for tag, runs in groups:
+        first = tag
+        for run in runs or (Run("", look),):
+            if tags := first + _tags(look, run.look):
+                found += WJ if found.endswith("\\") else ""
+                found += f"{{{tags}}}"
+            text = _ESCAPED.sub(r"\\" + WJ, run.text)
+            found += text.replace("{", r"\{").replace("}", r"\}").replace("\n", r"\N")
+            look, first = run.look, ""
     return found
 
 
@@ -175,4 +216,15 @@ FORM: Final = Form(
     ),
     _write,
     Markup.ASS,
+)
+WORDS: Final = Form(
+    "ASS by word",
+    FORM.holds | {Holds.WORDS},
+    lambda reading, parts: _write(reading, parts, by_word=True),
+    Markup.ASS,
+    words=True,
+    by_word=True,
+    losses=lambda reading, parts: (
+        [] if WORDS.owns(reading) else losses(timed(reading, parts, _CENTISECOND))
+    ),
 )

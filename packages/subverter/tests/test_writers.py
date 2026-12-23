@@ -795,7 +795,7 @@ def test_a_title_kept_is_no_header_line_lost() -> None:
 
 def test_an_lrcs_word_stamps_are_noted() -> None:
     lrc = "[00:01.00]<00:01.00>Hello <00:01.50>there\n"
-    note = "markup left out, SubRip holding none (<mm:ss.xx>): the first, Hello there"
+    note = "2 word timings left out, SubRip holding none"
     assert subverter.write("srt", _from("lrc", lrc)).notes == (note,)
 
 

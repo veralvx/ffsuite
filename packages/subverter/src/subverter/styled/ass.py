@@ -7,7 +7,7 @@ of size 16. The tags read: ``\b \i \u \s``, ``\c`` (``\1c``), ``\fn``, ``\fs``, 
 
 import re
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import Final, NamedTuple, cast
@@ -30,7 +30,7 @@ from subverter.script import header as matched
 from subverter.styled.form import BOTTOM, PLAIN, Look, Run, Styled, face, sized
 from subverter.transcript import Cue, Reading
 
-__all__ = ["reader", "ssa_place", "subrip"]
+__all__ = ["reader", "ssa_place", "subrip", "sung", "unsung"]
 
 # libass's names, in the order it tries them: the first a tag opens with
 _NAMES: Final = (
@@ -38,6 +38,8 @@ _NAMES: Final = (
     "|alpha|an|a|pos|fade|fad|org|t|clip|c|1c|2c|3c|4c|1a|2a|3a|4a|r|be|b|i|kt|kf|K|ko|k|shad|s|u"
     "|pbo|p|q|fe"
 )
+_KARAOKE: Final = frozenset(("kt", "kf", "K", "ko", "k"))
+_SYLLABLE: Final = 100  # a tag's cs of no number
 # a tag: its name, or one of none's first character; its value to the next, or in parentheses --
 # any tag within them their own
 _TAG: Final = re.compile(rf"\\[ \t]*(?:({_NAMES})|[^\\(])([^\\(]*)(?:\(([^)]*)\)?)?")
@@ -118,6 +120,56 @@ def reader(reading: Reading) -> Callable[[Cue], Styled]:
         return found._replace(left=(*found.left, *(key for key, value in beside.items() if value)))
 
     return read
+
+
+def sung(text: str) -> Iterator[tuple[int | None, str]]:
+    r"""An event's text by its karaoke: where each syllable starts, ms from the event's; its text.
+
+    A text of None goes on from the last; the last syllable's end is told too, of no text. As
+    ``ass_process_karaoke_effects`` counts: each tag from where the one before ends, ``\kt`` from
+    its own time. No other tag's text, nor a drawing; a break a line break, any other escape as
+    written.
+    """
+    after = 0
+    drawing = sings = False
+    for kind, piece in pieces(text):
+        if kind == "{":
+            for name, bare, inside in cast("list[tuple[str, str, str]]", _TAG.findall(piece)):
+                value = inside.partition(",")[0].strip(BLANKS) or bare.rstrip(BLANKS)
+                if name == "kt":
+                    after = _ms(value or "0")
+                elif name in _KARAOKE:
+                    yield after, ""
+                    after += _ms(value or str(_SYLLABLE))
+                    sings = True
+                elif name == "p":
+                    drawing = whole(value) > 0
+        elif not drawing:
+            yield None, "\n" if kind and piece in "Nn" else f"\\{piece}" if kind else piece
+    if sings:
+        yield after, ""
+
+
+def _ms(value: str) -> int:
+    """A karaoke tag's centiseconds in ms, truncated (``dtoi32``)."""
+    sign, size = _decimal(value)
+    return int(-size * 10 if sign == "-" else size * 10)
+
+
+def unsung(text: str) -> str:
+    """An event's text, as written, without its karaoke tags; no block left empty by it."""
+
+    def kept(tag: re.Match[str]) -> str:
+        return "" if tag[1] in _KARAOKE else tag[0]
+
+    found: list[str] = []
+    for kind, piece in pieces(text):
+        if kind == "{":
+            block = _TAG.sub(kept, piece)
+            found.append(f"{{{block}}}" if block or not piece else "")
+        else:
+            found.append(kind + piece)
+    return "".join(found)
 
 
 def _header(header: tuple[str, ...]) -> tuple[dict[str, dict[str, str]], int]:
@@ -249,6 +301,8 @@ class _State:
                 self.left += ["\\p"] if self.drawing else []
             case "q":
                 self.wrap = count if value and count in _WRAPS else self._sheet.wrap
+            case "k" | "kt":
+                pass  # a word's time (``sung``), drawn as every format draws one: at once
             case _:
                 self.left.append(f"\\{name}")
 

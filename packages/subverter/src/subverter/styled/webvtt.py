@@ -16,9 +16,10 @@ from subverter.styled.css import Rules
 from subverter.styled.form import PLAIN, Look, Run, Styled
 from subverter.transcript import Cue, Reading
 
-__all__ = ["reader"]
+__all__ = ["TOKEN", "reader", "untimed"]
 
-_TOKEN: Final = re.compile(r"<([^>]*)>?|([^<]+)")  # a tag, to its ">" or the text's end; a text
+TOKEN: Final = re.compile(r"<([^>]*)>?|([^<]+)")  # a tag, to its ">" or the text's end; a text
+_TIMES: Final = re.compile(r"<[0-9][^>]*>?")  # a tag no name opens: a time, or nothing
 _BLANKS: Final = re.compile(r"[ \t\n\f]+")
 _HUNDRED: Final = 100
 # an align's column (left-to-right text)
@@ -48,13 +49,18 @@ def reader(reading: Reading) -> Callable[[Cue], Styled]:
     return read
 
 
+def untimed(text: str) -> str:
+    """A cue's text, as written, without its timestamps."""
+    return _TIMES.sub("", text)
+
+
 def _runs(text: str, plain: Look, rules: Rules) -> tuple[list[Run], list[str]]:
     """A cue's text's runs, and its tags the form does not hold."""
     runs: list[Run] = []
     left: list[str] = []
     # the open ones, each its name and its look
     nodes: list[tuple[str | None, Look]] = [(None, plain)]
-    for tag, said in cast("list[tuple[str, str]]", _TOKEN.findall(text)):
+    for tag, said in cast("list[tuple[str, str]]", TOKEN.findall(text)):
         name, look = nodes[-1]
         if said:
             runs.append(Run(decoded(said), look))
@@ -69,7 +75,6 @@ def _runs(text: str, plain: Look, rules: Rules) -> tuple[list[Run], list[str]]:
         opened, *classes = head.split(".")
         node = _node(look, opened, annotation, within=name)
         if node is None:
-            left += ["<time>"] if opened[:1].isdigit() else []  # a word's
             continue
         left += [f"<{opened}>"] if opened in {"ruby", "lang"} else []
         selectors = ["*", opened]

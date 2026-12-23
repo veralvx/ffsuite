@@ -12,7 +12,7 @@ from subverter.styled import ass, webvtt
 from subverter.styled.form import Look, Run, Styled, tidy
 from subverter.transcript import Cue, Reading
 
-__all__ = ["Look", "Run", "Styled", "styler"]
+__all__ = ["Look", "Run", "Styled", "styler", "unmarked"]
 
 
 def styler(reading: Reading) -> Callable[[Cue], Styled]:
@@ -33,9 +33,21 @@ def styler(reading: Reading) -> Callable[[Cue], Styled]:
 
 
 def _lrc(cue: Cue) -> Styled:
-    """An LRC's text, its word stamps off and named."""
-    text = unstamped(cue.text)
-    return Styled((Run(text),), left=() if text == cue.text else ("<mm:ss.xx>",))
+    """An LRC's text, its word stamps off."""
+    return Styled((Run(unstamped(cue.text)),))
+
+
+def unmarked(text: str, markup: Markup) -> str:
+    """``text``, as written, without the marks that time its words (``readers.words``)."""
+    match markup:
+        case Markup.ASS:
+            return ass.unsung(text)
+        case Markup.WEBVTT:
+            return webvtt.untimed(text)
+        case Markup.LRC:
+            return unstamped(text)
+        case _:  # a SubRip's cues time them, a table's rows, a JSON's own fields
+            return text
 
 
 def _reader(reading: Reading) -> Callable[[Cue], Styled]:

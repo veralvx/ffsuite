@@ -15,7 +15,7 @@ from bisect import bisect_left
 from dataclasses import replace
 from fractions import Fraction
 from itertools import groupby
-from typing import Final
+from typing import Final, cast
 
 from subverter._errors import refuse, shown
 from subverter.markup import Markup
@@ -23,6 +23,8 @@ from subverter.readers.cues import Dialect, Found, Outside, Timed
 from subverter.readers.cues import read as read_cues
 from subverter.readers.fields import exact, ms
 from subverter.readers.utf8 import UTF16_BOMS, file_text, label
+from subverter.readers.words import Marks, worded
+from subverter.styled.webvtt import TOKEN
 from subverter.transcript import Comment, Cue, Reading
 
 __all__ = ["read", "split_lines"]
@@ -36,6 +38,7 @@ _ENDS: Final = re.compile("")  # "collect a WebVTT block": a cue's end, an empty
 # seconds of two, each to 59 (``_LAST``); a fraction of three. A first field over 59, or not
 # of two digits, is hours, their seconds needed -- so ``75:00.000`` is none
 _TIMESTAMP: Final = r"(?:([0-9]+):)?([0-9]{2}):([0-9]{2})\.([0-9]{3})(?![0-9])"
+_TIMESTAMPED: Final = re.compile(_TIMESTAMP)  # a tag, wholly one
 _SPACES: Final = " \t\f"  # a line's ASCII whitespace
 _BLANKS: Final = f"[{_SPACES}]*"  # "skip whitespace"
 # a start, the arrow, an end; what remains, the cue's settings
@@ -114,7 +117,18 @@ def read(data: bytes, name: str) -> Reading:
         refuse(f"not a WebVTT file: {name} (its first line is not WEBVTT)")
     found = read_cues(["", *lines[1:]], name, _DIALECT)  # blank: the lines keep their numbers
     # "WEBVTT - The title", as the syntax's examples write one
-    return replace(found, title=label(rest.strip(_SPACES).removeprefix("- ").strip(_SPACES)))
+    title = label(rest.strip(_SPACES).removeprefix("- ").strip(_SPACES))
+    found = replace(found, title=title)
+    return found if found.has_words else worded(found, _marks)
+
+
+def _marks(cue: Cue) -> Marks:
+    """A text's timestamps ("WebVTT cue timestamp"), its other tags dropped, its references kept."""
+    for tag, said in cast("list[tuple[str, str]]", TOKEN.findall(cue.text)):
+        at = _TIMESTAMPED.fullmatch(tag)
+        if at and max(int(at[2]), int(at[3])) > _LAST:
+            at = None  # an error: no tag's
+        yield (_ms(at[1], at[2], at[3], at[4]) if at else None), said
 
 
 def _outside(lines: list[str], skipped: list[int], timings: list[int]) -> Outside:
