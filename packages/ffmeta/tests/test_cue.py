@@ -489,3 +489,24 @@ def test_a_file_name_no_sheet_holds_is_refused(name: str) -> None:
 def test_a_quoted_file_name_keeps_its_spaces(name: str) -> None:
     text = f'FILE "{name}" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n'
     assert cue.write(cue.read(text, "a.cue")) == Written(text)
+
+
+@pytest.mark.parametrize(
+    "command",  # libcue's cue_scanner.l
+    [
+        "COMPOSER",
+        "ARRANGER",
+        "MESSAGE",
+        "DISC_ID",
+        "GENRE",
+        "TOC_INFO1",
+        "TOC_INFO2",
+        "UPC_EAN",
+        "SIZE_INFO",
+    ],
+)
+def test_each_of_libcues_cd_text_commands_is_read(command: str) -> None:
+    sheet = f'{command} "x"\nFILE "a" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n'
+    disc = cue.read(sheet, "a.cue").disc
+    assert disc is not None
+    assert disc.cdtext == (Tag(command, "x"),)

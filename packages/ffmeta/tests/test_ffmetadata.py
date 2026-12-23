@@ -458,3 +458,12 @@ def test_a_time_rounded_to_nanoseconds_is_the_nearest_both_ends() -> None:
     start, end = Fraction(1, 3) + 1, Fraction(2, 3 * _INT32) + 2
     text = ffmetadata.write(Metadata(chapters=(Chapter(start, end),))).text
     assert "START=1333333333\nEND=2000000000\n" in text
+
+
+@pytest.mark.parametrize("line", ["TIMEBASE=/5", "TIMEBASE=1/", "START=", "END="])
+def test_a_chapters_number_of_no_digit_is_refused(line: str) -> None:
+    text = ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1\n"
+    name = line[: line.index("=") + 1]
+    broken = "\n".join(line if at.startswith(name) else at for at in text.split("\n"))
+    with pytest.raises(ffmeta.Error):
+        _ = read(broken)

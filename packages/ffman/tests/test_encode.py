@@ -3,6 +3,7 @@ import pytest
 from ffman.graph.light import DECODE, ENCODE, transfer
 from ffman.media.probe import Rational, Video
 from ffman.plan.encode import (
+    VIDEO_ALIASES,
     audio_args,
     container_flags,
     enc_time_base,
@@ -201,3 +202,18 @@ def test_the_curves_are_raw() -> None:
     for expression in (*DECODE.values(), *ENCODE.values()):
         assert "\\" not in expression
         assert expression.count("(") == expression.count(")")
+
+
+@pytest.mark.parametrize(
+    ("codec", "names"),
+    [
+        ("h264", ("h264", "avc", "x264", "libx264")),
+        ("hevc", ("hevc", "h265", "x265", "libx265")),
+        ("vp9", ("vp9", "libvpx-vp9")),
+        ("av1", ("av1", "aom", "libaom-av1")),
+        ("ffv1", ("ffv1",)),
+    ],
+)
+def test_a_codec_by_each_of_its_names(codec: str, names: tuple[str, ...]) -> None:
+    """The standard's names and its encoder's; and no name but these."""
+    assert {name for name, meant in VIDEO_ALIASES.items() if meant == codec} == set(names)

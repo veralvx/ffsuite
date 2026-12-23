@@ -1,10 +1,11 @@
 from fractions import Fraction
+from typing import Final
 
 import ffmeta
 import pytest
 from ffmeta import cue, ffmetadata, vorbis
 from ffmeta.convert import Converted, convert
-from ffmeta.fields import DISC_BY_CUE, RENAMED, Format, rem_field, rem_text
+from ffmeta.fields import DISC_BY_CUE, RENAMED, Format, rem_field, rem_text, spelled
 from ffmeta.model import Chapter, Disc, File, Index, Metadata, Tag, Track, folded
 from ffmeta_support.metadata import (
     cue_models,
@@ -615,3 +616,52 @@ def test_a_rem_lines_field(rem: str, field: tuple[str, str]) -> None:
 
 def test_a_rem_line_of_no_value_ends_at_its_word() -> None:
     assert rem_text(DISC_BY_CUE["REM DATE"], Tag("date", ""), []) == "DATE"
+
+
+# avformat.h (n9.0.2), "a list of generic tag names", and what each is in a Vorbis comment:
+# vorbiscomment.c's table and oggenc.c's (flacenc.c's) own, any other in capitals
+_VORBIS_OWN: Final = {
+    "album_artist": "ALBUMARTIST",
+    "comment": "DESCRIPTION",
+    "disc": "DISCNUMBER",
+    "disc_subtitle": "DISCSUBTITLE",
+    "track": "TRACKNUMBER",
+}
+
+
+@pytest.mark.parametrize(
+    "generic",
+    [
+        "album",
+        "album_artist",
+        "artist",
+        "comment",
+        "composer",
+        "copyright",
+        "creation_time",
+        "date",
+        "disc",
+        "disc_subtitle",
+        "encoder",
+        "encoded_by",
+        "filename",
+        "genre",
+        "language",
+        "performer",
+        "publisher",
+        "service_name",
+        "service_provider",
+        "title",
+        "track",
+        "variant_bitrate",
+    ],
+)
+def test_each_generic_key_is_spelled_as_vorbis_has_it(generic: str) -> None:
+    vorbis = _VORBIS_OWN.get(generic, generic.upper())
+    assert spelled(generic.title(), "vorbis") == vorbis
+    if generic != "comment":  # ffmetadata's own `description` stands beside its `comment`
+        assert spelled(vorbis, "ffmetadata") == generic
+
+
+def test_a_key_not_generic_is_spelled_as_given() -> None:
+    assert (spelled("Mood", "vorbis"), spelled("Mood", "ffmetadata")) == ("Mood", "Mood")

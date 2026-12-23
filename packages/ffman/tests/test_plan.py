@@ -547,6 +547,28 @@ def test_youtube_gop_and_bitrate(rate: str, size: tuple[int, int], gop: int, kbp
     assert (video.gop, video.kbps) == (gop, kbps)
 
 
+@pytest.mark.parametrize(
+    ("long", "short", "low", "high"),  # YouTube's recommended upload settings, SDR: a range's top
+    [
+        (7680, 4320, 160000, 240000),
+        (3840, 2160, 45000, 68000),
+        (2560, 1440, 16000, 24000),
+        (1920, 1080, 8000, 12000),
+        (1280, 720, 5000, 7500),
+        (854, 480, 2500, 4000),
+    ],
+)
+def test_each_youtube_class_begins_at_either_side(
+    long: int, short: int, low: int, high: int
+) -> None:
+    for size in ((long, 16), (16, short), (short, 16)):
+        in_class = max(size) >= long or min(size) >= short
+        rates = [youtube_video(yt(rate=r, size=size), "a").kbps for r in ("30/1", "60/1")]
+        assert (rates == [low, high]) is in_class
+    under = youtube_video(yt(rate="30/1", size=(long - 2, short - 2)), "a")
+    assert under.kbps < low
+
+
 def test_youtube_note() -> None:
     video = youtube_video(yt(rate="30000/1001"), "a")
     assert video.note == "H.264 High 1920x1080 @ 29.970030 fps, GOP 15, 8000 kbps two-pass"

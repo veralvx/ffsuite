@@ -2,6 +2,8 @@
 
 import itertools
 from fractions import Fraction
+from itertools import batched
+from typing import Final
 
 import pytest
 
@@ -171,9 +173,59 @@ def test_gold_by_name_is_the_default(text: str) -> None:
     assert parse(text) == GOLD
 
 
+# tailwindcss v3.4.17, src/public/colors.js: each hue's 400
+_TAILWIND: Final = [
+    "slate",
+    "94a3b8",
+    "gray",
+    "9ca3af",
+    "zinc",
+    "a1a1aa",
+    "neutral",
+    "a3a3a3",
+    "stone",
+    "a8a29e",
+    "red",
+    "f87171",
+    "orange",
+    "fb923c",
+    "amber",
+    "fbbf24",
+    "yellow",
+    "facc15",
+    "lime",
+    "a3e635",
+    "green",
+    "4ade80",
+    "emerald",
+    "34d399",
+    "teal",
+    "2dd4bf",
+    "cyan",
+    "22d3ee",
+    "sky",
+    "38bdf8",
+    "blue",
+    "60a5fa",
+    "indigo",
+    "818cf8",
+    "violet",
+    "a78bfa",
+    "purple",
+    "c084fc",
+    "fuchsia",
+    "e879f9",
+    "pink",
+    "f472b6",
+    "rose",
+    "fb7185",
+]
+
+
 @pytest.mark.parametrize(
     ("text", "rgb"),
-    [("Teal", 0x2DD4BF), ("amber", 0xFBBF24), ("VIOLET", 0xA78BFA), ("green", 0x4ADE80)],
+    [(name, int(code, 16)) for name, code in batched(_TAILWIND, 2, strict=True)]
+    + [("Teal", 0x2DD4BF), ("VIOLET", 0xA78BFA)],
 )
 def test_a_colour_by_name(text: str, rgb: int) -> None:
     """Tailwind's shade 400, in either case."""
@@ -258,3 +310,9 @@ def test_a_keyframe_on_the_last_is_a_ms_past_it() -> None:
     red at 1/3 ms, which rounds onto 0."""
     frames = keyframes(MOTIONS["rainbow"], 1, 6000, fade=0, end=400)
     assert [at for at, _ in frames] == [0, 1, 334, 667]
+
+
+def test_each_motions_turn() -> None:
+    """The spec's: 2, 1 and 3 seconds a turn -- 3 flashes a second at most (WCAG 2.3.1)."""
+    names = ("rainbow", "lsd", "iridescent", "iridescence")
+    assert [MOTIONS[name].period for name in names] == [2000, 1000, 3000, 3000]
