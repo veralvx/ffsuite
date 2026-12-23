@@ -161,6 +161,13 @@ def test_a_file_url_is_the_path_behind_file() -> None:
     assert file_url(Path("/w/ffman.x/mosh.mkv")) == "file:/w/ffman.x/mosh.mkv"
 
 
+def test_an_image_patterns_name_is_the_one_part_of_a_concat() -> None:
+    for name in ("p%d.png", "p%03d.png", "g%*.png", "%[ab].png", "a%d/b.png"):
+        assert file_url(name) == f"concat:file:{name}|"
+    for name in ("50%.png", "p%x.png", "a*.png", "p%d|.png"):  # no pattern; one unwritable
+        assert file_url(name) == f"file:{name}"
+
+
 @pytest.mark.ffmpeg
 @pytest.mark.heavy
 def test_ffmpeg_reads_a_colon_name_as_a_protocol_but_for_file(

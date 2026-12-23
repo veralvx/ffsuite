@@ -9,14 +9,18 @@ replace the input.
 """
 
 import os
+import re
 import stat
 import tempfile
 from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
+from typing import Final
 
 from ffman.errors import refuse
 from ffman.media.run import held
+
+_PATTERN: Final = re.compile(r"%(?:[0-9]*d|[*?\[\]{}])")  # av_get_frame_filename's, is_glob's
 
 
 def file_url(path: str | os.PathLike[str]) -> str:
@@ -27,8 +31,14 @@ def file_url(path: str | os.PathLike[str]) -> str:
     takes one ``file:`` off (libavformat/avio.c url_find_protocol, file.c; n8.1.2).
     For every path a user names; the paths ffman makes are absolute (mkstemp,
     mkdtemp), which no protocol can claim.
+
+    An image's name holding ``%d`` or ``%*`` is a pattern to ffmpeg, another file read (img2dec.c
+    image2_probe, told by the name's end; n9.0.2): as the one part of a ``concat:``, it is not.
     """
-    return f"file:{os.fspath(path)}"
+    url = f"file:{os.fspath(path)}"
+    if _PATTERN.search(url) and "|" not in url:  # ``concat:``'s separator: no way to write one
+        return f"concat:{url}|"
+    return url
 
 
 def read_file(path: str) -> bytes:
