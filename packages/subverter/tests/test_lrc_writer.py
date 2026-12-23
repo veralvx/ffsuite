@@ -137,10 +137,34 @@ def test_a_line_over_by_0_is_none() -> None:
     # written at 0, it were shown to the next
     text = "[-00:01.00]a\n[00:00.00]\n[00:05.00]b\n"
     note = "1 cues left out: ending before they begin, or by 0: the first, a"
-    assert subverter.write("lrc", _read(text)) == Written("[00:00.00]\n[00:05.00]b\n", (note,))
+    assert subverter.write("lrc", _read(text)) == Written("[00:05.00]b\n", (note,))
     # one over after it is held, and the 3 s of the last are no line's
     note = "1 cues begun before 0 written from 0: the first, a"
     assert subverter.write("lrc", _read("[-00:01.00]a\n")) == Written("[00:00.00]a\n", (note,))
+
+
+def test_a_line_of_no_text_ends_the_one_before_and_is_no_cue() -> None:
+    read = _read("[00:00.00]\n[00:01.00]a\n[00:02.50]\n[00:04.00]b\n[00:05.00] <00:05.00>\n")
+    assert [(c.start, c.end, c.text) for c in read.cues] == [(1000, 2500, "a"), (4000, 5000, "b")]
+    assert subverter.write("txt", read).text == "a\nb\n"
+    text = "[00:01.00]a\n[00:02.50]\n[00:04.00]b\n[00:05.00]\n"
+    assert subverter.write("lrc", read) == Written(text, ())
+
+
+@pytest.mark.parametrize("ends", [False, True])
+@pytest.mark.parametrize(
+    ("last", "end"),
+    [("[00:01.00]a", "[00:04.00]"), ("[00:01.00]<00:01.00>a <00:02.00>b<00:02.50>", "[00:05.50]")],
+)
+def test_the_last_lines_end_is_written_where_its_file_says_it(
+    last: str, end: str, *, ends: bool
+) -> None:
+    """Though it be the reader's own for one of none: 3 s past its start, or its last word."""
+    text = f"{last}\n{end}\n" if ends else f"{last}\n"
+    read = _read(text)
+    assert read.is_open is not ends
+    assert _read(f"{last}\n{end}\n").cues == read.cues
+    assert subverter.write("lrc", read) == Written(text, ())
 
 
 def test_a_cue_of_no_text_is_named_as_written() -> None:

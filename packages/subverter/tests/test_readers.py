@@ -201,19 +201,19 @@ def _whisper_cli_csv() -> bytes:
     [
         ("srt", _whisper_cli_srt(), 400),
         ("vtt", _whisper_cli_vtt(), 400),
-        ("lrc", _whisper_cli_lrc(), 3300),  # starts only: the last 3 s later
+        ("lrc", _whisper_cli_lrc(), None),  # a line of no text: the end of the one before
         ("csv", _whisper_cli_csv(), 400),
     ],
     ids=["srt", "vtt", "lrc", "csv"],
 )
 def test_a_character_split_across_cues_is_the_one_where_it_starts(
-    fmt: str, data: bytes, last: int
+    fmt: str, data: bytes, last: int | None
 ) -> None:
     assert subverter.read(fmt, data, f"a.{fmt}").cues == (
         Cue(0, 100, " ё"),
         Cue(100, 200, "л"),
         Cue(200, 300, " 😀"),
-        Cue(300, last, ""),
+        *(() if last is None else (Cue(300, last, ""),)),
     )
 
 

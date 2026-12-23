@@ -19,7 +19,7 @@ from subverter.readers.utf8 import Nuls, by_line, label, nul_notes
 from subverter.readers.words import Marks, worded
 from subverter.transcript import Cue, Reading
 
-__all__ = ["last_end", "read"]
+__all__ = ["read"]
 
 _BLANKS: Final = " \t"  # ffmpeg's lrcdec's (find_header, read_ts, count_ts)
 _TIME: Final = rf"\[(-?){LRC_TIME}\]"  # [mm:ss.xx]; a minus before 0, ffmpeg's lrcenc's
@@ -82,7 +82,7 @@ def read(data: bytes, name: str) -> Reading:
     """The cues, every time moved by the offset (``_offset``), and its notes."""
     lines = file_lines(data, name)
     offset, notes = _offset(lines)
-    cues, nuls, odd = _rows(lines, name, offset)
+    cues, is_open, nuls, odd = _rows(lines, name, offset)
     tags = [body for line in lines if _TAG.match(body := line.strip(_BLANKS))]
     titles = [found[1].strip(_BLANKS) for tag in tags if (found := _TITLE.match(tag))]
     found = Reading(
@@ -94,6 +94,7 @@ def read(data: bytes, name: str) -> Reading:
         title=label(titles[0]) if titles else "",
         # the offset is in the times already
         header=tuple(label(tag) for tag in tags if not _OFFSET.match(tag)),
+        is_open=is_open,
     )
     return worded(found, lambda cue: _marks(cue.text))
 
@@ -114,7 +115,7 @@ def _time(stamp: re.Match[str]) -> int | None:
     return ms(read.time, 1) if read else None
 
 
-def last_end(start: int, text: str) -> int:
+def _last_end(start: int, text: str) -> int:
     """Where a last line ends, none saying it: 3 s after its start, or its last word stamp's."""
     return max(start, *(at or 0 for at, _ in _marks(text))) + LRC_LAST
 
@@ -161,8 +162,8 @@ def _offset(lines: list[str]) -> tuple[int, tuple[str, ...]]:
     return offset, tuple(notes)
 
 
-def _rows(lines: list[str], name: str, offset: int) -> tuple[list[Cue], Nuls, _Lines]:
-    """Starts only, ``offset`` ms sooner: each line ends where the next starts (``last_end``).
+def _rows(lines: list[str], name: str, offset: int) -> tuple[list[Cue], bool, Nuls, _Lines]:
+    """Starts only, ``offset`` ms sooner: each line ends where the next starts (``_cues``).
 
     A line's stamps open it, after any blanks (Navidrome trims a line, Jellyfin finds a stamp
     anywhere; ffmpeg 8.1.2 drops the line, its ``sscanf`` given the blanks ``read_ts`` skipped).
@@ -201,20 +202,22 @@ def _rows(lines: list[str], name: str, offset: int) -> tuple[list[Cue], Nuls, _L
         shown_as = _BLANK_RUN.sub(" ", unstamped(text)).strip(" ")  # once a line, not a stamp
         timed += [(s, i, body, _moved(text, s - first), shown_as) for s in starts]
     timed.sort()  # by start, then line: the file's order within a start
-    cues = _cues(timed, odd)
+    cues, is_open = _cues(timed, odd)
     odd.shared = sorted(set(odd.shared))  # a line once, by the file's order
-    return cues, whole.nuls, odd
+    return cues, is_open, whole.nuls, odd
 
 
-def _cues(timed: list[_Timed], odd: _Lines) -> list[Cue]:
-    """A cue a start, each ending where the next starts (the last: ``last_end``), from ``timed``.
+def _cues(timed: list[_Timed], odd: _Lines) -> tuple[list[Cue], bool]:
+    """A cue a start, each ending where the next starts (the last: ``_last_end``), from ``timed``.
+
+    And whether the last cue's end is that one, no line stating it.
 
     The lines of one start are one cue, their texts joined by a line break -- ffmpeg's lrcenc
     writes a cue's lines each with its stamp, Navidrome and Jellyfin show each (ffmpeg's lrcdec
     each but the last for no time) -- each line joined to one before noted (``odd.shared``). A
     line of no text but blanks and word stamps joins nothing, nor one of a text its start shows
     already (a stamp repeated, a line twice): shown once, as ffmpeg shows it, the earlier of no
-    length.
+    length. A start of no text ends the cue before it, as in every reader, and is no cue.
     """
     starts: list[int] = []
     texts: list[str] = []
@@ -227,8 +230,9 @@ def _cues(timed: list[_Timed], odd: _Lines) -> list[Cue]:
         odd.shared += [(i, body) for i, body, _ in joined[1:]]
         starts.append(start)
         texts.append("\n".join(text for _, _, text in joined))
-    ends = [*starts[1:], last_end(starts[-1], texts[-1])] if starts else []
-    return [Cue(s, e, t) for s, e, t in zip(starts, ends, texts, strict=True)]
+    ends = [*starts[1:], _last_end(starts[-1], texts[-1])] if starts else []
+    cues = [Cue(s, e, t) for s, e, t in zip(starts, ends, texts, strict=True) if t]
+    return cues, bool(texts and texts[-1])
 
 
 class _Stamp(NamedTuple):

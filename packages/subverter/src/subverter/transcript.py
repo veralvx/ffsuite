@@ -95,7 +95,8 @@ class Reading:
 
     Its cues are its file's, none cut or dropped for drawing: they may overlap, share a start, or
     hold no length or no text. Merged alone: LRC's lines of one start, one cue; a highlighted
-    file's cues, one a sentence, its words in ``words``. Its texts keep their line breaks and their
+    file's cues, one a sentence, its words in ``words``. None is an LRC's line of no text: it
+    ends the one before. Its texts keep their line breaks and their
     markup, ``markup`` its kind -- but a highlighted sentence, without the ``<u>`` that wraps whole
     words, nor WhisperX's spaces and breaks in a script it joins by nothing. A speaker its file
     holds apart stands before its text, as its writer's SubRip has it (``Cue.lead``).
@@ -119,3 +120,4 @@ class Reading:
     header: tuple[str, ...] = ()
     comments: tuple[Comment, ...] = ()
     is_marked: bool = False  # its words timed by marks in its texts (``readers.words``)
+    is_open: bool = False  # its last cue's end its reader's own, no line stating it (an LRC's)
