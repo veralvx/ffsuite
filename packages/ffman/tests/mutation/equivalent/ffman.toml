@@ -392,9 +392,9 @@ why = "read as conditions alone"
 
 [[equivalent]]
 in = "ffman.subs.script._whole_script"
-from = "kind, wrap = \"V4+ Styles\", \"\""
-to = "kind, wrap = \"V4+ Styles\", \"XXXX\""
-why = "the wrap style is compared with \"2\" alone"
+from = "kind, wrap = \"V4+ Styles\", 0"
+to = "kind, wrap = \"V4+ Styles\", 1"
+why = "the wrap style is compared with 2 alone"
 
 [[equivalent]]
 in = "ffman.subs.script._together"
@@ -415,16 +415,22 @@ to = "return {tag: libass.whole(fields.get(name, \"XXXX\")) != 0 for tag, name i
 why = "no number in either: 0"
 
 [[equivalent]]
-in = "ffman.subs.script._Look._set"
-from = "name, value = tag[1], int(tag[2]) if tag[2] else -1"
-to = "name, value = tag[1], int(tag[2]) if tag[2] else -2"
-why = "below any value a tag has: which is not read"
+in = "ffman.subs.script._Look.tags"
+from = "last = 0"
+to = "last = None"
+why = "a slice's start: none is its first"
+
+[[equivalent]]
+in = "ffman.jobs.convert.subtitles.forwards"
+from = "reading = subverter.read(fmt, read_file(name), name, as_cues=True)"
+to = "reading = subverter.read(fmt, read_file(name), None, as_cues=True)"
+why = "named in a refusal alone, which is not told"
 
 [[equivalent]]
 in = "ffman.subs.script._text"
-from = "drawing = shown = False"
-to = "drawing = shown = None"
-why = "read as conditions alone"
+from = "drawn = False"
+to = "drawn = None"
+why = "read as a condition alone"
 
 [[equivalent]]
 in = "ffman.jobs.convert.subtitles._written"

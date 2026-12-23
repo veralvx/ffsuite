@@ -397,5 +397,8 @@ def test_a_highlighted_webvtts_cues_and_blocks_are_as_they_are(tmp_path: Path) -
 
 def test_an_input_of_no_other_cue_is_refused(tmp_path: Path) -> None:
     text = "1\n00:00:05,000 --> 00:00:04,000\nrev\n"
-    with pytest.raises(FfmanError, match=r"^no timed text found in: .*a\.srt$"):
+    with pytest.raises(FfmanError, match=r"^no timed text found in: .*a\.srt$") as refused:
         _ = _forwards(tmp_path, "a.srt", text)
+    assert refused.value.notes == (
+        "1 cues left out: ending before they begin, or by 0: the first, rev",
+    )

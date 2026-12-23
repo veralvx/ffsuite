@@ -13,6 +13,7 @@ from subverter.script import (
     sought,
     stamp,
     style_name,
+    tags,
     typed,
     whole,
 )
@@ -274,3 +275,8 @@ def test_a_style_kept_by_its_name() -> None:
         "Default",
         "default",
     ]
+
+
+def test_a_tags_span_is_to_the_next_or_the_blocks_end() -> None:
+    block = r"x\b1 \i0"
+    assert [(tag.name, tag.start, tag.end) for tag in tags(block)] == [("b", 1, 5), ("i", 5, 8)]

@@ -373,3 +373,9 @@ in = "subverter.markup.drawn"
 from = "found = list(shown(overridden(text), 0))"
 to = "found = list(shown(overridden(text), 1))"
 why = "a wrap style of 2 alone breaks a line at \\n"
+
+[[equivalent]]
+in = "subverter.markup.drawn"
+from = "found = list(shown(overridden(text), 0))"
+to = "found = list(shown(overridden(text), None))"
+why = "a wrap style of 2 alone breaks a line at \\n"
