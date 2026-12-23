@@ -16,6 +16,7 @@ PlayResX: 1920
 PlayResY: 1080
 WrapStyle: 0
 ScaledBorderAndShadow: yes
+YCbCr Matrix: None
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
@@ -431,7 +432,7 @@ def test_an_ssa_into_an_ass_is_its_styles_by_libass() -> None:
     read = subverter.read("ssa", ssa.encode(), "a.ssa")
     text, notes = subverter.write("ass", read)
     assert notes == ()
-    names = _HEADER.split("\n")[8]
+    names = _HEADER.split("\n")[9]
     assert text == (
         f"[Script Info]\nScriptType: v4.00+\nx: v4 styles\n[V4+ Styles]\n{names}\n"
         # its outline its back's, both of its alpha; its back half clear
@@ -897,3 +898,39 @@ def test_a_note_under_the_signature_is_its_header() -> None:
     assert (read.header, read.comments) == (("NOTE x",), ())
     read = _from("vtt", vtt.replace("NOTE x\n", "\nNOTE x\n"))
     assert (read.header, [comment.cue.text for comment in read.comments]) == ((), ["x"])
+
+
+def test_a_second_title_is_a_header_line_lost() -> None:
+    lrc = "[ti: A  b]\n[ti:B]\n[00:01.00]x\n"
+    note = "1 header lines or blocks not copied, another format's: the first, [ti:B]"
+    assert subverter.write("vtt", _from("lrc", lrc)).notes == (note,)
+
+
+def test_a_highlighted_webvtt_by_word_keeps_its_settings_and_blocks() -> None:
+    region, style = "REGION\nid:r", "STYLE\n::cue(b) { color: red }"
+    head = f"WEBVTT\nKind: captions\n\n{region}\n\n{style}\n\n"
+    place = "region:r position:10%"
+    cues = "".join(
+        f"00:0{k}.000 --> 00:0{k + 1}.000 {place}\n{text}\n\n"
+        for k, text in enumerate(("<u><b>a</b></u> b", "<b>a</b> <u>b</u>"), 1)
+    )
+    written = subverter.write("vtt", _from("vtt", head + cues), "word")
+    assert written.text == (
+        f"WEBVTT\nKind: captions\n\n{region}\n\nSTYLE\n::cue(.cff0000) {{ color: #ff0000 }}\n"
+        "::cue(:future) { color: gray }\n\n"
+        f"00:00:01.000 --> 00:00:03.000 {place}\n"
+        "<c><b><c.cff0000>a</c></b></c> <00:00:02.000><c>b</c>\n"
+    )
+    assert written.notes == (
+        ("1 STYLE blocks not copied, their texts' looks written as classes: the first, "
+        "STYLE\\n::cue(b) { color: red }"),
+    )
+
+
+def test_a_highlighted_subrip_by_word_keeps_its_box() -> None:
+    box = "X1:1 X2:2 Y1:3 Y2:4"
+    srt = "\n".join(
+        f"{k}\n00:00:0{k},000 --> 00:00:0{k + 1},000  {box}\n{text}\n"
+        for k, text in enumerate(("<u>a</u> b", "a <u>b</u>"), 1)
+    )
+    assert subverter.write("srt", _from("srt", srt), "word") == Written(srt, ())

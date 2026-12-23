@@ -29,12 +29,14 @@ __all__ = ["FORM", "WORDS"]
 
 _SIZE: Final = 60  # 16 * 1080 / 288
 _COLOURS: Final = "&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000"
+# no matrix, a script's own to say: else libass takes its colours for BT.601's, wrong on HD's 709
 _HEADER: Final = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: 1920
 PlayResY: 1080
 WrapStyle: 0
 ScaledBorderAndShadow: yes
+YCbCr Matrix: None
 
 [V4+ Styles]
 Format: {STYLES["V4+ Styles"]}
