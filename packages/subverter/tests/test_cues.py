@@ -1060,6 +1060,23 @@ def _srt(cues: list[tuple[str, str, str]]) -> bytes:
     return "".join(f"{n}\n{a} --> {z}\n{t}\n\n" for n, (a, z, t) in enumerate(cues, 1)).encode()
 
 
+@pytest.mark.parametrize(
+    ("cues", "text"),
+    [
+        (("<u>x<3</u> <y", "x<3 <u><y</u>"), ["x<3 <y"]),
+        (("<u>x<3</u>", "<u><y</u>"), ["x<3", "<y"]),  # a cue a word
+    ],
+)
+def test_a_highlighted_word_may_hold_a_less_than(cues: tuple[str, str], text: list[str]) -> None:
+    one, other = cues
+    data = _srt(
+        [("00:00:00,000", "00:00:01,000", one), ("00:00:01,000", "00:00:02,000", other)],
+    )
+    found = subverter.read("srt", data, "a.srt")
+    assert [c.text for c in found.cues] == text
+    assert [(w.start, w.end, w.text) for w in found.words] == [(0, 1000, "x<3"), (1000, 2000, "<y")]
+
+
 def test_highlighted_cues_become_sentences_and_words() -> None:
     data = _srt(
         [
