@@ -9,6 +9,7 @@ from fractions import Fraction
 
 import pytest
 import subverter
+from subverter import drawn, script
 from subverter.styled import Look, Run, Styled, styler
 
 _ASS = (
@@ -24,6 +25,7 @@ _ASS = (
 _B = Look(bold=True)
 _BI = Look(bold=True, italic=True)
 _RED = Look(colour="#ff0000")
+_BOB = Look(voice="Bob")
 _SIGN = Look(
     bold=True,
     italic=True,
@@ -141,7 +143,21 @@ def test_an_asss_tags_are_the_look_of_what_follows(tags: str, look: Look) -> Non
 def test_an_events_look_is_its_styles_against_the_one_most_have(
     style: str, look: Look, place: int
 ) -> None:
-    assert _ass("a", style) == Styled((Run("a", look),), place)
+    left = ("\\1a",) if look == _SIGN else ()  # its colour's transparency
+    assert _ass("a", style) == Styled((Run("a", look),), place, left)
+
+
+@pytest.mark.parametrize(
+    ("colour", "alpha", "left"),
+    [("&H80FFFFFF", "0", ()), ("16777215", "128", ("\\1a",)), ("255", "-1", ())],
+)
+def test_an_ssa_styles_transparency_is_its_alpha_level(
+    colour: str, alpha: str, left: tuple[str, ...]
+) -> None:
+    head = f"[V4 Styles]\nStyle: Main,Arial,20,{colour},0,0,0,0,0,1,1,1,2,0,0,0,{alpha},0\n"
+    event = "Dialogue: Marked=0,0:00:01.00,0:00:02.00,Main,,0,0,0,,a\n"
+    reading = subverter.read("ssa", f"{head}[Events]\n{event}".encode(), "a.ssa")
+    assert styler(reading)(reading.cues[0]).left == left
 
 
 @pytest.mark.parametrize(
@@ -572,3 +588,73 @@ def test_a_font_no_format_could_name_is_named_left() -> None:
     assert _ass(f"{{\\fn{long}}}x") == Styled((Run("x"),), 2, ("\\fn",))
     assert _ass(f"{{\\pos(1,2)\\fn{long}}}x").left == ("\\pos", "\\fn")
     assert _ass(r"{\fnA<B>;C}x") == Styled((Run("x", Look(font="ABC")),))
+
+
+@pytest.mark.parametrize(
+    ("text", "runs"),
+    [
+        ("<v Bob>Hi</v>\n<v Bob>there</v>", (Run("Hi\nthere", _BOB),)),
+        ("<v Bob>Hi</v> <v Ann>yo</v>", (Run("Hi ", _BOB), Run("yo", Look(voice="Ann")))),
+        ("<v Bob>Hi</v> all", (Run("Hi", _BOB), Run(" all"))),
+        ("\u00a0<v Bob>Hi</v>", (Run("\u00a0"), Run("Hi", _BOB))),  # none before it
+    ],
+)
+def test_a_blank_between_a_speakers_words_is_theirs(text: str, runs: tuple[Run, ...]) -> None:
+    assert _vtt(text).runs == runs
+
+
+@pytest.mark.parametrize(
+    ("align", "text", "place"),
+    [
+        ("start", "Hello {hebrew}", 1),
+        ("end", "Hello", 3),
+        ("start", "123 {hebrew} Hello", 3),  # a digit is not strong
+        ("end", "مرحبا", 1),
+        ("left", "{hebrew}", 1),
+        ("right", "{hebrew}", 3),
+        ("center", "{hebrew}", 2),
+        ("start", "\u2067{hebrew}\u2069 Hello", 1),  # an isolate gives its line no direction
+        ("start", "\u2067{hebrew}", 1),
+        ("start", "\u2067\u2066a\u2069 {hebrew}\u2069 Hello", 1),  # nested, each to its own end
+        ("start", "\u2066a\u2069\u2069 {hebrew}", 3),  # an end of none
+        ("start", "\u2067a\n{hebrew}", 3),  # one unended ends with its line
+        ("start", "\u2067a\u2066b\n\u2069{hebrew}", 3),
+        ("start", "123", 1),
+    ],
+)
+def test_a_start_is_where_its_text_begins(align: str, text: str, place: int) -> None:
+    """W3C: "left for English, right for Hebrew"."""
+    assert _vtt(text.format(hebrew="שלום"), f"align:{align}").place == place
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        # ffmpeg's decoder drops a block its tag begins, {\p0}: not one with a text before it
+        (r"a{x\p1}m 0 0 l 9 0{x\p0}b", "ab"),
+        (r"a{x\p1}m 0 0 l 9 0{\p0}b", "a"),
+        (r"a{x\p(1)}m 0 0{x\p(0)}b", "ab"),
+        (r"{x\q2}a\nb", "a\nb"),
+        (r"{x\q2\q}a\nb", "a b"),
+        (r"{x\q(2)}a\nb{x\q9}\nc", "a\nb c"),  # of no such style: the script's own
+    ],
+)
+def test_a_subrips_text_is_what_libass_draws_of_it(text: str, said: str) -> None:
+    assert drawn(text).text == said
+    assert "".join(run.text for run in _srt(text).runs) == said
+
+
+def test_a_blocks_tags_are_each_from_its_backslash_to_the_nexts() -> None:
+    block = r"x\b(1) y\t(0,9,\i1)\foo\r Sign \p1"
+    assert [(t.name, t.value, t.moved, block[t.start : t.end]) for t in script.tags(block)] == [
+        ("b", "1", False, r"\b(1) y"),
+        ("t", "", False, r"\t(0,9,"),
+        ("i", "1", True, r"\i1)"),
+        ("r", " Sign", False, r"\r Sign "),
+        ("p", "1", False, r"\p1"),
+    ]
+
+
+def test_a_lead_names_its_speaker_by_its_last_word() -> None:
+    read = subverter.read("csv", b'start,end,speaker,text\n0,1000,"r ","hi"\n', "a.csv")
+    assert styler(read)(read.cues[0]).lead == "(speaker r)"

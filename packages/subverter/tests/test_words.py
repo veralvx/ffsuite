@@ -645,6 +645,11 @@ def test_by_chunk_a_marks_text_stays_its_cues() -> None:
         ("a <00:01.500><<00:02.000>b> c", "a <<00:02.000>b> c", "a b> c"),
         # an arrow made by its loss would end the cue
         ("a --<00:02.000>> b", "a --&gt; b", "a --> b"),
+        # no reference made of two texts', but one that was; a tag between keeps them apart
+        ("a &am<00:02.000>p;lt; b", "a &amp;amp;lt; b", "a &amp;lt; b"),
+        ("a &amp<00:02.000>x &lt;b", "a &ampx &lt;b", "a &x <b"),
+        ("a &amp;<00:02.000>b", "a &amp;b", "a &b"),
+        ("a &am<b><00:02.000>p;</b>", "a &am<b>p;</b>", "a &am<b>p;</b>"),
         ("a -<00:02.000>-> b<00:02.500", "a --&gt; b", "a --> b"),
     ],
 )

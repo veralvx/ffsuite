@@ -6,12 +6,13 @@ classes, its colour.
 """
 
 import re
+import unicodedata
 from collections.abc import Callable
 from dataclasses import replace
 from fractions import Fraction
 from typing import Final, cast
 
-from subverter.markup import decoded
+from subverter.markup import REFERENCES, decoded
 from subverter.styled.css import Rules
 from subverter.styled.form import PLAIN, Look, Run, Styled
 from subverter.transcript import Cue, Reading
@@ -24,7 +25,7 @@ TIMESTAMP: Final = re.compile(r"(?:([0-9]+):)?([0-5][0-9]):([0-5][0-9])\.([0-9]{
 TIME: Final = "<time>"  # one's name, left
 _BLANKS: Final = re.compile(r"[ \t\n\f]+")
 _HUNDRED: Final = 100
-# an align's column (left-to-right text)
+# an align's column; start's and end's by their text's direction (``_is_rtl``)
 _COLUMNS: Final = {
     "center": 2,
     "start": 1,
@@ -32,6 +33,7 @@ _COLUMNS: Final = {
     "end": 3,
     "right": 3,
 }
+_SWAPPED: Final = {"start": "end", "end": "start"}
 _LINE: Final = re.compile(r"(-?[0-9]{1,9}(?:\.[0-9]{1,9})?)(%?)(?:,(?:start|center|end))?")
 _LINES: Final = frozenset(("0", "0%", "50%", "-1"))  # a place's own (``writers.webvtt``)
 _ROWS: Final = 15  # a frame's lines, a font 5vh high (W3C, "Applying CSS properties")
@@ -45,8 +47,8 @@ def reader(reading: Reading) -> Callable[[Cue], Styled]:
 
     def read(cue: Cue) -> Styled:
         runs, left = _runs(cue.text, plain, rules)
-        place, beside = _place(cue.settings)
-        return Styled(tuple(runs), place, tuple(dict.fromkeys(left + beside)))
+        place, beside = _place(cue.settings, is_rtl=_is_rtl("".join(run.text for run in runs)))
+        return Styled(_voiced(runs), place, tuple(dict.fromkeys(left + beside)))
 
     return read
 
@@ -56,9 +58,22 @@ def untimed(text: str) -> str:
 
     An empty line would end its cue, as would a ``-->`` its loss makes: its ``>`` a reference.
     """
-    tokens = TOKEN.finditer(text)
-    kept = "".join(token[0] for token in tokens if not TIMESTAMP.fullmatch(token[1] or ""))
-    return "\n".join(filter(None, kept.replace("-->", "--&gt;").split("\n")))
+    kept: list[str] = []
+    texts: list[str] = []  # between two other tags
+    for token in TOKEN.finditer(text):
+        if token[2]:
+            texts.append(token[2])
+        elif not TIMESTAMP.fullmatch(token[1]):
+            kept += [_joined(texts), token[0]]
+            texts = []
+    whole = "".join([*kept, _joined(texts)])
+    return "\n".join(filter(None, whole.replace("-->", "--&gt;").split("\n")))
+
+
+def _joined(texts: list[str]) -> str:
+    """Texts as one, read as each is alone: ``&am``, then ``p;``, no reference."""
+    whole, said = "".join(texts), "".join(map(decoded, texts))
+    return whole if decoded(whole) == said else said.translate(REFERENCES)
 
 
 def _runs(text: str, plain: Look, rules: Rules) -> tuple[list[Run], list[str]]:
@@ -112,13 +127,42 @@ def _node(look: Look, name: str, annotation: str, *, within: str | None) -> Look
             return look if (name, within) == ("rt", "ruby") else None
 
 
-def _place(settings: str) -> tuple[int, list[str]]:
+def _voiced(runs: list[Run]) -> tuple[Run, ...]:
+    """The runs, one of blanks alone its speaker's before it: ``<v Bob>Hi</v> <v Bob>there</v>``."""
+    found: list[Run] = []
+    for run in runs:
+        if found and not run.text.strip():
+            run = Run(run.text, replace(run.look, voice=found[-1].look.voice))  # noqa: PLW2901
+        found.append(run)
+    return tuple(found)
+
+
+def _is_rtl(text: str) -> bool:
+    """Whether a text's base direction is right to left: its first strong character's.
+
+    Past the isolates, each to its own end or its line's (UAX #9, P2, BD9).
+    """
+    depth = 0
+    for kind in map(unicodedata.bidirectional, text):
+        if kind in {"LRI", "RLI", "FSI"}:
+            depth += 1
+        elif kind == "PDI":
+            depth = max(depth - 1, 0)
+        elif kind == "B":
+            depth = 0
+        elif not depth and kind in {"L", "R", "AL"}:
+            return kind != "L"
+    return False
+
+
+def _place(settings: str, *, is_rtl: bool) -> tuple[int, list[str]]:
     """A cue's place by its ``line`` and ``align``; its other settings, named."""
     row, column = 0, 2  # the bottom, the centre
     left: list[str] = []
     for setting in settings.split():
         name, _, value = setting.partition(":")
         if name == "align":
+            value = _SWAPPED.get(value, value) if is_rtl else value
             column = _COLUMNS.get(value, column)
         elif name == "line" and (found := _LINE.fullmatch(value)):
             at = Fraction(found[1])
