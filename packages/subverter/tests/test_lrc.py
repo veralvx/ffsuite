@@ -351,3 +351,14 @@ def test_lrc_an_offset_after_a_no_break_space_is_none() -> None:  # a blank: a s
 def test_lrc_a_line_of_any_text_but_blanks_joins_its_starts_cue(text: str) -> None:
     found = subverter.read("lrc", f"[00:01.00]{text}\n[00:01.00]a\n".encode(), "a.lrc")
     assert found.cues == (Cue(1000, 4000, f"{text}\na"),)
+
+
+def test_an_lrcs_tags_are_its_title_and_header() -> None:
+    lrc = (
+        "[ti: A\0 title\u00a0 ]\n [ar:Xa] \n\u00a0[al:no tag]\n[offset:+100]\n[ti:Second]\n"
+        "[00:01.00]a\n"
+    )
+    read = subverter.read("lrc", lrc.encode(), "a.lrc")
+    assert read.title == "A\ufffd title\u00a0"
+    assert read.header == ("[ti: A\ufffd title\u00a0 ]", "[ar:Xa]", "[ti:Second]")
+    assert subverter.read("lrc", b"[00:01.00]a\n[ar:x]", "a.lrc").title == ""

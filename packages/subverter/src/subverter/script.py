@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from typing import Final, NamedTuple
 
 __all__ = [
+    "BLANKS",
     "DEFAULT",
     "EVENT",
     "EVENT_NAMES",
@@ -26,6 +27,8 @@ __all__ = [
     "whole",
 ]
 
+BLANKS: Final = " \t"  # what libass skips about a name or a value, no other space
+_BOM: Final = "\ufeff"
 _LINE: Final = re.compile(r"([^\r\n]*)(\r\n|\r|\n|\Z)")
 # libass's sections, by any case and prefix (``process_line``); any other leaves the last one
 _SECTION: Final = re.compile(r"\[(script info|v4\+? styles|events|fonts)\]", re.IGNORECASE)
@@ -59,6 +62,7 @@ DEFAULT: Final = {
     "marginl": "20",
     "marginr": "20",
     "marginv": "20",
+    "alphalevel": "0",
     "encoding": "1",
 }
 _SCRIPT_TYPE: Final = re.compile(r"ScriptType:.*4\.00\+?[ \t]*")  # ``parse_script_type``
@@ -116,7 +120,7 @@ def lines(text: str, *, muxed: bool = False) -> Iterator[Line]:
         if section != "events":
             yield Line(line, end, section, word, _style_values(formats[section], rest))
             continue
-        values = _event_values(formats[section], rest.lstrip(" \t"))
+        values = _event_values(formats[section], rest.lstrip(BLANKS))
         if values is None:
             yield Line(line, end, section, word)
             continue
@@ -136,7 +140,7 @@ def typed(text: str) -> bool:
 
 def names(line: str) -> tuple[str, ...]:
     """A Format line's names, lower-cased; ``Actor`` is ``Name``."""
-    found = (name.strip(" \t").lower() for name in line.split(","))
+    found = (name.strip(BLANKS).lower() for name in line.split(","))
     return tuple("name" if name == "actor" else name for name in found)
 
 
@@ -159,23 +163,23 @@ def _event_values(names: tuple[str, ...], rest: str) -> _Values | None:
     comma = False
     for name in names:
         if name == "text":
-            fields[name] = rest.rstrip(" \t")
+            fields[name] = rest.rstrip(BLANKS)
             return _Values(fields, [*raw, rest], comma)
-        if not rest.strip(" \t"):
+        if not rest.strip(BLANKS):
             return None
         value, _, rest = rest.partition(",")
         if name in ("start", "end") and _CUT_TIME.fullmatch(value):
             fraction, _, after = rest.partition(",")
             if _FRACTION.fullmatch(fraction):
                 value, rest, comma = f"{value}.{fraction}", after, True
-        fields[name] = value.lstrip(" \t")
+        fields[name] = value.lstrip(BLANKS)
         raw.append(value)
     return None
 
 
 def _style_values(names: tuple[str, ...], rest: str) -> dict[str, str]:
     """A style's values by the Format's ``names``: those the line holds (``process_style``)."""
-    values = (value.lstrip(" \t") for value in rest.split(","))
+    values = (value.lstrip(BLANKS) for value in rest.split(","))
     return {name: value for name, value in zip(names, values, strict=False) if value}
 
 
@@ -195,7 +199,7 @@ def stamp(cs: int) -> str:
 
 def header(line: str) -> str:
     """A line as libass matches it: a BOM and spaces first skipped."""
-    return line.lstrip("\ufeff").lstrip(" \t")
+    return line.lstrip(_BOM).lstrip(BLANKS)
 
 
 def whole(value: str) -> int:

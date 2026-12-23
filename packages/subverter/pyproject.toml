@@ -7,7 +7,7 @@ build-backend = "hatchling.build"
 [project]
 name = "subverter"
 version = "0.1.1"
-description = "Subtitle and transcript readers -- SubRip, WebVTT, LRC, CSV, TSV, whisper-cli's, OpenAI whisper's, WhisperX's and ffmpeg's whisper filter's JSON -- into one model"
+description = "Subtitles and transcripts read into one model and converted -- SubRip, WebVTT, ASS, SSA, LRC, CSV, TSV, and whisper-cli's, OpenAI whisper's, WhisperX's and ffmpeg's whisper filter's JSON"
 readme = "README.md"
 # the owner's: MIT or Apache-2.0, the user's choice
 license = "MIT OR Apache-2.0"
@@ -20,11 +20,14 @@ keywords = [
     "srt",
     "webvtt",
     "vtt",
+    "ass",
+    "ssa",
     "lrc",
     "transcript",
     "whisper",
     "whisperx",
     "captions",
+    "converter",
 ]
 # https://pypi.org/classifiers/ -- no License :: one (PEP 639); OS Independent: nothing
 # platform-bound imported (measured)
@@ -69,5 +72,10 @@ source_paths = ["src/"]
 also_copy = ["README.md"]
 # one seed: a mutant's verdict is the same each run
 pytest_add_cli_args = ["--hypothesis-seed=0", "-p", "no:cacheprovider"]
-# not what reads the source as written, which mutmut's is not
-pytest_add_cli_args_test_selection = ["tests/", "--ignore=tests/test_imports.py"]
+# not what reads the source as written, which mutmut's is not; nor the round trips, thousands of
+# files each: a mutant is killed by the rule it breaks
+pytest_add_cli_args_test_selection = [
+    "tests/",
+    "--ignore=tests/test_imports.py",
+    "--ignore=tests/test_round_trip.py",
+]

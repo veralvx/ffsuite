@@ -5,12 +5,17 @@ import re
 from enum import Enum, auto
 from typing import Final, NamedTuple
 
+from subverter.colours import rgb
+
 __all__ = [
     "LRC_TIME",
+    "STYLE",
+    "TAG_OPENER",
     "Drawn",
     "Markup",
     "decoded",
     "drawn",
+    "overridden",
     "unclosed",
     "unstamped",
     "untagged",
@@ -24,14 +29,22 @@ _DIGITS_MAX: Final = 7  # a decimal reference's: 10**7 is past U+10FFFF
 # alone has been met (scanbraces, exactly). At a "<" a tag follows (``_tag``): a "/" or not,
 # then to the first ">", 127 characters at most, no "<" among them (scantag) -- any other "<",
 # a character
-_TAG_OPENER: Final = r"<(?=(/?)([^<>]{0,127})>)"
-_OPENER: Final = re.compile(rf"\{{|{_TAG_OPENER}")
-_TAG_OPENERS: Final = re.compile(_TAG_OPENER)  # past the last "}", no "{" drops anything
-_STYLE: Final = re.compile(r"[CcFfoPSsYy]:")
+TAG_OPENER: Final = r"<(?=(/?)([^<>]{0,127})>)"
+_OPENER: Final = re.compile(rf"\{{|{TAG_OPENER}")
+_TAG_OPENERS: Final = re.compile(TAG_OPENER)  # past the last "}", no "{" drops anything
+STYLE: Final = r"[CcFfoPSsYy]:"
+_STYLE: Final = re.compile(STYLE)
 _ALIGNMENT: Final = re.compile(r"\{\\an[0-9]\}")
 _LIKELY: Final = re.compile(r"[0-9A-Za-z_/]*")  # "likely a tag": each character of its name
 _KNOWN: Final = frozenset(("font", "b", "i", "s", "u"))  # its tags: ASS's style, no text
 _BREAKS: Final = frozenset(("br", "br/"))  # a line break: \N
+_FONTS: Final = 16  # its stack of them, the text's own first
+# a <font>'s attribute, after a space: a size, sscanf's %u; a colour, to a quote or a space; a face,
+# to its quote, or bare to a space
+_ATTRIBUTE: Final = re.compile(
+    r' (?:size="?\+?([0-9]{1,9})|color="?([^" ]*)|face=(?:"([^"]*)|([^ ]*)))', re.IGNORECASE
+)
+_BARE_HEX: Final = re.compile(r"[0-9a-f]{6}(?:[0-9a-f]{2})?", re.IGNORECASE)
 # libass 0.17.1's reading of an event's text, left to right: a "{" with a "}" after it opens a
 # block, to the first "}" (ass_render.c); \N \n \h \{ \} its escapes (ass_get_next_char) --
 # \n a space, as ffmpeg's script sets no WrapStyle (a break under 2); else a character, a
@@ -60,12 +73,16 @@ class Markup(Enum):
     data state") -- each run between tags ``decoded``, so a decoded ``<`` stays text.
 
     ``LRC``: plain but for Enhanced LRC's word stamps (``<mm:ss.xx>``), taken off by ``unstamped``.
+
+    ``ASS``: an ASS's or SSA's, its override blocks and escapes as ``script.pieces`` reads them; how
+    it is drawn, its style's too (``styled.ass``).
     """
 
     PLAIN = auto()
     SUBRIP = auto()
     WEBVTT = auto()
     LRC = auto()
+    ASS = auto()
 
 
 def decoded(text: str) -> str:
@@ -94,10 +111,11 @@ class Drawn(NamedTuple):
 def drawn(text: str) -> Drawn:
     r"""A SubRip text as mpv and an ffmpeg burn draw it: its tags and blocks off, its escapes read.
 
-    ffmpeg's subrip decoder passes the text to ASS (``_passed``): its tags and ASS's off, a
-    ``<br>`` a line break. Then libass reads it: a block, ``{...}``, hidden -- ASS's tags, or
-    its comment form, ``{text}``; ``\N`` a line break, ``\n`` a space, ``\h`` U+00A0, ``\{``
-    and ``\}`` braces; any other backslash a character of its own (``_BLOCK_OR_ESCAPE``).
+    ffmpeg's subrip decoder writes it as ASS (``overridden``): ASS's own tags off, its tags
+    blocks, a ``<br>`` a line break. Then libass reads it: a block, ``{...}``, hidden -- tags, or
+    its comment form, ``{text}``, which a tag's own ``}`` closes too (``{a<b>``); ``\N`` a line
+    break, ``\n`` a space, ``\h`` U+00A0, ``\{`` and ``\}`` braces; any other backslash a character
+    of its own (``_BLOCK_OR_ESCAPE``).
     VLC's subsdec reads ``\N``, ``\n`` and ``\h`` alike, but shows ``\{`` and a ``{text}``.
     """
     blocks: list[str] = []
@@ -109,20 +127,23 @@ def drawn(text: str) -> Drawn:
             return ""
         return _ESCAPES[escape]
 
-    text = _passed(text)
+    text = overridden(text)
     cut = text.rfind("}") + 1
     tail = _ESCAPE.sub(lambda found: _ESCAPES[found[1]], text[cut:])
     return Drawn(_BLOCK_OR_ESCAPE.sub(read, text[:cut]) + tail, tuple(blocks))
 
 
-def _passed(text: str) -> str:
-    r"""What ffmpeg's subrip decoder passes to libass, read left to right, as it reads it.
+def overridden(text: str) -> str:
+    r"""A SubRip text as the ASS ffmpeg's subrip decoder writes, read left to right as it reads it.
 
-    At a ``{`` (``_STYLE``, ``_ALIGNMENT``), to the first ``}`` after it, a backslash before the
-    ``{`` or not: libass never reads that ``\{``. A ``{`` with no ``}`` after it drops nothing,
-    nor does any after it. At a ``<`` a tag follows, its tag (``_tag``). Past the last ``}``
-    no ``{`` is sought, past the last ``>`` no ``<``; each read once, a tag's scan bounded.
+    At a ``{`` (``_STYLE``, ``_ALIGNMENT``), dropped to the first ``}`` after it, a backslash before
+    the ``{`` or not: libass never reads that ``\{``. A ``{`` with no ``}`` after it drops nothing,
+    nor does any after it. At a ``<`` a tag follows, its tag a block (``_tag``): ``<b>``
+    ``{\b1}``, ``</b>`` ``{\b0}``; a ``<font>``'s size, colour and face ``{\fs}``, ``{\c}`` and
+    ``{\fn}`` (``_Fonts``). Past the last ``}`` no ``{`` is sought, past the last ``>`` no ``<``;
+    each read once, a tag's scan bounded.
     """
+    fonts = _Fonts()
     kept: list[str] = []
     k = alignments = 0
     braces = text.rfind("}")
@@ -131,7 +152,7 @@ def _passed(text: str) -> str:
     while found is not None:
         start = found.start()
         if found[0] == "<":
-            written, after = _tag(text, found)
+            written, after = _tag(text, found, fonts)
             kept += [text[k:start], written]
             k = after
         elif start < braces:
@@ -145,14 +166,14 @@ def _passed(text: str) -> str:
     return "".join(kept) + text[k:]
 
 
-def _tag(text: str, found: re.Match[str]) -> tuple[str, int]:
+def _tag(text: str, found: re.Match[str], fonts: "_Fonts") -> tuple[str, int]:
     r"""What ffmpeg's subrip decoder writes for a ``<`` a tag follows, and where it goes on.
 
-    Its name, after spaces, to the first space. A name it knows (``_KNOWN``): dropped; ``br``
-    or ``br/``: a line break, ``\N``; else one "likely a tag", dropped: no space before its
-    name, its name of ``_LIKELY``'s characters alone, and no ``<`` before the ``<`` (the last of
-    a run, guillemets) unless it closes, ``</`` (``<v Bob>``, ``x<3 and y>2``'s ``3``). Else
-    the ``<`` is a character (``1 < 2 and 3 > 2``, ``<<quote>>``, ``<c.yellow>``).
+    Its name, after spaces, to the first space. A name it knows (``_KNOWN``): a block (``fonts``);
+    ``br`` or ``br/``: a line break, ``\N``; else one "likely a tag", dropped: no space before its
+    name, its name of ``_LIKELY``'s characters alone, and no ``<`` before the ``<`` (the last of a
+    run, guillemets) unless it closes, ``</`` (``<v Bob>``, ``x<3 and y>2``'s ``3``). Else the
+    ``<`` is a character (``1 < 2 and 3 > 2``, ``<<quote>>``, ``<c.yellow>``).
     """
     at, closing, tag = found.start(), found[1], found[2]
     after = at + 1 + len(closing) + len(tag) + 1  # past its ">"
@@ -162,9 +183,55 @@ def _tag(text: str, found: re.Match[str]) -> tuple[str, int]:
     likely = alone and tag[:1] != " " and _LIKELY.fullmatch(name) is not None
     if lower in _BREAKS:
         return "\\N", after
-    if lower in _KNOWN or likely:
+    if lower in _KNOWN:
+        return fonts.written(lower, tag, closing=closing != ""), after
+    if likely:
         return "", after
     return "<", at + 1
+
+
+class _Fonts:
+    r"""The ``<font>``s open in a text, as the decoder keeps them (``ff_htmlmarkup_to_ass``).
+
+    Each within the one before it, its size, colour and face by the tags they are written as
+    (``fs``, ``c``, ``fn``). A tag of one letter is on or off, whatever is open.
+    """
+
+    def __init__(self) -> None:
+        self._open: list[dict[str, str]] = [{}]  # the text's own first: no attribute
+
+    def written(self, name: str, tag: str, *, closing: bool) -> str:
+        """The blocks a known tag is written as: ``name``, lower-cased, of ``tag``, whole."""
+        if name != "font":
+            return f"{{\\{name}{int(not closing)}}}"
+        blocks: list[tuple[str, str]] = []
+        if closing and len(self._open) > 1:
+            ended = self._open.pop()
+            before = self._open[-1]
+            blocks = [
+                (key, before.get(key, ""))
+                for key in ("fs", "c", "fn")
+                if ended.get(key) and ended[key] != before.get(key)
+            ]
+        elif not closing and len(self._open) < _FONTS:
+            blocks = _attributes(tag)
+            self._open.append(self._open[-1] | dict(blocks))
+        return "".join(f"{{\\{key}{value}}}" for key, value in blocks)
+
+
+def _attributes(tag: str) -> list[tuple[str, str]]:
+    """A ``<font>``'s attributes as the tags they are written as, in turn; one not read, none."""
+    found: list[tuple[str, str]] = []
+    for match in _ATTRIBUTE.finditer(tag):
+        size, colour, quoted, face = match.groups()
+        if size:
+            found.append(("fs", size))
+        elif colour is not None:
+            if read := rgb(f"#{colour}" if _BARE_HEX.fullmatch(colour) else colour):
+                found.append(("c", f"&H{int(read[5:] + read[3:5] + read[1:3], 16):X}&"))
+        else:
+            found.append(("fn", quoted or face or ""))
+    return found
 
 
 def untagged(text: str, *, into: str = "", webvtt: bool = False) -> str:

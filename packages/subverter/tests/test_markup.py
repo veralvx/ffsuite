@@ -10,6 +10,7 @@ import pytest
 import subverter
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from subverter.markup import overridden
 
 
 def test_untagged_puts_what_it_is_given_where_each_tag_was() -> None:
@@ -129,9 +130,9 @@ def test_decoded_is_html_unescape_wherever_that_reads_the_text(text: str) -> Non
         # its tags, as ffmpeg's decoder reads them (measured, 8.1.2): a <, then to its > a name
         # it knows, or "likely a tag", dropped; <br> a line break; else the < a character
         ("x<3 and y>2", "x2", ()),  # likely a tag: 3
-        ("a < b and c > d", "a  d", ()),  # a space first, but a name it knows: b
-        ("< i>x</i>", "x", ()),
-        ("x <b class=a>y</b>", "x y", ()),
+        ("a < b and c > d", "a  d", ("\\b1",)),  # a space first, but a name it knows: b
+        ("< i>x</i>", "x", ("\\i1", "\\i0")),
+        ("x <b class=a>y</b>", "x y", ("\\b1", "\\b0")),
         ("a <3 b> c", "a  c", ()),
         ("1 < 2 and 3 > 2", "1 < 2 and 3 > 2", ()),  # a space first, no name it knows: text
         ("if x < 5 and y > 3", "if x < 5 and y > 3", ()),
@@ -141,12 +142,19 @@ def test_decoded_is_html_unescape_wherever_that_reads_the_text(text: str) -> Non
         ("one<br>two<BR/>three", "one\ntwo\nthree", ()),
         ("one<br />two</br>x", "one\ntwo\nx", ()),
         ("a<brx>b", "ab", ()),  # likely a tag: dropped
-        ("a < font color=red>b</font>", "a b", ()),  # a space first, but a name it knows
+        (
+            "a < font color=red>b</font>",
+            "a b",
+            ("\\c&HFF&", "\\c"),
+        ),  # a space first, but a name it knows
         ("<<font>x", "<x", ()),  # after a <, too
         ("a<</v>b <<v>c", "a<b <<v>c", ()),  # after a <, likely again if it closes
         ("heart <3", "heart <3", ()),  # no >
         ("<" + "x" * 127 + ">a", "a", ()),  # a tag of 127 characters at most
         ("<" + "x" * 128 + ">a", "<" + "x" * 128 + ">a", ()),
+        # a tag is a block, its } any open {'s: libass hides what is before it; an \{, no block
+        ("{a <b>x", "x", ("a {\\b1",)),
+        ("C:\\<i>x</i>", "C:{\\i1}x", ("\\i0",)),
         ("{\\i1<b>x}y", "y", ()),  # a block's own < no tag: dropped with it
         ("<b{\\i1}>x", "<b>x", ()),  # its name no tag's (a {): text, the { then ASS's tags
     ],
@@ -155,6 +163,33 @@ def test_drawn_reads_a_subrip_text_as_ffmpeg_and_libass_draw_it(
     text: str, as_drawn: str, blocks: tuple[str, ...]
 ) -> None:
     assert subverter.drawn(text) == subverter.Drawn(as_drawn, blocks)
+
+
+@pytest.mark.parametrize(
+    ("text", "written"),
+    [
+        ("<b>a</B>", r"{\b1}a{\b0}"),
+        ("< i>a", r"{\i1}a"),
+        (
+            '<font color=red size="24" face="A B">a</font>b',
+            r"{\c&HFF&}{\fs24}{\fnA B}a{\fs}{\c}{\fn}b",
+        ),
+        ("<FONT FACE=A SIZE=+4>a", r"{\fnA}{\fs4}a"),
+        ("<font size=8 size=9>a", r"{\fs8}{\fs9}a"),  # each as it is read
+        ("<font size=8><font color=#0000ff>a</font>b</font>c", r"{\fs8}{\c&HFF0000&}a{\c}b{\fs}c"),
+        ("<font size=8><font size=9>a</font>b", r"{\fs8}{\fs9}a{\fs8}b"),
+        ("<font size=8><font size=8>a</font>b", r"{\fs8}{\fs8}ab"),
+        ("<font color=##ff8000>a", r"{\c&H80FF&}a"),
+        ("<font color=ff8000>a", r"{\c&H80FF&}a"),
+        ("<font color=ff800080>a", r"{\c&H80FF&}a"),
+        ("<font color=nope size=x face=>a", r"{\fn}a"),
+        ("</font>a<font>b", "ab"),
+        ("<font size=1>" * 16 + "</font>" * 16, r"{\fs1}" * 15 + r"{\fs}"),  # its stack's 16
+        ("<font xcolor=red>a", "a"),
+    ],
+)
+def test_a_subrips_tags_are_the_blocks_ffmpegs_decoder_writes(text: str, written: str) -> None:
+    assert overridden(text) == written
 
 
 _ALIGNED: Final = tuple(f"{n}}}" for n in range(10))  # scanbraces: {\an, a digit, }

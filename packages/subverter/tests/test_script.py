@@ -169,7 +169,12 @@ def test_a_time_is_libasss_centiseconds(value: str, cs: int) -> None:
 
 @pytest.mark.parametrize(
     ("cs", "text"),
-    [(0, "0:00:00.00"), (372304, "1:02:03.04"), (3_600_000 * 10 + 5999, "100:00:59.99")],
+    [
+        (0, "0:00:00.00"),
+        (372304, "1:02:03.04"),
+        (3_600_000, "10:00:00.00"),
+        (3_600_000 * 10 + 5999, "100:00:59.99"),
+    ],
 )
 def test_a_time_is_written_as_it_is_read(cs: int, text: str) -> None:
     assert (stamp(cs), centiseconds(text)) == (text, cs)
@@ -202,3 +207,16 @@ def test_an_events_text_is_its_escapes_blocks_and_characters() -> None:
         ("\\", "h"),
     ]
     assert list(pieces("a\nb")) == [("", "a\nb")]
+
+
+def test_blanks_are_a_space_and_a_tab_alone() -> None:
+    # each other one -- a form feed, a no-break space -- a character of what it stands in
+    assert _lines("\f[Events]\nX") == [Line("\f[Events]", "\n", ""), Line("X", "", "")]
+    assert header("X\ufeff") == "X\ufeff"
+    assert names("X, \fText") == ("x", "\ftext")
+    script = "[Events]\nFormat: Name, Text\nDialogue: \t\fX, \u00a0a\f \t"
+    assert _lines(script)[-1].fields == {"name": "\fX", "text": " \u00a0a\f"}
+    cut = _lines("[Events]\nFormat: Name, Text\nDialogue: \f")[-1]
+    assert cut.fields == {"name": "\f", "text": ""}
+    style = _lines("[V4+ Styles]\nStyle: \fX, \u00a0")[-1]
+    assert style.fields == {"name": "\fX", "fontname": "\u00a0"}

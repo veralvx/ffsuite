@@ -70,9 +70,10 @@ def timed(
         alone=True,
     )
     leads = [f"(speaker {n})" if n else "" for n in names.texts]
+    held = zip(rows, whole.texts, leads, names.texts, strict=True)
     cues = tuple(
-        Cue(time_ms(a, 1), time_ms(z, 1), lead + t, "", lead)
-        for (_, a, z, _), t, lead in zip(rows, whole.texts, leads, strict=True)
+        Cue(time_ms(a, 1), time_ms(z, 1), lead + t, "", lead, said_by)
+        for (_, a, z, _), t, lead, said_by in held
     )
     return cues, nul_notes(whole.nuls, names.nuls)
 

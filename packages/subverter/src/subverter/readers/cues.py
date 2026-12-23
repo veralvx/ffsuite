@@ -6,17 +6,17 @@ copied -- its ``ja`` and ``zh`` spaces and its speakers its own.
 """
 
 import re
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import groupby, pairwise
 from typing import Final, NamedTuple
 
 from subverter.markup import Markup
-from subverter.readers.utf8 import Nuls, by_line, nul_notes
-from subverter.transcript import Cue, Reading, Timing
+from subverter.readers.utf8 import Nuls, by_line, label, nul_notes
+from subverter.transcript import Comment, Cue, Reading, Timing
 
-__all__ = ["Dialect", "Found", "Odd", "Timed", "read"]
+__all__ = ["Dialect", "Found", "Odd", "Outside", "Timed", "read"]
 
 _UNDERLINE: Final = re.compile(r"<u>([^<]*)</u>")  # --highlight_words: the word
 _UNDERLINES: Final = re.compile(r"</?u>")  # its tags (``_plain``)
@@ -37,11 +37,20 @@ class Timed(NamedTuple):
     """A timing line's start and end, each None past a double's range (``fields.ms``).
 
     ``odd``: its times written oddly but read (SubRip's: a short fraction, or none at all).
+    ``settings``: what follows them on the line (``Cue.settings``).
     """
 
     start: int | None
     end: int | None
     odd: tuple[Odd, ...] = ()
+    settings: str = ""
+
+
+class Outside(NamedTuple):
+    """What a file holds outside its cues (``Reading.header``, ``Reading.comments``)."""
+
+    header: tuple[str, ...] = ()
+    comments: tuple[Comment, ...] = ()
 
 
 @dataclass(slots=True)
@@ -74,7 +83,8 @@ class Dialect:
     cue going on. ``arrow_ends``: a line holding ``-->`` that is none ends the cue alike; else
     it is text. ``index``: a cue's last line taken for the next cue's index, only empty lines
     between it and a timing line. ``notes``: what ``Found`` is noted as. ``markup``: its texts'
-    (``Reading``).
+    (``Reading``). ``outside``: what a dialect with identifiers and blocks of its own holds
+    outside its cues, from the lines, those no cue holds and the timing lines (from 0).
     """
 
     source: str
@@ -85,11 +95,12 @@ class Dialect:
     index: re.Pattern[str] | None
     notes: Callable[[Found], tuple[str, ...]]
     markup: Markup
+    outside: Callable[[list[str], list[int], list[int]], Outside] | None = None
 
 
 def read(lines: list[str], name: str, dialect: Dialect) -> Reading:
     """The cues, or highlighted sentences and words (``_is_highlighted``); notes (``_rows``)."""
-    cues, notes = _rows(lines, name, dialect)
+    cues, notes, outside = _rows(lines, name, dialect)
     if not _is_highlighted(cues):
         return Reading(
             dialect.source,
@@ -97,8 +108,10 @@ def read(lines: list[str], name: str, dialect: Dialect) -> Reading:
             cues=tuple(cues),
             notes=notes,
             markup=dialect.markup,
+            header=outside.header,
+            comments=outside.comments,
         )
-    sentences, words = _highlighted(cues, unspaced=_is_unspaced(cues))
+    sentences, words, firsts = _highlighted(cues, unspaced=_is_unspaced(cues))
     return Reading(
         f"OpenAI whisper or WhisperX --highlight_words {dialect.source}",
         has_words=True,
@@ -106,16 +119,22 @@ def read(lines: list[str], name: str, dialect: Dialect) -> Reading:
         words=tuple(words),
         notes=notes,
         markup=dialect.markup,
+        header=outside.header,
+        # each before its sentence's first cue, or the next's
+        comments=tuple(Comment(bisect_left(firsts, c.before), c.cue) for c in outside.comments),
     )
 
 
-def _rows(lines: list[str], name: str, dialect: Dialect) -> tuple[list[Cue], tuple[str, ...]]:
-    """Cues, their text kept with its tags (a highlighting <u> marks a word); notes (``dialect``).
+def _rows(
+    lines: list[str], name: str, dialect: Dialect
+) -> tuple[list[Cue], tuple[str, ...], Outside]:
+    """Cues, their tags kept (a highlighting <u> marks a word); notes, what is outside.
 
     A cue opens at its timing line and closes at its dialect's end line, or at the next cue; its
     lines joined (``_joined``: what is still not UTF-8, refused by its line).
     """
-    times: list[tuple[int | None, int | None]] = []
+    times: list[Timed] = []
+    timings: list[int] = []  # each cue's timing line
     texts: list[tuple[int, int]] = []  # each text line: its cue, its index among the lines
     found, index, ends = Found(), dialect.index, dialect.ends
     is_open, blanks = False, _Blanks()  # the open cue's blank lines
@@ -133,7 +152,8 @@ def _rows(lines: list[str], name: str, dialect: Dialect) -> tuple[list[Cue], tup
                 and (last := _index(index, lines, texts, len(times) - 1, i)) is not None
             ):
                 _note_index(dialect, lines, last, found)
-            times.append((timing.start, timing.end))
+            times.append(timing)
+            timings.append(i)
             is_open, blanks = True, _Blanks()
         elif ends and ends.fullmatch(line):
             is_open = False
@@ -150,7 +170,24 @@ def _rows(lines: list[str], name: str, dialect: Dialect) -> tuple[list[Cue], tup
             skipped.append(i)
     found.strays = _strays(lines, skipped, arrow)
     cues, nuls = _joined(lines, name, times, texts)
-    return cues, dialect.notes(found) + nul_notes(nuls)
+    notes = dialect.notes(found) + nul_notes(nuls)
+    return cues, notes, _outside(lines, dialect, cues, skipped, timings)
+
+
+def _outside(
+    lines: list[str], dialect: Dialect, cues: list[Cue], skipped: list[int], timings: list[int]
+) -> Outside:
+    """What no cue holds (``Dialect.outside``), each cue given its identifier.
+
+    A line alone in its block before a timing line.
+    """
+    if dialect.outside is None:
+        return Outside()
+    alone = {i for i in skipped if not lines[i - 1]}  # each first in its block
+    named = {i - 1: k for k, i in enumerate(timings) if i - 1 in alone}
+    for at, k in named.items():
+        cues[k] = replace(cues[k], identifier=label(lines[at]))
+    return dialect.outside(lines, [i for i in skipped if i not in named], timings)
 
 
 @dataclass(slots=True)
@@ -224,7 +261,7 @@ def _note_index(dialect: Dialect, lines: list[str], last: int, found: Found) -> 
 def _joined(
     lines: list[str],
     name: str,
-    times: list[tuple[int | None, int | None]],
+    times: list[Timed],
     texts: list[tuple[int, int]],
 ) -> tuple[list[Cue], Nuls]:
     """Each cue, its text lines joined by a line break; their NULs (``utf8.by_line``)."""
@@ -233,7 +270,11 @@ def _joined(
     for (cue, _), text in zip(texts, whole.texts, strict=True):
         if text:  # a line of a character's last bytes alone: given to the line it starts in
             parts[cue].append(text)
-    return [Cue(*t, "\n".join(p)) for t, p in zip(times, parts, strict=True)], whole.nuls
+    cues = [
+        Cue(t.start, t.end, "\n".join(p), settings=label(t.settings))
+        for t, p in zip(times, parts, strict=True)
+    ]
+    return cues, whole.nuls
 
 
 def _plain(text: str) -> str:
@@ -290,8 +331,10 @@ def _is_unspaced(cues: list[Cue]) -> bool:
     return any(a != b and _key(a) == _key(b) for a, b in pairwise(texts))
 
 
-def _highlighted(cues: list[Cue], *, unspaced: bool) -> tuple[list[Cue], list[Timing]]:
+def _highlighted(cues: list[Cue], *, unspaced: bool) -> tuple[list[Cue], list[Timing], list[int]]:
     """One sentence a run of one text (new when the underline moves back); each <u> a word.
+
+    And each sentence's first cue: its settings, its place.
 
     A sentence's text is its first cue's without the underline -- ``unspaced``, without WhisperX's
     spaces too, as its gap cues join its words (``_is_unspaced``); its lead, its speaker. A word no
@@ -300,13 +343,18 @@ def _highlighted(cues: list[Cue], *, unspaced: bool) -> tuple[list[Cue], list[Ti
     sentences: list[Cue] = []
     parts: list[_Part] = []
     gaps: list[str] = []  # the sentences of no underline since the last part: their keys
-    current, text, lead, cs, ce, last, sid = "", "", "", None, None, -1, -1
+    firsts: list[int] = []
+    current, text, lead, ce, last, sid = "", "", "", None, -1, -1
     lit: list[tuple[int, Timing]] = []  # the sentence's words, each at its underline's offset
     shown = ""  # a highlighted cue's text without its underline: its words, each where it stands
 
     def close() -> None:
         nonlocal gaps
-        sentences.append(Cue(cs, ce, text, str(sid), lead))
+        opening = cues[firsts[-1]]
+        speaker = lead[1:-3]  # its form ``_SPEAKER``'s, or empty
+        sentences.append(
+            replace(opening, end=ce, text=text, segment=str(sid), lead=lead, speaker=speaker)
+        )
         if not lit:
             gaps.append(_key(text))
             return
@@ -314,14 +362,15 @@ def _highlighted(cues: list[Cue], *, unspaced: bool) -> tuple[list[Cue], list[Ti
         parts.append(_Part([(at - skip, w) for at, w in lit], shown[skip:], lead, tuple(gaps)))
         gaps = []
 
-    for cue in cues:
+    for k, cue in enumerate(cues):
         key = _key(cue.text)
         underline = _UNDERLINE.search(cue.text)
         offset = len(_plain(cue.text[: underline.start()])) if underline else -1
         if key != current or (underline and offset <= last):
             if current:
                 close()
-            sid, current, cs, last, lit, shown = sid + 1, key, cue.start, -1, [], ""
+            sid, current, last, lit, shown = sid + 1, key, -1, [], ""
+            firsts.append(k)
             text = _sentence(cue.text, unspaced=unspaced)
             lead = text[: _spoken(text)]
         ce = cue.end
@@ -332,7 +381,7 @@ def _highlighted(cues: list[Cue], *, unspaced: bool) -> tuple[list[Cue], list[Ti
                 lead = ""
     if current:
         close()
-    return sentences, _words(parts)
+    return sentences, _words(parts), firsts
 
 
 class _Part(NamedTuple):

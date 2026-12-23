@@ -4453,7 +4453,7 @@ tests with 6.8.3's converters.*
       field had a default, which a reader to come could leave out unseen (required now), no test
       reached whisper-cli `-ojf`'s, `Reading`'s docstring left out a highlighted file's merging,
       and the next box's list wanted `[Script Info]`, `Comment:`, `REGION` and SubRip's box.*
-- [ ] Readers and writers each format lacks (an ASS reader, SSA through it; WebVTT, plain
+- [x] Readers and writers each format lacks (an ASS reader, SSA through it; WebVTT, plain
       ASS, `-oj`, `-ojf`, WhisperX, CSV, TSV and plain-text writers): round trip exact where
       the formats meet, each loss noted; ffmpeg where it measured equal or better.
       From the model: what each reader adds to `Reading` and `Cue`, its writer beside it, or drops,
@@ -4465,6 +4465,7 @@ tests with 6.8.3's converters.*
       where subverter's README promises notes on what the model does not hold; and a speaker as a
       value (`<v>`, ASS's `Name`, JSON's and CSV's `speaker`), in the text today. Each `Markup` read
       once into one form every writer takes, not a reading a pair of formats.
+@@DONE@@
 - [ ] The LRC writer, last: no end times -- each line's start, the loss noted.
 - [ ] By word or by chunk: an output that holds either takes the choice (its
       flag decided in the spec), refused where the input times no words.

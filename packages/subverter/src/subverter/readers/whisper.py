@@ -30,10 +30,10 @@ from typing import Final, cast
 from subverter._errors import refuse
 from subverter.markup import Markup
 from subverter.readers.fields import json_number, ms, number, time_ms
-from subverter.readers.utf8 import Errors, Nuls, Source, apart, joined, nul_notes
+from subverter.readers.utf8 import Errors, Nuls, Source, apart, joined, label, nul_notes
 from subverter.transcript import Cue, Reading, Timing
 
-__all__ = ["read"]
+__all__ = ["UNSPACED", "read"]
 
 # Valid JSON whose arrays and objects nest deeper is refused alike on every machine: Python
 # 3.14 bounds json's recursion by the thread's C stack, not a fixed count (CPython's
@@ -66,7 +66,7 @@ def read(data: bytes, name: str) -> Reading:
             + "OpenAI whisper or WhisperX (.segments) JSON"
         )
         refuse(f"not {kinds} transcript: {name}")
-    return _words_only(cast("list[object]", top_words), source)
+    return _words_only(cast("list[object]", top_words), source, label(_text(doc.get("language"))))
 
 
 def _loads(data: bytes) -> tuple[object, Errors]:
@@ -129,8 +129,8 @@ def _leads(
     form: str,
     source: Source,
     at: Callable[[int], str],
-) -> tuple[list[str], Nuls]:
-    """Each diarized text's lead: its speaker in its writer's SubRip ``form``.
+) -> tuple[list[str], list[str], Nuls]:
+    """Each diarized text's speaker, and its lead: that in its writer's SubRip ``form``.
 
     Each as UTF-8 alone (``apart``, refused ``at`` its path); none for an empty or null speaker, or
     a text of none (a cue dropped).
@@ -141,13 +141,13 @@ def _leads(
         at,
         lambda k: (k, 2),  # after its text and words or tokens, as its writer writes them
     )
-    return [form.format(n) if n else "" for n in names.texts], names.nuls
+    return names.texts, [form.format(n) if n else "" for n in names.texts], names.nuls
 
 
 # whisper-cli: .transcription[] -- offsets in ms; with -ojf, its tokens (and their DTW times)
 
 # the languages written without spaces between words: every token a word
-_NO_SPACES: Final = frozenset({"zh", "yue", "ja", "th", "lo", "km", "my"})
+UNSPACED: Final = frozenset({"zh", "yue", "ja", "th", "lo", "km", "my"})
 
 
 def _whisper_cli(doc: dict[str, object], source: Source) -> Reading:
@@ -158,13 +158,17 @@ def _whisper_cli(doc: dict[str, object], source: Source) -> Reading:
         lambda k: f".transcription[{k}].text",
     )
     # -di: its SubRip's, `.txt`'s and `.lrc`'s `(speaker 0)` and the text (cli.cpp)
-    leads, said = _leads(
+    names, leads, said = _leads(
         entries, texts.texts, "(speaker {})", source, lambda k: f".transcription[{k}].speaker"
     )
     cues = tuple(
-        Cue(*_window(e), lead + text, str(key), lead)
-        for key, (e, text, lead) in enumerate(zip(entries, texts.texts, leads, strict=True))
+        Cue(*_window(e), lead + text, str(key), lead, name)
+        for key, (e, text, lead, name) in enumerate(
+            zip(entries, texts.texts, leads, names, strict=True)
+        )
     )
+    language = label(_text(_obj(doc.get("result")).get("language")))
+    model = label(_text(_obj(doc.get("model")).get("type")))
     if not any("tokens" in e for e in entries):
         return Reading(
             "whisper-cli JSON",
@@ -172,10 +176,11 @@ def _whisper_cli(doc: dict[str, object], source: Source) -> Reading:
             cues=cues,
             markup=Markup.PLAIN,
             notes=nul_notes(texts.nuls, said),
+            language=language,
+            model=model,
         )
-    language = _text(_obj(doc.get("result")).get("language"))
     sentences, nuls = _sentences(entries, source)
-    words, fallback, timed = _tokens(entries, sentences, no_spaces=language in _NO_SPACES)
+    words, fallback, timed = _tokens(entries, sentences, no_spaces=language in UNSPACED)
     notes: tuple[str, ...] = ()
     if fallback:
         where = f"outside their sentence or not in order in {fallback} of {timed} sentences"
@@ -188,6 +193,8 @@ def _whisper_cli(doc: dict[str, object], source: Source) -> Reading:
         markup=Markup.PLAIN,
         words=words,
         notes=notes,
+        language=language,
+        model=model,
     )
 
 
@@ -316,7 +323,7 @@ def _segments(doc: dict[str, object], source: Source) -> Reading:
     )
     # --diarize: WhisperX's SubRip's, WebVTT's and `.txt`'s `[SPEAKER_00]: ` before the text
     # (utils.py); a segment no speaker turn meets has none (diarize.py)
-    leads, said = _leads(
+    names, leads, said = _leads(
         segments, texts.texts, "[{}]: ", source, lambda k: f".segments[{k}].speaker"
     )
     cues = tuple(
@@ -326,9 +333,13 @@ def _segments(doc: dict[str, object], source: Source) -> Reading:
             f"{lead}{text.strip()}" if lead else text,
             str(key),
             lead,
+            name,
         )
-        for key, (s, text, lead) in enumerate(zip(segments, texts.texts, leads, strict=True))
+        for key, (s, text, lead, name) in enumerate(
+            zip(segments, texts.texts, leads, names, strict=True)
+        )
     )
+    language = label(_text(doc.get("language")))
     found = [
         (key, j, cast("dict[str, object]", word))
         for key, s in enumerate(segments)
@@ -355,6 +366,7 @@ def _segments(doc: dict[str, object], source: Source) -> Reading:
             markup=Markup.PLAIN,
             words=words,
             notes=notes,
+            language=language,
         )
     words, word_nuls = _top_words(cues, _list(doc["words"]), source)
     notes = nul_notes(texts.nuls, said, word_nuls)
@@ -365,6 +377,7 @@ def _segments(doc: dict[str, object], source: Source) -> Reading:
         markup=Markup.PLAIN,
         words=words,
         notes=notes,
+        language=language,
     )
 
 
@@ -389,7 +402,7 @@ def _read_top_words(
     return items, spoken.nuls
 
 
-def _words_only(raw: list[object], source: Source) -> Reading:
+def _words_only(raw: list[object], source: Source, language: str) -> Reading:
     """OpenAI API ``verbose_json`` with top-level ``words`` alone (no ``segments``)."""
     items, nuls = _read_top_words(raw, source)
     cues = tuple(Cue(a, z, text, str(k)) for k, (a, z, text) in enumerate(items))
@@ -401,6 +414,7 @@ def _words_only(raw: list[object], source: Source) -> Reading:
         markup=Markup.PLAIN,
         words=words,
         notes=nul_notes(nuls),
+        language=language,
     )
 
 

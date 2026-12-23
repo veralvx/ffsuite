@@ -29,10 +29,10 @@ def test_srt_a_bom_and_crs_off_lines_joined_the_last_cue_closed_at_the_end() -> 
     )
 
 
-def test_vtt_minutes_alone_settings_ignored_tags_kept_the_next_cue_closing_one() -> None:
+def test_vtt_minutes_alone_settings_and_tags_kept_the_next_cue_closing_one() -> None:
     data = "WEBVTT\n\n00:01.000 --> 00:02.000 align:start position:10%\n<i>hi</i>\n01:00:00.000 --> 01:00:01.500\nnext\n"
     assert subverter.read("vtt", data.encode(), "a.vtt").cues == (
-        Cue(1000, 2000, "<i>hi</i>"),
+        Cue(1000, 2000, "<i>hi</i>", settings="align:start position:10%"),
         Cue(3_600_000, 3_601_500, "next"),
     )
 
@@ -181,7 +181,8 @@ def test_a_subrip_arrows_blanks_are_read_in_linear_time(blank: str) -> None:
 def test_a_subrip_timing_lines_arrow_is_its_first_blanks_round_it(line: str) -> None:
     # as ffmpeg 8.1.2 reads them (measured)
     data = f"1\n00:00:01,000 --> 00:00:02,000\na\n\n2\n{line}\nb\n"
-    cues = (Cue(1000, 2000, "a"), Cue(3000, 4000, "b"))
+    after = line.partition("04,000")[2].strip()
+    cues = (Cue(1000, 2000, "a"), Cue(3000, 4000, "b", settings=after))
     assert subverter.read("srt", data.encode(), "a.srt").cues == cues
 
 
@@ -266,7 +267,8 @@ def test_a_subrip_time_is_hours_minutes_and_seconds_each_whole(
 ) -> None:
     data = f"1\n{line}\nx\n"
     reading = subverter.read("srt", data.encode(), "a.srt")
-    assert (reading.cues, reading.notes) == ((Cue(*times, "x"),), ())
+    after = "X1:1" if "X1:1" in line else ""
+    assert (reading.cues, reading.notes) == ((Cue(*times, "x", settings=after),), ())
 
 
 _BARE: Final = (
@@ -290,7 +292,8 @@ def test_a_subrip_time_without_a_fraction_is_read_as_vlc_reads_it_noted(
     # needs a fraction: the line text, the cue lost (measured)
     data = f"1\n00:00:00,000 --> 00:00:00,500\nfirst\n\n2\n{line}\nx\n"
     reading = subverter.read("srt", data.encode(), "a.srt")
-    assert reading.cues == (Cue(0, 500, "first"), Cue(*times, "x"))
+    after = "X1:5" if "X1:5" in line else ""
+    assert reading.cues == (Cue(0, 500, "first"), Cue(*times, "x", settings=after))
     assert reading.notes == (_BARE.format(n=n, time=time, line=6),)
 
 
@@ -390,18 +393,24 @@ def test_a_subrip_timing_line_is_read_as_ffmpegs_sscanf_reads_it(
     line = left + arrow + right
     times = _ffmpeg_timing(line)
     reading = subverter.read("srt", f"1\n{line}\nx\n".encode(), "a.srt")
-    assert reading.cues == ((Cue(*times, "x"),) if times else ())
+    assert [(cue.start, cue.end, cue.text) for cue in reading.cues] == (
+        [(*times, "x")] if times else []
+    )
 
 
 @pytest.mark.parametrize(
-    ("fmt", "data"),
+    ("fmt", "data", "after"),
     [
-        ("srt", "1\n00:00:01,000 --> 00:00:02,000X1:5\nglued\n"),  # ffmpeg 8.1 reads it a cue
-        ("vtt", "WEBVTT\n\n00:01.000 --> 00:02.000align:left\nglued\n"),  # W3C's "remainder"
+        # ffmpeg 8.1 reads it a cue; W3C's "remainder"
+        ("srt", "1\n00:00:01,000 --> 00:00:02,000X1:5\nglued\n", "X1:5"),
+        ("vtt", "WEBVTT\n\n00:01.000 --> 00:02.000align:left\nglued\n", "align:left"),
     ],
 )
-def test_an_end_glued_to_what_follows_it_ends_where_its_time_does(fmt: str, data: str) -> None:
-    assert subverter.read(fmt, data.encode(), f"a.{fmt}").cues == (Cue(1000, 2000, "glued"),)
+def test_an_end_glued_to_what_follows_it_ends_where_its_time_does(
+    fmt: str, data: str, after: str
+) -> None:
+    cues = subverter.read(fmt, data.encode(), f"a.{fmt}").cues
+    assert cues == (Cue(1000, 2000, "glued", settings=after),)
 
 
 def test_a_webvtt_line_whose_arrow_has_no_time_each_side_ends_the_cue_its_block_dropped() -> None:
@@ -505,7 +514,7 @@ _TIMINGS: Final = {
     "\f00:01.000\f-->\f00:02.000": (1000, 2000),  # a form feed: ASCII whitespace
     "01:02:03.004 --> 01:02:03.005": (3_723_004, 3_723_005),
     "59:59.998 --> 59:59.999": (3_599_998, 3_599_999),
-    "00:01.000 --> 00:02.000garbage": (1000, 2000),  # the remainder: settings, ignored
+    "00:01.000 --> 00:02.000garbage": (1000, 2000),  # the remainder: settings
     "00:01.000 --> 00:02.000.500": (1000, 2000),
     "5 --> 7": None,  # bash's minutes
     "1.5 --> 2.5": None,
@@ -536,7 +545,8 @@ def test_a_webvtt_timing_line_is_the_w3cs_else_its_block_dropped_noted(
 ) -> None:
     data = f"WEBVTT\n\n{line}\nfirst\n\n00:05.000 --> 00:06.000\nsecond\n"
     reading = subverter.read("vtt", data.encode(), "a.vtt")
-    kept = (Cue(*times, "first"),) if times else ()
+    after = {"02.000garbage": "garbage", "02.000.500": ".500"}.get(line[17:], "")
+    kept = (Cue(*times, "first", settings=after),) if times else ()
     assert reading.cues == (*kept, Cue(5000, 6000, "second"))
     dropped = () if times else (_DROPPED.format(n=1, line=line.strip(), at=3),)
     assert reading.notes == dropped
@@ -971,7 +981,8 @@ def test_a_webvtt_files_cues_are_the_w3cs(head: str, lines: list[tuple[str, str]
         with pytest.raises(subverter.Error, match="not a WebVTT file"):
             _ = subverter.read("vtt", text.encode(), "a.vtt")
     else:
-        assert subverter.read("vtt", text.encode(), "a.vtt").cues == cues
+        found = subverter.read("vtt", text.encode(), "a.vtt").cues
+        assert [(c.start, c.end, c.text) for c in found] == [(c.start, c.end, c.text) for c in cues]
 
 
 _SRT_TIMING: Final = re.compile(r"(\d\d):(\d\d):(\d\d),(\d{3}) --> (\d\d):(\d\d):(\d\d),(\d{3})")
@@ -1137,9 +1148,10 @@ def test_whisperxs_highlighted_cues_in_ja_or_zh_read_as_its_json(data: str, sent
     # its `ja` and `zh` cue of a gap between words joins them by nothing, its highlighted ones by
     # spaces (`LANGUAGES_WITHOUT_SPACES`, from 3.2.0): the spaces its own, the sentence its JSON's
     reading = subverter.read("srt", data.encode(), "a.srt")
+    lead = sentence.removesuffix("今日は")
     assert (reading.has_words, reading.cues, reading.words) == (
         True,
-        (Cue(1000, 1600, sentence, "0", sentence.removesuffix("今日は")),),  # its speaker its lead
+        (Cue(1000, 1600, sentence, "0", lead, lead[1:-3]),),  # its speaker its lead
         _TODAY_WORDS,
     )
 
@@ -1212,8 +1224,8 @@ def test_one_text_of_two_speakers_is_two_sentences(second: str) -> None:
         f"5\n00:00:01,700 --> 00:00:02,000\n{second}Yes, <u>sure.</u>\n\n"
     )
     assert subverter.read("srt", data.encode(), "a.srt").cues == (
-        Cue(500, 1000, "[SPEAKER_00]: Yes, sure.", "0", "[SPEAKER_00]: "),
-        Cue(1200, 2000, f"{second}Yes, sure.", "1", second),
+        Cue(500, 1000, "[SPEAKER_00]: Yes, sure.", "0", "[SPEAKER_00]: ", "SPEAKER_00"),
+        Cue(1200, 2000, f"{second}Yes, sure.", "1", second, second[1:-3]),
     )
 
 
@@ -1255,7 +1267,7 @@ def test_a_cue_a_word_underlined_is_a_sentence_of_that_word(speaker: str) -> Non
     assert (reading.has_words, reading.cues, reading.words) == (
         True,
         tuple(
-            Cue(a, z, speaker + t, str(i), speaker)
+            Cue(a, z, speaker + t, str(i), speaker, speaker[1:-3])
             for i, ((a, z), t) in enumerate(zip(times, words, strict=True))
         ),
         tuple(
@@ -1735,3 +1747,41 @@ def test_highlighted_a_word_in_a_speakers_place_leaves_the_text_no_lead() -> Non
     )
     assert found.cues == (Cue(0, 2000, "[Big band]: go", "0"),)
     assert [(w.text, w.start) for w in found.words] == [("[Big", 0), ("band]:", None), ("go", 1000)]
+
+
+def test_a_highlighted_webvtt_keeps_its_header_its_comments_by_its_sentences() -> None:
+    vtt = (
+        "WEBVTT\nKind: x\n\nSTYLE\n::cue {}\n\nNOTE first\n\n"
+        "00:00.000 --> 00:01.000\n<u>a</u> b\n\nNOTE within\n\n"
+        "00:01.000 --> 00:02.000\na <u>b</u>\n\nNOTE between\n\n"
+        "00:02.000 --> 00:03.000\n<u>c</u> d\n\n00:03.000 --> 00:04.000\nc <u>d</u>\n\nNOTE last\n"
+    )
+    read = subverter.read("vtt", vtt.encode(), "a.vtt")
+    assert [cue.text for cue in read.cues] == ["a b", "c d"]
+    assert read.header == ("Kind: x", "STYLE\n::cue {}")
+    assert [(c.before, c.cue.text) for c in read.comments] == [
+        (0, "first"),
+        (1, "within"),
+        (1, "between"),
+        (2, "last"),
+    ]
+
+
+def test_a_webvtts_blocks_outside_its_cues() -> None:
+    # blanks are a space, a tab and a form feed; a sheet past the first cue is none (W3C)
+    vtt = (
+        "WEBVTT \t-  \u00a0XX\u00a0\t\n\njunk\n\nNOTE \t\u00a0X\u00a0 \n\n"
+        "00:00.000 --> 00:01.000  \u00a0X\u00a0 \f\na\n\nSTYLE\n::cue {}\n"
+    )
+    read = subverter.read("vtt", vtt.encode(), "a.vtt")
+    assert read.title == "\u00a0XX\u00a0"
+    assert read.header == ()
+    assert [c.cue.text for c in read.comments] == ["\u00a0X\u00a0"]
+    assert read.cues == (Cue(0, 1000, "a", settings="\u00a0X\u00a0"),)
+
+
+def test_a_subrips_settings_are_past_its_blanks() -> None:
+    srt = "1\n00:00:00,000 --> 00:00:01,000 \v\u00a0X\u00a0 \t\na\n".encode()
+    assert subverter.read("srt", srt, "a.srt").cues == (
+        Cue(0, 1000, "a", settings="\u00a0X\u00a0"),
+    )

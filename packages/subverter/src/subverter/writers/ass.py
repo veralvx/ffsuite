@@ -1,0 +1,178 @@
+r"""ASS as libass, ffmpeg, VLC and Aegisub all read it: the ``ass`` skill's rules.
+
+An ASS's or SSA's own is its header and its events' texts as written, its events in the standard
+order, an SSA's styles made ASS's. Another's is one style, ffmpeg's own (Arial 16 of 288 lines, its
+outline 1, its margins 10) at 1080 lines, each look tags. A word joiner (U+2060) breaks a ``\``
+before what libass would read with it; a ``{`` and a ``}`` are escaped.
+"""
+
+import re
+from dataclasses import replace
+from typing import Final
+
+from subverter.markup import Markup
+from subverter.script import DEFAULT, EVENT, STYLES, lines, names, whole
+from subverter.script import stamp as clock
+from subverter.styled import Look, Run
+from subverter.styled.ass import number, ssa_place
+from subverter.styled.form import BOTTOM, PLAIN, tidy
+from subverter.transcript import Cue, Event, Reading
+from subverter.writers.parts import Form, Holds, Part, decimal, remarks
+
+__all__ = ["FORM"]
+
+_WJ: Final = "\u2060"
+_ESCAPED: Final = re.compile(r"\\(?=[Nnh{}])")
+_SIZE: Final = 60  # 16 * 1080 / 288
+_COLOURS: Final = "&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000"
+_HEADER: Final = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: {STYLES["V4+ Styles"]}
+Style: Default,Arial,{_SIZE},{_COLOURS},0,0,0,0,100,100,0,0,1,3.75,0,2,38,38,38,1"""
+_EVENT: Final = Event("0", "Default", ("0", "0", "0"), "")
+_PLAIN: Final = Cue(None, None, "")
+_UNNAMED: Final = re.compile(r"[\\{}()]")  # what would end a name in a tag
+_MARKED: Final = re.compile(r"Marked=.*", re.IGNORECASE)  # an SSA event's first field
+_TYPE: Final = re.compile(r"ScriptType:.*")
+
+
+def _write(reading: Reading, parts: list[Part]) -> str:
+    own = FORM.owns(reading)
+    if own:
+        header = _header(reading.header)
+        said = [
+            (c.before, _event("Comment", c.cue, c.cue.start, c.cue.end, c.cue.text))
+            for c in reading.comments
+        ]
+    else:
+        title = " ".join(reading.title.split())
+        header = _HEADER.replace("\n", f"\nTitle: {title}\n", 1) if title else _HEADER
+        said = _remarks(reading, parts)
+    events = [
+        (
+            part.at,
+            _event(
+                "Dialogue",
+                replace(part.cue, speaker=part.speaker),
+                part.start,
+                part.end,
+                part.cue.text if own else _text(part.styled.runs, part.styled.place),
+            ),
+        )
+        for part in parts
+    ]
+    # a comment first, before the event it stands before
+    lines = [line for _, line in sorted([*said, *events], key=lambda event: event[0])]
+    return "\n".join([header, "", "[Events]", f"Format: {EVENT}", *lines]) + "\n"
+
+
+def _remarks(reading: Reading, parts: list[Part]) -> list[tuple[int, str]]:
+    """Another format's comments, each of no length where the cue after it starts."""
+    last = max((part.end for part in parts), default=None)
+    said: list[tuple[int, str]] = []
+    for before, text in remarks(reading):
+        at = next((part.start for part in parts if part.at >= before), last)
+        said.append((before, _event("Comment", _PLAIN, at, at, _text(tidy([Run(text)]), BOTTOM))))
+    return said
+
+
+def _event(word: str, cue: Cue, start: int | None, end: int | None, text: str) -> str:
+    event = cue.event or _EVENT
+    name = cue.speaker.replace(",", ";")  # its field's end: as Aegisub writes one
+    times = [clock(((ms or 0) + 5) // 10) for ms in (start, end)]  # each alone, half up
+    layer = _MARKED.sub("0", event.layer)
+    values = [layer, *times, event.style, name, *event.margins, event.effect, text]
+    return f"{word}: {','.join(values)}"
+
+
+def _header(header: tuple[str, ...]) -> str:
+    """A script's own header; an SSA's an ASS's, its styles as libass reads them."""
+    found: list[str] = []
+    for line in lines("\n".join(header)):
+        text = line.text
+        if line.section == "script info":
+            text = _TYPE.sub("ScriptType: v4.00+", text)
+        elif line.section == "v4 styles" and line.word == "[":
+            text = "[V4+ Styles]"
+        elif line.section == "v4 styles" and line.word == "Format":
+            text = f"Format: {STYLES['V4+ Styles']}"
+        elif line.section == "v4 styles" and line.fields is not None:
+            text = _style(DEFAULT | line.fields)
+        found.append(text)
+    return "\n".join(found[:-1])  # past the last line's end, none
+
+
+def _style(fields: dict[str, str]) -> str:
+    """An SSA style as an ASS's (``process_style``): its outline its back's colour, half clear."""
+    alpha = min(max(whole(fields["alphalevel"]), 0), 0xFF) << 24
+    colours = {
+        name: f"&H{alpha | number(fields[source]) & 0xFFFFFF:08X}"
+        for name, source in (
+            ("primarycolour", "primarycolour"),
+            ("secondarycolour", "secondarycolour"),
+            ("outlinecolour", "backcolour"),
+        )
+    }
+    colours["backcolour"] = f"&H{0x80000000 | number(fields['backcolour']) & 0xFFFFFF:08X}"
+    fields = fields | colours | {"alignment": str(ssa_place(whole(fields["alignment"])))}
+    return "Style: " + ",".join(fields.get(name, "0") for name in names(STYLES["V4+ Styles"]))
+
+
+def _text(runs: tuple[Run, ...], place: int) -> str:
+    """A text in tags: at each run, what of its look is not the run's before."""
+    found = "" if place == BOTTOM else f"{{\\an{place}}}"
+    look = PLAIN
+    for run in runs:
+        if tags := _tags(look, run.look):
+            found += _WJ if found.endswith("\\") else ""
+            found += f"{{{tags}}}"
+        text = _ESCAPED.sub(r"\\" + _WJ, run.text)
+        found += text.replace("{", r"\{").replace("}", r"\}").replace("\n", r"\N")
+        look = run.look
+    return found
+
+
+def _tags(before: Look, look: Look) -> str:
+    """The tags from one look to another; one of no value, the style's own."""
+    tags = [
+        f"\\{name}{int(on)}"
+        for name, was, on in (
+            ("b", before.bold, look.bold),
+            ("i", before.italic, look.italic),
+            ("u", before.underline, look.underline),
+            ("s", before.strike, look.strike),
+        )
+        if on != was
+    ]
+    if look.colour != before.colour:
+        red, green, blue = (look.colour[k : k + 2] for k in (1, 3, 5))
+        tags.append(f"\\c&H{blue}{green}{red}&".upper().replace("\\C", "\\c") if red else "\\c")
+    if look.font != before.font:
+        tags.append(f"\\fn{_UNNAMED.sub('', look.font)}")
+    if look.size != before.size:
+        tags.append(f"\\fs{'' if look.size == 1 else decimal(look.size * _SIZE)}")
+    return "".join(tags)
+
+
+FORM: Final = Form(
+    "ASS",
+    frozenset(
+        (
+            Holds.TIMES,
+            Holds.BREAKS,
+            Holds.LOOKS,
+            Holds.PLACES,
+            Holds.SPEAKERS,
+            Holds.COMMENTS,
+            Holds.TITLE,
+        )
+    ),
+    _write,
+    Markup.ASS,
+)

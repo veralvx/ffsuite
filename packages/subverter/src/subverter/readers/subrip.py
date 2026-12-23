@@ -57,7 +57,7 @@ def _timing(line: str) -> Timed | None:
         return None
     times = [(found[0].lstrip(), *_ms(found)) for found in (start, end)]
     odd = tuple(Odd(kind, written, value) for written, value, kind in times if kind)
-    return Timed(times[0][1], times[1][1], odd)
+    return Timed(times[0][1], times[1][1], odd, right[end.end() :].strip(_SSCANF_BLANKS))
 
 
 def _ms(time: re.Match[str]) -> tuple[int | None, str | None]:

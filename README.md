@@ -9,7 +9,7 @@ each its own pyproject.toml, published on its own:
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`ffman`](packages/ffman/README.md)         | the command line: resize, effects, subtitles, encoding, metadata files -- lossless by default                                                                     |
 | [`ffmeta`](packages/ffmeta/README.md)       | metadata files -- ffmetadata, Vorbis comments, cue sheets -- read, written and converted                                                                          |
-| [`subverter`](packages/subverter/README.md) | subtitles and transcripts -- SubRip, WebVTT, LRC, CSV, TSV, whisper-cli's, OpenAI whisper's, WhisperX's and ffmpeg's whisper filter's JSON -- read into one model |
+| [`subverter`](packages/subverter/README.md) | subtitles and transcripts -- SubRip, WebVTT, ASS, SSA, LRC, CSV, TSV, whisper-cli's, OpenAI whisper's, WhisperX's and ffmpeg's whisper filter's JSON -- read into one model, and written from it |
 
 ## Install
 
