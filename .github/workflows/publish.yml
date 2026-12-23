@@ -35,12 +35,16 @@ jobs:
       - name: Build the tag's package, and its notes
         id: build
         # --no-sources: as any other builder sees it, without the workspace's sources (uv's guide).
+        # --require-hashes: the build backend and what it needs, the lock's files (the `build` group)
         # The notes: the changelog's first section, up to its second `## ` heading -- the tag's own,
         # its compare link checked, or nothing is published; read from the tag, so a re-run gives
         # the same notes (git-cliff's --current fails on a tag once a later one exists, measured)
         run: |
           package=$(.github/package-tag.sh "$GITHUB_REF_NAME")
-          uv build --package "$package" --no-sources
+          uv export --locked --only-group build --no-emit-workspace --quiet \
+            --format requirements.txt --output-file "$RUNNER_TEMP/build.txt"
+          uv build --package "$package" --no-sources \
+            --build-constraints "$RUNNER_TEMP/build.txt" --require-hashes
           awk '/^## /{n++} n==1' "packages/$package/CHANGELOG.md" > notes.md
           [[ $(head -n 1 notes.md) == "## [${GITHUB_REF_NAME##*-v}]("* ]]
           echo "package=$package" >> "$GITHUB_OUTPUT"

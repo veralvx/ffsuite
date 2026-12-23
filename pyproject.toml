@@ -26,6 +26,8 @@ dev = [
 audit = ["pip-audit==2.10.1"]
 # `just changelog`'s: git-cliff, each package's changelog (cliff.toml), run as `audit` is
 release = ["git-cliff==2.14.2"]
+# publish.yml's: the packages' build backend, held by the lock's hashes and so audited with it
+build = ["hatchling==1.33.0"]
 
 [tool.uv]
 # uv too is nixpkgs' (the `pins` check): its resolver writes and checks the lock, and setup-uv

@@ -1,4 +1,4 @@
-# git-cliff 2.13.1: each package's CHANGELOG.md, from the commits touching it (`just changelog`
+# git-cliff: each package's CHANGELOG.md, from the commits touching it (`just changelog`
 # gives the package's paths and tags), its release notes that file's section. csan's grouping by
 # commit type, a header after imi's; a commit's subject is its entry, written for the package's
 # users.
