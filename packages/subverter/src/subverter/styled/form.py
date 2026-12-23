@@ -52,11 +52,15 @@ class Run(NamedTuple):
 
 
 class Styled(NamedTuple):
-    """A cue's text: its runs, its place (1 to 9, a keypad's), the markup the form does not hold."""
+    """A cue's text: its runs, its place (1 to 9, a keypad's), the markup the form does not hold.
+
+    ``lead``: the cue's, off the runs, its speaker as they name it.
+    """
 
     runs: tuple[Run, ...]
     place: int = BOTTOM
     left: tuple[str, ...] = ()
+    lead: str = ""
 
 
 def sized(size: Fraction) -> Fraction:

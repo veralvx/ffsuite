@@ -132,9 +132,7 @@ def parts(reading: Reading, form: Form) -> tuple[list[Part], tuple[str, ...]]:
             _losses(read, said, form, lost)
             for name in _left(read, reading):
                 markup.setdefault(name, []).append(said)
-        runs, speaker, named = (
-            (read.runs, cue.speaker, ()) if own else _spoken(read.runs, cue, form)
-        )
+        runs, speaker, named = (read.runs, cue.speaker, ()) if own else _spoken(read, cue, form)
         text = _written(cue, reading.markup) if own else flat(runs)
         found.append(
             Part(cue, at, max(start, 0), end, read._replace(runs=runs), text, speaker, named)
@@ -149,9 +147,7 @@ def parts(reading: Reading, form: Form) -> tuple[list[Part], tuple[str, ...]]:
     if markup:
         names = ", ".join(sorted(markup))
         said = next(iter(markup.values()))[0]
-        notes.append(
-            f"markup left out, {form.name} holding none ({names}): the first, {shown(said)}"
-        )
+        notes.append(f"markup left out, {form.name} holding none ({names}){_first(said)}")
     return found, (*notes, *_beside(reading, form, own=own))
 
 
@@ -178,13 +174,14 @@ def _losses(read: Styled, said: str, form: Form, lost: dict[Holds, list[str]]) -
 
 
 def _spoken(
-    runs: tuple[Run, ...], cue: Cue, form: Form
+    read: Styled, cue: Cue, form: Form
 ) -> tuple[tuple[Run, ...], str, tuple[tuple[int, int], ...]]:
     """The runs, the speaker of them all where ``form`` holds one, and where the runs name any.
 
     Else each speaker is before their words: as the source's writer has it (``Cue.lead``), or as
     WhisperX has one, ``[Bob]: ``.
     """
+    runs = read.runs
     voices = list(dict.fromkeys(run.look.voice for run in runs))
     if Holds.SPEAKERS in form.holds and len(voices) <= 1:
         return runs, voices[0] if voices else " ".join(cue.speaker.split()), ()
@@ -192,8 +189,8 @@ def _spoken(
     for voice, spoken in groupby(runs, lambda run: run.look.voice):
         if voice:
             gap = cue.text[len(cue.lead) :][:1].isspace()  # whisper-cli's, in the text
-            said = Run(cue.lead or f"[{voice}]:", Look(voice=voice))
-            found += [said] if cue.lead and not gap else [said, Run(" ")]
+            said = Run(read.lead or f"[{voice}]:", Look(voice=voice))
+            found += [said] if read.lead and not gap else [said, Run(" ")]
         found += [Run(run.text, replace(run.look, voice="")) for run in spoken]
     found = list(tidy(found))
     ends = list(accumulate(len(run.text) for run in found))
@@ -257,7 +254,13 @@ def noted(texts: Sequence[str], what: str, name: str = "") -> list[str]:
     if not texts:
         return []
     why = f", {name} holding none" if name else ""
-    return [f"{len(texts)} {what}{why}: the first, {shown(texts[0])}"]
+    return [f"{len(texts)} {what}{why}{_first(texts[0])}"]
+
+
+def _first(text: str) -> str:
+    """The first quoted; one of no text, nothing."""
+    quoted = shown(text)
+    return f": the first, {quoted}" if quoted.strip() else ""
 
 
 def remarks(reading: Reading) -> list[tuple[int, str]]:

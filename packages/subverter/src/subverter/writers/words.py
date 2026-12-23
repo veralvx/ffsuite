@@ -202,7 +202,11 @@ def losses(found: list[Timed]) -> list[str]:
     cut = [text for one in found for text in one.cut]
     return [
         *noted(whole, "cues written whole, holding no word of a time"),
-        *noted(late, "words' times left out: not in order in their cue, or their text not in its"),
+        *noted(
+            late,
+            "words' times left out: not in order in their cue, at or past its end, or their text"
+            + " not in its",
+        ),
         *noted(
             cut,
             "words' ends left out: past the next's start or their cue's end, or not past their own",

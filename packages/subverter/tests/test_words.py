@@ -133,11 +133,12 @@ def test_a_timestamps_fields_are_hours_minutes_and_seconds() -> None:
     assert _words(found) == words
 
 
-def test_a_highlighted_webvtts_words_are_its_underlined() -> None:
+def test_a_webvtt_of_timestamps_is_no_highlighted_one() -> None:
+    # whisper's writers write none: one that has them says its words' times itself
     cues = ("<u>a</u> <00:01.200>b", "a <00:01.200><u>b</u>")
     data = f"WEBVTT\n\n00:01.000 --> 00:01.500\n{cues[0]}\n\n00:01.500 --> 00:02.000\n{cues[1]}\n"
     found = subverter.read("vtt", data.encode(), "t.vtt")
-    assert _words(found) == [(1000, 1500, "a"), (1500, 2000, "b")]
+    assert _words(found) == [(1000, 1200, "a"), (1200, 1500, "b")]
 
 
 @pytest.mark.parametrize(
@@ -410,7 +411,7 @@ def test_a_time_no_text_can_say_is_left_out(
 def test_each_loss_is_noted() -> None:
     words = [(1000, 1800, "a"), (1500, None, "b"), (1500, None, "c")]
     reading = _timed((1000, 3000, "a b c", words), (3000, 4000, "d e", []))
-    late = "1 words' times left out: not in order in their cue, or their text not in its"
+    late = "1 words' times left out: not in order in their cue, at or past its end, or their text not in its"
     cut = "1 words' ends left out: past the next's start or their cue's end, or not past their own"
     notes = (
         "1 cues written whole, holding no word of a time: the first, d e",
@@ -532,7 +533,7 @@ def test_an_lrcs_line_is_its_first_cues() -> None:
         f"[00:02.00]<00:02.00>[{_WJ}ti:d",
         "[00:03.00]",
     ]
-    late = "words' times left out: not in order in their cue, or their text not in its"
+    late = "words' times left out: not in order in their cue, at or past its end, or their text not in its"
     assert f"1 {late}: the first, b" in written.notes
     assert "1 words' times left out: of a cue joined to another: the first, [ti:c" in written.notes
 
@@ -668,7 +669,7 @@ def test_a_label_said_before_its_speaker_is_words() -> None:
 
 
 def test_a_highlighted_text_is_not_its_formats_by_marks() -> None:
-    cues = ("<u>I</u> <3 <00:01.200>you", "I <u><3</u> <00:01.200>you")
+    cues = ("<u>I</u> <3 you", "I <u><3</u> you")
     data = f"WEBVTT\n\n00:01.000 --> 00:01.500\n{cues[0]}\n\n00:01.500 --> 00:02.000\n{cues[1]}\n"
     found = subverter.read("vtt", data.encode(), "t.vtt")
     assert "2 word timings left out: written by chunk" in subverter.write("vtt", found).notes
@@ -800,9 +801,7 @@ def test_nested_moves_are_read_in_linear_time() -> None:
 def test_words_given_no_marks_are_not_a_texts_own() -> None:
     # an ASS's or an LRC's reading, its words from elsewhere: marked in it, by word
     words = (Timing("0", 1000, 1500, "aa"), Timing("0", 2000, 3000, "bb"), Timing("0", 1, 2, "z"))
-    late = (
-        "1 words' times left out: not in order in their cue, or their text not in its: the first, z"
-    )
+    late = "1 words' times left out: not in order in their cue, at or past its end, or their text not in its: the first, z"
     for read, text in (
         (_ass("aa bb"), r"{\an1}{\k50}aa{\k50} {\k100}bb"),
         (_lrc_line("aa bb"), "[00:01.00]<00:01.00>aa<00:01.50> <00:02.00>bb"),
@@ -836,7 +835,7 @@ def test_a_word_over_by_its_cues_start_has_no_time() -> None:
     )
     assert over.text.splitlines()[1:] == ['1000,2000,"a"', '2000,3000,"b"']
     assert (
-        "1 words' times left out: not in order in their cue, or their text not in its: the first, a"
+        "1 words' times left out: not in order in their cue, at or past its end, or their text not in its: the first, a"
         in over.notes
     )
 
@@ -947,3 +946,60 @@ def test_by_chunk_no_bracket_opens_an_lrcs_line(text: str, chunk: str) -> None:
 @pytest.mark.parametrize("text", [r"{\k50}a{\kt200}b", r"{\k50}a{\k50\kt200}b"])
 def test_a_reset_begins_no_syllable(text: str) -> None:
     assert _words(_ass(text)) == [(1000, 1500, "ab")]
+
+
+@pytest.mark.parametrize("fmt", ["srt", "vtt", "ass", "csv", "tsv", "txt", "json", "whisperx"])
+def test_by_chunk_an_lrcs_joiner_is_no_other_formats(fmt: str) -> None:
+    # a stamp taken out before `[` leaves a joiner, there for an LRC's reader alone
+    found = _lrc_line("<00:01.50>[00:09.00]a")
+    assert _WJ in subverter.write("lrc", found, "chunk").text
+    assert _WJ not in subverter.write(fmt, found, "chunk").text
+
+
+def _highlighted(fmt: str, lead: str) -> Reading:
+    cues = (f"{lead}<u>a</u> b", f"{lead}a <u>b</u>")
+    header = "WEBVTT\n\n" if fmt == "vtt" else ""
+    blocks = (f"00:00:0{n}.000 --> 00:00:0{n + 1}.000\n{cue}\n\n" for n, cue in enumerate(cues, 1))
+    return subverter.read(fmt, (header + "".join(blocks)).encode(), f"t.{fmt}")
+
+
+@pytest.mark.parametrize(
+    ("fmt", "lead", "txt", "vtt"),
+    [
+        ("vtt", "[A &amp; B]: ", "[A & B]: a b", "<v A &amp; B>a b</v>"),
+        ("srt", "[<i>A</i>]: ", "[A]: a b", "<v A>a b</v>"),
+        ("srt", "[]: ", "[]: a b", "[]: a b"),
+        ("srt", "[{\\b1}]: ", "[]: a b", "[]: a b"),
+    ],
+    ids=["a reference", "a tag", "none named", "a tag alone"],
+)
+def test_a_highlighted_speaker_is_read_as_its_text_is(
+    fmt: str, lead: str, txt: str, vtt: str
+) -> None:
+    found = _highlighted(fmt, lead)
+    assert found.has_words
+    assert subverter.write("txt", found).text == f"{txt}\n"
+    assert subverter.write("vtt", replace(found, header=()), "chunk").text.splitlines()[3] == (
+        vtt if fmt == "srt" else f"{lead}a b"
+    )
+
+
+def test_a_highlighted_speaker_of_no_words_is_its_text() -> None:
+    found = replace(_highlighted("srt", "[Bob]: "), words=(), has_words=False)
+    cue = replace(found.cues[0], text="[Bob]: ")
+    assert subverter.write("txt", replace(found, cues=(cue,))).text == "[Bob]:\n"
+
+
+def test_a_highlighted_lead_that_names_none_is_no_speakers_label() -> None:
+    # its text says who: `<v Bob>`'s label its own, the lead said once
+    for lead in ("[]: <v Bob>", "[<v Bob>]: "):
+        text = subverter.write("txt", _highlighted("vtt", lead), "chunk").text
+        assert (text.count("Bob"), text.count("]: ")) == (1, 2)
+
+
+def test_a_syllable_is_a_token_and_a_time_of_its_own() -> None:
+    # joined to `pep`, its reader's one word would lose its time: its text says they are one
+    found = _lrc_line("<00:01.00>pep<00:02.00>per")
+    again = subverter.read("json", subverter.write("json", found, "word").text.encode(), "t.json")
+    assert again.cues[0].text == "pepper"
+    assert _words(again) == [(1000, 2000, " pep"), (2000, 3000, " per")]

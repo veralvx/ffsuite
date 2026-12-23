@@ -383,7 +383,7 @@ def test_a_subrip_into_its_own_is_as_written_renumbered() -> None:
     read = subverter.read("srt", srt.encode(), "a.srt")
     assert subverter.write("srt", read) == Written(
         "1\n00:00:01,000 --> 00:00:02,000  X1:1 X2:2\n<x>{\\an8}a\\Nb\n",
-        ("1 cues left out: of no text, which SubRip ends: the first, " + (read.cues[1].text),),
+        ("1 cues left out: of no text, which SubRip ends",),
     )
 
 

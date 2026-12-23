@@ -475,7 +475,7 @@ def test_the_other_markups_are_plain() -> None:
 
 def test_a_speaker_is_its_cues_voice_its_lead_off_the_text() -> None:
     assert _styled("csv", "start,end,speaker,text\n0,1,S1, hi\n") == Styled(
-        (Run("hi", Look(voice="S1")),)
+        (Run("hi", Look(voice="S1")),), lead="(speaker S1)"
     )
 
 
