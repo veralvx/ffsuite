@@ -1,8 +1,8 @@
 ? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.mp4
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -movflags +faststart -t 0 -y $TRIAL/trial.mp4
-? ffmpeg -hide_banner -nostdin -i file:v.mp4 -filter_complex '[0:v:0]format=gbrp,negate,scdet=threshold=10' -f null -
-$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -filter_complex '[0:v:0]format=gbrp,negate[v]' -map '[v]' -an -sn -c:v mpeg4 -q:v 2 -bf 0 -g 9999 -force_key_frames 1.5,3.25 -bsf:v 'noise=drop='"'"'key*gt(n\,0)*not(0)'"'"'' $WORK/mosh.mkv
+? ffmpeg -hide_banner -nostdin -i file:v.mp4 -filter_complex '[0:V:0]format=gbrp,negate,scdet=threshold=10' -f null -
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -filter_complex '[0:V:0]format=gbrp,negate[v]' -map '[v]' -an -sn -c:v mpeg4 -q:v 2 -bf 0 -g 9999 -sc_threshold 1000000000 -force_key_frames 1.5,3.25 -bsf:v 'noise=drop='"'"'key*gt(n\,0)*not(0)'"'"'' $WORK/mosh.mkv
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -i $WORK/mosh.mkv -filter_complex '[1:v:0]null,format=yuv420p[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -movflags +faststart -fps_mode cfr -r 25/1 -enc_time_base:v 1/25 $HERE/.ffman.PARTIAL.mp4
 v.ffman.mp4
 exit 0

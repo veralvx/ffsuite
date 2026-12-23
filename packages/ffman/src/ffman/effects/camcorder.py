@@ -18,7 +18,7 @@ from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Param, Request, Stage
 from ffman.errors import refuse
 from ffman.fmt import calc, round_int
-from ffman.graph import Filter, Labels, Open
+from ffman.graph import Labels, Open
 
 _DATE: Final = re.compile(r"([0-9]{4})([-:])([0-9]{2})([-:])([0-9]{2})")
 _TIME: Final = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]")
@@ -72,8 +72,7 @@ def build(graph: Open, _request: Request, frame: Frame, _: Labels) -> Open:
     if frame.camcorder is None:
         msg = "the camcorder's script must be written first"
         raise ValueError(msg)
-    stamp = frame.camcorder
-    return graph.then(Filter("ass", (("filename", stamp.script), ("fontsdir", stamp.fonts))))
+    return graph.then(frame.ass(frame.camcorder.script, frame.camcorder.fonts))
 
 
 MARGIN: Final = 60  # px from the frame's edges, at 1080 lines

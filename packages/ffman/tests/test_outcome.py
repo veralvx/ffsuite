@@ -190,6 +190,7 @@ def test_the_corpus_ids_are_unique_and_its_inputs_are_built() -> None:
         "reversed.srt",
         "bad.mp4",
         "exists.mp4",
+        "turned.jpg",
         "noext",
         "badtoken.json",
         corpus.EVERYTHING,

@@ -8,7 +8,7 @@ from ffman.graph import Open
 from ffman.jobs.convert import covers, output, subtitles, tagging
 from ffman.jobs.convert.carried import own_folder
 from ffman.media.paths import ext_of, file_url, resolve_output
-from ffman.media.probe import read
+from ffman.media.probe import Audio, read
 from ffman.media.run import Runner, note
 from ffman.plan.encode import attachment_args, youtube_args
 from ffman.plan.request import ConvertOptions
@@ -37,7 +37,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     )  # after the flow's refusals, before any pass (F6)
     video = youtube_video(media, o.input)
     audio = youtube_sound(media, normalize=o.normalize, encoders=output.encoders(runner))
-    extra, picked = _youtube_audio(o, runner, audio)
+    extra, picked = _youtube_audio(o, runner, audio, media.audio)
     note(video.note)
     source = ["-i", file_url(o.input)]
     # the picture alone (output v:0): -vf would filter a copied cover too, an ffmpeg error
@@ -45,7 +45,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     time_base = media.video.time_base if media.video else None
     x264 = [*shown, *youtube_args(video.gop, video.kbps, time_base=time_base)]
     log = ["-passlogfile", str(runner.workdir / "x264")]
-    first = [*source, "-map", "0:v:0", *x264, "-pass", "1", *log]
+    first = [*source, "-map", "0:V:0", *x264, "-pass", "1", *log]
     runner.ffmpeg([*first, "-an", "-f", "null", "/dev/null"])  # the first pass: its log alone
     copied = ["-c:a", "copy"] if picked else []
     applied_input, mapped = kept_metadata([*source, *extra], tags.path)
@@ -54,7 +54,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     second = [*x264, "-pass", "2", *log, *copied, *kept, *mp4]
     inputs = [*source, *extra, *applied_input]
     trial_input, trial_kept = kept_metadata(source, tags.path)  # no normalised audio yet
-    trial = [*source, *trial_input, "-map", "0:v:0", *x264, *trial_kept, *mp4]
+    trial = [*source, *trial_input, "-map", "0:V:0", *x264, *trial_kept, *mp4]
     heard = [*trial, "-map", "0:a:0?", "-c:a", "aac"]  # its language is the sound's to hold
     labelled = tagging.tagging(runner, tagging.Given(media, o.input, tags.path), heard, "mp4")
     told = subtitles.kept(runner, media, file_url(o.input), "mp4")  # as every flow (3.12)
@@ -72,7 +72,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     final = [
         *inputs,
         "-map",
-        "0:v:0",
+        "0:V:0",
         *picked,
         *carried,
         *second,
@@ -83,7 +83,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
 
 
 def _youtube_audio(
-    o: ConvertOptions, runner: Runner, audio: YouTubeSound
+    o: ConvertOptions, runner: Runner, audio: YouTubeSound, heard: Audio | None
 ) -> tuple[list[str], list[str]]:
     """The sound's input and map: none, the source's, or ffmpeg-normalize's (run here)."""
     if isinstance(audio, Silent):
@@ -101,6 +101,8 @@ def _youtube_audio(
     linked.symlink_to(os.path.realpath(o.input))  # bash: ln -s, under --dry-run too
     normalised = str(runner.workdir / "audio.m4a")
     tool = ["env", f"XDG_CONFIG_HOME={home}", "ffmpeg-normalize", str(linked)]
+    if heard is not None and heard.index is not None:  # the one uploaded: no other's pass or fault
+        tool += ["--audio-streams", str(heard.index)]
     argv = [*tool, "-vn", "-sn", "--preset", preset, "-o", normalised, "-f", "-q"]
     if runner.run(argv) != 0:
         refuse("ffmpeg-normalize failed")

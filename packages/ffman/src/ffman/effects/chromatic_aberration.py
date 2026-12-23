@@ -8,8 +8,8 @@ from typing import Final
 
 from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Param, Request, Stage, asked, between
-from ffman.fmt import calc, round_int
 from ffman.graph import Chain, Filter, Labels, Open
+from ffman.values import round_half_up
 
 EFFECT: Final = Effect(
     "chromatic-aberration",
@@ -30,17 +30,18 @@ def build(graph: Open, request: Request, frame: Frame, labels: Labels) -> Open:
     """Green and blue scaled up from the centre, red kept: the shift grows to the edges."""
     w, h = frame.width, frame.height
     px = asked(request, "px") or str(max((frame.shorter + 67) // 135, 1))
-    k = float(calc(int(px) / w))
     green, blue, red = (labels.new(n) for n in ("cg", "cb", "cr"))
     green2, blue2, red2 = (labels.new(n) for n in ("cg2", "cb2", "cr2"))
-    split = graph.then(Filter("format", ("gbrp",)), Filter("extractplanes", ("g+b+r",))).end(
-        (green, blue, red)
+    split = graph.then(Filter("format", ("gbrp",)), Filter("extractplanes", ("r+g+b",))).end(
+        (red, green, blue)  # its outputs in this order, whatever the flags' (vf_extractplanes.c)
     )
     shown = "1" if frame.squared else f"{frame.sar.numerator}/{frame.sar.denominator}"
     sar = Filter("setsar", (shown,))
 
-    def grown(plane: str, by: float, out: str) -> Chain:
-        size = (str(round_int(calc(w * (1 + by * k)))), str(round_int(calc(h * (1 + by * k)))))
+    def grown(plane: str, by: int, out: str) -> Chain:
+        """Scaled up ``by`` shifts, evenly to each side: else its centre is half a pixel off."""
+        half = Fraction(by * int(px), 2 * w)  # of a side
+        size = tuple(str(side + 2 * round_half_up(side * half)) for side in (w, h))
         scaled = Filter("scale", (*size, ("flags", "bicubic")))
         return Chain((scaled, Filter("crop", (str(w), str(h))), sar), (plane,), (out,))
 

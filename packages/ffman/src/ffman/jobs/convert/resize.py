@@ -33,7 +33,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     check_restorable(o.effects, video, restore=restore)
     encoded = render.encoding(o, runner, media, kind, out_ext)
     labels = Labels()
-    headed = Open(("0:v:0",))
+    headed = Open(("0:V:0",))
     if size is not None:  # bash: no size, no head -- the effects see the frame as it is
         headed, blur_note = head(
             o.resize_mode, o.bblur, Picture(source, size, video, moving), labels

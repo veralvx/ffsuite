@@ -45,7 +45,7 @@ def bar_args(path: str, at: str | None, frames: int, chain: str) -> list[str]:
     f_metadata.c) -- the very y1 and y2 cropdetect logs (vf_cropdetect.c), as data.
     """
     seek = ["-ss", at] if at is not None else []
-    picture = ["-i", file_url(path), "-map", "0:v:0", "-frames:v", str(frames)]
+    picture = ["-i", file_url(path), "-map", "0:V:0", "-frames:v", str(frames)]
     detect = f"{chain}{CROPDETECT},{_PRINT}"
     return ["-v", "error", "-noaccurate_seek", *seek, *picture, "-vf", detect, "-f", "null", "-"]
 

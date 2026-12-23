@@ -17,6 +17,7 @@ from ffman.media.paths import file_url
 from ffman.media.probe import Media, Video
 from ffman.media.run import Runner, ffmpeg_args, note
 from ffman.plan.request import ConvertOptions
+from ffman.values import decimal
 
 
 def frame_for(source: Displayed, size: Target | None, video: Video) -> Frame:
@@ -61,15 +62,16 @@ def effects(
         melt = [*MOSH_CODEC, *keys, "-bsf:v", plan.drop, str(moshed)]
         runner.ffmpeg(["-i", file_url(o.input), *render.mapped(picture), *melt])
         output = plan.output
-        inputs = ["-i", str(moshed)]
+        late = fx.frame.video.begins  # which ffmpeg takes off a file of the picture alone
+        inputs = [*(["-itsoffset", decimal(late)] if late else []), "-i", str(moshed)]
         start, stages, reads = Open(("1:v:0",)), STAGE_B, file_url(moshed)
     colours = dithered(o.effects)
     palette = None
     if colours is not None:
-        palette = f"{1 + len(inputs) // 2}:v"
+        palette = f"{1 + inputs.count('-i')}:v"
     graph = chain(fx, start, restore=restore, stages=stages, palette=palette)
     if colours is not None:  # after the chain, before the render, as bash's fx_palette
-        before = before_dither(fx, Open(("0:v:0",)) if mosh_request else headed, stages)
+        before = before_dither(fx, Open(("0:V:0",)) if mosh_request else headed, stages)
         made = palette_graph(before, colours).render()
         path = str(runner.workdir / "palette.png")
         runner.ffmpeg(

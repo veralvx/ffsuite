@@ -10,7 +10,7 @@ from subverter.transcript import Transcript
 
 from ffman.effects.stages import Effects, check_restorable
 from ffman.errors import refuse
-from ffman.graph import Filter, Labels, Open
+from ffman.graph import Labels, Open
 from ffman.graph.resize import Picture, blurred_fit, head
 from ffman.jobs.convert import passes, render, tagging
 from ffman.jobs.convert.fonts import fonts_dir
@@ -62,7 +62,7 @@ def run(o: ConvertOptions, subs: str, runner: Runner) -> None:
     if size is not None and size.note:
         note(size.note)
     labels = Labels()
-    headed = Open(("0:v:0",))
+    headed = Open(("0:V:0",))
     picture = Picture(source, size, video, moving=True) if size is not None else None
     if picture is not None:
         headed, blur_note = head(o.resize_mode, o.bblur, picture, labels)
@@ -88,10 +88,10 @@ def run(o: ConvertOptions, subs: str, runner: Runner) -> None:
         outline=o.outline_color,
     )
     frame = video.frame_time()
-    subtitles = _subtitles(
+    burned = _subtitles(
         subs, data, runner, transcript, shown=shown, style=style, fonts=fonts, frame=frame
     )
-    fx = replace(fx, subtitles=subtitles)
+    fx = replace(fx, subtitles=fx.frame.ass(burned, fonts))
     prepared = passes.effects(o, runner, fx, headed, restore=restore)
     render.run(o, runner, render.Render(target, encoded, media, video, fx, prepared, tags))
 
@@ -201,8 +201,8 @@ def _subtitles(  # noqa: PLR0913 -- the subtitles, where, what, how big, how, wi
     style: Style,
     fonts: str,
     frame: Fraction | None,
-) -> Filter:
-    """The ASS to burn -- written, or the user's own copied -- and its filter, fonts and all."""
+) -> str:
+    """The ASS to burn, written -- a transcript's, or the user's own copied -- and where."""
     if t.fmt in PASSED_THROUGH:
         path = runner.workdir / f"subs.{t.fmt}"
         _ = path.write_bytes(script.burned(passed(data, subs).data))
@@ -213,4 +213,4 @@ def _subtitles(  # noqa: PLR0913 -- the subtitles, where, what, how big, how, wi
         _ = path.write_bytes(text.encode())  # libass reads UTF-8, whatever the locale
         for said in notes:
             note(said)
-    return Filter("ass", (("filename", str(path)), ("fontsdir", fonts)))
+    return str(path)

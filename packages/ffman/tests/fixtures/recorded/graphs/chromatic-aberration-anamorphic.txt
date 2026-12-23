@@ -1,5 +1,5 @@
-[0:v:0]format=gbrp,extractplanes=g+b+r[cg][cb][cr]
-[cg]scale=724:483:flags=bicubic,crop=720:480,setsar=32/27[cg2]
-[cb]scale=728:485:flags=bicubic,crop=720:480,setsar=32/27[cb2]
+[0:v:0]format=gbrp,extractplanes=r+g+b[cr][cg][cb]
+[cg]scale=724:482:flags=bicubic,crop=720:480,setsar=32/27[cg2]
+[cb]scale=728:486:flags=bicubic,crop=720:480,setsar=32/27[cb2]
 [cr]setsar=32/27[cr2]
 [cg2][cb2][cr2]mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:format=gbrp[v]

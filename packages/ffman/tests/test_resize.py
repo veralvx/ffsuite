@@ -53,15 +53,15 @@ def text(
 def test_each_mode() -> None:
     assert (
         text(["-w", "320", "-H", "320", "-r", "stretch"])
-        == f"[0:v:0]scale=320:320:{FLAGS},setsar=1[v]"
+        == f"[0:V:0]scale=320:320:{FLAGS},setsar=1[v]"
     )
     assert text(["-w", "320", "-H", "320", "-r", "cover"]) == (
-        f"[0:v:0]scale=320:320:force_original_aspect_ratio=increase:{FLAGS},crop=320:320,setsar=1[v]"
+        f"[0:V:0]scale=320:320:force_original_aspect_ratio=increase:{FLAGS},crop=320:320,setsar=1[v]"
     )
     fit = "scale=320:320:force_original_aspect_ratio=decrease:force_divisible_by=2"
     assert (
         text(["-w", "320", "-H", "320"])
-        == f"[0:v:0]{fit}:{FLAGS},pad=320:320:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]"
+        == f"[0:V:0]{fit}:{FLAGS},pad=320:320:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]"
     )
     assert "force_divisible_by" not in text(
         ["-w", "320", "-H", "320"], moving=False
@@ -70,13 +70,13 @@ def test_each_mode() -> None:
 
 def test_non_square_pixels_are_squared_first() -> None:
     assert text(["-w", "320", "-H", "320", "-r", "stretch"], sar=Fraction(32, 27)).startswith(
-        f"[0:v:0]scale=iw*sar:ih:{FLAGS},setsar=1,scale=320"
+        f"[0:V:0]scale=iw*sar:ih:{FLAGS},setsar=1,scale=320"
     )
 
 
 def test_blurred_bars() -> None:
     graph = text(["-w", "320", "-H", "320", "-b", "20"])
-    assert graph.startswith("[0:v:0]split=2[bg][fg];[bg]format=gbrp16le,lutrgb=")
+    assert graph.startswith("[0:V:0]split=2[bg][fg];[bg]format=gbrp16le,lutrgb=")
     assert "gblur=sigma=20:steps=6" in graph
     assert graph.endswith(
         "[bgb][fgs]overlay=(W-w)/2:(H-h)/2:format=auto,format=yuv420p,setsar=1[v]"

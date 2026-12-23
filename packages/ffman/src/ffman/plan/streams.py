@@ -28,13 +28,14 @@ class Sound:
     """The audio streams: copied, dropped, or encoded (all of them, as bash's 0:a?).
 
     ``codec`` is --audio-codec's value -- ``copy`` (copied), ``none`` (dropped),
-    or a codec (encoded, by ``encoder``): what encode.audio_args takes. ``channels``: stereo
-    where the source's are unknown.
+    or a codec (encoded, by ``encoder``): what encode.audio_args takes. ``channels``: each
+    stream's, stereo
+    where a stream's are unknown.
     """
 
     codec: str
     encoder: str | None = None
-    channels: int = 2
+    channels: tuple[int, ...] = (2,)
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,7 +69,7 @@ def sound(o: ConvertOptions, media: Media, encoders: frozenset[str]) -> Sound:
         return Sound("copy")
     if o.audio_codec == "none":
         return Sound("none")
-    channels = media.audio.channels if media.audio and media.audio.channels else 2
+    channels = tuple(heard.channels or 2 for heard in media.sounds) or (2,)
     encoder = AUDIO_ENCODERS[o.audio_codec]
     if o.audio_codec == "aac" and FDK_AAC in encoders:
         encoder = FDK_AAC

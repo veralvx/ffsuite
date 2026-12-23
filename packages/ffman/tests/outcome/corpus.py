@@ -15,6 +15,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Final
 
+from tests.support.media import turned
 from tests.support.transcripts import ASS_HEAD, HOSTILE, encoded
 
 EVERYTHING: Final = "all.mkv"  # every kind of stream (6.6.5, proven): built last, by hand
@@ -98,6 +99,16 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
     ),  # no duration
     "p.png": (*_PICTURE, "-frames:v", "1"),
     "p.jpg": (*_PICTURE, "-frames:v", "1"),
+    "clear.png": (*_PICTURE, "-frames:v", "1", "-vf", "format=rgba,colorchannelmixer=aa=0.5"),
+    # a picture 0.52 s after its sound, of the full range, its own tags and marks; two sounds,
+    # their channels not one number
+    "late.mkv": (
+        *(*_SOUND, "-itsoffset", "0.52", *_LAVFI, "testsrc2=s=160x90:r=25:d=0.4"),
+        *("-map", "1:v", "-map", "0:a", "-map", "0:a", "-c:v", "ffv1", "-c:a", "flac"),
+        *("-pix_fmt", "yuv420p", "-color_range", "pc", "-ac:a:0", "2", "-ac:a:1", "1"),
+        *("-metadata:s:v", "language=jpn", "-metadata:s:v", "title=Main"),
+        *("-disposition:v", "forced"),
+    ),
     "g.gif": _PICTURE,
     "a.m4a": (*_SOUND, *_AAC),
     # 48 240 samples: ffprobe's "1.005000" s -- 1004 ms through a float, 1005 exactly
@@ -172,6 +183,7 @@ def build(corpus: Path, ffmpeg: str) -> None:
     _ = (corpus / "t.ssa").write_text(_SSA)
     _ = (corpus / "badtoken.json").write_text(_UNREADABLE_OJF)
     _ = (corpus / "bad.mp4").write_text("not media\n")
+    _ = (corpus / "turned.jpg").write_bytes(turned((corpus / "p.jpg").read_bytes()))
     _ = shutil.copy(corpus / "v.mp4", corpus / "exists.mp4")
     for name, text in METADATA.items():  # spec 3.9's files: each format, and what each refuses
         _ = (corpus / name).write_bytes(text)
@@ -581,6 +593,12 @@ def _resize() -> list[Case]:
         ),
         _conv("encode/no-lossless", "-i", "m4v.avi", "-w", "160"),
         _conv("encode/rgb", "-i", "rgb.mkv", "-w", "160"),
+        _conv("encode/full-range", "-i", "late.mkv", "-w", "80"),
+        _conv("encode/sounds-opus", "-i", "late.mkv", "-w", "80", "--audio-codec", "opus"),
+        _conv("resize/turned-photo", "-i", "turned.jpg", "-w", "90"),
+        _conv("resize/clear-gif", "-i", "clear.png", "-w", "160", "-o", "x.gif"),
+        _conv("resize/fast-gif", "-i", "v60.mp4", "-w", "160", "-o", "x.gif"),
+        _conv("resize/interlaced", "-i", "inter.mp4", "-w", "160"),
     ]
     cases += [_conv(f"encode/v-{c}", *w, "--video-codec", c, "-o", f"x-{c}.mkv") for c in _VCODECS]
     cases += [_conv(f"encode/a-{c}", *w, "--audio-codec", c, "-o", f"x-{c}.mkv") for c in _ACODECS]
@@ -590,6 +608,7 @@ def _resize() -> list[Case]:
 def _effects() -> list[Case]:
     cases = [_conv(f"vfx/{e}", "-i", "v.mp4", "--vfx", e) for e in _EFFECTS]
     cases += [_conv(f"vfx/{e}-png", "-i", "p.png", "--vfx", e) for e in _EFFECTS]
+    cases += [_conv(f"vfx/{e}-clear", "-i", "clear.png", "--vfx", e) for e in _EFFECTS]
     cases += [_conv(f"vfx/{e}-sar", "-i", "sar.mp4", "--vfx", e) for e in _EFFECTS]
     cases += [_conv(f"vfx/{e}-{v}", "-i", "v.mp4", "--vfx", f"{e}:{v}") for e, v in _VALUED]
     return [
@@ -598,9 +617,11 @@ def _effects() -> list[Case]:
         _conv("vfx/crt-hd", "-i", "hd.mp4", "--vfx", "crt"),
         _conv("vfx/datamosh", "-i", "cuts.mp4", "--vfx", "datamosh"),
         _conv("vfx/datamosh-heal", "-i", "cuts.mp4", "--vfx", "datamosh:0.5"),
+        _conv("vfx/datamosh-late", "-i", "late.mkv", "--vfx", "datamosh"),
         _conv("vfx/datamosh-png", "-i", "p.png", "--vfx", "datamosh"),
         _conv("vfx/datamosh-zero", "-i", "cuts.mp4", "--vfx", "datamosh:0"),
         _conv("vfx/camcorder", *_CAM, "camcorder"),
+        _conv("vfx/camcorder-sar", "-i", "sar.mp4", "--vfx", "camcorder"),
         _conv("vfx/camcorder-date", *_CAM, "camcorder:date=2020-01-02"),
         _conv(
             "vfx/camcorder-png", "-i", "p.png", "--vfx", "camcorder:date=2020-01-02,time=13:14:15"

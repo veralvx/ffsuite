@@ -143,7 +143,20 @@ def test_lossless_args() -> None:
     ],
 )
 def test_audio_args(codec: str, encoder: str | None, channels: int, expected: list[str]) -> None:
-    assert audio_args(codec, encoder, channels) == expected
+    assert audio_args(codec, encoder, (channels,)) == expected
+
+
+def test_each_streams_own_bitrate() -> None:
+    assert audio_args("aac", "aac", (2, 2))[2:4] == ["-b:a", "384k"]  # one for all
+    opus = audio_args("opus", "libopus", (6, 1, 2))
+    assert opus[2:8] == ["-b:a:0", "1536k", "-b:a:1", "256k", "-b:a:2", "510k"]
+
+
+def test_ffv1_is_told_a_full_range() -> None:
+    told = " ".join(lossless_args("ffv1", time_base=None, full=True))
+    assert " -color_range pc" in told
+    assert told.replace(" -color_range pc", "") == " ".join(lossless_args("ffv1", time_base=None))
+    assert "-color_range" not in lossless_args("h264", time_base=None, full=True)  # x264's own
 
 
 def test_the_rest() -> None:

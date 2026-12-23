@@ -34,6 +34,14 @@ def ff(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, str]:
     return status, capsys.readouterr().err
 
 
+def turned(jpeg: bytes) -> bytes:
+    """``jpeg`` with an EXIF of one entry, Orientation (0x0112): 6, its top at the right."""
+    # Exif 2.32: a SHORT in a big-endian TIFF's first directory
+    entry = b"\x01\x12\x00\x03\x00\x00\x00\x01\x00\x06\x00\x00"
+    exif = b"Exif\x00\x00MM\x00*\x00\x00\x00\x08\x00\x01" + entry + bytes(4)
+    return jpeg[:2] + b"\xff\xe1" + (len(exif) + 2).to_bytes(2, "big") + exif + jpeg[2:]
+
+
 def probe(ffprobe: str, path: str, entries: str, streams: str = "v:0") -> str:
     """ffprobe's entries for the streams, as run.sh's csv read them (``x`` between)."""
     command = [ffprobe, "-v", "error", "-select_streams", streams, "-show_entries", entries]

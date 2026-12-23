@@ -1,1 +1,1 @@
-[0:v:0]scale=iw*sar:ih:flags=lanczos+accurate_rnd+full_chroma_int,setsar=1,scale=240:426:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=240:426:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]
+[0:V:0]scale=iw*sar:ih:flags=lanczos+accurate_rnd+full_chroma_int,setsar=1,scale=240:426:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=240:426:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]

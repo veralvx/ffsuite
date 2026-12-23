@@ -1,14 +1,14 @@
 ? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:timed.mkv
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:timed.mkv -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.mkv
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 2 -i file:timed.mkv -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 4 -i file:timed.mkv -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 6 -i file:timed.mkv -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 8 -i file:timed.mkv -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 10 -i file:timed.mkv -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 12 -i file:timed.mkv -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 14 -i file:timed.mkv -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:timed.mkv -filter_complex '[0:v:0]ass=filename=$WORK/subs.ass:fontsdir=fonts[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.mkv
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 2 -i file:timed.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 4 -i file:timed.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 6 -i file:timed.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 8 -i file:timed.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 10 -i file:timed.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 12 -i file:timed.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 14 -i file:timed.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:timed.mkv -filter_complex '[0:V:0]ass=filename=$WORK/subs.ass:fontsdir=fonts[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.mkv
 | [Script Info]
 | ScriptType: v4.00+
 | PlayResX: 1920

@@ -163,6 +163,13 @@ def test_rotation_as_bash(rotation: str | None, turned: bool) -> None:
     assert (d.width, d.height) == ((360, 640) if turned else (640, 360))
 
 
+def test_a_quarter_turn_turns_the_pixels_too() -> None:
+    d = displayed(video_stream(320, 360, rotation="90", sar="2:1"), "f")
+    # stored 320x360, its pixels two wide: shown 640x360, then turned: they are two high
+    assert (d.width, d.height) == (360, 640)
+    assert (d.frame_width, d.frame_height, d.sar) == (360, 320, Fraction(1, 2))
+
+
 def test_sar_widens_the_display_and_is_kept() -> None:
     d = displayed(video_stream(720, 480, sar="32:27"), "f")
     assert (d.width, d.height, d.frame_width, d.sar) == (

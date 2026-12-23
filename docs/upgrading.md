@@ -16,7 +16,8 @@ Moved from that run-book; nixos-config's own couplings stay there.
    token timestamps, and `t_dtw` is still in 10 ms units (`cli.cpp`, `whisper.cpp`).
 2. the `-ojf` layout (`transcription[].tokens[]` with `offsets` and `t_dtw`, `[_…]` special
    tokens) and the CSV header with an optional `speaker` column.
-3. SVT-AV1 still lacks 4:4:4 (else AVIF could move to it) and libaom `-crf 0` is still lossless.
+3. SVT-AV1 still lacks 4:4:4 (else AVIF could move to it) and libaom `-crf 0 -auto-alt-ref 0`
+   is still lossless, on moving pictures at 10 bits (`tests/suite/test_render_keeps.py`).
 4. `oxipng -o max` exists in the pinned oxipng (10.x).
 5. `yuvj444p` is still accepted by the mjpeg encoder.
 6. libass `fontsdir` still non-recursive, and the pinned IBM Plex Sans still ships `.otf`.
@@ -94,3 +95,6 @@ Moved from that run-book; nixos-config's own couplings stay there.
     (`htmlsubtitles.c`: a `<font>`'s attributes, its stack), and libass still reads tags and styles
     as `subverter/styled/ass.py` (`ass_parse.c`: the tags' order, `\b`'s weights, `\fs+N`, an SSA's
     alignments): `test_subverter_drawn.py` draws both by the pins, and fails where they part.
+33. ffmpeg's image2 demuxer still takes a name's `%d`, or `%` before a glob's mark, for a pattern
+    (`img2dec.c`, `is_glob`; `utils.c`, `av_get_frame_filename2`), and `concat:file:NAME|` still
+    opens it by its content (`media/paths.py`); extractplanes' outputs are still in one order.

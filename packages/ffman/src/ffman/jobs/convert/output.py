@@ -165,7 +165,9 @@ def lossless_picture(runner: Runner, media: Media, codec: str) -> list[str]:
     """The source's picture (an attached one left: ``0:V``), encoded losslessly in ``codec``."""
     time_base = media.video.time_base if media.video else None
     slices = source_slices(runner, media)
-    return ["-map", "0:V?", *lossless_args(codec, time_base=time_base, slices=slices)]
+    full = media.video is not None and media.video.color_range == "pc"
+    encoder = lossless_args(codec, time_base=time_base, slices=slices, full=full)
+    return ["-map", "0:V?", *encoder]
 
 
 @dataclass(frozen=True, slots=True)

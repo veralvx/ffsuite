@@ -86,11 +86,11 @@ def tagging(runner: Runner, given: Given, held: list[str], ext: str) -> Tagging:
     notes += [*lost, *converted.notes, *written]
     # encoder= first: ffmpeg's dictionary moves its last entry into the slot of one replaced
     # (dict.c), and the muxer replaces encoder -- else the last title would precede its time
-    args += ["-map_chapters", "-1", *_metadata([("encoder", "")]), *cleared, *_metadata(pairs)]
+    args += ["-map_chapters", "-1", *metadata([("encoder", "")]), *cleared, *metadata(pairs)]
     return Tagging(tuple(args), tuple(notes))
 
 
-def _metadata(tags: Iterable[tuple[str, str]], where: str = "") -> list[str]:
+def metadata(tags: Iterable[tuple[str, str]], where: str = "") -> list[str]:
     """Each tag as ffmpeg takes it: its value raw, an empty one removing the name."""
     given = (f"{name}={value}" for name, value in tags)
     return [
@@ -107,7 +107,7 @@ def _clashing(
     lost = [name for name, value in tags if chapters.get(name.upper(), value) != value]
     cleared = [(name, "") for name in names]
     why = f"the tags {', '.join(lost)}: the chapters are written by these names: left out"
-    return [*_metadata(cleared), *_metadata(cleared, ":s")], (why,) if lost else ()
+    return [*metadata(cleared), *metadata(cleared, ":s")], (why,) if lost else ()
 
 
 def _into_file(
@@ -125,7 +125,7 @@ def _into_file(
         if family(ext) in _TRACKED:  # its language is its stream's, copied: no word on the file
             language = next((tag for tag in asked if tag[0].lower() == "language"), None)
             asked = [tag for tag in asked if tag != language]
-        args = _metadata(asked)
+        args = metadata(asked)
     # an MP4 of no packet has no track read, and of sound alone few of its tags (measured)
     seconds = _HEARD if mp4 and (language or given.media.video is None) else "0"
     if not asked and language is None:
@@ -150,12 +150,12 @@ def _into_ogg(
         own = given.media.tags if given.media.tags_on_stream else ()
         stays = _MUXERS | {"language"}
         old = [(name, "") for name, _ in own if name.lower() not in stays]
-        args = _metadata([*old, *asked], ":s")
+        args = metadata([*old, *asked], ":s")
     if not asked:
         return args, []
     streams, lost = _unheld(runner, asked, [*held, *args], ext)
     if lost and streams == 1 and given.applied is None:
-        args = _metadata(lost, ":s")
+        args = metadata(lost, ":s")
         _, lost = _unheld(runner, asked, [*held, *args], ext)
     names = ", ".join(name for name, _ in lost)
     why = f"the tags {names}: the .{ext}'s streams have their own: left out"

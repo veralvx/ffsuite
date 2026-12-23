@@ -101,7 +101,7 @@ def test_a_track_left_out_is_named_as_a_reader_knows_it(monkeypatch: pytest.Monk
 
     monkeypatch.setattr(output, "holds", holds)
     tracks = (Subtitle("subrip", "eng", "Commentary"), Subtitle(None, None, None))
-    media = Media(None, None, tracks, (), None, None)
+    media = Media(None, (), tracks, (), None, None)
     with Runner(dry_run=True, cores=1) as runner:
         done = subtitles.kept(runner, media, "in.mkv", "avi")
     why = "a .avi holds it neither as it is nor as text: left out"
@@ -132,7 +132,7 @@ def test_one_answer_a_codec_and_the_kept_numbered_in_turn(monkeypatch: pytest.Mo
         Subtitle(None, None, None),
     )
     with Runner(dry_run=True, cores=1) as runner:
-        done = subtitles.kept(runner, Media(None, None, tracks, (), None, None), "in.mkv", "mp4")
+        done = subtitles.kept(runner, Media(None, (), tracks, (), None, None), "in.mkv", "mp4")
     trials = [index for index, _ in asked]
     assert (
         trials.count("0:s:0"),
@@ -185,7 +185,7 @@ def test_an_ass_track_converted_is_read_first() -> None:
     args += ["mov_text", "-map", "0:s:2", "-c:s:2", "webvtt", "-y"]
     with Runner(dry_run=True) as runner:
         ffmpeg, capture = extracting(runner, TRACK)
-        read = subtitles.read_first(ffmpeg, Media(None, None, tracks, (), None, None), SOURCE, args)
+        read = subtitles.read_first(ffmpeg, Media(None, (), tracks, (), None, None), SOURCE, args)
         one, two = runner.workdir / "track1.ass", runner.workdir / "track2.ass"
         inputs = ["-f", "ass", "-i", f"file:{one}", "-f", "ass", "-i", f"file:{two}"]
         first = ["-map", "1:s:0", "-c:s:1", "mov_text", "-metadata:s:s:1", "language=por"]
@@ -204,7 +204,7 @@ def test_an_ass_track_converted_is_read_first() -> None:
 
 
 def test_a_tracks_texts_past_an_mp4s_most_are_told(capsys: pytest.CaptureFixture[str]) -> None:
-    media = Media(None, None, (Subtitle("ass", None, None),), (), None, None)
+    media = Media(None, (), (Subtitle("ass", None, None),), (), None, None)
     crowd = TRACK.replace(b"a {x}b", b"x" * 65535) + TRACK.splitlines(keepends=True)[-1]
     with Runner(dry_run=True) as runner:
         _ = subtitles.read_first(extracting(runner, crowd)[0], media, SOURCE, ARGS)
@@ -217,7 +217,7 @@ def test_a_track_not_read_ends_no_reading(capsys: pytest.CaptureFixture[str]) ->
     """Its events in the standard order, whatever its header says (``assenc.c``)."""
     custom = TRACK.replace(b"[Events]\n", b"[Events]\nFormat: Layer, Start, End, Text\n")
     ass = Subtitle("ass", None, None)
-    media = Media(None, None, (ass, ass, ass), (), None, None)
+    media = Media(None, (), (ass, ass, ass), (), None, None)
     args = ["-i", SOURCE, "-map", "0:s:0", "-c:s:0", "copy", "-map", "0:s:1", "-c:s:1", "mov_text"]
     args += ["-map", "0:s:2", "-c:s:2", "mov_text"]
     with Runner(dry_run=True) as runner:
@@ -256,7 +256,7 @@ def test_every_flow_reads_a_track_it_converts(
 
 
 def test_a_track_of_no_text_is_told(capsys: pytest.CaptureFixture[str]) -> None:
-    media = Media(None, None, (Subtitle("ass", "por", None),), (), None, None)
+    media = Media(None, (), (Subtitle("ass", "por", None),), (), None, None)
     drawing = TRACK.replace(b"a {x}b", rb"{\p1}m 0 0")
     with Runner(dry_run=True) as runner:
         for data in (TRACK, drawing):
@@ -294,7 +294,7 @@ def test_a_source_s_ass_beside_one_added_is_as_drawn(
     ],
 )
 def test_a_track_not_read_is_as_it_was(data: bytes | None, status: int, codec: str) -> None:
-    media = Media(None, None, (Subtitle("ass", None, None),), (), None, None)
+    media = Media(None, (), (Subtitle("ass", None, None),), (), None, None)
     args = [*ARGS[:-1], codec]
     with Runner(dry_run=True) as runner:
         ffmpeg, capture = extracting(runner, data, status)

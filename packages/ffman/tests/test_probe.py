@@ -5,6 +5,7 @@ from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 from typing import Literal, final
+from unittest.mock import Mock
 
 import pytest
 from ffmeta import Chapter, Tag
@@ -173,7 +174,7 @@ def test_a_file_without_streams() -> None:
     m = probed(fmt={"tags": {"creation_time": ""}})
     assert (m.video, m.audio, m.subtitles, m.attachments) == (None, None, (), ())
     assert (m.duration, m.creation_time) == (None, None)
-    assert parse("[]") == Media(None, None, (), (), None, None)
+    assert parse("[]") == Media(None, (), (), (), None, None)
 
 
 @final
@@ -199,6 +200,58 @@ def test_read_runs_bashs_ffprobe_command(tmp_path: Path) -> None:
         "ffprobe", "-v", "error", "-show_streams", "-show_format", "-show_chapters",
         "-of", "json", "--", f"file:{source}",
     ]  # fmt: skip
+
+
+def test_a_photos_orientation_is_its_first_frames(tmp_path: Path) -> None:
+    source = tmp_path / "p.jpg"
+    _ = source.write_bytes(b"x")
+
+    def turned(frame: str, **fields: object) -> tuple[str | None, list[str]]:
+        answers, asked = [json.dumps({"streams": [stream(**fields)]}), frame], list[list[str]]()
+
+        def capture(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+            asked.append(list(argv))
+            return subprocess.CompletedProcess(argv, 0, answers.pop(0), "")
+
+        found = read(str(source), Mock(capture=capture)).video
+        assert found is not None
+        return found.rotation, [arg for argv in asked[1:] for arg in argv]
+
+    right = '{"frames": [{"side_data_list": [{}, {"rotation": -90}]}]}'
+    assert turned(right, codec_name="mjpeg") == (
+        "-90",
+        [
+            *("ffprobe", "-v", "error", "-select_streams", "V:0", "-read_intervals", "%+#1"),
+            *("-show_entries", "frame_side_data=rotation", "-of", "json", "--", f"file:{source}"),
+        ],
+    )
+    for none in ("", "{}", '{"frames": []}', '{"frames": [{"side_data_list": [{"x": 1}]}]}'):
+        assert turned(none, codec_name="png")[0] is None
+    assert turned(right, codec_name="h264") == (None, [])  # a video's is its stream's
+    told = turned(right, codec_name="mjpeg", side_data_list=[{"rotation": 180}])
+    assert told == ("180", [])
+
+
+def test_a_pictures_start_tags_and_marks() -> None:
+    held = stream(
+        start_time="0.52",
+        tags={"language": "jpn", "ENCODER": "x", "DURATION": "1", "BPS": "9", "rotate": "0"},
+        disposition={"default": 0, "forced": 1, "attached_pic": 0},
+    )
+    v = probed(held, fmt={"start_time": "0.1"}).video
+    assert v is not None
+    assert (v.begins, v.tags, v.marks) == (Fraction("0.42"), (("language", "jpn"),), ("forced",))
+    for first, file in (("0.1", "0.2"), (None, "0.2"), (None, None), ("0", None)):  # none before 0
+        w = probed(stream(start_time=first), fmt={"start_time": file}).video
+        assert w is not None
+        assert (w.begins, w.tags, w.marks) == (0, (), ())
+
+
+def test_each_sound_at_its_index() -> None:
+    sound = {"codec_type": "audio"}
+    m = probed(stream(index=0), {**sound, "index": 1, "channels": 6}, {**sound, "index": 3})
+    assert [(a.index, a.channels) for a in m.sounds] == [(1, 6), (3, None)]
+    assert m.audio == m.sounds[0]
 
 
 def _chapter(start: object, end: object, base: str = "1/1000", **tags: str) -> dict[str, object]:

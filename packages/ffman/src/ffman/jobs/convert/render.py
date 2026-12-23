@@ -152,12 +152,18 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
             slices = ffv1_slices(runner.cores, r.fx.frame.width, r.fx.frame.height)
             args = [
                 *_filtered([*inputs, *extra], r.passes.graph),
+                *_own(r.video),
                 *["-map", "0:a?"],
                 *told.args,
                 *attachment_args(carry=attached.carry),
                 *kept,
                 *tagged.args,  # after kept: its chapters, theirs
-                *lossless_args(picture.codec, time_base=r.video.time_base, slices=slices),
+                *lossless_args(
+                    picture.codec,
+                    time_base=r.video.time_base,
+                    slices=slices,
+                    full=r.video.color_range == "pc",
+                ),
                 *audio_args(audio.codec, audio.encoder, audio.channels),
                 *cover.args,  # after the encoder: its -c:v:1 copy the cover's alone
                 *container_flags(ext_of(str(r.target))),
@@ -165,6 +171,12 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
             ]
             args = subtitles.read_first(runner, r.media, file_url(o.input), args)
     output.write(runner, r.target, args)
+
+
+def _own(video: Video) -> list[str]:
+    """The picture's own tags and marks: from a filtergraph ffmpeg knows no stream to copy."""
+    marks = ["-disposition:v:0", "+".join(video.marks)] if video.marks else []
+    return [*tagging.metadata(video.tags, ":s:v:0"), *marks]
 
 
 def _filtered(inputs: list[str], graph: Open) -> list[str]:

@@ -59,7 +59,7 @@ def media(
     )
     tracks = (Subtitle("subrip", None, None),) * subs
     attached = (Attachment("font.ttf"),) * attachments
-    return Media(video, Audio("aac", "LC", channels, 48000), tracks, attached, Fraction(1), None)
+    return Media(video, (Audio("aac", "LC", channels, 48000),), tracks, attached, Fraction(1), None)
 
 
 @pytest.mark.parametrize(
@@ -304,24 +304,24 @@ def test_an_image_format_nothing_writes() -> None:
     [
         ([], 2, ALL, Sound("copy")),
         (["--audio-codec", "none"], 2, ALL, Sound("none")),
-        (["--audio-codec", "aac"], 6, ALL, Sound("aac", "libfdk_aac", 6)),
+        (["--audio-codec", "aac"], 6, ALL, Sound("aac", "libfdk_aac", (6,))),
         (
             ["--audio-codec", "aac"],
             2,
             frozenset[str](),
-            Sound("aac", "aac", 2),
+            Sound("aac", "aac", (2,)),
         ),  # no FDK: native
         (
             ["--audio-codec", "opus"],
             None,
             ALL,
-            Sound("opus", "libopus", 2),
+            Sound("opus", "libopus", (2,)),
         ),  # bash: ${1:-2}
         (
             ["--audio-codec", "flac"],
             0,
             ALL,
-            Sound("flac", "flac", 2),
+            Sound("flac", "flac", (2,)),
         ),  # bash: ch > 0 || 2
     ],
 )
@@ -434,14 +434,14 @@ def yt(
         rng,
         matrix,
     )
-    return Media(video, audio, (), (), None, None)
+    return Media(video, () if audio is None else (audio,), (), (), None, None)
 
 
 def test_youtube_refusals() -> None:
     with pytest.raises(FfmanError, match=r"^convert needs a video, not an image: a\.png$"):
         check_youtube_source(yt(), "png", "a.png")
     with pytest.raises(FfmanError, match=r"^no video stream in: a\.m4a$"):
-        check_youtube_source(Media(None, None, (), (), None, None), "m4a", "a.m4a")
+        check_youtube_source(Media(None, (), (), (), None, None), "m4a", "a.m4a")
     for transfer in ("smpte2084", "arib-std-b67"):
         with pytest.raises(
             FfmanError,
@@ -464,7 +464,7 @@ def test_youtube_refusals() -> None:
     ):
         _ = youtube_video(yt(matrix="bt2020nc"), "a.mp4")
     with pytest.raises(FfmanError, match=r"^no video stream in: a\.m4a$"):
-        _ = youtube_video(Media(None, None, (), (), None, None), "a.m4a")
+        _ = youtube_video(Media(None, (), (), (), None, None), "a.m4a")
 
 
 @pytest.mark.parametrize(
@@ -596,7 +596,7 @@ def test_youtube_note() -> None:
 def test_youtube_sound(
     audio: Audio | None, normalize: bool, encoders: frozenset[str], expected: YouTubeSound
 ) -> None:
-    media = Media(None, audio, (), (), None, None)
+    media = Media(None, () if audio is None else (audio,), (), (), None, None)
     assert youtube_sound(media, normalize=normalize, encoders=encoders) == expected
 
 

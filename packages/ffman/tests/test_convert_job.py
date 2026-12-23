@@ -119,7 +119,7 @@ def test_the_notes_of_a_resize(clip: Path, capsys: pytest.CaptureFixture[str]) -
 def test_a_dry_run_writes_nothing(clip: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["convert", "-i", str(clip), "-w", "320", "--dry-run"]) == 0
     out = capsys.readouterr().out
-    assert "-filter_complex '[0:v:0]scale=320:180:" in out
+    assert "-filter_complex '[0:V:0]scale=320:180:" in out
     assert f"{clip.parent}/.ffman.XXXXXX.mkv" in out
     assert not clip.with_name("clip.ffman.mkv").exists()
 
@@ -941,9 +941,10 @@ def test_youtube_normalises_other_audio(
     monkeypatch.delenv("FFMAN_NORMALIZE_HOME", raising=False)  # ffman's own presets
     assert main(argv) == 0
     own = resources.files("ffman") / "normalize"  # quoted if its path needs it (a space)
-    assert (
-        shlex.join(["env", f"XDG_CONFIG_HOME={own}", "ffmpeg-normalize"]) in capsys.readouterr().out
+    assert shlex.join(["env", f"XDG_CONFIG_HOME={own}", "ffmpeg-normalize"]) in (
+        shown := capsys.readouterr().out
     )
+    assert " --audio-streams 1 " in shown  # by its index in the file: the one uploaded
     home = tmp_path / "home"
     monkeypatch.setenv("FFMAN_NORMALIZE_HOME", str(home))
     assert main(argv) == 1

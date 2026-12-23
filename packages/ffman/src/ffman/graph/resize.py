@@ -96,7 +96,7 @@ def head(  # noqa: PLR0913 -- the resize, the picture, its labels, where from; t
     """
     source, target = picture.source, picture.target
     size = (str(target.width), str(target.height))
-    graph = Open(("0:v:0",)) if start is None else start  # Open(()): unlabelled, for -vf
+    graph = Open(("0:V:0",)) if start is None else start  # Open(()): unlabelled, for -vf
     if source.sar != 1:
         graph = graph.then(Filter("scale", ("iw*sar", "ih", ("flags", SCALER))), _SQUARE)
     match mode:

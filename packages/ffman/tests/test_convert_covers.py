@@ -123,7 +123,7 @@ def test_matroskas_cover_byte_exact_and_back(
 
 
 def test_what_a_cover_cannot_be_is_noted(monkeypatch: pytest.MonkeyPatch) -> None:
-    two = Media(None, None, (), (), None, None, covers=(Cover(0, "bmp"), Cover(1, "png")))
+    two = Media(None, (), (), (), None, None, covers=(Cover(0, "bmp"), Cover(1, "png")))
     with Runner(dry_run=False, cores=1) as runner:
         done = covers.kept(runner, two, "mkv", covers.Job("in.mka", ()))
     assert done == output.Kept(
@@ -138,7 +138,7 @@ def test_what_a_cover_cannot_be_is_noted(monkeypatch: pytest.MonkeyPatch) -> Non
         return subprocess.CompletedProcess(list(argv), 0, "", "")  # as ffmpeg, but no file
 
     monkeypatch.setattr(Runner, "capture", silent)
-    one = Media(None, None, (), (), None, None, covers=(Cover(0, "png"),))
+    one = Media(None, (), (), (), None, None, covers=(Cover(0, "png"),))
     with Runner(dry_run=False, cores=1) as runner:
         done = covers.kept(runner, one, "mkv", covers.Job("in.mka", ()))
     assert done.notes == ("the cover (png): ffmpeg extracted none: left out",)

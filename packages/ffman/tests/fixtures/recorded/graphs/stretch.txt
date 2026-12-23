@@ -1,1 +1,1 @@
-[0:v:0]scale=240:426:flags=lanczos+accurate_rnd+full_chroma_int,setsar=1[v]
+[0:V:0]scale=240:426:flags=lanczos+accurate_rnd+full_chroma_int,setsar=1[v]

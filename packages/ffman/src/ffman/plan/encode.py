@@ -85,9 +85,12 @@ _LOSSLESS: Final[dict[str, tuple[str, ...]]] = {
         "-cpu-used", "0",
         "-row-mt", "1",
     ),
+    # no alternate reference frames: with them, some frames are not the source's (libaom 3.15.2, by
+    # content: moving, predicted)
     "av1": (
         "-crf", "0",
         "-b:v", "0",
+        "-auto-alt-ref", "0",
         "-cpu-used", "0",
         "-row-mt", "1",
     ),
@@ -147,12 +150,17 @@ def ffv1_slices(cores: int, width: int, height: int) -> int | None:
 
 
 def lossless_args(
-    codec: str, *, time_base: Rational | None, slices: int | None = None
+    codec: str, *, time_base: Rational | None, slices: int | None = None, full: bool = False
 ) -> list[str]:
-    """The lossless encoder's arguments (bash's video_encoder)."""
+    """The lossless encoder's arguments (bash's video_encoder).
+
+    ``full``: the source's range is full: ffmpeg gives FFV1 the limited one unless told.
+    """
     args = ["-c:v", VIDEO_ENCODERS[codec], *_LOSSLESS[codec]]
     if codec == "ffv1" and slices is not None:
         args += ["-slices", str(slices)]
+    if codec == "ffv1" and full:
+        args += ["-color_range", "pc"]
     return [*args, "-enc_time_base:v", enc_time_base(time_base)]
 
 
@@ -167,19 +175,28 @@ _AUDIO_FIXED: Final = {
 }
 
 
-def audio_args(codec: str, encoder: str | None, channels: int) -> list[str]:
-    """Each audio codec at its best (bash's audio_encoder); ``copy`` and ``none`` too."""
+def _rates(kbps: list[int]) -> list[str]:
+    """Each audio stream's bitrate: one for all where they are one."""
+    if len(set(kbps)) == 1:
+        return ["-b:a", f"{kbps[0]}k"]
+    return [arg for n, rate in enumerate(kbps) for arg in (f"-b:a:{n}", f"{rate}k")]
+
+
+def audio_args(codec: str, encoder: str | None, channels: tuple[int, ...]) -> list[str]:
+    """Each audio codec at its best (bash's audio_encoder); ``copy`` and ``none`` too.
+
+    ``channels``: each stream's.
+    """
     if codec == "aac":
-        rate = ["-b:a", f"{192 * channels}k"]
+        rate = _rates([192 * n for n in channels])
         if encoder == FDK_AAC:  # CBR 192 kbps a channel, full band: FDK's CBR low-passes at 17 kHz
             return ["-c:a", FDK_AAC, "-profile:a", "aac_low", *rate, "-cutoff", "20000"]
         return ["-c:a", AUDIO_ENCODERS["aac"], *rate]
     if codec == "opus":
-        kbps = 256 * channels
-        if channels <= 2:  # noqa: PLR2004 -- stereo: opus's 510 kbps ceiling
-            kbps = min(kbps, 510)
+        # stereo: opus's 510 kbps ceiling
+        rate = _rates([min(256 * n, 510) if n <= 2 else 256 * n for n in channels])  # noqa: PLR2004
         compression = ["-compression_level", "10", "-application", "audio", "-ar", "48000"]
-        return ["-c:a", AUDIO_ENCODERS["opus"], "-b:a", f"{kbps}k", "-vbr", "on", *compression]
+        return ["-c:a", AUDIO_ENCODERS["opus"], *rate, "-vbr", "on", *compression]
     return list(_AUDIO_FIXED[codec])
 
 

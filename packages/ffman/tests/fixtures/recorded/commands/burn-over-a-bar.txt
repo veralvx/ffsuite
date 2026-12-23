@@ -1,15 +1,15 @@
 ? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.mp4
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -movflags +faststart -t 0 -y $TRIAL/trial.mp4
-? ffmpeg -hide_banner -nostdin -filter_threads 33 -filter_complex_threads 33 -v error -noaccurate_seek -ss 1 -threads 33 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -filter_threads 33 -filter_complex_threads 33 -v error -noaccurate_seek -ss 2 -threads 33 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -filter_threads 33 -filter_complex_threads 33 -v error -noaccurate_seek -ss 3 -threads 33 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -filter_threads 33 -filter_complex_threads 33 -v error -noaccurate_seek -ss 4 -threads 33 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -filter_threads 33 -filter_complex_threads 33 -v error -noaccurate_seek -ss 5 -threads 33 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -filter_threads 33 -filter_complex_threads 33 -v error -noaccurate_seek -ss 6 -threads 33 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -filter_threads 33 -filter_complex_threads 33 -v error -noaccurate_seek -ss 7 -threads 33 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -filter_threads 33 -filter_complex_threads 33 -v error -noaccurate_seek -ss 1 -threads 33 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -filter_threads 33 -filter_complex_threads 33 -v error -noaccurate_seek -ss 2 -threads 33 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -filter_threads 33 -filter_complex_threads 33 -v error -noaccurate_seek -ss 3 -threads 33 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -filter_threads 33 -filter_complex_threads 33 -v error -noaccurate_seek -ss 4 -threads 33 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -filter_threads 33 -filter_complex_threads 33 -v error -noaccurate_seek -ss 5 -threads 33 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -filter_threads 33 -filter_complex_threads 33 -v error -noaccurate_seek -ss 6 -threads 33 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -filter_threads 33 -filter_complex_threads 33 -v error -noaccurate_seek -ss 7 -threads 33 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
 ffman: a black bar under the picture (40 of 180 px): subtitles centred in it (--margin-bottom overrides)
-$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -filter_threads 33 -filter_complex_threads 33 -threads 33 -i file:v.mp4 -filter_complex '[0:v:0]ass=filename=$WORK/subs.ass:fontsdir=fonts[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -movflags +faststart $HERE/.ffman.PARTIAL.mp4
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -filter_threads 33 -filter_complex_threads 33 -threads 33 -i file:v.mp4 -filter_complex '[0:V:0]ass=filename=$WORK/subs.ass:fontsdir=fonts[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -movflags +faststart $HERE/.ffman.PARTIAL.mp4
 | [Script Info]
 | ScriptType: v4.00+
 | PlayResX: 1920
