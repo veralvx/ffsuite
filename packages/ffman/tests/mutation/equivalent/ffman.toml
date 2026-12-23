@@ -437,3 +437,15 @@ in = "ffman.jobs.convert.subtitles._written"
 from = "data = passed(path.read_bytes(), str(path)).data"
 to = "data = passed(path.read_bytes(), str(None)).data"
 why = "the name is for a refusal, caught here"
+
+[[equivalent]]
+in = "ffman.subs.ass._gaps"
+from = "is_held = False  # the word before, at ``at``"
+to = "is_held = None  # the word before, at ``at``"
+why = "it decides the first word's gap alone, which is dropped"
+
+[[equivalent]]
+in = "ffman.subs.ass._gaps"
+from = "is_held = False  # the word before, at ``at``"
+to = "is_held = True  # the word before, at ``at``"
+why = "it decides the first word's gap alone, which is dropped"
