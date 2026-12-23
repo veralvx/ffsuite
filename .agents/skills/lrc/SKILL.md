@@ -92,8 +92,9 @@ shows the last alone -- hundredths by default (`-precision 1..6`) -- a time endi
 whisper.cpp's `-olrc` (v1.8.4, `output_lrc`): `[by:whisper.cpp]`, then a line a segment,
 `[mm:ss.cc]` -- minutes past 59 not wrapped, three digits from 100 -- the speaker with `-di`, then
 the text as written, its leading space too; a newline in it breaks the line. ffmpeg's muxer
-(above). Navidrome writes none; Jellyfin saves a lyrics provider's file as it comes. ffman writes
-no LRC.
+(above). Navidrome writes none; Jellyfin saves a lyrics provider's file as it comes. subverter
+writes one by the rules below (`writers/lrc.py`), but for its minutes past 99, written and noted;
+ffman's command line writes none.
 
 ## Writing one all of them read alike
 
@@ -115,15 +116,18 @@ no LRC.
 
 4. The stamp first on its line, no blank before it (ffmpeg drops the line); several stamps for one
    text adjacent, no blank between (ffmpeg drops the one after it) -- or each line written out.
-   One line a stamp: a cue of two lines on one (ffmpeg's muxer writes each with its stamp, and its
+   One line a stamp: a cue of two lines, or two cues of one start, on one (ffmpeg's muxer writes each with its stamp, and its
    reader then shows the last alone).
 5. Lines in time order (Navidrome sorts only repeated lines).
 6. Every lyric line stamped: a lyric line without one is dropped by three and joined to the line
    before by Navidrome.
-7. An empty stamped line after the last lyric, at the time it ends: ffmpeg gives the last line no
+7. An empty stamped line where a line ends before the next starts, and after the last lyric: ffmpeg gives the last line no
    length -- converted or burned, it is never shown.
 8. Plain text, trimmed: no `<`...`>` (Navidrome takes HTML off, ffmpeg's conversions make them
-   tags), no backslash and no `{` (ffmpeg's conversions write a word joiner after a backslash and a
+   tags), no `[` first (ffmpeg takes it for a
+   stamp's and drops it) and no `[ti:x]` or stamp within (Navidrome, Jellyfin); a word joiner
+   (U+2060) after the `[`, `<` or `&`, or before a first `[`, keeps the text as it is to all four; no
+   backslash and no `{` (ffmpeg's conversions write a word joiner after a backslash and a
    `{` as `\{{}`, which libass alone reads back), no leading blank, no NUL or U+FFFE (ffmpeg's
    `utf8_check` rejects `0xFFFE`). Word stamps only for a player
    that reads them: ffmpeg and mpv draw them as text.
@@ -179,5 +183,6 @@ Navidrome 0.64.2 (`model/lyrics_lrc.go`, `lyrics_parse.go`, `core/lyrics/sources
 (`MediaBrowser.Providers/Lyric/LrcLyricParser.cs`, `LyricManager.cs`) and LrcParser 2025.623.0
 (`LrcParser/Parser/LyricParser.cs`, `Lrc/LrcParser.cs`, `Lrc/Lines/LrcLyricParser.cs`,
 `Lrc/Utils/LrcStartTimeUtils.cs`, `TimeTagUtils.cs`); whisper.cpp v1.8.4 (`examples/cli/cli.cpp`);
-Wikipedia, "LRC (file format)"; ffman's subverter `readers/lrc.py`, `markup.py`.
+Wikipedia, "LRC (file format)"; ffman's subverter `readers/lrc.py`, `writers/lrc.py`, `markup.py`. The writer's
+files were run through Navidrome 0.65.0's parser, LrcParser 2025.623.0 and ffmpeg n9.0.2.
 Measurements: `scripts/measure.py`.

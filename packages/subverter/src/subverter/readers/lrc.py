@@ -12,7 +12,7 @@ from itertools import groupby
 from typing import Final, NamedTuple
 
 from subverter._errors import counted, shown
-from subverter.markup import LRC_TIME, Markup, unstamped
+from subverter.markup import LRC_LAST, LRC_TIME, Markup, unstamped
 from subverter.readers.fields import exact, ms
 from subverter.readers.subrip import file_lines
 from subverter.readers.utf8 import Nuls, by_line, label, nul_notes
@@ -202,7 +202,7 @@ def _cues(timed: list[_Timed], odd: _Lines) -> list[Cue]:
         odd.shared += [(i, body) for i, body, _ in joined[1:]]
         starts.append(start)
         texts.append("\n".join(text for _, _, text in joined))
-    ends = [*starts[1:], starts[-1] + 3000] if starts else []
+    ends = [*starts[1:], starts[-1] + LRC_LAST] if starts else []
     return [Cue(s, e, t) for s, e, t in zip(starts, ends, texts, strict=True)]
 
 

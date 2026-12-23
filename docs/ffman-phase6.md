@@ -4485,7 +4485,12 @@ tests with 6.8.3's converters.*
       nested into a crash, two more quadratic paths. New proofs: 640 odd events drawn as their
       reading says, 840 random sheets as Chromium draws them. ffman's behaviour: one refusal lists
       `ass` and `ssa` too; a SubRip's tag within a brace shown as ffmpeg draws it; the unsaid fields.*
-- [ ] The LRC writer, last: no end times -- each line's start, the loss noted.
+- [x] The LRC writer, last: no end times -- each line's start, the loss noted.
+      *Done, in subverter (decisions' "Written LRC"): `subverter.write("lrc", reading)`. An end is
+      an empty stamped line where the next starts later, as every reader reads it, so only an
+      overlap's and a cue of no length's are lost, noted. ffmpeg's muxer weighed: no end, a cue's
+      lines each of one stamp, .995 s wrong. Proven by the readers themselves: Navidrome's,
+      Jellyfin's and ffmpeg's, on random files of what their grammars turn on.*
 - [ ] By word or by chunk: an output that holds either takes the choice (its
       flag decided in the spec), refused where the input times no words.
       Found by the SubRip and WebVTT review: ffmpeg's master, after 8.1, reads a WebVTT cue's

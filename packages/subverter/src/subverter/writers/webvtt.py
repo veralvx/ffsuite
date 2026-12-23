@@ -10,7 +10,7 @@ from typing import Final
 from subverter.markup import Markup
 from subverter.styled import Look
 from subverter.transcript import Reading
-from subverter.writers.parts import Form, Holds, Part, decimal, remarks, stamp
+from subverter.writers.parts import WJ, Form, Holds, Part, decimal, remarks, stamp
 
 __all__ = ["FORM"]
 
@@ -18,7 +18,6 @@ _REFERENCES: Final = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;"})
 _ROWS: Final = ("", "line:50%", "line:0")  # the bottom's, the default
 _COLUMNS: Final = ("align:left", "", "align:right")
 _ARROW: Final = re.compile("--(?=>)")
-_WJ: Final = "\u2060"  # drawn as nothing
 
 
 def _write(reading: Reading, parts: list[Part]) -> str:
@@ -58,7 +57,7 @@ def _cue(part: Part, text: str, settings: str) -> str:
 def _note(text: str) -> str:
     """A comment: an arrow in it, a timing line's, broken; no reference in it is read."""
     return (
-        "NOTE" + ("\n" if "\n" in text else " ") + _ARROW.sub("--" + _WJ, text) if text else "NOTE"
+        "NOTE" + ("\n" if "\n" in text else " ") + _ARROW.sub("--" + WJ, text) if text else "NOTE"
     )
 
 

@@ -18,11 +18,10 @@ from subverter.styled import Look, Run
 from subverter.styled.ass import ssa_place
 from subverter.styled.form import BOTTOM, PLAIN, tidy
 from subverter.transcript import Cue, Event, Reading
-from subverter.writers.parts import Form, Holds, Part, decimal, remarks
+from subverter.writers.parts import WJ, Form, Holds, Part, decimal, remarks
 
 __all__ = ["FORM"]
 
-_WJ: Final = "\u2060"
 _ESCAPED: Final = re.compile(r"\\(?=[Nnh{}])")
 _SIZE: Final = 60  # 16 * 1080 / 288
 _COLOURS: Final = "&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000"
@@ -131,9 +130,9 @@ def _text(runs: tuple[Run, ...], place: int) -> str:
     look = PLAIN
     for run in runs:
         if tags := _tags(look, run.look):
-            found += _WJ if found.endswith("\\") else ""
+            found += WJ if found.endswith("\\") else ""
             found += f"{{{tags}}}"
-        text = _ESCAPED.sub(r"\\" + _WJ, run.text)
+        text = _ESCAPED.sub(r"\\" + WJ, run.text)
         found += text.replace("{", r"\{").replace("}", r"\}").replace("\n", r"\N")
         look = run.look
     return found

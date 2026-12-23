@@ -86,7 +86,7 @@ as LRC with 0 cues).
 
 - **Ends and empty cues**: LRC has no end time -- each line ends at the next start (ffmpeg ends the
   last line at its own start; ffman's `subverter` extends it 3 s). An empty timed line `[mm:ss.xx]`
-  at a cue's end marks a gap's start. Reversed cues (`end < start`) are dropped by ffman (noted);
+  at a cue's end marks a gap's start; `subverter.write` puts one there and after the last cue. Reversed cues (`end < start`) are dropped by ffman (noted);
   zero-length cues (`end == start`) are kept by ffmpeg
   (from ASS, neither is an event since ffmpeg 9) and dropped by ffman's `normalize.cues`.
 - **Escaping by target**:
@@ -94,6 +94,8 @@ as LRC with 0 cues).
     character references when leaving WebVTT (`subverter.decoded`).
   - **ASS**: escape `{` and `}` as `\{` and `\}`; break `\N`, `\n`, `\h` by inserting U+2060 (word
     joiner) after `\`, as ffmpeg's `libavcodec/ass.c` and ffman's `paint.literal` do.
+  - **LRC**: no escape; the same joiner after a `[` or `<` that opens a time, a tag Navidrome reads
+    or HTML, after an `&` that opens a reference, and before a text's first `[` (the `lrc` record).
   - **NUL and U+FFFE**: `subverter` reads U+0000 as U+FFFD (noted); `ffman` also replaces U+FFFE
     with U+FFFD (noted) in kept cues, words, and passed-through ASS/SSA copies because ffmpeg's
     `utf8_check` rejects `0xFFFE` and drops the cue or fails the job.

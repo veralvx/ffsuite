@@ -41,9 +41,9 @@ def _one(fmt: str, text: str, markup: Markup = Markup.ASS) -> str:
 
 
 def test_a_format_without_a_writer_is_refused() -> None:
-    message = "unsupported subtitle format to write 'lrc' (srt, vtt, ass, csv, tsv, txt, json, json-full, whisperx)"
+    message = "unsupported subtitle format to write 'ssa' (srt, vtt, ass, lrc, csv, tsv, txt, json, json-full, whisperx)"
     with pytest.raises(subverter.Error, match=f"^{re.escape(message)}$"):
-        _ = subverter.write("lrc", _reading("a"))
+        _ = subverter.write("ssa", _reading("a"))
 
 
 @pytest.mark.parametrize(

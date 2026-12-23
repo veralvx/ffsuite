@@ -2,8 +2,8 @@
 
 Subtitles and transcripts read into one model, and written from it. Read: SubRip, WebVTT, ASS and
 SSA, LRC, CSV and TSV, and whisper-cli's, OpenAI whisper's, OpenAI API's (`verbose_json`),
-WhisperX's and ffmpeg's whisper filter's JSON. Written: SubRip, WebVTT, ASS, CSV, TSV, plain text,
-and whisper-cli's and WhisperX's JSON.
+WhisperX's and ffmpeg's whisper filter's JSON. Written: SubRip, WebVTT, ASS, LRC, CSV, TSV, plain
+text, and whisper-cli's and WhisperX's JSON.
 
 A file read becomes what it holds: its cues, the word timings where the format
 keeps them, notes on what of its cues it read otherwise than written or dropped, and a refusal --
@@ -72,23 +72,25 @@ start,end,text
 ("1 texts' bold, colours, fonts or the like left out, CSV holding none: the first, Hello there",)
 ```
 
-| Format      | Written as                                                                                                   |
-| ----------- | ------------------------------------------------------------------------------------------------------------ |
-| `srt`       | SubRip: `<b>`, `<i>`, `<u>`, `<s>`, `<font>`, a place `{\an8}`; a speaker before their words                 |
-| `vtt`       | WebVTT: a look past `<b>`, `<i>` and `<u>` a class, ruled in a `STYLE` block; `<v Bob>`, `NOTE`s, a title    |
-| `ass`       | ASS: one style, ffmpeg's own at 1080 lines, each look tags; a speaker its `Name`; an SSA's styles made ASS's |
-| `csv`       | whisper-cli's `start,end,text`, milliseconds, and `speaker` where a cue has one                              |
-| `tsv`       | OpenAI whisper's and WhisperX's, a line break a space                                                        |
-| `txt`       | a line a cue                                                                                                 |
-| `json`      | whisper-cli's `-oj`                                                                                          |
-| `json-full` | whisper-cli's `-ojf`, its tokens the words; refused where no word is timed                                   |
-| `whisperx`  | WhisperX's, words where they are timed                                                                       |
+| Format      | Written as                                                                                                                                                                              |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `srt`       | SubRip: `<b>`, `<i>`, `<u>`, `<s>`, `<font>`, a place `{\an8}`; a speaker before their words                                                                                            |
+| `vtt`       | WebVTT: a look past `<b>`, `<i>` and `<u>` a class, ruled in a `STYLE` block; `<v Bob>`, `NOTE`s, a title                                                                               |
+| `ass`       | ASS: one style, ffmpeg's own at 1080 lines, each look tags; a speaker its `Name`; an SSA's styles made ASS's                                                                            |
+| `lrc`       | LRC: a line a start, to the hundredth, an empty one where a cue ends before the next or is the last; cues of one start joined by a space; a speaker before their words, a title `[ti:]` |
+| `csv`       | whisper-cli's `start,end,text`, milliseconds, and `speaker` where a cue has one                                                                                                         |
+| `tsv`       | OpenAI whisper's and WhisperX's, a line break a space                                                                                                                                   |
+| `txt`       | a line a cue                                                                                                                                                                            |
+| `json`      | whisper-cli's `-oj`                                                                                                                                                                     |
+| `json-full` | whisper-cli's `-ojf`, its tokens the words; refused where no word is timed                                                                                                              |
+| `whisperx`  | WhisperX's, words where they are timed                                                                                                                                                  |
 
 Into its own format a text, its settings and its header are kept as written; into another they are
 as its players draw them: bold, italic, underline, strike, colour, font and size, one of nine places
 (a WebVTT's `line:` 0%, 50%, 0 or -1; another, noted, the third it falls in).
 Characters a player would take for markup are escaped, or broken by a word joiner (U+2060), which
-draws nothing. Every timed cue is written, overlaps and cues of no length too. Of a JSON the model
+draws nothing. Every timed cue is written, overlaps and cues of no length too, but what a format cannot
+hold, noted: one of no text into SubRip and LRC, and into LRC an end past the next start. Of a JSON the model
 holds the texts, the times, the words, the speakers, the language and the model: the rest -- a
 token's probability, a word's score -- is not read, and left out of a JSON written, never made up.
 

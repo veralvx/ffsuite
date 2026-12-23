@@ -8,6 +8,7 @@ from typing import Final, NamedTuple
 from subverter.colours import rgb
 
 __all__ = [
+    "LRC_LAST",
     "LRC_TIME",
     "STYLE",
     "TAG_OPENER",
@@ -57,6 +58,8 @@ _ESCAPES: Final = {"N": "\n", "n": " ", "h": "\u00a0", "{": "{", "}": "}"}
 # an LRC stamp's time, ``mm:ss.xx`` -- minutes, then seconds, a decimal -- its lines' in brackets
 # (``readers.lrc``), Enhanced LRC's words' in angle brackets (``unstamped``)
 LRC_TIME: Final = r"([0-9]+):([0-9]+(?:[.][0-9]+)?)"
+# an LRC's last line's length, ms, where no empty line ends it: ffman's own (docs/decisions.md)
+LRC_LAST: Final = 3000
 _WORD_STAMP: Final = re.compile(rf"<{LRC_TIME}>")
 
 

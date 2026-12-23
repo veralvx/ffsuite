@@ -179,7 +179,10 @@ column.
 whisper.cpp v1.8.4's `-olrc`: `[by:whisper.cpp]`, then a line a segment, `[mm:ss.cc]` (its
 centiseconds, minutes past 59 not wrapped, three digits from 100), the speaker with `-di`
 (`(speaker 0)`), then its text as written -- a leading space, any `<` or `[`, a tab; a newline in
-the text breaks the line. ffmpeg's muxer: above.
+the text breaks the line. ffmpeg's muxer: above. subverter's (`writers/lrc.py`): the title and, of
+an LRC, its other tags; a line a start, sorted, hundredths half up (an LRC's own to the ms), an empty
+line at an end the next start comes after and at the last's; a break a space, cues of one start
+joined by one; a word joiner where a reader would read the text as syntax; each loss noted.
 
 ## What LRC holds
 

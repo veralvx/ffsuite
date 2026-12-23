@@ -309,3 +309,19 @@ def test_an_events_look_said_again_in_tags_draws_the_same(
         first, second = (_frames(ffmpeg, Path(p), count) for p in (f"a.{kind}", "again.ass"))
         differ = [e for e, a, b in zip(events, first, second, strict=True) if a != b]
         assert differ == [], source
+
+
+def test_an_lrc_written_is_read_by_ffmpeg_as_its_texts(ffmpeg: str, tmp_path: Path) -> None:
+    chance = random.Random(0)  # noqa: S311 -- no secret: the same texts each run
+    pieces = (*_COMMON, "[", "]", "[00:05.00]", "[1:2]", "[SPEAKER_00]: ", "[ti:x]", ":", ".", "-")
+    drawn_ones = ("".join(chance.choices(pieces, k=chance.randint(1, 8))) for _ in range(3000))
+    texts = [text for text in drawn_ones if text.strip()]
+    cues = tuple(subverter.Cue(n * 1000, n * 1000 + 1000, text) for n, text in enumerate(texts))
+    reading = subverter.Reading("t", has_words=False, cues=cues, markup=subverter.Markup.PLAIN)
+    path = tmp_path / "a.lrc"
+    _ = path.write_text(subverter.write("lrc", reading).text, encoding="utf-8")
+    # copied, a text is as its demuxer reads it; the last one's end, the empty line's
+    blocks = tool(ffmpeg, "-v", "error", "-i", str(path), "-c", "copy", "-f", "srt", "-")
+    read = re.finditer(r"^[0-9]+\n([0-9:]+),000 --> ([0-9:]+),000\n(.*)\n$", blocks, re.MULTILINE)
+    said = [(_at(n), _at(n + 1), text.strip()) for n, text in enumerate(texts)]
+    assert [(m[1], m[2], m[3].replace("\u2060", "")) for m in read] == said

@@ -15,12 +15,15 @@ from subverter.styled.form import BOTTOM, PLAIN, tidy
 from subverter.transcript import Cue, Reading, Timing
 
 __all__ = [
+    "HEADED",
+    "WJ",
     "Form",
     "Holds",
     "Part",
     "Written",
     "decimal",
     "flat",
+    "noted",
     "parts",
     "placed",
     "remarks",
@@ -76,15 +79,20 @@ class Form:
     write: Callable[[Reading, list[Part]], str]
     markup: Markup | None = None
     words: bool = False  # nothing without them
+    # the notes of what its writing alone loses
+    losses: Callable[[Reading, list[Part]], list[str]] = lambda _reading, _parts: []
 
     def owns(self, reading: Reading) -> bool:
         """Whether ``reading``'s texts are in this format's markup."""
         return self.markup is reading.markup
 
 
+# a word joiner, drawn as nothing: what breaks characters a reader would read together, where its
+# format has no escape
+WJ: Final = "\u2060"
 _ZEROS: Final = re.compile(r"\.?0+\Z")  # a decimal's last
 # a header's line of the title, which is held apart (``Reading.title``): an LRC's, an ASS's
-_TITLE: Final = re.compile(r"\[ti:|[ \t]*Title:", re.IGNORECASE)
+HEADED: Final = re.compile(r"\[ti:|[ \t]*Title:", re.IGNORECASE)
 _NOTED: Final = (
     (Holds.BREAKS, "line breaks written as spaces"),
     (Holds.LOOKS, "texts' bold, colours, fonts or the like left out"),
@@ -128,11 +136,11 @@ def parts(reading: Reading, form: Form) -> tuple[list[Part], tuple[str, ...]]:
         text = _written(cue, reading.markup) if own else flat(runs)
         found.append(Part(cue, at, max(start, 0), end, read._replace(runs=runs), text, speaker))
     notes = [
-        *_counted(untimed, "cues left out: no time read for their start or end"),
-        *_counted(reversed_, "cues left out: ending before they begin, or before 0"),
-        *_counted(early, "cues begun before 0 written from 0"),
-        *_counted(empty, "cues left out: of no text, which SubRip ends"),
-        *(note for kind, what in _NOTED for note in _counted(lost[kind], what, form.name)),
+        *noted(untimed, "cues left out: no time read for their start or end"),
+        *noted(reversed_, "cues left out: ending before they begin, or before 0"),
+        *noted(early, "cues begun before 0 written from 0"),
+        *noted(empty, "cues left out: of no text, which SubRip ends"),
+        *(note for kind, what in _NOTED for note in noted(lost[kind], what, form.name)),
     ]
     if markup:
         names = ", ".join(sorted(markup))
@@ -181,7 +189,7 @@ def _spoken(runs: tuple[Run, ...], cue: Cue, form: Form) -> tuple[tuple[Run, ...
 def _beside(reading: Reading, form: Form, *, own: bool) -> list[str]:
     """The notes of what stands outside the cues' texts."""
     placeless = [word.text for word in reading.words if placed(word) is None]
-    notes = _counted(
+    notes = noted(
         placeless if Holds.WORDS in form.holds else (),
         "words' times left out: ending before they begin",
     )
@@ -191,16 +199,16 @@ def _beside(reading: Reading, form: Form, *, own: bool) -> list[str]:
         notes.append(f"{len(reading.words)} word timings left out, {form.name} holding none")
     if Holds.IDENTIFIERS not in form.holds:
         identifiers = [cue.identifier for cue in reading.cues if cue.identifier]
-        notes += _counted(identifiers, "identifiers left out", form.name)
+        notes += noted(identifiers, "identifiers left out", form.name)
     if not own:
-        header = [b for b in reading.header if b and not (reading.title and _TITLE.match(b))]
-        notes += _counted(header, "header lines or blocks not copied, another format's")
+        header = [b for b in reading.header if b and not (reading.title and HEADED.match(b))]
+        notes += noted(header, "header lines or blocks not copied, another format's")
     if Holds.COMMENTS not in form.holds:
         said = [comment.cue.text for comment in reading.comments]
-        notes += _counted(said, "comments left out", form.name)
+        notes += noted(said, "comments left out", form.name)
     elif not own:
         said = [c.cue.text for c in reading.comments if c.cue.start is not None or c.cue.speaker]
-        notes += _counted(said, "comments' times and speakers left out", form.name)
+        notes += noted(said, "comments' times and speakers left out", form.name)
     for kind, name, value in (
         (Holds.TITLE, "title", reading.title),
         (Holds.LANGUAGE, "language", reading.language),
@@ -219,7 +227,7 @@ def placed(word: Timing) -> tuple[int | None, int | None] | None:
     return start, word.end
 
 
-def _counted(texts: Sequence[str], what: str, name: str = "") -> list[str]:
+def noted(texts: Sequence[str], what: str, name: str = "") -> list[str]:
     """A note of ``texts``, if any: counted, the first quoted."""
     if not texts:
         return []
