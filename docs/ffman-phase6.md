@@ -4504,7 +4504,10 @@ tests with 6.8.3's converters.*
       row a word; JSON, `-ojf` -- each word's end kept where a mark can say it. Read back too,
       from a WebVTT's timestamps, ASS's karaoke and an Enhanced LRC, so ffman's word modes burn
       the first and the last. Proven by the players: libass, Chromium, ffmpeg, Navidrome and
-      Jellyfin. Found and fixed: a word's syllables burned with a space between; a highlighted
+      Jellyfin. Reviewed by three independent reviewers (the code; the formats, by their readers; the
+      documents), each finding proven, fixed and tested: among them, in ASS, a word of two looks or
+      lines lit in parts; a coloured word never grey in Chromium; a highlighted WebVTT's times lost
+      at a `<3`; a cue cut by an empty line. Found and fixed: a word's syllables burned with a space between; a highlighted
       word holding a `<` read as none; an LRC's last line over before its last word.*
 - [ ] Every conversion between the sources and targets above: property tests, corpus
       cases.

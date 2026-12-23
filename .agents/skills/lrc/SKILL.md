@@ -156,7 +156,8 @@ ffmpeg -i in.srt out.lrc                                                  # [re:
 ```
 
 ffman burns an LRC with `--burn-subs` and attaches one with `--add-subs` -- its own reading, each
-line to the next start, the last 3 s on, a file of no line it reads refused (`no timed text
+line to the next start, the last 3 s on (from its last word stamp, where it
+has one), a file of no line it reads refused (`no timed text
 found`); Matroska, MP4 and WebM each take the text in their codec.
 
 ## Example

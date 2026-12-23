@@ -115,7 +115,8 @@ with `--highlight_words`, write a cue per word span, the word in `<u>`. Their de
    as written) -- write the character itself.
 7. Markup only `<b> <i> <u>`, each closed, nested not crossed. Classes, voices, `lang`, ruby,
    timestamps, settings, `STYLE` and `REGION` only for a browser (VLC honours some, the table
-   says which); ffmpeg, mpv and ffman drop them all but the timestamps into ASS (above), a tag's text kept.
+   says which); ffmpeg and mpv drop them all but the timestamps, into ASS (above), ffman all but the
+   timestamps, its words' times; a tag's text is kept.
 
 ## Reading one correctly
 
