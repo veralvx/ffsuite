@@ -120,7 +120,7 @@ def parts(reading: Reading, form: Form) -> tuple[list[Part], tuple[str, ...]]:
         if start is None or end is None:
             untimed.append(said)
             continue
-        if end < max(start, 0):
+        if end < start or end <= 0 > start:
             reversed_.append(said)
             continue
         if form.markup is Markup.SUBRIP and not (cue.text.strip(" \n") if own else said):
@@ -137,7 +137,7 @@ def parts(reading: Reading, form: Form) -> tuple[list[Part], tuple[str, ...]]:
         found.append(Part(cue, at, max(start, 0), end, read._replace(runs=runs), text, speaker))
     notes = [
         *noted(untimed, "cues left out: no time read for their start or end"),
-        *noted(reversed_, "cues left out: ending before they begin, or before 0"),
+        *noted(reversed_, "cues left out: ending before they begin, or by 0"),
         *noted(early, "cues begun before 0 written from 0"),
         *noted(empty, "cues left out: of no text, which SubRip ends"),
         *(note for kind, what in _NOTED for note in noted(lost[kind], what, form.name)),

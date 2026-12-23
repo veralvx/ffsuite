@@ -95,7 +95,7 @@ _TIMES = Reading(
         Cue(0, None, "none"),
         Cue(2000, 1999, "back"),
         Cue(-5, -1, "before"),
-        Cue(-5, 0, "clamped"),
+        Cue(-5, 1000, "clamped"),
         Cue(3_600_000, 3_600_000, "still"),
         Cue(363_540_005, 363_540_014, "long"),
         Cue(5, 9, "early"),
@@ -110,7 +110,7 @@ _TIMES = Reading(
         (
             "srt",
             [
-                "00:00:00,000 --> 00:00:00,000",
+                "00:00:00,000 --> 00:00:01,000",
                 "01:00:00,000 --> 01:00:00,000",
                 "100:59:00,005 --> 100:59:00,014",
                 "00:00:00,005 --> 00:00:00,009",
@@ -120,13 +120,13 @@ _TIMES = Reading(
         (
             "ass",
             [
-                "0:00:00.00,0:00:00.00",
+                "0:00:00.00,0:00:01.00",
                 "1:00:00.00,1:00:00.00",
                 "100:59:00.01,100:59:00.01",
                 "0:00:00.01,0:00:00.01",
             ],
         ),
-        ("csv", ["0,0", "3600000,3600000", "363540005,363540014", "5,9"]),
+        ("csv", ["0,1000", "3600000,3600000", "363540005,363540014", "5,9"]),
     ],
 )
 def test_a_cue_is_kept_in_its_place_but_one_of_no_time(fmt: str, times: list[str]) -> None:
@@ -141,9 +141,18 @@ def test_a_cue_is_kept_in_its_place_but_one_of_no_time(fmt: str, times: list[str
     assert re.findall(pattern, text, re.MULTILINE) == times
     assert notes == (
         "2 cues left out: no time read for their start or end: the first, none",
-        "2 cues left out: ending before they begin, or before 0: the first, back",
+        "2 cues left out: ending before they begin, or by 0: the first, back",
         "1 cues begun before 0 written from 0: the first, clamped",
     )
+
+
+@pytest.mark.parametrize("fmt", ["srt", "vtt", "csv", "lrc"])
+def test_a_cue_over_by_0_is_none_one_begun_at_0_is(fmt: str) -> None:
+    cues = (Cue(-1, 0, "over"), Cue(0, 0, "still"))
+    reading = Reading("t", has_words=False, cues=cues, markup=Markup.PLAIN)
+    text, notes = subverter.write(fmt, reading)
+    assert ("over" in text, "still" in text) == (False, True)
+    assert notes[0] == "1 cues left out: ending before they begin, or by 0: the first, over"
 
 
 def test_a_format_of_no_times_keeps_every_cue() -> None:

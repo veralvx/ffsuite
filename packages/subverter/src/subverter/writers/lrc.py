@@ -15,17 +15,17 @@ import re
 from itertools import groupby
 from typing import Final, NamedTuple
 
-from subverter.markup import LRC_LAST, Markup
-from subverter.transcript import Reading
+from subverter.markup import LRC_LAST, Markup, lrc_time
+from subverter.transcript import Cue, Reading
 from subverter.writers.parts import HEADED, WJ, Form, Holds, Part, noted
 
 __all__ = ["FORM"]
 
-# a time in brackets of either kind, anywhere (LrcParser's line stamps; the word stamps); a tag
-# Navidrome reads anywhere (``lrcIdRegex``); what opens an HTML element or comment, or a number's
-# reference
+# a time in brackets of either kind, anywhere (LrcParser's line stamps; the word stamps), its digits
+# any script's (.NET's ``\d``: LrcParser refuses the file); a tag Navidrome reads anywhere
+# (``lrcIdRegex``); what opens an HTML element or comment, or a number's reference
 _READ: Final = re.compile(
-    r"[\[<](?=[0-9]+:[0-9][0-9:.]*[\]>])|\[(?=(?:ar|ti|offset|lang):)|<(?=[A-Za-z/!?])|&(?=#[0-9xX])"
+    r"[\[<](?=\d+:\d[\d:.]*[\]>])|\[(?=(?:ar|ti|offset|lang):)|<(?=[A-Za-z/!?])|&(?=#[0-9xX])"
 )
 _NAMED: Final = re.compile(r"&([0-9A-Za-z]{1,32};?)")  # HTML's longest name is of 31
 _LATE: Final = 100 * 60 * 1000  # from it, minutes of three digits: no stamp to Navidrome
@@ -57,12 +57,17 @@ def _lines(parts: list[Part], *, own: bool) -> list[_Line]:
         texts = "\n".join(said).split("\n") if own else [_plain(" ".join(said))]
         ends = [at(part.end) for part in run]
         until = max(ends) if after is None else min(max(ends), after)
-        # the end its reader gave an LRC's last is not the file's
-        given = own and after is None and until == start + LRC_LAST
+        given = own and after is None and all(_given(part.cue) for part in run)
         closed = start < until != after and not given
-        endless = [part for part, end in zip(run, ends, strict=True) if not start < end == until]
+        held = [given or start < end == until for end in ends]
+        endless = [part for part, said_so in zip(run, held, strict=True) if not said_so]
         found.append(_Line(start, texts, run, until if closed else None, endless))
     return found
+
+
+def _given(cue: Cue) -> bool:
+    """Whether a cue's end is the one its reader gives an LRC's last, not the file's."""
+    return cue.end == (cue.start or 0) + LRC_LAST
 
 
 def _plain(text: str) -> str:
@@ -82,9 +87,10 @@ def _write(reading: Reading, parts: list[Part]) -> str:
     if title := _untagged(reading):
         written.insert(0, f"[ti:{_plain(title.translate(_ROUND))}]")
     for line in _lines(parts, own=own):
-        written += [f"{_stamp(line.start)}{text}" for text in line.texts]
+        stamp = f"[{lrc_time(line.start)}]"
+        written += [f"{stamp}{text}" for text in line.texts]
         if line.end is not None:
-            written.append(_stamp(line.end))
+            written.append(f"[{lrc_time(line.end)}]")
     return "".join(f"{line}\n" for line in written)
 
 
@@ -100,32 +106,21 @@ def _losses(reading: Reading, parts: list[Part]) -> list[str]:
         [title] if title != title.translate(_ROUND) else [],
         "titles' square brackets written round, one ending its tag",
     )
-    if FORM.owns(reading):
-        return notes
-    lines = _lines(parts, own=False)
-    empty = [part for part in parts if not part.text]
-    for found, what in (
-        (empty, "cues of no text left out, an empty line ending the one before"),
-        (
-            [part for line in lines for part in line.parts[1:]],
-            "cues joined to another of their start",
-        ),
-        (
-            [part for line in lines for part in line.endless],
-            "cues' ends left out, LRC ending a line where the next begins",
-        ),
-        (
-            [part for line in lines if line.start >= _LATE for part in line.parts],
-            "cues begun past 99 minutes, which Navidrome reads as text of the line before",
-        ),
-    ):
-        notes += noted([part.text for part in found], what)
-    return notes
-
-
-def _stamp(ms: int) -> str:
-    fraction = f"{ms % 1000:03d}".removesuffix("0")
-    return f"[{ms // 60000:02d}:{ms // 1000 % 60:02d}.{fraction}]"
+    own = FORM.owns(reading)
+    lines = _lines(parts, own=own)
+    beside = [tag for tag in reading.header if own and tag.startswith("[bg:")]
+    empty = [part.cue.text for part in parts if not own and not part.text]
+    joined = [part.text for line in lines for part in line.parts[1:]]
+    endless = [part.text for line in lines for part in line.endless]
+    late = [line.parts[0].text for line in lines if (line.end or line.start) >= _LATE]
+    return [
+        *notes,
+        *noted(beside, "background vocals written before the lines, not after their own"),
+        *noted(empty, "cues of no text left out, an empty line ending the one before"),
+        *noted(joined, "cues joined to another of their start"),
+        *noted(endless, "cues' ends left out, LRC ending a line where the next begins"),
+        *noted(late, "lines begun or ended past 99 minutes, a stamp Navidrome reads as text"),
+    ]
 
 
 FORM: Final = Form("LRC", frozenset((Holds.TIMES, Holds.TITLE)), _write, Markup.LRC, losses=_losses)

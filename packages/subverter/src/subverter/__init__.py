@@ -2,8 +2,8 @@
 
 Read (``FORMATS``): SubRip, WebVTT, ASS and SSA, LRC, CSV and TSV, and whisper-cli's, OpenAI
 whisper's, WhisperX's and ffmpeg's whisper filter's JSON.
-Written (``WRITTEN``): SubRip, WebVTT, ASS, CSV, TSV, plain text, and whisper-cli's and WhisperX's
-JSON.
+Written (``WRITTEN``): SubRip, WebVTT, ASS, LRC, CSV, TSV, plain text, and whisper-cli's and
+WhisperX's JSON.
 """
 
 from subverter._errors import Error

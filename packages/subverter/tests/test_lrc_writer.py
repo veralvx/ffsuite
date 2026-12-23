@@ -111,19 +111,42 @@ def test_each_loss_is_noted_the_first_named() -> None:
             "1 cues joined to another of their start: the first, c",
             f"1 {_ENDS}c",
             (
-                "1 cues begun past 99 minutes, which Navidrome reads as text of the line before: "
+                "1 lines begun or ended past 99 minutes, a stamp Navidrome reads as text: "
                 "the first, late"
             ),
         ),
     )
 
 
-@pytest.mark.parametrize("start", [5999994, 5999995])
-def test_a_line_is_late_by_its_stamp(start: int) -> None:
-    written = subverter.write("lrc", _plain((start, 6060000, "a")))
-    late = start == 5999995
-    assert written.text.startswith("[100:00.00]" if late else "[99:59.99]")
-    assert len(written.notes) == late
+@pytest.mark.parametrize(
+    ("cue", "text", "late"),
+    [
+        ((5990000, 5999994, "a"), "[99:50.00]a\n[99:59.99]\n", False),
+        ((5990000, 5999995, "a"), "[99:50.00]a\n[100:00.00]\n", True),
+        ((5999995, 5999995, "a"), "[100:00.00]a\n", True),
+    ],
+)
+def test_a_line_is_late_by_its_stamps(cue: tuple[int, int, str], text: str, *, late: bool) -> None:
+    written = subverter.write("lrc", _plain(cue))
+    note = "1 lines begun or ended past 99 minutes, a stamp Navidrome reads as text: the first, a"
+    assert written.text == text
+    assert [n for n in written.notes if "99" in n] == [note] * late
+
+
+def test_a_line_over_by_0_is_none() -> None:
+    # written at 0, it were shown to the next
+    text = "[-00:01.00]a\n[00:00.00]\n[00:05.00]b\n"
+    note = "1 cues left out: ending before they begin, or by 0: the first, a"
+    assert subverter.write("lrc", _read(text)) == Written("[00:00.00]\n[00:05.00]b\n", (note,))
+    # one over after it is held, and the 3 s of the last are no line's
+    note = "1 cues begun before 0 written from 0: the first, a"
+    assert subverter.write("lrc", _read("[-00:01.00]a\n")) == Written("[00:00.00]a\n", (note,))
+
+
+def test_a_cue_of_no_text_is_named_as_written() -> None:
+    read = subverter.read("srt", b"1\n00:00:01,000 --> 00:00:02,000\n<b></b>\n", "a.srt")
+    note = "1 cues of no text left out, an empty line ending the one before: the first, <b></b>"
+    assert subverter.write("lrc", read) == Written("", (note,))
 
 
 @pytest.mark.parametrize(
@@ -136,6 +159,11 @@ def test_a_line_is_late_by_its_stamp(start: int) -> None:
         ("a [00:05.00]b", f"a [{_WJ}00:05.00]b"),
         ("[00:05.00]b", f"{_WJ}[{_WJ}00:05.00]b"),
         ("a <00:05.00>b <1:00:05>", f"a <{_WJ}00:05.00>b <{_WJ}1:00:05>"),
+        # of any script's digits: LrcParser, matching them, refuses the whole file
+        (
+            "a[\u0660\u0661:\u0660\u0662.\u0660\u0663]",
+            f"a[{_WJ}\u0660\u0661:\u0660\u0662.\u0660\u0663]",
+        ),
         ("[10:5 [1.5] <3 [a:1]", f"{_WJ}[10:5 [1.5] <3 [a:1]"),
         # a tag Navidrome reads anywhere; another, at a line's start alone
         ("a [ti:b] [offset:1]", f"a [{_WJ}ti:b] [{_WJ}offset:1]"),
@@ -178,8 +206,11 @@ def test_an_lrc_into_its_own_is_as_written() -> None:
         "[TI:T [a]\n[ar:x]\n[00:01.234]<00:01.23>one <b> &amp;\n[00:01.234]two\n"
         "[00:02.50] twice\n[00:03.00]\n[00:09.00] twice\n[100:00.00]late\n"
     )
-    assert subverter.write("lrc", _read(lrc)) == Written(again, ())
-    assert subverter.write("lrc", _read(again)) == Written(again, ())
+    note = (
+        "1 lines begun or ended past 99 minutes, a stamp Navidrome reads as text: the first, late"
+    )
+    assert subverter.write("lrc", _read(lrc)) == Written(again, (note,))
+    assert subverter.write("lrc", _read(again)) == Written(again, (note,))
 
 
 def test_an_lrcs_own_cue_of_its_own_end_is_ended() -> None:
@@ -188,6 +219,21 @@ def test_an_lrcs_own_cue_of_its_own_end_is_ended() -> None:
     own = Reading("t", has_words=False, cues=cues, markup=Markup.LRC, title="T")
     text = "[ti:T]\n[00:01.00]a\n[00:01.50]\n[00:02.00]b\n[00:09.00]\n"
     assert subverter.write("lrc", own) == Written(text, ())
+
+
+def test_an_lrcs_own_ends_no_line_says_are_noted() -> None:
+    cues = (Cue(0, 3000, "a"), Cue(1000, 2000, "b"), Cue(2500, 5500, "c"), Cue(2500, 2600, "d"))
+    own = Reading("t", has_words=False, cues=cues, markup=Markup.LRC)
+    assert subverter.write("lrc", own) == Written(
+        "[00:00.00]a\n[00:01.00]b\n[00:02.00]\n[00:02.50]c\n[00:02.50]d\n[00:05.50]\n",
+        ("1 cues joined to another of their start: the first, d", f"2 {_ENDS}a"),
+    )
+
+
+def test_an_lrcs_background_vocals_lose_their_line_noted() -> None:
+    written = subverter.write("lrc", _read("[00:01.00]a\n[bg:<00:01.50>ooh]\n"))
+    note = "1 background vocals written before the lines, not after their own: the first, "
+    assert written == Written("[bg:<00:01.50>ooh]\n[00:01.00]a\n", (f"{note}[bg:<00:01.50>ooh]",))
 
 
 _PIECES = (

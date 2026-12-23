@@ -16,6 +16,7 @@ __all__ = [
     "Markup",
     "decoded",
     "drawn",
+    "lrc_time",
     "overridden",
     "unclosed",
     "unstamped",
@@ -253,6 +254,12 @@ def untagged(text: str, *, into: str = "", webvtt: bool = False) -> str:
     end = text.rfind(">") + 1
     rest = unclosed(text) if webvtt else ""
     return _TAG.sub(into, text[:end]) + text[end : len(text) - len(rest)] + (into if rest else "")
+
+
+def lrc_time(ms: int) -> str:
+    """``ms``, from 0, as an LRC stamp's time: hundredths, or its ms where not whole ones."""
+    fraction = f"{ms % 1000:03d}".removesuffix("0")
+    return f"{ms // 60000:02d}:{ms // 1000 % 60:02d}.{fraction}"
 
 
 def unstamped(text: str) -> str:

@@ -12,7 +12,7 @@ from itertools import groupby
 from typing import Final, NamedTuple
 
 from subverter._errors import counted, shown
-from subverter.markup import LRC_LAST, LRC_TIME, Markup, unstamped
+from subverter.markup import LRC_LAST, LRC_TIME, Markup, lrc_time, unstamped
 from subverter.readers.fields import exact, ms
 from subverter.readers.subrip import file_lines
 from subverter.readers.utf8 import Nuls, by_line, label, nul_notes
@@ -23,6 +23,7 @@ __all__ = ["read"]
 _BLANKS: Final = " \t"  # ffmpeg's lrcdec's (find_header, read_ts, count_ts)
 _TIME: Final = rf"\[(-?){LRC_TIME}\]"  # [mm:ss.xx]; a minus before 0, ffmpeg's lrcenc's
 _STAMP: Final = re.compile(_TIME)
+_WORD: Final = re.compile(rf"<(-?){LRC_TIME}>")  # Enhanced LRC's, a word's; never of a minus
 # a line's stamps, blanks between them (as Navidrome reads them), then its text
 _STAMPS: Final = re.compile(rf"{_TIME}(?:[{_BLANKS}]*{_TIME})*")
 _BLANK_RUN: Final = re.compile(rf"[{_BLANKS}]+")  # squeezed to a space, as ffman shows a text
@@ -147,8 +148,9 @@ def _rows(lines: list[str], name: str, offset: int) -> tuple[list[Cue], Nuls, _L
     (``utf8.by_line``: what is still not UTF-8, refused by its line); their NULs. A line of no
     text or a tag is no lyric; any other line no stamp opens is dropped (``_Lines``).
     """
-    # each timed line: its starts, its line (from 1), as written from its stamps, its text
-    stamped: list[tuple[list[int], int, str, str]] = []
+    # each timed line: its starts, the first as written, its line (from 1), as written from its
+    # stamps, its text
+    stamped: list[tuple[list[int], Fraction, int, str, str]] = []
     odd = _Lines()
     for i, line in enumerate(lines, 1):
         body = line.lstrip(_BLANKS)
@@ -161,7 +163,7 @@ def _rows(lines: list[str], name: str, offset: int) -> tuple[list[Cue], Nuls, _L
             if (r := _read(m)) is not None and (s := ms(r.time - offset, 1)) is not None
         ]
         if run and kept:  # kept is empty without a run: run narrows the type alone
-            stamped.append(([s for _, s in kept], i, body, body[run.end() :]))
+            stamped.append(([s for _, s in kept], kept[0][0].time, i, body, body[run.end() :]))
             if len(body) < len(line):
                 odd.blanked.append((i, body))
             if any(r.time < 0 for r, _ in kept):
@@ -170,11 +172,11 @@ def _rows(lines: list[str], name: str, offset: int) -> tuple[list[Cue], Nuls, _L
                 odd.late.append((i, body))
         elif body and not _TAG.match(body):
             odd.dropped.append((i, body))
-    whole = by_line([(i, text) for _, i, _, text in stamped], name)
+    whole = by_line([(i, text) for _, _, i, _, text in stamped], name)
     timed: list[_Timed] = []
-    for (starts, i, body, _), text in zip(stamped, whole.texts, strict=True):
+    for (starts, first, i, body, _), text in zip(stamped, whole.texts, strict=True):
         shown_as = _BLANK_RUN.sub(" ", unstamped(text)).strip(" ")  # once a line, not a stamp
-        timed += [(s, i, body, text, shown_as) for s in starts]
+        timed += [(s, i, body, _moved(text, s - first), shown_as) for s in starts]
     timed.sort()  # by start, then line: the file's order within a start
     cues = _cues(timed, odd)
     odd.shared = sorted(set(odd.shared))  # a line once, by the file's order
@@ -211,6 +213,20 @@ class _Stamp(NamedTuple):
 
     time: Fraction
     seconds: Fraction
+
+
+def _moved(text: str, by: Fraction) -> str:
+    """``text``, its word stamps ``by`` ms later, as its line is: by the offset, or a later stamp.
+
+    A repeated line's are its first stamp's, as Navidrome reads them (``shiftELRCCues``).
+    """
+
+    def later(word: re.Match[str]) -> str:
+        read = _read(word)
+        at = ms(read.time + by, 1) if read else None
+        return word[0] if at is None else f"<{lrc_time(max(at, 0))}>"
+
+    return _WORD.sub(later, text) if by else text
 
 
 def _read(stamp: re.Match[str]) -> _Stamp | None:

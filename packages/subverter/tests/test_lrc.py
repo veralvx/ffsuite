@@ -362,3 +362,23 @@ def test_an_lrcs_tags_are_its_title_and_header() -> None:
     assert read.title == "A\ufffd title\u00a0"
     assert read.header == ("[ti: A\ufffd title\u00a0 ]", "[ar:Xa]", "[ti:Second]")
     assert subverter.read("lrc", b"[00:01.00]a\n[ar:x]", "a.lrc").title == ""
+
+
+@pytest.mark.parametrize(
+    ("text", "texts"),
+    [
+        # by the offset; from 0 at the least
+        ("[offset:+500]\n[00:01.00]<00:01.00>a <00:01.5>b\n", ["<00:00.50>a <00:01.00>b"]),
+        ("[offset:+2000]\n[00:02.50]<00:01.00>a\n", ["<00:00.00>a"]),
+        # a repeated line's are its first stamp's: earlier, or later
+        (
+            "[00:10.00][00:01.00]<00:10.00>a <00:10.255>b\n",
+            ["<00:01.00>a <00:01.255>b", "<00:10.00>a <00:10.255>b"],
+        ),
+        # what no reader reads as a time, as written
+        ("[offset:+500]\n[00:01.00]<00:099.00>a <b>\n", ["<00:099.00>a <b>"]),
+        ("[00:01.00]<00:1.5>a\n", ["<00:1.5>a"]),
+    ],
+)
+def test_word_stamps_are_moved_with_their_line(text: str, texts: list[str]) -> None:
+    assert [cue.text for cue in subverter.read("lrc", text.encode(), "a.lrc").cues] == texts

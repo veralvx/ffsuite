@@ -31,17 +31,17 @@ rounding rule against `ffmpeg` and `subverter`/`ffman`, failing on any differenc
 
 A direction loses whatever the target's column lacks of the source's, plus what its converter drops.
 
-| Element                 | SubRip                   | WebVTT                                       | ASS (SSA)                           | LRC                        | CSV / TSV                | whisper JSON                                        | Plain text |
-| ----------------------- | ------------------------ | -------------------------------------------- | ----------------------------------- | -------------------------- | ------------------------ | --------------------------------------------------- | ---------- |
-| Times                   | start, end; ms           | start, end; ms                               | start, end; cs                      | start; cs                  | start, end; ms           | whisper-cli ms (x10); OpenAI, WhisperX seconds      | none       |
-| Line breaks             | lines                    | lines                                        | `\N`                                | none (repeated start line) | CSV quoted; TSV broken   | `\n`                                                | none       |
-| Bold, italic, underline | `b i u`, and `s`         | `b i u`; strike by `STYLE`                   | `\b \i \u \s`                       | none                       | none                     | none                                                | none       |
-| Colour, font, size      | `<font color face size>` | `STYLE` classes                              | styles, `\c \fn \fs`                | none                       | none                     | none                                                | none       |
-| Position                | `{\an1-9}`               | `line`, `position`, `align`, `size`, regions | alignment, margins, `\pos`, `\move` | none                       | none                     | none                                                | none       |
-| Speakers                | text prefix              | `<v name>`                                   | `Name`                              | none                       | CSV `-di` column; TSV no | `speaker` (whisper-cli `-di`, WhisperX `--diarize`) | none       |
-| Word times              | a cue a word (`<u>`)     | timestamps; a cue a word                     | `\k` (`\kf`, `\ko`)                 | Enhanced LRC `<mm:ss.xx>`  | a row a word             | `-ojf` tokens; per-segment or top-level `words`     | none       |
-| Identifiers, comments   | index                    | identifiers, `NOTE`                          | `Comment:` events                   | none                       | none                     | none                                                | none       |
-| Title, header           | none                     | `WEBVTT` title text                          | `Title`, `[Script Info]`            | `[ti:]` and ID tags        | header row               | `result.language`, model, `duration`                | none       |
+| Element                 | SubRip                   | WebVTT                                       | ASS (SSA)                           | LRC                                                | CSV / TSV                | whisper JSON                                        | Plain text |
+| ----------------------- | ------------------------ | -------------------------------------------- | ----------------------------------- | -------------------------------------------------- | ------------------------ | --------------------------------------------------- | ---------- |
+| Times                   | start, end; ms           | start, end; ms                               | start, end; cs                      | start; cs                                          | start, end; ms           | whisper-cli ms (x10); OpenAI, WhisperX seconds      | none       |
+| Line breaks             | lines                    | lines                                        | `\N`                                | none (ffmpeg repeats the start; subverter a space) | CSV quoted; TSV broken   | `\n`                                                | none       |
+| Bold, italic, underline | `b i u`, and `s`         | `b i u`; strike by `STYLE`                   | `\b \i \u \s`                       | none                                               | none                     | none                                                | none       |
+| Colour, font, size      | `<font color face size>` | `STYLE` classes                              | styles, `\c \fn \fs`                | none                                               | none                     | none                                                | none       |
+| Position                | `{\an1-9}`               | `line`, `position`, `align`, `size`, regions | alignment, margins, `\pos`, `\move` | none                                               | none                     | none                                                | none       |
+| Speakers                | text prefix              | `<v name>`                                   | `Name`                              | none                                               | CSV `-di` column; TSV no | `speaker` (whisper-cli `-di`, WhisperX `--diarize`) | none       |
+| Word times              | a cue a word (`<u>`)     | timestamps; a cue a word                     | `\k` (`\kf`, `\ko`)                 | Enhanced LRC `<mm:ss.xx>`                          | a row a word             | `-ojf` tokens; per-segment or top-level `words`     | none       |
+| Identifiers, comments   | index                    | identifiers, `NOTE`                          | `Comment:` events                   | none                                               | none                     | none                                                | none       |
+| Title, header           | none                     | `WEBVTT` title text                          | `Title`, `[Script Info]`            | `[ti:]` and ID tags                                | header row               | `result.language`, model, `duration`                | none       |
 
 ## What ffmpeg's conversions keep and lose
 
@@ -86,8 +86,8 @@ as LRC with 0 cues).
 
 - **Ends and empty cues**: LRC has no end time -- each line ends at the next start (ffmpeg ends the
   last line at its own start; ffman's `subverter` extends it 3 s). An empty timed line `[mm:ss.xx]`
-  at a cue's end marks a gap's start; `subverter.write` puts one there and after the last cue. Reversed cues (`end < start`) are dropped by ffman (noted);
-  zero-length cues (`end == start`) are kept by ffmpeg
+  at a cue's end marks a gap's start; `subverter.write` puts one there and after the last cue.
+  Reversed cues (`end < start`) are dropped by ffman (noted); zero-length cues (`end == start`) are kept by ffmpeg
   (from ASS, neither is an event since ffmpeg 9) and dropped by ffman's `normalize.cues`.
 - **Escaping by target**:
   - **WebVTT**: escape `&` as `&amp;` and `<` as `&lt;` (and `-->` never in cue text); decode HTML
