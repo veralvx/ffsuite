@@ -3,9 +3,10 @@
 Spaces always may. Between characters with none: never inside a cluster (a mark, what LB9 holds
 to the character before it, an Indic conjunct, an emoji's joiners, what libass skips); always
 after a zero-width space (LB8); never where UAX #14 forbids -- before a zero-width space (LB7),
-WJ (LB11), GL (LB12a), CL, CP, EX, IS (LB13), BA, HY, NS (LB21), IN (LB22), PO (LB25's,
+WJ (LB11), GL (LB12a), CL, CP, EX, IS, SY (LB13), BA, HY, NS (LB21), IN (LB22), PO (LB25's,
 anywhere) and CJ (strict, as its default resolves it), after a zero-width joiner (LB8a), WJ, GL
-(LB12), OP (LB14), BB (LB21) and PR, and a quote by its side; otherwise beside a wide character
+(LB12), OP (LB14), BB (LB21) and PR, and a quote by its side -- both sides of one that
+is neither opening nor closing (LB19); otherwise beside a wide character
 (an ideograph, kana, hangul), and between Thai's and its kin's syllables -- not inside a word,
 which needs a dictionary (UAX #14: SA), but never after a vowel written before its consonant,
 nor before one written after.
@@ -56,6 +57,12 @@ SKIPPED: Final = points(
 # Thai's and Lao's vowels and repetition marks written after their consonant: letters (Lo, Lm),
 # not marks, so a cluster does not hold them
 _FOLLOWING: Final = frozenset("\u0e30\u0e32\u0e33\u0e45\u0e46\u0eb0\u0eb2\u0eb3\u0ec6")
+# HangulSyllableType: L, V and T; a precomposed syllable is LV or LVT
+_LEADING: Final = re.compile("[\u1100-\u115f\ua960-\ua97c]")
+_VOWEL: Final = re.compile("[\u1160-\u11a7\ud7b0-\ud7c6]")
+_TRAILING: Final = re.compile("[\u11a8-\u11ff\ud7cb-\ud7fb]")
+_TRAILINGS: Final = 28  # none, or one of 27: how a syllable's code point counts them
+_TONES: Final = points((0x1F3FB, 0x1F3FF))  # emoji-data's Emoji_Modifier
 _ZWJ: Final = "\u200d"  # the zero-width joiner: one sequence of the characters around it
 _ZW: Final = "\u200b"  # the zero-width space: a break after it, none before (LB7, LB8)
 _WIDE_FIRSTS: Final = tuple(first for first, _ in WIDE)  # each wide range's first, for bisect
@@ -90,7 +97,8 @@ def breakable(before: str, after: str) -> bool:
 
     UAX #14's rules in its order: never before a zero-width space (LB7), always after one
     (LB8); never after a zero-width joiner (LB8a), nor before what attaches to the character
-    before it (LB9), whose class is that character's; then the classes'.
+    before it (LB9), whose class is that character's; then the classes'; nor inside a Hangul
+    syllable (LB26), nor before an emoji's skin tone (LB30b).
     """
     last = _base(before)
     first = after[0]
@@ -99,6 +107,8 @@ def breakable(before: str, after: str) -> bool:
     if last == _ZW:
         return True
     if before.endswith(_ZWJ) or first in ATTACHED or first in NO_START or last in NO_END:
+        return False
+    if first in _TONES or _one_syllable(last, first):  # a word opening on one
         return False
     if is_wide(last) or is_wide(first):
         return True
@@ -117,9 +127,30 @@ def _joins(unit: str, c: str) -> bool:
     """Whether ``c`` belongs to the unit before it, never broken from it.
 
     A mark; what attaches to it (LB9: ``ATTACHED``); what libass skips; a character past a
-    virama (an Indic conjunct: combining class 9) or a zero-width joiner (an emoji sequence).
+    virama (an Indic conjunct: combining class 9) or a zero-width joiner (an emoji sequence); an
+    emoji's skin tone (LB30b); a Hangul syllable's next letter (LB26).
     """
-    return is_mark(c) or c in ATTACHED or c in SKIPPED or unit.endswith(_ZWJ) or unit[-1] in VIRAMAS
+    if is_mark(c) or c in ATTACHED or c in SKIPPED or c in _TONES:
+        return True
+    return unit.endswith(_ZWJ) or unit[-1] in VIRAMAS or _one_syllable(unit[-1], c)
+
+
+def _one_syllable(before: str, after: str) -> bool:
+    """Whether two Hangul letters, or a syllable and one, are one syllable (LB26, UAX #29)."""
+    if after < "\u1100":
+        return False
+    if _LEADING.fullmatch(before):
+        syllable = "\uac00" <= after <= "\ud7a3"
+        return syllable or bool(_LEADING.fullmatch(after) or _VOWEL.fullmatch(after))
+    if _VOWEL.fullmatch(before) or _open(before):
+        return bool(_VOWEL.fullmatch(after) or _TRAILING.fullmatch(after))
+    closed = "\uac00" <= before <= "\ud7a3" or bool(_TRAILING.fullmatch(before))
+    return closed and bool(_TRAILING.fullmatch(after))
+
+
+def _open(c: str) -> bool:
+    """A precomposed syllable with no trailing letter (LV)."""
+    return "\uac00" <= c <= "\ud7a3" and (ord(c) - 0xAC00) % _TRAILINGS == 0
 
 
 def _base(unit: str) -> str:

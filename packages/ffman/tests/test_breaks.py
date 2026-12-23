@@ -42,6 +42,23 @@ from ffman.subs.breaks import SKIPPED, breakable, is_wide, segments
         ("日", "\u00a0", False),  # a no-break space (GL): never before it (LB12a)
         ("\u00a0", "本", False),  # nor after it (LB12)
         ("日\u180e", "本", False),  # nor after a Mongolian vowel separator (GL)
+        ("日", "/", False),  # a solidus (SY): never before it (LB13)
+        ("日", '"', False),  # a quote neither opening nor closing: no side of it (LB19)
+        ('"', "日", False),
+        ("👍", "\U0001f3fd", False),  # an emoji's skin tone (LB30b)
+        ("\u1112", "\u1161", False),  # a Hangul syllable's letters (LB26): L V
+        ("\u1112", "\u1112", False),  # L L
+        ("\u1112", "하", False),  # L LV
+        ("\u1161", "\u1161", False),  # V V
+        ("\u1161", "\u11ab", False),  # V T
+        ("하", "\u1161", False),  # LV V
+        ("하", "\u11ab", False),  # LV T
+        ("한", "\u11ab", False),  # LVT T
+        ("\u11ab", "\u11ab", False),  # T T
+        ("한", "\u1161", True),  # LVT V: another syllable
+        ("한", "글", True),
+        ("하", "\u1112", True),  # LV L
+        ("\u1161", "한", True),  # V LVT
         ("日\u034f", "本", False),  # nor a combining grapheme joiner: a mark, but GL, not CM
     ],
 )
@@ -85,6 +102,8 @@ def test_a_text_s_units_and_gaps() -> None:
         ("\u200eword", ["\u200ew", "o", "r", "d"]),  # opening a word: the unit after it
         ("foo\u200bbar", ["f", "o", "o\u200b", "b", "a", "r"]),  # a zero-width space too
         ("日本\u2060語", ["日", "本\u2060", "語"]),  # a word joiner too
+        ("👍\U0001f3fd日", ["👍\U0001f3fd", "日"]),  # a skin tone
+        ("\u1112\u1161\u11ab\u1100\u1173\u11af", ["\u1112\u1161\u11ab", "\u1100\u1173\u11af"]),
         ("\u200e\u200f", ["\u200e\u200f"]),  # nothing else: a unit of its own
     ],
 )
