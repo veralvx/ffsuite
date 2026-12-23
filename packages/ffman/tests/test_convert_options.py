@@ -160,7 +160,10 @@ def test_preset_alias_and_tracks() -> None:
             ["--language", "por"],
             "each --add-subs takes one --language: got 1 --language for 0 --add-subs",
         ),
-        (["-p", "vimeo"], "unknown preset: vimeo (youtube, ffmetadata, vorbiscomment)"),
+        (
+            ["-p", "vimeo"],
+            "unknown preset: vimeo (youtube, ffmetadata, vorbiscomment, whisper-cli, whisperx)",
+        ),
         (
             ["-p", "yt", "--lossless"],
             "--preset youtube sets the codecs: --lossless cannot be added",
@@ -323,11 +326,33 @@ def test_the_rectangle_is_the_highlight_s_alone() -> None:
 
 
 @pytest.mark.parametrize(
-    ("argv", "text"),
-    [((), None), (("-p", "youtube"), None), (("-p", "vorbiscomment"), "vorbiscomment")],
+    ("argv", "presets"),
+    [
+        ((), (None, None)),
+        (("-p", "youtube"), (None, None)),
+        (("-p", "ffmetadata"), ("ffmetadata", None)),
+        (("-p", "vorbiscomment"), ("vorbiscomment", None)),
+        (("-p", "whisper-cli"), (None, "whisper-cli")),
+        (("-p", "WhisperX"), (None, "whisperx")),
+    ],
 )
-def test_the_text_preset_is_a_text_file_s(argv: tuple[str, ...], text: str | None) -> None:
-    assert validate(parse("convert", CONVERT, ["-i", "a.mp4", *argv])).text_preset == text
+def test_a_preset_is_a_text_file_s_or_a_json_s(
+    argv: tuple[str, ...], presets: tuple[str | None, str | None]
+) -> None:
+    given = v(*argv)
+    assert (given.text_preset, given.json_preset) == presets
+
+
+def test_subs_by() -> None:
+    assert [v(*argv).subs_by for argv in ((), ("--subs-by", "chunk"), ("--subs-by", "word"))] == [
+        None,
+        "chunk",
+        "word",
+    ]
+    for given in ("", "Word", "sentence"):
+        with pytest.raises(FfmanError) as error:
+            _ = v("--subs-by", given)
+        assert str(error.value) == f"--subs-by must be chunk or word: {given}"
 
 
 @pytest.mark.parametrize(

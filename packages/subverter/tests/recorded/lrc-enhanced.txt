@@ -7,7 +7,6 @@ Salt & pepper
 2
 00:00:03,000 --> 00:00:04,000
 x<3
-note: 2 cues left out: of no text, which SubRip ends
 note: 4 word timings left out: written by chunk
 === srt, by word
 1
@@ -33,19 +32,14 @@ x<⁠3
 6
 00:00:03,200 --> 00:00:04,000
 <u>x<⁠3</u>
-note: 2 cues left out: of no text, which SubRip ends
 === vtt, by chunk
 WEBVTT
 
 00:00:01.000 --> 00:00:02.500
 Salt &amp; pepper
 
-00:00:02.500 --> 00:00:03.000
-
 00:00:03.000 --> 00:00:04.000
 x&lt;3
-
-00:00:04.000 --> 00:00:07.000
 note: 4 word timings left out: written by chunk
 === vtt, by word
 WEBVTT
@@ -53,12 +47,8 @@ WEBVTT
 00:00:01.000 --> 00:00:02.500
 <c>Salt</c> <00:00:01.500><c>&amp;</c> <00:00:01.700><c>pepper</c><00:00:02.200>
 
-00:00:02.500 --> 00:00:03.000
-
 00:00:03.000 --> 00:00:04.000
 <00:00:03.200><c>x&lt;3</c>
-
-00:00:04.000 --> 00:00:07.000
 === ass, by chunk
 [Script Info]
 ScriptType: v4.00+
@@ -74,9 +64,7 @@ Style: Default,Arial,60,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 Dialogue: 0,0:00:01.00,0:00:02.50,Default,,0,0,0,,Salt & pepper
-Dialogue: 0,0:00:02.50,0:00:03.00,Default,,0,0,0,,
 Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,x<3
-Dialogue: 0,0:00:04.00,0:00:07.00,Default,,0,0,0,,
 note: 4 word timings left out: written by chunk
 === ass, by word
 [Script Info]
@@ -93,9 +81,7 @@ Style: Default,Arial,60,&H00FFFFFF,&H00808080,&H00000000,&H00000000,0,0,0,0,100,
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 Dialogue: 0,0:00:01.00,0:00:02.50,Default,,0,0,0,,{\k50}Salt {\k20}& {\k50}pepper{\k30}
-Dialogue: 0,0:00:02.50,0:00:03.00,Default,,0,0,0,,
 Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,{\k20}{\k80}x<3
-Dialogue: 0,0:00:04.00,0:00:07.00,Default,,0,0,0,,
 === lrc, by chunk
 [00:01.00]Salt & pepper
 [00:02.50]
@@ -110,40 +96,30 @@ note: 4 word timings left out: written by chunk
 === csv, by chunk
 start,end,text
 1000,2500,"Salt & pepper"
-2500,3000,""
 3000,4000,"x<3"
-4000,7000,""
 note: 4 word timings left out: written by chunk
 === csv, by word
 start,end,text
 1000,1500,"Salt"
 1500,1700,"&"
 1700,2200,"pepper"
-2500,3000,""
 3200,4000,"x<3"
-4000,7000,""
 note: 1 cues written a row a word, no row saying its cue: the first, Salt & pepper
 === tsv, by chunk
 start	end	text
 1000	2500	Salt & pepper
-2500	3000	
 3000	4000	x<3
-4000	7000	
 note: 4 word timings left out: written by chunk
 === tsv, by word
 start	end	text
 1000	1500	Salt
 1500	1700	&
 1700	2200	pepper
-2500	3000	
 3200	4000	x<3
-4000	7000	
 note: 1 cues written a row a word, no row saying its cue: the first, Salt & pepper
 === txt, by chunk
 Salt & pepper
-
 x<3
-
 note: times left out, plain text holding none
 note: 4 word timings left out, plain text holding none
 === txt, by word
@@ -167,17 +143,6 @@ refused: no word timings to write as plain text: it holds no time
 		},
 		{
 			"timestamps": {
-				"from": "00:00:02,500",
-				"to": "00:00:03,000"
-			},
-			"offsets": {
-				"from": 2500,
-				"to": 3000
-			},
-			"text": ""
-		},
-		{
-			"timestamps": {
 				"from": "00:00:03,000",
 				"to": "00:00:04,000"
 			},
@@ -186,17 +151,6 @@ refused: no word timings to write as plain text: it holds no time
 				"to": 4000
 			},
 			"text": "x<3"
-		},
-		{
-			"timestamps": {
-				"from": "00:00:04,000",
-				"to": "00:00:07,000"
-			},
-			"offsets": {
-				"from": 4000,
-				"to": 7000
-			},
-			"text": ""
 		}
 	]
 }
@@ -258,18 +212,6 @@ note: 4 word timings left out: written by chunk
 		},
 		{
 			"timestamps": {
-				"from": "00:00:02,500",
-				"to": "00:00:03,000"
-			},
-			"offsets": {
-				"from": 2500,
-				"to": 3000
-			},
-			"text": "",
-			"tokens": []
-		},
-		{
-			"timestamps": {
 				"from": "00:00:03,000",
 				"to": "00:00:04,000"
 			},
@@ -292,18 +234,6 @@ note: 4 word timings left out: written by chunk
 					"t_dtw": -1
 				}
 			]
-		},
-		{
-			"timestamps": {
-				"from": "00:00:04,000",
-				"to": "00:00:07,000"
-			},
-			"offsets": {
-				"from": 4000,
-				"to": 7000
-			},
-			"text": "",
-			"tokens": []
 		}
 	]
 }
@@ -320,19 +250,9 @@ as json, by word
 			"text": "Salt & pepper"
 		},
 		{
-			"start": 2.5,
-			"end": 3.0,
-			"text": ""
-		},
-		{
 			"start": 3.0,
 			"end": 4.0,
 			"text": "x<3"
-		},
-		{
-			"start": 4.0,
-			"end": 7.0,
-			"text": ""
 		}
 	],
 	"language": null
@@ -364,12 +284,6 @@ note: 4 word timings left out: written by chunk
 			]
 		},
 		{
-			"start": 2.5,
-			"end": 3.0,
-			"text": "",
-			"words": []
-		},
-		{
 			"start": 3.0,
 			"end": 4.0,
 			"text": "x<3",
@@ -380,12 +294,6 @@ note: 4 word timings left out: written by chunk
 					"end": 4.0
 				}
 			]
-		},
-		{
-			"start": 4.0,
-			"end": 7.0,
-			"text": "",
-			"words": []
 		}
 	],
 	"word_segments": [

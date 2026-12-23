@@ -1,9 +1,9 @@
 # ffman
 
 Opinionated media conversion on ffmpeg: resize, effects, subtitles, encoding.
-One command, `convert`, transforms one media file; `effects` lists the video
-effects. Lossless by default: a resize keeps the source's codec and loses
-nothing.
+One command, `convert`, transforms one media file, or converts a subtitle or
+metadata file; `effects` lists the video effects. Lossless by default: a resize
+keeps the source's codec and loses nothing.
 
 ## Running it
 
@@ -54,8 +54,8 @@ The Nix package and the image bring everything. Installed any other way, ffman n
 ffman carries its fonts, IBM Plex Sans for burned captions and IBM Plex Mono for
 the camcorder's stamp (`FFMAN_FONTS_DIR` names another folder), and the ffmpeg-normalize
 presets `--preset youtube` uses (`FFMAN_NORMALIZE_HOME` names another: an `XDG_CONFIG_HOME`,
-its presets in `ffmpeg-normalize/presets/`). Converting metadata files alone (with `meta` or
-`convert`, no media) needs none of the tools.
+its presets in `ffmpeg-normalize/presets/`). Converting subtitle files, or metadata files
+alone (with `meta` or `convert`, no media), needs none of the tools.
 
 ## Examples
 
@@ -83,6 +83,13 @@ ffman convert -i talk.mp4 --burn-subs talk.json --overlay-mode chunk-word --high
 ffman convert -i film.mp4 --burn-subs film.ass
 # a subtitle track, nothing re-encoded
 ffman convert -i film.mkv --add-subs film.srt --language eng --in-place
+# a transcript into subtitles, or any of srt, vtt, ass, lrc, csv, tsv, json into another (or txt,
+# its words alone); what the output cannot hold is named
+ffman convert -i talk.json -o talk.vtt
+# ...each word timed too, where the input times them (SubRip's highlighted, ASS's karaoke...)
+ffman convert -i talk.json -o talk.lrc --subs-by word
+# ...a .json as WhisperX has it (-p whisper-cli, the default, as whisper-cli -oj, by word -ojf)
+ffman convert -i talk.srt -o talk.whisperx.json -p whisperx
 # for YouTube: H.264 High, two passes, AAC
 ffman convert -i clip.mov -p youtube -o clip.mp4
 # a cue sheet as Vorbis comments (a .txt: -p ffmetadata, the default, or vorbiscomment)

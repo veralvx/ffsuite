@@ -314,7 +314,7 @@ def test_an_lrcs_unit_not_utf16_is_refused_by_its_line(data: bytes, line: int) -
 
 def test_lrc_a_reading_whole() -> None:
     assert subverter.read("lrc", b"[00:01.00]a\n", "a.lrc") == Reading(
-        ".lrc", has_words=False, cues=(Cue(1000, 4000, "a"),), markup=Markup.LRC
+        ".lrc", has_words=False, cues=(Cue(1000, 4000, "a"),), markup=Markup.LRC, is_open=True
     )
 
 

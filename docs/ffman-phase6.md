@@ -4526,8 +4526,18 @@ tests with 6.8.3's converters.*
 
 *6.8.4 The command line* (`ffman-spec.md` first)
 
-- [ ] `convert -i talk.json -o talk.vtt` -- or a command of its own, decided
-      in the spec -- its help, its corpus cases.
+- [x] `convert -i talk.json -o talk.vtt` -- or a command of its own, decided
+      in the spec -- its help, its corpus cases. *Done (spec 3.16; decisions' "Subtitles
+      converted"): `convert`'s, as metadata files are -- `.srt` into `.vtt` or `.ass` was its
+      already, by ffmpeg, losing text. `Flow.SUBTITLES` first, `jobs/convert/subtitle_file.py`
+      (subverter's `read` and `write`), `jobs/text.py` (the file written, `meta/io.py`'s too);
+      `--subs-by`; a `.json`'s form by `--preset whisper-cli` or `whisperx`; a `.txt` its words, or
+      its tags by a `.txt`'s preset. 46 corpus cases (602). Found by running it, and fixed: an
+      LRC's empty line, the end of the one before, read as a cue of no text ("LRC ends").
+      Reviewed by three independent reviewers (the code; the documents; the tests and formats),
+      each finding proven, fixed and tested: an LRC rewritten lost a last end stated 3 s after its
+      line, the reader's own default; a refusal by word came without the reader's notes; `-y`
+      and the empty file's test by word untested; the spec's table wrong for CSV, TSV and JSON.*
 
 *6.8.5 Review*
 

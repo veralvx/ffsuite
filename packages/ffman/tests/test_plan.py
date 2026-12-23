@@ -1,4 +1,5 @@
 from fractions import Fraction
+from typing import Final
 
 import pytest
 from hypothesis import given
@@ -75,6 +76,73 @@ def media(
 )
 def test_the_flows(argv: list[str], flow: Flow) -> None:
     assert select_flow(o(*argv)) is flow
+
+
+SUBTITLES: Final = ("srt", "vtt", "ass", "ssa", "lrc", "csv", "tsv", "json")
+
+
+@pytest.mark.parametrize(
+    ("argv", "flow"),
+    [
+        *((["-i", f"a.{ext}", "-o", "b.vtt"], Flow.SUBTITLES) for ext in SUBTITLES),
+        *((["-i", "a.srt", "-o", f"b.{ext}"], Flow.SUBTITLES) for ext in SUBTITLES if ext != "ssa"),
+        (["-i", "a.srt"], Flow.SUBTITLES),
+        (["-i", "a.SRT", "--in-place"], Flow.SUBTITLES),
+        (["-i", "a.srt", "-o", "b.txt"], Flow.SUBTITLES),
+        (["-i", "a.txt", "-o", "b.srt"], Flow.SUBTITLES),  # its reader's to refuse
+        (["-i", "a.srt", "-o", "b.json", "-p", "whisperx", "--subs-by", "word"], Flow.SUBTITLES),
+        (["-i", "a.srt", "-o", "b.txt", "-p", "vorbiscomment"], Flow.METADATA),
+        (["-i", "a.srt", "-o", "b.ffmeta"], Flow.METADATA),
+        (["-i", "a.txt"], Flow.METADATA),
+        (["-o", "b.txt"], Flow.METADATA),
+        (["-i", "a.srt", "-o", "b.mkv"], Flow.REMUX),
+        (["-o", "b.srt"], Flow.REMUX),
+    ],
+)
+def test_a_subtitle_file_into_one_is_a_flow_of_its_own(argv: list[str], flow: Flow) -> None:
+    assert select_flow(o(*argv)) is flow
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        *(
+            (
+                ["-o", "b.vtt", *given],
+                f"a subtitle file is a job of its own: {said} cannot be added",
+            )
+            for given, said in (
+                (["-w", "9"], "-w"),
+                (["--burn-subs", "s.srt"], "--burn-subs"),
+                (["--audio-codec", "aac"], "--audio-codec"),
+                (["--metadata", "m.cue"], "--metadata"),
+                (["--add-subs", "s.srt"], "--add-subs"),
+                (["-p", "yt"], "--preset youtube"),
+            )
+        ),
+        (["-o", "b.ssa"], "an .ssa is read, never written: give an .ass output"),
+        (["-i", "a.ssa"], "an .ssa is read, never written: give an .ass output"),
+        (["-o", "b.vtt", "-p", "ffmetadata"], "--preset ffmetadata is for a .txt output"),
+        *(
+            ([*given, "-p", "whisperx"], "--preset whisperx needs subtitles converted to a .json")
+            for given in (["-o", "b.vtt"], ["-o", "b.txt"], ["-i", "a.mp4", "-o", "b.json"])
+        ),
+        *(
+            ([*given, "--subs-by", "word"], "--subs-by needs subtitles converted to subtitles")
+            for given in (
+                ["-i", "a.mp4", "-w", "9"],
+                ["-i", "a.cue"],
+                ["-o", "b.mkv"],
+                ["-o", "b.txt", "-p", "ffmetadata"],
+            )
+        ),
+        (["-i", "a.cue", "-o", "b.srt"], "a metadata file makes a metadata file: b.srt"),
+    ],
+)
+def test_what_a_subtitle_file_s_job_refuses(argv: list[str], message: str) -> None:
+    with pytest.raises(FfmanError) as error:
+        _ = select_flow(o("-i", "a.srt", *argv))
+    assert str(error.value) == message
 
 
 @pytest.mark.parametrize(

@@ -19,8 +19,7 @@ from itertools import groupby
 from typing import Final, NamedTuple
 
 from subverter.markup import WJ, Markup, lrc_time
-from subverter.readers.lrc import last_end
-from subverter.transcript import Cue, Reading
+from subverter.transcript import Reading
 from subverter.writers.parts import HEADED, Form, Holds, Part, flat, is_timed, noted
 from subverter.writers.words import Timed, losses, timed, units
 
@@ -49,8 +48,11 @@ class _Line(NamedTuple):
     endless: list[Part]  # those whose end no line says
 
 
-def _lines(parts: list[Part], *, own: bool) -> list[_Line]:
-    """The lines, in time order, for a player that sorts none (Navidrome)."""
+def _lines(parts: list[Part], *, own: bool, is_open: bool) -> list[_Line]:
+    """The lines, in time order, for a player that sorts none (Navidrome).
+
+    ``is_open``: the last's end is its reader's, not the file's, and is not written.
+    """
 
     def at(ms: int) -> int:  # to the hundredth, half up; an LRC's own as it was
         return ms if own else (ms + 5) // _HUNDREDTH * _HUNDREDTH
@@ -64,17 +66,11 @@ def _lines(parts: list[Part], *, own: bool) -> list[_Line]:
         texts = "\n".join(said).split("\n") if own else [_plain(" ".join(said))]
         ends = [at(part.end) for part in run]
         until = max(ends) if after is None else min(max(ends), after)
-        given = own and after is None and all(_given(part.cue) for part in run)
-        closed = start < until != after and not given
+        closed = start < until != after and not (is_open and after is None)
         ended = zip(run, ends, strict=True)
         endless = [part for part, end in ended if not start < end == until]
         found.append(_Line(start, texts, run, until, until if closed else None, endless))
     return found
-
-
-def _given(cue: Cue) -> bool:
-    """Whether a cue's end is the one its reader gives an LRC's last, not the file's."""
-    return cue.end == last_end(cue.start or 0, cue.text)
 
 
 def _plain(text: str) -> str:
@@ -121,7 +117,7 @@ def _write(reading: Reading, parts: list[Part], *, by_word: bool = False) -> str
     written = list(reading.header) if own else []
     if title := _untagged(reading):
         written.insert(0, f"[ti:{_plain(title.translate(_ROUND))}]")
-    lines = _lines(parts, own=own)
+    lines = _lines(parts, own=own, is_open=reading.is_open)
     if by_word and not own:
         sung = zip(lines, _sung(reading, lines), strict=True)
         lines = [line._replace(texts=_stamped(line, words)) for line, words in sung]
@@ -146,7 +142,7 @@ def _losses(reading: Reading, parts: list[Part], *, by_word: bool = False) -> li
         "titles' square brackets written round, one ending its tag",
     )
     own = (WORDS if by_word else FORM).owns(reading)
-    lines = _lines(parts, own=own)
+    lines = _lines(parts, own=own, is_open=reading.is_open)
     words = _sung(reading, lines) if by_word and not own else []
     beside = [tag for tag in reading.header if own and tag.startswith("[bg:")]
     empty = [part.cue.text for part in parts if not own and not part.text]

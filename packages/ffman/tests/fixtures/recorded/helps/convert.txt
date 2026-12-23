@@ -1,10 +1,11 @@
 Usage: ffman convert -i INPUT [options]
 
-Transform one media file: resize, effects, subtitles, encoding.
+Transform one media file: resize, effects, subtitles, encoding; or convert a subtitle
+or metadata file into another format.
 
 Input and output:
   -i, --input FILE             the source (required)
-  -o, --output FILE            the output; its extension picks the container (default: STEM.ffman.EXT)
+  -o, --output FILE            the output; its extension picks the format (default: STEM.ffman.EXT)
   --in-place                   replace the input
 
 Picture:
@@ -33,8 +34,11 @@ Subtitle tracks:
   --add-subs FILE              add a transcript as a subtitle track
   --language CODE              its ISO 639-2 code (eng, por, ...), one per --add-subs
 
+Subtitle files:
+  --subs-by MODE               one (srt vtt ass ssa lrc csv tsv json) into another by -o's extension (or txt, its words): chunk, a cue a sentence (default; its own format's words kept), or word, each timed too
+
 Encoding:
-  -p, --preset NAME            youtube (alias: yt); a .txt output's format: ffmetadata (default), vorbiscomment
+  -p, --preset NAME            youtube (alias: yt); a .txt output's format: ffmetadata (default, but a subtitle file's words), vorbiscomment; a .json's: whisper-cli (default), whisperx
   --video-codec C              h264, hevc, vp9, av1 or ffv1, lossless (default: a remux copies; a resize, the source's)
   --audio-codec C              copy (default), none, flac, aac, opus, mp3, vorbis, alac, pcm
   --lossless                   re-encode losslessly (the default for now)

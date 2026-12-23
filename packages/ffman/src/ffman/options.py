@@ -47,6 +47,7 @@ class Group(Enum):
     EFFECTS = "Effects"
     BURN = "Burned subtitles"
     TRACK = "Subtitle tracks"
+    SUBTITLES = "Subtitle files"
     ENCODING = "Encoding"
     GIF = "GIF"
     TAGS = "Tags"
@@ -107,6 +108,16 @@ _COLORIZE_HELP: Final = (
     + "with chunk-word or word-highlight"
 )
 
+_SUBS_BY_HELP: Final = (
+    "one (srt vtt ass ssa lrc csv tsv json) into another by -o's extension (or txt, its words): "
+    + "chunk, a cue a sentence (default; its own format's words kept), or word, each timed too"
+)
+_PRESET_HELP: Final = (
+    "youtube (alias: yt); a .txt output's format: ffmetadata (default, but a subtitle "
+    + "file's words), vorbiscomment; "
+    + "a .json's: whisper-cli (default), whisperx"
+)
+
 COMMON: Final = (
     Option(("-h", "--help"), "help", Arity.FLAG, "show this help", Group.COMMON),
     Option(
@@ -127,7 +138,7 @@ CONVERT: Final = (
         ("-o", "--output"),
         "output",
         Arity.VALUE,
-        "the output; its extension picks the container (default: STEM.ffman.EXT)",
+        "the output; its extension picks the format (default: STEM.ffman.EXT)",
         Group.IO,
         "FILE",
     ),
@@ -273,10 +284,19 @@ CONVERT: Final = (
         "CODE",
     ),
     Option(
+        ("--subs-by",),
+        "subs_by",
+        Arity.VALUE,
+        _SUBS_BY_HELP,
+        Group.SUBTITLES,
+        "MODE",
+        empty=Empty.VALUE,
+    ),
+    Option(
         ("-p", "--preset"),
         "preset",
         Arity.VALUE,
-        "youtube (alias: yt); a .txt output's format: ffmetadata (default), vorbiscomment",
+        _PRESET_HELP,
         Group.ENCODING,
         "NAME",
     ),

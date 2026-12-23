@@ -21,7 +21,7 @@ ffman COMMAND [OPTIONS]
   refused before anything else: `ffman runs on Linux and macOS; on Windows, run
   it in WSL`.
 - **Tools** (New): ffmpeg and ffprobe, on `PATH`. `convert` looks both up
-  before any work -- but for metadata files alone (3.9), which need neither --
+  before any work -- but for metadata files alone (3.9) and subtitles converted (3.16), which need neither --
   refused: `ffmpeg not found: install ffmpeg (https://ffmpeg.org)` (and
   `ffprobe ...` alike). Any other tool ffman needs, missing, is refused
   by its name (`TOOL not found`); an optional one is noted instead (3.7, 3.13); `meta` needs ffmpeg and ffprobe only for a media
@@ -39,7 +39,7 @@ all):
 
 | Tool                        | Serves                                                                                                                                                                                 | Without it                                                                                |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| ffmpeg, ffprobe             | every job on media                                                                                                                                                                     | refused, before any work; metadata files need neither                                     |
+| ffmpeg, ffprobe             | every job on media                                                                                                                                                                     | refused, before any work; metadata files and subtitles converted need neither             |
 | ffmpeg-normalize, `env`     | `--preset youtube`'s sound, when not AAC LC 48 kHz stereo or `--normalize`                                                                                                             | that job refused (`ffmpeg-normalize failed`; without `env`, `env not found`)              |
 | metaflac                    | a source FLAC's CUESHEET block, carried (3.13)                                                                                                                                         | noted, left out; the job done                                                             |
 | oxipng, jpegoptim, gifsicle | PNG, JPEG, GIF outputs optimised losslessly (3.7)                                                                                                                                      | noted, written unoptimised; the job done                                                  |
@@ -65,7 +65,7 @@ all):
   (the default output), `-w`, `-H`, `-a`, `-p`, `--video-codec`,
   `--audio-codec`, `--font-size`, `--burn-subs`, `--add-subs`, `--language`;
   **a value, validated** for `-r`, `-b`, `--overlay-mode`, `--highlight-mode`,
-  `--margin-bottom` (each refused, with its own message) and `--vfx`; **kept
+  `--margin-bottom`, `--subs-by` (each refused, with its own message) and `--vfx`; **kept
   as given** for `-f/--font` (an empty family name).
 - **Global options on every command:** `-h/--help`, `-y/--overwrite`,
   `--dry-run` (New). `--dry-run` prints each command that
@@ -334,14 +334,14 @@ camcorder:date=D,time=T`.
 
 ### 3.6 Encoding and audio
 
-| Option            | Value                                                                                                               | Stage                                                | Rule and message                                                                                                                                                                                                                                                                                                     |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--video-codec C` | `h264`/`avc`/`x264`/`libx264`, `hevc`/`h265`/`x265`/`libx265`, `vp9`/`libvpx-vp9`, `av1`/`aom`/`libaom-av1`, `ffv1` | A (lossless encoders)                                | `no lossless encoder for video codec 'C'; choose --video-codec h264, hevc, vp9, av1 or ffv1`; `copy` when the picture changes: `--video-codec copy is impossible here: the picture is re-rendered`; missing encoder: `this ffmpeg has no E encoder`                                                                  |
-| `--audio-codec C` | `copy` (default), `none`, `flac`, `aac`, `opus`, `mp3`, `vorbis`, `alac`, `pcm`                                     | A                                                    | `unsupported --audio-codec 'C' (copy, none, flac, aac, opus, mp3, vorbis, alac, pcm)`                                                                                                                                                                                                                                |
-| `-p/--preset P`   | `youtube` (alias `yt`); `ffmetadata`, `vorbiscomment` (New: a `.txt` output's format, 3.9)                          | A                                                    | `unknown preset: X (youtube, ffmetadata, vorbiscomment)`; `youtube` excludes `--lossless`, `--video-codec`, `--audio-codec`: `--preset youtube sets the codecs: --X cannot be added` (New); output `.mp4`: `YouTube's container is MP4: --output must end in .mp4`; SDR only; bt709/bt601 matrices (bash's messages) |
-| `--normalize`     | flag                                                                                                                | A                                                    | only with `--preset youtube`: `--normalize needs --preset youtube` (New: bash had no other place for it)                                                                                                                                                                                                             |
-| `--lossless`      | flag                                                                                                                | A: the default when video is re-encoded; B: explicit | excludes `--crf`, `--preset`                                                                                                                                                                                                                                                                                         |
-| `--crf N`         | per codec: x264/x265 0–51, vp9/av1 0–63                                                                             | B                                                    | excludes `--lossless`, `--preset`                                                                                                                                                                                                                                                                                    |
+| Option            | Value                                                                                                                                                 | Stage                                                | Rule and message                                                                                                                                                                                                                                                                                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--video-codec C` | `h264`/`avc`/`x264`/`libx264`, `hevc`/`h265`/`x265`/`libx265`, `vp9`/`libvpx-vp9`, `av1`/`aom`/`libaom-av1`, `ffv1`                                   | A (lossless encoders)                                | `no lossless encoder for video codec 'C'; choose --video-codec h264, hevc, vp9, av1 or ffv1`; `copy` when the picture changes: `--video-codec copy is impossible here: the picture is re-rendered`; missing encoder: `this ffmpeg has no E encoder`                                                                                         |
+| `--audio-codec C` | `copy` (default), `none`, `flac`, `aac`, `opus`, `mp3`, `vorbis`, `alac`, `pcm`                                                                       | A                                                    | `unsupported --audio-codec 'C' (copy, none, flac, aac, opus, mp3, vorbis, alac, pcm)`                                                                                                                                                                                                                                                       |
+| `-p/--preset P`   | `youtube` (alias `yt`); `ffmetadata`, `vorbiscomment` (New: a `.txt` output's format, 3.9); `whisper-cli`, `whisperx` (New: a `.json` output's, 3.16) | A                                                    | `unknown preset: X (youtube, ffmetadata, vorbiscomment, whisper-cli, whisperx)`; `youtube` excludes `--lossless`, `--video-codec`, `--audio-codec`: `--preset youtube sets the codecs: --X cannot be added` (New); output `.mp4`: `YouTube's container is MP4: --output must end in .mp4`; SDR only; bt709/bt601 matrices (bash's messages) |
+| `--normalize`     | flag                                                                                                                                                  | A                                                    | only with `--preset youtube`: `--normalize needs --preset youtube` (New: bash had no other place for it)                                                                                                                                                                                                                                    |
+| `--lossless`      | flag                                                                                                                                                  | A: the default when video is re-encoded; B: explicit | excludes `--crf`, `--preset`                                                                                                                                                                                                                                                                                                                |
+| `--crf N`         | per codec: x264/x265 0–51, vp9/av1 0–63                                                                                                               | B                                                    | excludes `--lossless`, `--preset`                                                                                                                                                                                                                                                                                                           |
 
 ### 3.7 GIF (A)
 
@@ -365,7 +365,8 @@ options; a job no bash command did is refused, for now (New messages): making
 those work -- a remux, a codec change alone, a preset with a resize -- is
 stage B's, each with its own proof (G4). In order:
 
-0. A metadata file in or out (New, 3.9): that job alone.
+0. A subtitle file into a subtitle file or a `.txt` (New, 3.16): that job alone; else a metadata
+   file in or out (New, 3.9): that job alone.
 1. `--preset youtube`: bash's `convert`. With a picture option (`-w`, `-H`,
    `-a`, `-b`, `-r`, `--vfx`, `--burn-subs`; a GIF's `--loop`, `--loop-reverse`)
    or `--add-subs`: `--preset youtube
@@ -407,7 +408,8 @@ what crosses between them `metadata-mappings`' (`packages/ffmeta/src/ffmeta`).
 
 - **Formats.** `.ffmeta` is ffmetadata, `.cue` a cue sheet; a `.txt` input is
   ffmetadata when its first line begins `;FFMETADATA`, else Vorbis comments. A
-  `.txt` output is `--preset ffmetadata` (the default) or `vorbiscomment`.
+  `.txt` output is `--preset ffmetadata` (the default; of a subtitle file, asked: else 3.16's text)
+  or `vorbiscomment`.
   A `.ffmeta` or `.cue` output takes none: `--preset P: a .EXT output is FORMAT`;
   a `.txt` preset with a media output: `--preset P is for a .txt output`.
 - **The file.** UTF-8 (a cue's BOM skipped): else `not UTF-8: FILE (byte N)`. A
@@ -502,7 +504,8 @@ whole (a cover, a data stream too, as a plain copy), elsewhere the picture
 alone (the picture then encoded
 losslessly, as 3.3's; the sound as `--audio-codec` says). Its subtitles as
 3.12's, its attachments as 3.3's; an attached picture (a cover) not carried (6.6.5
-decides it). The same extension with nothing asked is still `nothing to do`.
+decides it). The same extension with nothing asked is still `nothing to do`, but for a
+subtitle file (3.16).
 
 Whether the output holds each stream is **asked of ffmpeg** before any work:
 the planned command, with `-t 0`, writes only the header (each encoder
@@ -627,24 +630,53 @@ Notes: `the cover (CODEC): WHY: left out`, WHY one of `a .EXT holds none`, `a
 .mov drops it, its muxer silent`, `Matroska's covers are JPEG or PNG`, `ffmpeg
 extracted none`; and `the cover: one kept, not two: left out`.
 
-### 3.16 Subtitles converted: by word or by chunk (New, 6.8.4)
+### 3.16 Subtitles converted (New, 6.8.4)
 
-The conversion itself (`convert -i talk.json -o talk.vtt`) is 6.8.4's; its choice, decided:
+```
+ffman convert -i talk.json -o talk.vtt [--subs-by chunk|word]
+ffman convert -i talk.vtt -o talk.json [--subs-by chunk|word] [-p whisper-cli|whisperx]
+```
 
-| Option        | Value                                    | Rule and message                                                                                                                   |
-| ------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `--subs-by M` | `chunk` (a cue a sentence or so), `word` | `--subs-by must be chunk or word: X`; without subtitles converted to subtitles: `--subs-by needs subtitles converted to subtitles` |
+A subtitle file into another: `convert`'s, as a metadata file is (3.9), no command of its own --
+the extensions say the job, and `.srt` into `.vtt` or `.ass` was `convert`'s already, by ffmpeg,
+which loses text there (`&` and `<` unescaped in WebVTT). Read and written by subverter
+(`packages/subverter`), neither ffmpeg nor ffprobe needed.
+
+| Input                                                           | Output                                                  | The job                                                               |
+| --------------------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------- |
+| `.srt`, `.vtt`, `.ass`, `.ssa`, `.lrc`, `.csv`, `.tsv`, `.json` | `.srt`, `.vtt`, `.ass`, `.lrc`, `.csv`, `.tsv`, `.json` | read, converted, written in the output's format                       |
+| one of them                                                     | `.txt`                                                  | its words without their times; with a `.txt`'s preset, its tags (3.9) |
+| one of them                                                     | `.ssa`                                                  | refused: `an .ssa is read, never written: give an .ass output`        |
+| `.txt`                                                          | one of them                                             | refused: `a .txt transcript has no timestamps; ...` (subverter's)     |
+| `.srt`, `.vtt`, `.ass`, `.ssa`, `.lrc`                          | a metadata file but a `.txt`; a container               | as before: its tags (3.9); a remux, a track alone (3.11)              |
+| `.csv`, `.tsv`, `.json`                                         | the same, or a `.txt` by its preset                     | refused, as before: `ffprobe cannot read: X`                          |
+| a container                                                     | `.srt`, `.vtt`, `.ass`, `.ssa`, `.lrc`                  | as before, a remux (3.11): an only subtitle stream, by ffmpeg         |
+| a container                                                     | `.csv`, `.tsv`, `.json`                                 | refused, as before: `a .EXT holds no ...` (3.11)                      |
+
+| Option                    | Value                                                                                                   | Rule and message                                                                                           |
+| ------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `--subs-by M`             | `chunk` (a cue a sentence or so), `word`                                                                | `--subs-by must be chunk or word: X`; in any other job: `--subs-by needs subtitles converted to subtitles` |
+| `-p/--preset whisper-cli` | a `.json` output's form, the default: whisper-cli's `-oj`, by word its `-ojf`                           | with any other output, or in any other job: `--preset P needs subtitles converted to a .json`              |
+| `-p/--preset whisperx`    | a `.json` output's form: WhisperX's (OpenAI whisper's `segments`), its words where the input times them | the same                                                                                                   |
 
 - `word`: each word timed too, the way the format's readers have -- SubRip, whisper's
   `--highlight_words` cues; WebVTT, timestamps; ASS, `\k`; LRC, Enhanced LRC's stamps; CSV and TSV,
-  a row a word; JSON, whisper-cli's `-ojf` or WhisperX's `words` (which one a `.json` output is,
-  6.8.4 decides). Its text is the same as by chunk.
+  a row a word; JSON, whisper-cli's `-ojf` or WhisperX's `words`. Its text is the same as by chunk.
 - `word` is refused where the input times no words, and into plain text: `no word timings to write
   as WebVTT by word: .srt times none`, `no word timings to write as plain text: it holds no time`.
 - `chunk`: no word timed, those the input times noted: `6 word timings left out: written by chunk`.
 - Without it: by chunk, but a text written into its own format is as it was, its words' marks too --
-  but highlighted cues, read as one a sentence, are written so -- and whisper-cli's `-ojf` and
-  WhisperX's JSON have their words.
+  but highlighted cues, read as one a sentence, are written so -- and WhisperX's JSON has its words.
+- **A `.json` output** is the form its preset names, whatever the input's: a WhisperX's JSON
+  rewritten stays one with `-p whisperx`.
+- **Losses** are notes on stderr: the reader's, then the writer's.
+- **Output.** As 3.9's: the default `STEM.ffman.EXT` takes the input's extension (a file rewritten
+  in ffman's form; an `.ssa`'s refused, as above); `--in-place`, `-y`, the partial file, the
+  printed path; `--dry-run` reads, converts and shows the notes, nothing written. UTF-8.
+- **Refused** after its notes, where no cue is written: `no timed text found in: X`. `word`'s
+  refusals come after the reader's.
+- **Nothing else.** Any other option: `a subtitle file is a job of its own: X cannot be added`; a
+  `.txt`'s preset: `--preset P is for a .txt output`.
 
 ## 8. `meta` (New, 6.6)
 

@@ -845,6 +845,40 @@ def _attach() -> list[Case]:
     ]
 
 
+def _subtitles() -> list[Case]:
+    """A subtitle file into another (spec 3.16): each format in, out, its notes and refusals."""
+    into = [
+        _conv(f"subs/{Path(name).stem}-{source}-to-{ext}", "-i", name, "-o", f"o.{ext}")
+        for name, source in (("words.ojf.json", "json"), ("wx.vtt", "vtt"), ("t.ass", "ass"))
+        for ext in ("srt", "vtt", "ass", "lrc", "csv", "tsv", "json", "txt")
+    ]
+    given = [
+        ("chunk", ("-i", "wx.json", "-o", "o.srt", "--subs-by", "chunk")),
+        ("word", ("-i", "wx.json", "-o", "o.vtt", "--subs-by", "word")),
+        ("word-json", ("-i", "wx.json", "-o", "o.json", "--subs-by", "word")),
+        ("whisperx", ("-i", "wx.json", "-o", "o.json", "-p", "whisperx")),
+        ("whisper-cli", ("-i", "wx.json", "-o", "o.json", "-p", "whisper-cli")),
+        ("lrc", ("-i", "regular.lrc", "-o", "o.vtt")),
+        ("csv", ("-i", "diarized.csv", "-o", "o.vtt")),
+        ("tsv", ("-i", "wx.tsv", "-o", "o.vtt")),
+        ("ssa", ("-i", "t.ssa", "-o", "o.ass")),
+        ("default", ("-i", "regular.srt")),
+        ("tags", ("-i", "regular.srt", "-o", "o.txt", "-p", "ffmetadata")),
+        ("into-mkv", ("-i", "regular.srt", "-o", "o.mkv")),
+        ("refused-by", ("-i", "wx.json", "-o", "o.srt", "--subs-by", "line")),
+        ("refused-by-media", ("-i", "v.mp4", "-w", "160", "--subs-by", "word")),
+        ("refused-untimed", ("-i", "regular.srt", "-o", "o.vtt", "--subs-by", "word")),
+        ("refused-text-word", ("-i", "wx.json", "-o", "o.txt", "--subs-by", "word")),
+        ("refused-picture", ("-i", "regular.srt", "-o", "o.vtt", "-w", "160")),
+        ("refused-preset", ("-i", "regular.srt", "-o", "o.vtt", "-p", "whisperx")),
+        ("refused-text-preset", ("-i", "regular.srt", "-o", "o.vtt", "-p", "ffmetadata")),
+        ("refused-ssa", ("-i", "t.ssa")),
+        ("refused-txt", ("-i", "comments.txt", "-o", "o.srt")),
+        ("refused-empty", ("-i", "eventless.ass", "-o", "o.vtt")),
+    ]
+    return [*into, *(_conv(f"subs/{name}", *args) for name, args in given)]
+
+
 def _youtube() -> list[Case]:
     sources = (
         ("v", "v.mp4"), ("vp9", "v9.webm"), ("mute", "mute.mp4"), ("sar", "sar.mp4"),
@@ -987,7 +1021,16 @@ def _environments() -> list[Case]:
 
 def cases() -> list[Case]:
     """Every case, ids unique."""
-    every = [*_cli(), *_resize(), *_effects(), *_burn(), *_attach(), *_youtube(), *_gif()]
+    every = [
+        *_cli(),
+        *_resize(),
+        *_effects(),
+        *_burn(),
+        *_attach(),
+        *_subtitles(),
+        *_youtube(),
+        *_gif(),
+    ]
     every += [*_refusals(), *_environments()]
     ids = [c.id for c in every]
     if len(set(ids)) != len(ids):

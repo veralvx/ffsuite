@@ -23,7 +23,8 @@ TOP_HELP: Final = f"""Usage: {TOP_USAGE}
 {__summary__}
 
 Commands:
-  convert   transform one media file: resize, effects, subtitles, encoding
+  convert   transform one media file: resize, effects, subtitles, encoding;
+            or convert a subtitle or metadata file
   effects   the video effects, their values and what auto means
   meta      write or edit a metadata file: ffmetadata, Vorbis comments, a cue sheet
 
@@ -49,7 +50,8 @@ def run_convert(argv: list[str]) -> int:
         print(
             format_help(
                 f"{PROG} convert -i INPUT [options]",
-                "Transform one media file: resize, effects, subtitles, encoding.",
+                "Transform one media file: resize, effects, subtitles, encoding; "
+                + "or convert a subtitle\nor metadata file into another format.",
                 CONVERT,
             ),
             end="",

@@ -1,6 +1,6 @@
 """Which flow a convert job is, and running it."""
 
-from ffman.jobs.convert import attach, burn, metadata, remux, resize, youtube
+from ffman.jobs.convert import attach, burn, metadata, remux, resize, subtitle_file, youtube
 from ffman.media.run import Runner, require
 from ffman.plan.flows import Flow, select_flow
 from ffman.plan.request import ConvertOptions
@@ -9,7 +9,10 @@ from ffman.plan.request import ConvertOptions
 def convert(o: ConvertOptions, runner: Runner) -> None:
     """Run the job ``o`` asks for."""
     flow = select_flow(o)
-    if flow is not Flow.METADATA:  # metadata files alone need neither (spec 1, 3.9)
+    if flow is Flow.SUBTITLES:
+        subtitle_file.run(o, runner)
+        return
+    if flow is not Flow.METADATA:  # it needs them for a media file alone (spec 1, 3.9)
         require("ffmpeg", "ffprobe")  # before any work
     if flow is Flow.METADATA:
         metadata.run(o, runner)
