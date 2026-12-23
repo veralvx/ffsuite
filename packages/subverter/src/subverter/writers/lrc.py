@@ -50,17 +50,17 @@ def _lines(parts: list[Part], *, own: bool) -> list[_Line]:
 
     timed = sorted((part for part in parts if own or part.text), key=lambda part: part.start)
     groups = [(start, list(run)) for start, run in groupby(timed, lambda part: at(part.start))]
-    nexts = [*(start for start, _ in groups[1:]), None]
+    nexts = [*(start for start, _ in groups), None][1:]
     found: list[_Line] = []
-    for (start, run), after in zip(groups, nexts, strict=False):
+    for (start, run), after in zip(groups, nexts, strict=True):
         said = [part.text for part in run]
         texts = "\n".join(said).split("\n") if own else [_plain(" ".join(said))]
         ends = [at(part.end) for part in run]
         until = max(ends) if after is None else min(max(ends), after)
         given = own and after is None and all(_given(part.cue) for part in run)
         closed = start < until != after and not given
-        held = [given or start < end == until for end in ends]
-        endless = [part for part, said_so in zip(run, held, strict=True) if not said_so]
+        ended = zip(run, ends, strict=True)
+        endless = [part for part, end in ended if not start < end == until]
         found.append(_Line(start, texts, run, until if closed else None, endless))
     return found
 

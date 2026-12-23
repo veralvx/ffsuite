@@ -221,6 +221,20 @@ def test_an_lrcs_own_cue_of_its_own_end_is_ended() -> None:
     assert subverter.write("lrc", own) == Written(text, ())
 
 
+def test_a_header_is_its_own_formats_alone() -> None:
+    header = ("[ar:x]", "[al:y]")
+    own = Reading("t", has_words=False, cues=(), markup=Markup.LRC, title="T", header=header)
+    assert subverter.write("lrc", own) == Written("[ti:T]\n[ar:x]\n[al:y]\n", ())
+    vtt = b"WEBVTT\n\nSTYLE\n::cue(b) { color: red }\n\n00:01.000 --> 00:02.000\na\n"
+    written = subverter.write("lrc", subverter.read("vtt", vtt, "a.vtt"))
+    assert written.text == "[00:01.00]a\n[00:02.00]\n"
+
+
+def test_an_lrcs_own_lines_ms_apart_are_not_one() -> None:
+    text = "[00:01.001]a\n[00:01.004]b\n"
+    assert subverter.write("lrc", _read(text)) == Written(text, ())
+
+
 def test_an_lrcs_own_ends_no_line_says_are_noted() -> None:
     cues = (Cue(0, 3000, "a"), Cue(1000, 2000, "b"), Cue(2500, 5500, "c"), Cue(2500, 2600, "d"))
     own = Reading("t", has_words=False, cues=cues, markup=Markup.LRC)
