@@ -211,7 +211,7 @@ def converted(data: bytes, until: Fraction | None, codec: str, *, muxed: bool) -
     lines = ["[Script Info]", *info, "", f"[{kind}]", f"Format: {libass.STYLES[kind]}"]
     names = libass.names(libass.STYLES[kind])[1:]
     for name, style in styles.items():
-        values = [style.get(field) or libass.DEFAULT.get(field, "0") for field in names]
+        values = [style.get(field, "0") for field in names]
         lines.append(f"Style: {','.join([name, *values])}")
     lines += ["", "[Events]", f"Format: {libass.EVENT}"]
     shown: list[_Shown] = []
@@ -240,7 +240,7 @@ class _Parsed(NamedTuple):
 def _whole_script(text: str, *, muxed: bool) -> _Parsed:
     kind, wrap = "V4+ Styles", ""
     info: list[str] = []
-    styles = {"Default": dict[str, str]()}
+    styles = {"Default": libass.DEFAULT}
     events: list[dict[str, str]] = []
     for line in libass.lines(text, muxed=muxed):
         if line.section == "script info":
@@ -252,7 +252,7 @@ def _whole_script(text: str, *, muxed: bool) -> _Parsed:
         elif line.word == "[" and line.section == "v4 styles":
             kind = "V4 Styles"
         elif line.word == "Style" and line.fields is not None and "name" in line.fields:
-            styles[line.fields["name"].lstrip("*")] = line.fields
+            styles[line.fields["name"].lstrip("*")] = libass.declared(line.fields)
         elif line.word == "Dialogue" and line.section == "events" and line.fields is not None:
             events.append(line.fields)
     return _Parsed(kind, info, wrap, styles, events)

@@ -5,15 +5,20 @@ Here, not among subverter's own tests: the fonts are ffman's, and so are the pin
 
 import random
 import re
+from dataclasses import replace
 from importlib import resources
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 import pytest
 import subverter
 from subverter.markup import drawn, overridden
+from subverter.styled import styler
 
 from tests.support.media import tool
+
+if TYPE_CHECKING:
+    from subverter.transcript import Cue
 
 # what the readers' grammars turn on, a font tag of each attribute among them
 _COMMON: Final = (
@@ -214,3 +219,93 @@ def test_a_scripts_tags_and_styles_are_drawn_to_the_pixel(
     assert len(set(first)) > count // 2
     for name in frames:
         assert [events[n] for n in range(count) if frames[name][n] != first[n]] == [], name
+
+
+_FIELDS: Final = {  # those read, each value libass's own reading's test
+    "Fontname": ("Arial", "IBM Plex Mono"),
+    "Fontsize": ("60", "45", "7.5e1", "+30", "60x"),
+    "PrimaryColour": ("&H0000FFFF", "255", "4294902015", "-1", "0xFF00", "&hff", "x", ""),
+    "Bold": ("0", "-1", "1", "x", "&H1", ""),
+    "Italic": ("0", "-1", "2", ""),
+    "Alignment": ("1", "2", "5", "9", "0", "10", "11", "12", "-5", "-1", "&H8", "x", ""),
+}
+_REST: Final = {
+    **dict.fromkeys(("SecondaryColour", "BackColour", "Angle", "Shadow"), "0"),
+    **dict.fromkeys(("OutlineColour", "Spacing"), "0"),
+    "ScaleX": "100",
+    "ScaleY": "100",
+    "BorderStyle": "1",
+    "Outline": "3",
+    "Encoding": "1",
+    "MarginL": "38",
+    "MarginR": "38",
+    "MarginV": "38",
+}
+_STYLES: Final = ("Default", "default", "*S", "S", "T", "")
+_ODD_TAGS: Final = (
+    *("\\foo(\\b1)", "\\foo(1,\\c&HFF&)", "\\(\\i1)", "\\r S", "\\rS", "\\rT ", "\\c &HFF&"),
+    *("\\c0x0000FF", "\\c-1", "\\c FF", "\\c-FF00", "\\c&H&FF", "\\fs1e2", "\\fs 40", "\\fs +2"),
+    *("\\fs(80,1)", "\\fs-1", "\\fn IBM Plex Mono", "\\b( 1 )", "\\i 1", "\\an 7", "\\an(8)1"),
+    *("\\xyz", "\\", "\\b1\\i1", "\\s1", "\\u1", "\\c", "\\fn", "\\fs", "\\1c&HFF00&", "\\q2"),
+)
+
+
+def _odd_script(kind: str, chance: random.Random, count: int) -> tuple[str, list[str]]:
+    """A script of styles and Formats at random, its events, most of Main's."""
+    kept = [field for field in _FIELDS if field == "Fontsize" or chance.random() < 0.8]
+    fields = ["Name", *chance.sample([*kept, *_REST], len(kept) + len(_REST))]
+    styles = [
+        ",".join(
+            [name, *(_REST.get(f) or chance.choice(_FIELDS.get(f, ("",))) for f in fields[1:])]
+        )
+        for name in chance.sample(_STYLES, 4)
+    ]
+    main = {"Fontname": "Arial", "Fontsize": "60", "PrimaryColour": "&HFFFFFF", "Alignment": "2"}
+    styles.append(",".join(["Main", *(main.get(f) or _REST.get(f, "0") for f in fields[1:])]))
+    events: list[str] = []
+    for n in range(count):
+        tags = "{" + "".join(chance.choices((*_ODD_TAGS, *_TAGS), k=chance.randint(0, 2))) + "}"
+        style = "Main" if n % 2 else chance.choice((*_STYLES, "DEFAULT", "nope"))
+        times = f"{_at(n)}.10,{_at(n)}.90"
+        events.append(f"Dialogue: 0,{times},{style},,0,0,0,,a{tags}b\\nc")
+    section = "[V4+ Styles]" if kind == "ass" else "[V4 Styles]"
+    said = [section, f"Format: {', '.join(fields)}", *(f"Style: {style}" for style in styles)]
+    early = chance.random() < 0.2
+    blocks = [["[Events]", *events], said] if early else [said, ["[Events]", *events]]
+    wrap = chance.choice(("WrapStyle: 2", "wrapstyle: 2", "WrapStyle: 0"))
+    head = _HEAD.format(type="v4.00+" if kind == "ass" else "v4.00").rstrip() + f"\n{wrap}\n\n"
+    return head + "\n\n".join("\n".join(block) for block in blocks) + "\n", events
+
+
+@pytest.mark.heavy
+@pytest.mark.parametrize("kind", ["ass", "ssa"])
+def test_an_events_look_said_again_in_tags_draws_the_same(
+    kind: str, ffmpeg: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    chance = random.Random(0)  # noqa: S311 -- no secret: the same scripts each run
+    count = 40
+    for _ in range(8):
+        source, events = _odd_script(kind, chance, count)
+        read = subverter.read(kind, source.encode(), "a")
+        styled = styler(read)
+        cues: list[Cue] = []
+        for cue in read.cues:
+            runs, place, _left = styled(cue)
+            text = f"{{\\q2\\an{place}}}"
+            for said, look in runs:
+                red, green, blue = ((look.colour or "#ffffff")[k : k + 2] for k in (1, 3, 5))
+                switches = zip(
+                    "bius", (look.bold, look.italic, look.underline, look.strike), strict=True
+                )
+                tags = [f"\\{name}{int(on)}" for name, on in switches]
+                tags += [f"\\c&H{blue}{green}{red}&", f"\\fn{look.font or 'Arial'}"]
+                tags.append(f"\\fs{float(look.size * 60):.6f}")
+                text += f"{{{''.join(tags)}}}" + said.replace("\n", "\\N")
+            cues.append(replace(cue, text=text))
+        again = subverter.write("ass", replace(read, cues=tuple(cues))).text
+        _ = Path(f"a.{kind}").write_text(source, encoding="utf-8")
+        _ = Path("again.ass").write_text(again, encoding="utf-8")
+        first, second = (_frames(ffmpeg, Path(p), count) for p in (f"a.{kind}", "again.ass"))
+        differ = [e for e, a, b in zip(events, first, second, strict=True) if a != b]
+        assert differ == [], source
