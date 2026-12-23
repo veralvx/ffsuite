@@ -115,6 +115,8 @@ def test_in_a_bar_and_without_spaces() -> None:
         # not its text's: a space where it has any
         ("ka ra", ["ka", "x", "ra"], "ka{A} x ra"),
         ("kara", ["ka", "x", "ra"], "ka{A}xra"),
+        ("hello world", ["um", "hello", "world"], "um{A} hello world"),
+        ("kara oke", ["ka", "x", "ra", "o", "ke"], "ka{A} x ra oke"),
     ],
 )
 def test_words_stand_as_their_text_has_them(text: str, words: list[str], drawn: str) -> None:

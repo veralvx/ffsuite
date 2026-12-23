@@ -170,17 +170,19 @@ def _ts(ms: int) -> str:
 def _gaps(text: str, words: list[str]) -> list[str]:
     """What stands before each of a sentence's timed words but its first: a space, or nothing.
 
-    Nothing where two abut in its text -- a script written without spaces, a word timed by its
-    syllables -- and before a word it does not hold there, a space where it has any.
+    Nothing where two abut in its text: a script written without spaces, a word timed by its
+    syllables. Before or after a word the text does not hold there, a space if it has any.
     """
     text = text.strip()
     apart = " " if " " in text else ""
     gaps: list[str] = []
     at = 0
+    is_held = False  # the word before, at ``at``
     for word in words:
-        gap = "" if text.startswith(word, at) else apart
-        if text.startswith(word, at + len(gap)):
-            at += len(gap) + len(word)
+        gap = "" if is_held and text.startswith(word, at) else apart
+        after = at + text.startswith(" ", at)
+        if is_held := text.startswith(word, after):
+            at = after + len(word)
         gaps.append(gap)
     return gaps[1:]
 
