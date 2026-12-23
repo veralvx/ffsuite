@@ -10,11 +10,16 @@ __all__ = ["FORMATS", "read"]
 
 # the formats a reader reads
 FORMATS: Final = ("srt", "vtt", "ass", "ssa", "lrc", "csv", "tsv", "json")
-_READERS: Final = {"srt": subrip.read, "vtt": webvtt.read, "lrc": lrc.read, "json": whisper.read}
+_CUES: Final = {"srt": subrip.read, "vtt": webvtt.read}
+_READERS: Final = {"lrc": lrc.read, "json": whisper.read}
 
 
-def read(fmt: str, data: bytes, name: str) -> Reading:
-    """One format's reader, on the transcript's bytes (``name``: its name, in messages)."""
+def read(fmt: str, data: bytes, name: str, *, as_cues: bool = False) -> Reading:
+    """One format's reader, on the transcript's bytes (``name``: its name, in messages).
+
+    ``as_cues``: a SubRip's or a WebVTT's highlighted cues as they stand, not read into sentences
+    and words.
+    """
     if fmt == "txt":
         use = "use whisper-cli -osrt, -ovtt, -olrc, -ocsv, -oj or -ojf"
         theirs = "OpenAI whisper's or WhisperX's"
@@ -22,6 +27,8 @@ def read(fmt: str, data: bytes, name: str) -> Reading:
     if fmt not in FORMATS:
         refuse(f"unsupported subtitle format '.{fmt}' ({', '.join(FORMATS)})")
     match fmt:
+        case "srt" | "vtt":
+            return _CUES[fmt](data, name, as_cues=as_cues)
         case "ass" | "ssa":
             return ass.read(fmt, data, name)
         case "csv" | "tsv":

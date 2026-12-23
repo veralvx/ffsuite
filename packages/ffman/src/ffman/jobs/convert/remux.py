@@ -5,6 +5,8 @@ of ffmpeg before any work (``output.holds``). An attached picture is not carried
 cover is a stream of its own decision.
 """
 
+from dataclasses import replace
+
 from ffman.errors import refuse
 from ffman.jobs.convert import covers, cuesheet, output, subtitles, tagging
 from ffman.media.paths import ext_of, file_url, resolve_output
@@ -22,6 +24,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     ext = ext_of(str(target))
     if output_kind(o, burn=False, moving=True, out_ext=ext) is not Output.VIDEO:
         refuse(f"convert: a .{ext} is a picture made anew: give a size (-w, -H, -a) or an effect")
+    o = replace(o, input=subtitles.forwards(o.input, runner))
     media = read(o.input, runner)
     found = output.encoders(runner)
     attached = attachments(media, ext_of(o.input), ext)

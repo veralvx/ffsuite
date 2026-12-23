@@ -155,9 +155,9 @@ def split_lines(text: str) -> list[str]:
     return [line for part in ended for line in part.rstrip("\r").split("\r")] + last.split("\r")
 
 
-def read(data: bytes, name: str) -> Reading:
+def read(data: bytes, name: str, *, as_cues: bool = False) -> Reading:
     """A SubRip file's cues (``cues.read``), its lines ``split_lines``'s: no signature to it."""
-    return read_cues(file_lines(data, name), name, _DIALECT)
+    return read_cues(file_lines(data, name), name, _DIALECT, as_cues=as_cues)
 
 
 def file_lines(data: bytes, name: str) -> list[str]:

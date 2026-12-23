@@ -92,7 +92,7 @@ def _stray_notes(strays: list[tuple[int, str]]) -> tuple[str, ...]:
     return (f"{len(texts)} text blocks dropped: {why}, the first {shown(text)} on line {line}",)
 
 
-def read(data: bytes, name: str) -> Reading:
+def read(data: bytes, name: str, *, as_cues: bool = False) -> Reading:
     """A WebVTT file's cues (``cues.read``), its lines ``split_lines``'s; refused unsigned.
 
     "WebVTT parser algorithm": ``WEBVTT`` first -- a BOM before it decoded away, a second one
@@ -108,7 +108,8 @@ def read(data: bytes, name: str) -> Reading:
     rest = first.removeprefix(_SIGNATURE)
     if rest == first or rest[:1] not in _AFTER:
         refuse(f"not a WebVTT file: {name} (its first line is not WEBVTT)")
-    found = read_cues(["", *lines[1:]], name, _DIALECT)  # blank: the lines keep their numbers
+    # blank: the lines keep their numbers
+    found = read_cues(["", *lines[1:]], name, _DIALECT, as_cues=as_cues)
     # "WEBVTT - The title", as the syntax's examples write one
     title = label(rest.strip(_SPACES).removeprefix("- ").strip(_SPACES))
     return worded(replace(found, title=title), _marks)  # a highlighted one's cues hold no mark
