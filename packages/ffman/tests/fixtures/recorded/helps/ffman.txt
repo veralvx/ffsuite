@@ -3,7 +3,8 @@ Usage: ffman COMMAND [options]
 Opinionated media conversion on ffmpeg: resize, effects, subtitles
 
 Commands:
-  convert   transform one media file: resize, effects, subtitles, encoding
+  convert   transform one media file: resize, effects, subtitles, encoding;
+            or convert a subtitle or metadata file
   effects   the video effects, their values and what auto means
   meta      write or edit a metadata file: ffmetadata, Vorbis comments, a cue sheet
 

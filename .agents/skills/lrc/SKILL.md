@@ -96,7 +96,7 @@ the text as written, its leading space too; a newline in it breaks the line. ffm
 writes one by the rules below (`writers/lrc.py`), but for a backslash or a `{`, written as it is, and
 minutes past 99, written and noted, and by word with Enhanced LRC's stamps; an LRC into its own it
 writes as it was. ffman's command line
-writes none.
+writes it so: `ffman convert -i talk.srt -o talk.lrc`, `--subs-by word` for Enhanced LRC.
 
 ## Writing one all of them read alike
 

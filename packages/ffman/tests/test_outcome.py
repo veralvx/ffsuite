@@ -183,6 +183,8 @@ def test_the_corpus_ids_are_unique_and_its_inputs_are_built() -> None:
     made = {
         *corpus.SOURCES,
         "t.ass",
+        "t.ssa",
+        "eventless.ass",
         "bad.mp4",
         "exists.mp4",
         "noext",

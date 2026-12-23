@@ -9,6 +9,7 @@ from fractions import Fraction
 from typing import Final, Literal, NamedTuple
 
 from ffmeta.files import TEXT_PRESETS
+from subverter import By
 
 from ffman.effects import parse_specs
 from ffman.errors import refuse
@@ -19,6 +20,7 @@ from ffman.plan.encode import AUDIO_CODECS, VIDEO_ALIASES
 from ffman.plan.geometry import parse_aspect
 from ffman.plan.request import (
     HIGHLIGHT_MODES,
+    JSON_FORMATS,
     OVERLAY_MODES,
     ConvertOptions,
     HighlightMode,
@@ -50,7 +52,8 @@ _HIGHLIGHTED: Final = ("highlight_mode", "highlight_colorize")  # the highlighte
 # an ASS's or SSA's own, burned as written: a plain burn's look -- the mode and the highlight
 # refused by their own rules (an ASS burned plain alone; a highlight needs another mode)
 _STYLED: Final = tuple(d for d in _BURN_ONLY if d not in ("overlay_mode", *_HIGHLIGHTED))
-_PRESETS: Final[tuple[Preset, ...]] = ("youtube", *TEXT_PRESETS)
+_BY: Final[tuple[By, ...]] = ("chunk", "word")
+_PRESETS: Final[tuple[Preset, ...]] = ("youtube", *TEXT_PRESETS, *JSON_FORMATS)
 
 
 def validate(parsed: Parsed) -> ConvertOptions:
@@ -91,6 +94,7 @@ def validate(parsed: Parsed) -> ConvertOptions:
         margin_bottom_given="margin_bottom" in parsed.given,
         add_subs=add_subs,
         metadata=parsed.value("metadata") or None,  # an empty value is none (spec 1)
+        subs_by=_subs_by(parsed),
         languages=languages,
         preset=preset,
         video_codec=video_codec,
@@ -205,6 +209,14 @@ def _tracks(parsed: Parsed) -> tuple[tuple[str, ...], tuple[str, ...]]:
     return tuple(add_subs), tuple(languages)
 
 
+def _subs_by(parsed: Parsed) -> By | None:
+    given = parsed.value("subs_by")
+    if given is None:
+        return None
+    by: By = _choice(given, _BY, f"--subs-by must be chunk or word: {given}")
+    return by
+
+
 def _encoding(parsed: Parsed) -> tuple[Preset | None, str | None, str]:
     preset = _preset(parsed)
     video_codec = parsed.value("video_codec")
@@ -249,7 +261,7 @@ def _margin(text: str | None) -> Fraction:
 
 
 def _preset(parsed: Parsed) -> Preset | None:
-    """YouTube's (alias yt), or a .txt output's format; --normalize is YouTube's alone."""
+    """YouTube's (alias yt), or a .txt or .json output's form; --normalize is YouTube's alone."""
     given = parsed.value("preset")
     preset: Preset | None = None
     if given is not None:

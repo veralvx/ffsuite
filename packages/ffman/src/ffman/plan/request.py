@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Final, Literal
 
-from ffmeta.files import TextPreset
+from ffmeta.files import TEXT_PRESETS, TextPreset
+from subverter import By
 
 from ffman.effects.spec import Request
 from ffman.graph.resize import BBlur, ResizeMode, bblur_on
@@ -15,7 +16,9 @@ HighlightMode = Literal["plain", "pop"]
 OVERLAY_MODES: Final[tuple[OverlayMode, ...]] = ("plain", "chunk-word", "word", "word-highlight")
 HIGHLIGHT_MODES: Final[tuple[HighlightMode, ...]] = ("plain", "pop")
 
-type Preset = Literal["youtube"] | TextPreset  # YouTube's; a .txt output's format
+type JsonPreset = Literal["whisper-cli", "whisperx"]
+JSON_FORMATS: Final[dict[JsonPreset, str]] = {"whisper-cli": "json", "whisperx": "whisperx"}
+type Preset = Literal["youtube"] | TextPreset | JsonPreset  # YouTube's; a .txt's, a .json's form
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,7 +63,13 @@ class ConvertOptions:
 
     @property
     def text_preset(self) -> TextPreset | None:
-        """The preset a .txt output's format is: ``preset``, but YouTube's."""
-        return None if self.preset == "youtube" else self.preset
+        """The preset a .txt output's format is."""
+        return next((known for known in TEXT_PRESETS if known == self.preset), None)
+
+    @property
+    def json_preset(self) -> JsonPreset | None:
+        """The preset a .json output's form is."""
+        return next((known for known in JSON_FORMATS if known == self.preset), None)
 
     metadata: str | None = None  # --metadata FILE (spec 3.10)
+    subs_by: By | None = None  # --subs-by (spec 3.16)

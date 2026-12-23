@@ -12,9 +12,10 @@ from ffmeta.files import EXTENSIONS, format_in, is_metadata, read, write
 from ffmeta.model import Metadata, Tag, folded
 
 from ffman.errors import refuse
-from ffman.media.paths import ext_of, file_url, partial_output, read_file
+from ffman.jobs.text import tell, write_text
+from ffman.media.paths import ext_of, file_url, read_file
 from ffman.media.probe import read as probe
-from ffman.media.run import Runner, first_line, note, put
+from ffman.media.run import Runner, first_line
 
 # ffmpeg's ffmetadata export: +bitexact, or ffmpeg adds its own encoder (mux.c) to the tags
 _EXPORT = ("-fflags", "+bitexact", "-f", "ffmetadata", "-")
@@ -45,18 +46,11 @@ def cue_media(
 def write_output(
     text: str, notes: Iterable[str], target: Path, source: str, runner: Runner
 ) -> None:
-    """The notes told, then ``text`` written through a partial file and its path printed.
-
-    Under --dry-run nothing is written; an empty ``text`` is refused.
-    """
-    _tell(notes)
+    """The notes told, then ``text`` written (``jobs/text``); an empty one is refused."""
+    tell(notes)
     if not text:
         refuse(f"nothing to write: no tag or chapter of {source} is one {target} holds")
-    if runner.dry_run:
-        return
-    with partial_output(target) as partial:
-        _ = partial.write_bytes(text.encode())
-    put(str(target))
+    write_text(text, target, runner)
 
 
 def print_output(text: str, notes: Iterable[str], runner: Runner) -> None:
@@ -64,15 +58,10 @@ def print_output(text: str, notes: Iterable[str], runner: Runner) -> None:
 
     Nothing under --dry-run; an empty ``text`` prints nothing -- a pipe takes it, no file made.
     """
-    _tell(notes)
+    tell(notes)
     if not runner.dry_run:  # UTF-8, as a metadata file is, whatever the locale's encoding
         _ = sys.stdout.flush()
         _ = sys.stdout.buffer.write(text.encode("utf-8"))
-
-
-def _tell(notes: Iterable[str]) -> None:
-    for line in notes:
-        note(line)
 
 
 def read_input(path: str, runner: Runner) -> tuple[Metadata, Format]:

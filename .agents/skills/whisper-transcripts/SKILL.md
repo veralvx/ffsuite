@@ -165,9 +165,10 @@ whisper-cli -m ggml-base.en.bin -f talk.wav -osrt -ovtt -ocsv -ojf -of talk  # t
 whisperx talk.wav --output_format json -o wx                     # words aligned: wx/talk.json
 ffman convert -i talk.mp4 --burn-subs wx/talk.json --overlay-mode chunk-word
 ffman convert -i talk.mp4 --add-subs talk.csv -o talk.mkv
+ffman convert -i wx/talk.json -o talk.vtt                        # or .srt .ass .lrc .csv .tsv .json .txt
 ```
 
-ffman burns or attaches whisper-cli's JSON and CSV, OpenAI's and WhisperX's JSON and TSV -- their
+ffman burns, attaches or converts whisper-cli's JSON and CSV, OpenAI's and WhisperX's JSON and TSV -- their
 words, where the JSON holds them, for its word modes; any CSV or TSV by its header's `start`, `end`
 (ms) and `text`, any order; a JSON's or CSV's speaker before its text, as its writer's SubRip writes
 it -- and the filter's `json` and `srt`: the `json` read as the filter writes it, each text as
