@@ -4,6 +4,7 @@ import re
 import stat
 import subprocess
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -51,7 +52,10 @@ def test_ext_of_is_bashs(name: str, ext: str) -> None:
         ("a.b/noext", "mp4", "a.b/noext.ffman.mp4"),
     ],
 )
-def test_default_name(given: str, default_ext: str | None, expected: str) -> None:
+def test_default_name(
+    given: str, default_ext: str | None, expected: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(os, "access", Mock(return_value=True))  # `/`, root's alone
     assert resolve_output(
         given, None, in_place=False, overwrite=False, default_ext=default_ext
     ) == Path(expected)
