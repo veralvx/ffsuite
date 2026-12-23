@@ -1,0 +1,216 @@
+r"""An ASS or SSA script's lines as libass reads them (``ass.c``, 0.17.5).
+
+A line by its section, its word and its fields' names (``lines``); an event's times
+(``centiseconds``, ``stamp``) and its text's escapes, blocks and characters (``pieces``).
+"""
+
+import re
+from collections.abc import Iterator
+from typing import Final, NamedTuple
+
+__all__ = [
+    "DEFAULT",
+    "EVENT",
+    "EVENT_NAMES",
+    "NUMBER",
+    "STYLES",
+    "UNTYPED",
+    "Line",
+    "centiseconds",
+    "header",
+    "lines",
+    "names",
+    "pieces",
+    "stamp",
+    "typed",
+    "whole",
+]
+
+_LINE: Final = re.compile(r"([^\r\n]*)(\r\n|\r|\n|\Z)")
+# libass's sections, by any case and prefix (``process_line``); any other leaves the last one
+_SECTION: Final = re.compile(r"\[(script info|v4\+? styles|events|fonts)\]", re.IGNORECASE)
+EVENT: Final = "Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
+EVENT_NAMES: Final = tuple(EVENT.lower().split(", "))  # an SSA's first is Marked: read as no layer
+STYLES: Final = {  # each type's fields (``ass_style_format``, ``ssa_style_format``)
+    "V4+ Styles": (
+        "Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+        "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, "
+        "Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding"
+    ),
+    "V4 Styles": (
+        "Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, TertiaryColour, BackColour, "
+        "Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, "
+        "AlphaLevel, Encoding"
+    ),
+}
+# libass's own Default, an event's of no style known (``set_default_style``); any other field: 0
+DEFAULT: Final = {
+    "fontname": "Arial",
+    "fontsize": "18",
+    "primarycolour": "&H00FFFFFF",
+    "secondarycolour": "&H0000FFFF",
+    "backcolour": "&H80000000",
+    "scalex": "100",
+    "scaley": "100",
+    "borderstyle": "1",
+    "outline": "2",
+    "shadow": "3",
+    "alignment": "2",
+    "marginl": "20",
+    "marginr": "20",
+    "marginv": "20",
+    "encoding": "1",
+}
+_SCRIPT_TYPE: Final = re.compile(r"ScriptType:.*4\.00\+?[ \t]*")  # ``parse_script_type``
+UNTYPED: Final = "no [V4+ Styles] or [V4 Styles] section, nor ScriptType v4.00+ or v4.00"
+NUMBER: Final = r"[ \t]*([+-]?\d{1,9})"  # ``%d``: nine digits, an int's
+_TIME: Final = re.compile(rf"{NUMBER}:{NUMBER}:{NUMBER}\.{NUMBER}")  # ``string2timecode``
+_CUT_TIME: Final = re.compile(r"[ \t]*\d{1,9}:\d{1,9}:\d{1,9}")  # a comma took its fraction
+_FRACTION: Final = re.compile(r"\d{1,3}")
+_PIECE: Final = re.compile(r"\\([Nnh{}])|\{([^}]*)\}|([^\\{]+|.)", re.DOTALL)
+_UNCLOSED: Final = re.compile(r"\\([Nnh{}])|(?!)()|([^\\]+|.)", re.DOTALL)  # no "}": no block
+
+
+class Line(NamedTuple):
+    """A line, by libass: the section it is read in, its word, its fields by their names."""
+
+    text: str
+    end: str
+    section: str  # lower-cased
+    word: str = ""  # before its ":", where its section reads one
+    fields: dict[str, str] | None = None  # None: none read
+    alike: bool = True  # in the standard order: ffmpeg reads the same fields
+    comma: bool = False
+
+
+def lines(text: str, *, muxed: bool = False) -> Iterator[Line]:
+    """Each line as libass reads it, a comma before a time's fraction made its point.
+
+    ``muxed``: a Matroska track's, copied out by ffmpeg: its events in the standard order,
+    whatever its header's Format says (``assenc.c``).
+    """
+    section = ""
+    formats = {"events": EVENT_NAMES, "v4+ styles": names(STYLES["V4+ Styles"])}
+    formats["v4 styles"] = names(STYLES["V4 Styles"])
+    alike = True
+    for found in _LINE.finditer(text):
+        line, end = found[1], found[2]
+        read = header(line)
+        if opened := _SECTION.match(read):
+            section = opened[1].lower()
+            yield Line(line, end, section, "[")
+            continue
+        word, colon, rest = read.partition(":")
+        known = {"events": ("Format", "Dialogue", "Comment")}.get(section, ("Format", "Style"))
+        if not colon or section not in formats or word not in known:
+            stray = "Dialogue" if read.startswith("Dialogue:") else ""
+            yield Line(line, end, section, stray)
+            continue
+        if word == "Format":
+            if not (muxed and section == "events"):
+                formats[section] = names(rest)
+            if section == "events":
+                alike = formats[section][1:] == EVENT_NAMES[1:]
+            yield Line(line, end, section, word, alike=alike)
+            continue
+        if section != "events":
+            yield Line(line, end, section, word, _style_values(formats[section], rest))
+            continue
+        values = _event_values(formats[section], rest.lstrip(" \t"))
+        if values is None:
+            yield Line(line, end, section, word)
+            continue
+        if values.comma:
+            line = f"{word}: {','.join(values.raw)}"
+        yield Line(line, end, section, word, values.fields, alike, values.comma)
+
+
+def typed(text: str) -> bool:
+    """Whether libass takes ``text`` for a script: a styles section, or a type it knows."""
+    return any(
+        line.section.endswith("styles")
+        or (line.section == "script info" and _SCRIPT_TYPE.fullmatch(header(line.text)) is not None)
+        for line in lines(text)
+    )
+
+
+def names(line: str) -> tuple[str, ...]:
+    """A Format line's names, lower-cased; ``Actor`` is ``Name``."""
+    found = (name.strip(" \t").lower() for name in line.split(","))
+    return tuple("name" if name == "actor" else name for name in found)
+
+
+class _Values(NamedTuple):
+    """A line's values: by their fields' names, and in their own order."""
+
+    fields: dict[str, str]
+    raw: list[str]
+    comma: bool = False  # a time's comma, made its point
+
+
+def _event_values(names: tuple[str, ...], rest: str) -> _Values | None:
+    """An event's values by the Format's ``names``, up to its text, the rest of the line.
+
+    None where the line ends before its text, or the Format names none: no event
+    (``process_event_tail``).
+    """
+    fields: dict[str, str] = {}
+    raw: list[str] = []
+    comma = False
+    for name in names:
+        if name == "text":
+            fields[name] = rest.rstrip(" \t")
+            return _Values(fields, [*raw, rest], comma)
+        if not rest.strip(" \t"):
+            return None
+        value, _, rest = rest.partition(",")
+        if name in ("start", "end") and _CUT_TIME.fullmatch(value):
+            fraction, _, after = rest.partition(",")
+            if _FRACTION.fullmatch(fraction):
+                value, rest, comma = f"{value}.{fraction}", after, True
+        fields[name] = value.lstrip(" \t")
+        raw.append(value)
+    return None
+
+
+def _style_values(names: tuple[str, ...], rest: str) -> dict[str, str]:
+    """A style's values by the Format's ``names``: those the line holds (``process_style``)."""
+    values = (value.lstrip(" \t") for value in rest.split(","))
+    return {name: value for name, value in zip(names, values, strict=False) if value}
+
+
+def centiseconds(value: str) -> int:
+    """A time in centiseconds, 0 for one libass cannot read ("Bad timestamp")."""
+    found = _TIME.match(value)
+    if found is None:
+        return 0
+    hours, minutes, seconds, rest = map(int, found.groups())
+    return max(((hours * 60 + minutes) * 60 + seconds) * 100 + rest, 0)
+
+
+def stamp(cs: int) -> str:
+    """A time of ``cs`` centiseconds as a script writes it: ``h:mm:ss.cc``."""
+    return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
+
+
+def header(line: str) -> str:
+    """A line as libass matches it: a BOM and spaces first skipped."""
+    return line.lstrip("\ufeff").lstrip(" \t")
+
+
+def whole(value: str) -> int:
+    """A tag's number as libass reads one: its digits first, else 0."""
+    found = re.match(NUMBER, value)
+    return int(found[1]) if found is not None else 0
+
+
+def pieces(text: str) -> Iterator[tuple[str, str]]:
+    r"""An event's text as libass reads it: ``("\\", "N")``, ``("{", block)`` or ``("", text)``.
+
+    A ``{`` opens a block only before a ``}``.
+    """
+    cut = text.rfind("}") + 1
+    for part, pattern in ((text[:cut], _PIECE), (text[cut:], _UNCLOSED)):
+        for found in pattern.finditer(part):
+            escape, block, plain = found.groups()
+            yield ("\\", escape) if escape else ("{", block) if plain is None else ("", plain)
