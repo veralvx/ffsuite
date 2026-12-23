@@ -9,8 +9,8 @@ Navidrome 0.64.2's (`model/lyrics_lrc.go`, `lyrics_parse.go`, `core/lyrics/sourc
 `utils/ioutils/ioutils.go`); Jellyfin 12.2's (`MediaBrowser.Providers/Lyric/LrcLyricParser.cs`,
 `LyricManager.cs`), through LrcParser 2025.623.0 (`LrcParser/Parser/LyricParser.cs`,
 `Lrc/Lines/LrcLyricParser.cs`, `Lrc/Utils/LrcStartTimeUtils.cs`, `TimeTagUtils.cs`); ffman's
-(subverter's `readers/lrc.py`). Its writer in use: whisper.cpp v1.8.4's `-olrc`
-(`examples/cli/cli.cpp`, `output_lrc`). ffmpeg and ffman measured by `../scripts/measure.py`
+(subverter's `readers/lrc.py`). Its writers in use: whisper.cpp v1.8.4's `-olrc`
+(`examples/cli/cli.cpp`, `output_lrc`), ffmpeg's muxer and subverter's `writers/lrc.py`. ffmpeg and ffman measured by `../scripts/measure.py`
 (its output is the tables marked *measured*); the rest by source.
 
 ## The file
@@ -179,15 +179,18 @@ column.
 whisper.cpp v1.8.4's `-olrc`: `[by:whisper.cpp]`, then a line a segment, `[mm:ss.cc]` (its
 centiseconds, minutes past 59 not wrapped, three digits from 100), the speaker with `-di`
 (`(speaker 0)`), then its text as written -- a leading space, any `<` or `[`, a tab; a newline in
-the text breaks the line. ffmpeg's muxer: above.
+the text breaks the line. ffmpeg's muxer: above. subverter's (`writers/lrc.py`): the title and, of
+an LRC, its other tags; a line a start, sorted, hundredths half up (an LRC's own to the ms), an empty
+line at an end the next start comes after and at the last's; a break a space, cues of one start
+joined by one; a word joiner where a reader would read the text as syntax; each loss noted.
 
 ## What LRC holds
 
-| Property    | LRC                                                                                                   |
-| ----------- | ----------------------------------------------------------------------------------------------------- |
-| Times       | starts only, hundredths by convention (any decimal read by ffmpeg); a line ends where the next starts |
-| Text        | one line per tag; a cue of several lines becomes several timed lines                                  |
-| Styling     | none                                                                                                  |
-| Position    | none                                                                                                  |
-| Word timing | Enhanced LRC's `<mm:ss.xx>` word starts -- Navidrome and Jellyfin read them; ffmpeg and ffman do not  |
-| Other       | ID tags (title, artist, album, author, lyricist, length, the file's author and tool); `offset`        |
+| Property    | LRC                                                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Times       | starts only, hundredths by convention (any decimal read by ffmpeg); a line ends where the next starts                       |
+| Text        | one line a stamp; a cue of several lines becomes several timed lines (ffmpeg's muxer) or one, its breaks spaces (subverter) |
+| Styling     | none                                                                                                                        |
+| Position    | none                                                                                                                        |
+| Word timing | Enhanced LRC's `<mm:ss.xx>` word starts -- Navidrome and Jellyfin read them; ffmpeg and ffman do not                        |
+| Other       | ID tags (title, artist, album, author, lyricist, length, the file's author and tool); `offset`                              |

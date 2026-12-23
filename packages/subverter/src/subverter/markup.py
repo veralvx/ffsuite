@@ -8,6 +8,7 @@ from typing import Final, NamedTuple
 from subverter.colours import rgb
 
 __all__ = [
+    "LRC_LAST",
     "LRC_TIME",
     "STYLE",
     "TAG_OPENER",
@@ -15,6 +16,7 @@ __all__ = [
     "Markup",
     "decoded",
     "drawn",
+    "lrc_time",
     "overridden",
     "unclosed",
     "unstamped",
@@ -57,6 +59,8 @@ _ESCAPES: Final = {"N": "\n", "n": " ", "h": "\u00a0", "{": "{", "}": "}"}
 # an LRC stamp's time, ``mm:ss.xx`` -- minutes, then seconds, a decimal -- its lines' in brackets
 # (``readers.lrc``), Enhanced LRC's words' in angle brackets (``unstamped``)
 LRC_TIME: Final = r"([0-9]+):([0-9]+(?:[.][0-9]+)?)"
+# an LRC's last line's length, ms, where no empty line ends it: ffman's own (docs/decisions.md)
+LRC_LAST: Final = 3000
 _WORD_STAMP: Final = re.compile(rf"<{LRC_TIME}>")
 
 
@@ -250,6 +254,12 @@ def untagged(text: str, *, into: str = "", webvtt: bool = False) -> str:
     end = text.rfind(">") + 1
     rest = unclosed(text) if webvtt else ""
     return _TAG.sub(into, text[:end]) + text[end : len(text) - len(rest)] + (into if rest else "")
+
+
+def lrc_time(ms: int) -> str:
+    """``ms``, from 0, as an LRC stamp's time: hundredths, or its ms where not whole ones."""
+    fraction = f"{ms % 1000:03d}".removesuffix("0")
+    return f"{ms // 60000:02d}:{ms // 1000 % 60:02d}.{fraction}"
 
 
 def unstamped(text: str) -> str:

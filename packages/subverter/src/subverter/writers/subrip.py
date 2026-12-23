@@ -13,11 +13,10 @@ from subverter.markup import STYLE, TAG_OPENER, Markup
 from subverter.styled import Look, Run
 from subverter.styled.form import BOTTOM, PLAIN
 from subverter.transcript import Reading
-from subverter.writers.parts import Form, Holds, Part, stamp
+from subverter.writers.parts import WJ, Form, Holds, Part, stamp
 
 __all__ = ["FORM"]
 
-_WJ: Final = "\u2060"
 _TAGGED: Final = re.compile(TAG_OPENER)
 _ESCAPED: Final = re.compile(r"\\(?=[Nnh{}])")
 _DROPPED: Final = re.compile(rf"\{{(?={STYLE}|\\)")
@@ -39,20 +38,20 @@ def _write(reading: Reading, parts: list[Part]) -> str:
 
 def _text(runs: tuple[Run, ...], place: int) -> str:
     whole = "".join(_marked(run, last=k == len(runs)) for k, run in enumerate(runs, 1))
-    whole = _TIMING.sub(_WJ, whole)
+    whole = _TIMING.sub(WJ, whole)
     return whole if place == BOTTOM else f"{{\\an{place}}}{whole}"
 
 
 def _marked(run: Run, *, last: bool) -> str:
     """A run in its tags, its characters none of a reader's."""
-    text = _ESCAPED.sub("\\\\" + _WJ, _TAGGED.sub("<" + _WJ, run.text))
+    text = _ESCAPED.sub("\\\\" + WJ, _TAGGED.sub("<" + WJ, run.text))
     if not last or run.look != PLAIN:  # a tag, a block to libass, comes next: each has its "}"
         cut = len(text)
-        text += _WJ if text.endswith("\\") else ""
+        text += WJ if text.endswith("\\") else ""
     else:  # past the last "}" a "{" opens nothing
         cut = text.rfind("}") + 1
     text = text[:cut].replace("{", "\\{") + text[cut:]
-    return _tags(run.look, _DROPPED.sub("{" + _WJ, text))  # a "{" before an escaped one, too
+    return _tags(run.look, _DROPPED.sub("{" + WJ, text))  # a "{" before an escaped one, too
 
 
 def _tags(look: Look, text: str) -> str:

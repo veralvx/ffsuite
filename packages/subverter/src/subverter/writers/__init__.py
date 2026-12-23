@@ -8,7 +8,7 @@ from typing import Final
 
 from subverter._errors import refuse
 from subverter.transcript import Reading
-from subverter.writers import ass, subrip, table, webvtt, whisper
+from subverter.writers import ass, lrc, subrip, table, webvtt, whisper
 from subverter.writers.parts import Form, Written, parts
 
 __all__ = ["WRITTEN", "Written", "write"]
@@ -17,6 +17,7 @@ _FORMS: Final[dict[str, Form]] = {
     "srt": subrip.FORM,
     "vtt": webvtt.FORM,
     "ass": ass.FORM,
+    "lrc": lrc.FORM,
     "csv": table.CSV,
     "tsv": table.TSV,
     "txt": table.TXT,
@@ -39,4 +40,4 @@ def write(fmt: str, reading: Reading) -> Written:
     if form.words and not reading.has_words:
         refuse(f"no word timings to write as {form.name}: {reading.source} times none")
     found, notes = parts(reading, form)
-    return Written(form.write(reading, found), notes)
+    return Written(form.write(reading, found), (*notes, *form.losses(reading, found)))
