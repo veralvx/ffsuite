@@ -178,3 +178,41 @@ def test_an_event_of_no_style_field_is_libasss_own() -> None:
     read = subverter.read("ass", empty.encode(), "a.ass")
     assert read.cues[0].event == Event("0", "Default", ("0", "0", "0"), "")
     assert read.header[-1] == "Style: Default,Impact,40,255"
+
+
+@pytest.mark.parametrize(
+    ("before", "line", "is_lost"),
+    [
+        ("[V4+ Styles]\nStyle: A,Arial\n", "Style: Default,Arial,40", True),
+        ("[V4+ Styles]\nStyle: A,Arial\n", "PlayResX: 9", False),
+        ("", "PlayResX: 9", True),
+        ("", "title: x", True),
+        ("", "Style: Default,Arial,40", False),
+        ("", "; x", False),
+        ("[Fonts]\nfontname: a.ttf\n", "; x", True),  # a font's data
+        ("[Fonts]\nfontname: a.ttf\n", "", False),
+    ],
+)
+def test_a_line_events_reads_none_of_is_read_nowhere_else(
+    before: str, line: str, *, is_lost: bool
+) -> None:
+    head = "[Script Info]\nScriptType: v4.00+\n"
+    data = f"{head}{before}[Events]\n{line}\nDialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,a\n"
+    read = _read(data)
+    at = data.split("\n").index(line) + 1
+    why = "another section's under [Events], where libass reads none"
+    assert read.notes == (
+        (f"1 lines dropped, {why}: the first, {line} on line {at}",) if is_lost else ()
+    )
+    assert read.title == ""
+
+
+def test_a_line_of_events_before_any_section_is_kept() -> None:
+    data = "[Events]\nPlayResX: 9\n[V4+ Styles]\nStyle: A,Arial\n"
+    assert _read(data).header == ("PlayResX: 9", "[V4+ Styles]", "Style: A,Arial")
+
+
+def test_a_time_is_of_ascii_digits() -> None:
+    """libass: "Bad timestamp", 0."""
+    event = "Dialogue: 0,0:00:0\u0661.00,0:00:02.00,Default,,0,0,0,,a\n"
+    assert _read(f"[V4+ Styles]\n[Events]\n{event}").cues[0].start == 0

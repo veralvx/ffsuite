@@ -24,6 +24,7 @@ from subverter.script import (
     centiseconds,
     lines,
     names,
+    reads,
     typed,
 )
 from subverter.script import header as matched
@@ -58,6 +59,8 @@ def read(kind: str, data: bytes, name: str) -> Reading:
     others: list[Line] = []
     commas: list[tuple[int, str]] = []
     stray: list[tuple[int, str]] = []
+    lost: list[tuple[int, str]] = []
+    before = ""  # the section a line under [Events] is written in, its own holding events alone
     custom = False  # an order of its own
     unstyled = False
     for at, line in enumerate(lines(text), 1):
@@ -73,7 +76,10 @@ def read(kind: str, data: bytes, name: str) -> Reading:
             stray.append((at, line.text))
         elif line.section == "events" and line.word:  # its header, its Format
             custom |= not line.alike
+        elif line.section == "events" and _moves(before, line.text):
+            lost.append((at, line.text))
         else:
+            before = before if line.section == "events" else line.section
             others.append(line)
     title, header = _header(others, custom=custom)
     header += _OWN if unstyled else ()
@@ -85,12 +91,19 @@ def read(kind: str, data: bytes, name: str) -> Reading:
         markup=Markup.ASS,
         notes=counted(commas, f"events {why}")
         + counted(stray, "event lines dropped, of no text or outside [Events]")
+        + counted(lost, "lines dropped, another section's under [Events], where libass reads none")
         + nul_notes(whole.nuls),
         title=title,
         header=header,
         comments=tuple(comments),
     )
     return worded(found, _marks)
+
+
+def _moves(section: str, line: str) -> bool:
+    """Whether a line under ``[Events]``, nothing there, would be read once in ``section``."""
+    is_title = section == "script info" and _TITLE.match(matched(line)) is not None
+    return section != "" and (is_title or reads(section, line))
 
 
 def _marks(cue: Cue) -> Marks:
