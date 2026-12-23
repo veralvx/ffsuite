@@ -35,12 +35,11 @@ def worded(reading: Reading, marks: Callable[[Cue], Marks]) -> Reading:
     for k, cue in enumerate(reading.cues):
         cue = replace(cue, segment=str(k))  # noqa: PLW2901 -- the cue, its words' sentence
         cues.append(cue)
-        if cue.start is None or cue.end is None:
-            continue
-        found, dropped = _taken(marks(cue), cue.start, cue.end)
+        start, end = cast("tuple[int, int]", (cue.start, cue.end))  # these formats' cues have both
+        found, dropped = _taken(marks(cue), start, end)
         lost += [cue.text] * dropped
         is_marked |= len(found) > 1
-        words += _words(cue, found)
+        words += _words(cue.segment, found, end)
     notes = reading.notes
     if lost:
         what = "words' times ignored, outside their cue or earlier than the one before"
@@ -74,16 +73,16 @@ def _taken(marks: Marks, start: int, end: int) -> tuple[list[tuple[int, str]], i
     return [(at, "".join(texts)) for at, texts in found], dropped
 
 
-def _words(cue: Cue, marks: list[tuple[int, str]]) -> list[Timing]:
+def _words(segment: str, marks: list[tuple[int, str]], last: int) -> list[Timing]:
     """The marks' words: of a mark's several, the first has its start alone, the last its end."""
     words: list[Timing] = []
-    ends = [*(at for at, _ in marks[1:]), cue.end]
+    ends = [*(at for at, _ in marks[1:]), last]
     for (at, text), end in zip(marks, ends, strict=True):
         said = cast("list[str]", _WORD.findall(text))
         if len(said) == 1:
-            words.append(Timing(cue.segment, at, end, said[0]))
+            words.append(Timing(segment, at, end, said[0]))
         elif said and len(marks) > 1:
-            words.append(Timing(cue.segment, at, None, said[0]))
-            words += [Timing(cue.segment, None, None, word) for word in said[1:-1]]
-            words.append(Timing(cue.segment, None, end, said[-1]))
+            words.append(Timing(segment, at, None, said[0]))
+            words += [Timing(segment, None, None, word) for word in said[1:-1]]
+            words.append(Timing(segment, None, end, said[-1]))
     return words

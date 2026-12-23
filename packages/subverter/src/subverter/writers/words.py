@@ -44,6 +44,7 @@ class Unit(NamedTuple):
     gap: tuple[Run, ...]
     start: int
     end: int
+    after: int  # the next's start; its cue's end
 
 
 def by_sentence(reading: Reading) -> dict[str, list[Timing]]:
@@ -79,9 +80,10 @@ def _timed(part: Part, words: list[Timing], step: int) -> Timed:
         here = _sought(text, word.text, at)
         if here is not None:
             at = here + len(word.text)
-        start = None if word.start is None else max(whole(word.start), part.start)
-        if word.end is not None and whole(word.end) < part.start:
-            start = None  # over before its cue
+        start = None if word.start is None else whole(word.start)
+        if start is not None and start < part.start:
+            is_over = word.end is not None and whole(word.end) <= part.start
+            start = None if is_over else part.start
         if here is not None and start is not None and last < start < part.end:
             found.append((here, at, start, word))
             last = start
@@ -137,21 +139,19 @@ def units(found: Timed) -> list[Unit]:
         return []
     text = part.text
     begins = [_begun(text, before.to, span.at) for before, span in pairwise(spans)]
-    starts = [span.start for span in spans]
-    ends = [span.end for span in spans]
     first = _begun(text, 0, spans[0].at)
-    if text[:first].strip() and part.start < starts[0]:
-        begins.insert(0, first)
-        starts.insert(0, part.start)
-        ends.insert(0, starts[1])
+    if text[:first].strip() and part.start < spans[0].start:
+        begins = [first, *begins]
+        spans = [Span(0, first, part.start, spans[0].start), *spans]
     # each unit's edges: where it begins, where the blanks after it do
     edges = [0]
     for at, to in pairwise([0, *begins, len(text)]):
         edges += [at + len(text[at:to].rstrip(" \n")), to]
-    cuts = _cuts(part.styled.runs, edges)
+    cuts = list(_cuts(part.styled.runs, edges))
+    afters = [*(span.start for span in spans[1:]), part.end]
     return [
-        Unit(runs, next(cuts), start, end)
-        for runs, start, end in zip(cuts, starts, ends, strict=False)
+        Unit(runs, gap, span.start, span.end, after)
+        for runs, gap, span, after in zip(cuts[::2], cuts[1::2], spans, afters, strict=True)
     ]
 
 
@@ -160,8 +160,8 @@ def _begun(text: str, after: int, at: int) -> int:
 
     With none there, at the word -- but the text's first, at its start.
     """
-    blank = max(text.rfind(mark, after, at) for mark in " \n")
-    return blank + 1 if blank >= 0 else at if after else 0
+    past = max(text.rfind(" ", after, at), text.rfind("\n", after, at)) + 1
+    return past or (at if after else 0)
 
 
 def _cuts(runs: tuple[Run, ...], edges: list[int]) -> Iterator[tuple[Run, ...]]:

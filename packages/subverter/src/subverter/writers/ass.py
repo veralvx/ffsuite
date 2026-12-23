@@ -153,16 +153,14 @@ def _sung(found: Timed) -> list[_Group]:
         groups.extend(_lit(length, runs) or [(f"\\k{length}", ())])
         last = ms
 
-    said = units(found)
-    nexts = [*(unit.start for unit in said[1:]), found.part.end]
-    for unit, after in zip(said, nexts, strict=False):
+    for unit in units(found):
         if last < unit.start:  # the first's
             until(unit.start, ())
-        if unit.end < after:
+        if unit.end < unit.after:
             until(unit.end, unit.runs)
-            until(after, unit.gap)
+            until(unit.after, unit.gap)
         else:
-            until(after, unit.runs + unit.gap)
+            until(unit.after, unit.runs + unit.gap)
     return groups
 
 

@@ -65,13 +65,11 @@ def _worded(found: Timed, drawn: Callable[[tuple[Run, ...]], str]) -> str:
     """A text with its words' timestamps; empty for one of no word's time."""
     text = ""
     last = found.part.start  # no timestamp of the cue's own start (W3C: each past it)
-    said = units(found)
-    nexts = [*(unit.start for unit in said[1:]), found.part.end]
-    for unit, after in zip(said, nexts, strict=False):
+    for unit in units(found):
         text += f"<{stamp(unit.start, '.')}>" if unit.start > last else ""
         text += f"<c>{drawn(unit.runs)}</c>"
         last = unit.start
-        if unit.end < after:
+        if unit.end < unit.after:
             text += f"<{stamp(unit.end, '.')}>"
             last = unit.end
         text += drawn(unit.gap)

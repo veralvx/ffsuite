@@ -154,7 +154,7 @@ def sung(text: str) -> Iterator[tuple[int | None, str]]:
                     yield last.begin, ""
                 shown, begin, end = last.effect, last.begin, last.after
             last.is_new = False
-            yield None, "\n" if kind and piece in "Nn" else f"\\{piece}" if kind else piece
+            yield None, "\n" if kind and piece in {"N", "n"} else f"\\{piece}" if kind else piece
     if shown:
         yield end, ""
 

@@ -108,11 +108,9 @@ def _unsung(reading: Reading, lines: list[_Line]) -> list[str]:
 def _stamped(line: _Line, found: Timed) -> list[str]:
     """A line's texts, its words stamped; as they are, for one of no word's time."""
     text = ""
-    said = units(found)
-    nexts = [*(unit.start for unit in said[1:]), found.part.end]
-    for unit, after in zip(said, nexts, strict=False):
+    for unit in units(found):
         text += f"<{lrc_time(unit.start)}>{_broken(flat(unit.runs))}"
-        text += f"<{lrc_time(unit.end)}>" if unit.end < after else ""
+        text += f"<{lrc_time(unit.end)}>" if unit.end < unit.after else ""
         text += _broken(flat(unit.gap))
     rest = [part.text for part in line.parts[1:]]
     return [" ".join([text, *map(_broken, rest)])] if text else line.texts

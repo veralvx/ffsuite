@@ -15,6 +15,9 @@ import subverter
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 from subverter import Cue, Markup, Reading, Timing
+from subverter.styled import Run
+from subverter.writers import subrip
+from subverter.writers.parts import parts
 
 type _Word = tuple[int | None, int | None, str]
 type _Sentence = tuple[int, int, str, Sequence[_Word]]
@@ -792,3 +795,147 @@ def test_nested_moves_are_read_in_linear_time() -> None:
     read = _ass("{" + r"\t(\k0" * 50_000 + "}a")
     assert _words(read)[0][2] == "a"
     assert subverter.write("ass", read, "chunk").text
+
+
+def test_words_given_no_marks_are_not_a_texts_own() -> None:
+    # an ASS's or an LRC's reading, its words from elsewhere: marked in it, by word
+    words = (Timing("0", 1000, 1500, "aa"), Timing("0", 2000, 3000, "bb"), Timing("0", 1, 2, "z"))
+    late = (
+        "1 words' times left out: not in order in their cue, or their text not in its: the first, z"
+    )
+    for read, text in (
+        (_ass("aa bb"), r"{\an1}{\k50}aa{\k50} {\k100}bb"),
+        (_lrc_line("aa bb"), "[00:01.00]<00:01.00>aa<00:01.50> <00:02.00>bb"),
+    ):
+        cues = tuple(replace(cue, segment="0") for cue in read.cues)
+        given = replace(read, has_words=True, cues=cues, words=words)
+        fmt = "ass" if read.markup is Markup.ASS else "lrc"
+        assert _texts(fmt, given)[0] == text
+        assert late in subverter.write(fmt, given, "word").notes
+
+
+def test_a_label_and_its_words_are_drawn_as_one() -> None:
+    said = "<v A>a</v> <v B>b"
+    found, _ = parts(_vtt(said), subrip.FORM)
+    assert found[0].styled.runs == (Run("[A]: a [B]: b"),)
+
+
+def test_a_word_over_by_its_cues_start_has_no_time() -> None:
+    for word, row in (
+        ((500, 1000, "a"), "1000,3000"),  # over by it: the cue's alone, whole
+        ((500, 1001, "a"), "1000,1001"),
+        ((1000, 1000, "a"), "1000,3000"),
+    ):
+        words: list[_Word] = [word, (2000, None, "b")]
+        reading = _timed((1000, 3000, "a c", words[:1]), (3000, 4000, "b", [(3000, 4000, "b")]))
+        assert subverter.write("csv", reading, "word").text.splitlines()[1] == f'{row},"a c"'
+    over = subverter.write(
+        "csv", _timed((1000, 3000, "a b", [(500, 1000, "a"), (2000, 3000, "b")])), "word"
+    )
+    assert over.text.splitlines()[1:] == ['1000,2000,"a"', '2000,3000,"b"']
+    assert (
+        "1 words' times left out: not in order in their cue, or their text not in its: the first, a"
+        in over.notes
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "word", "lit"),
+    [
+        ("xx ba ab a a", "a", "xx ba ab <u>a</u> a"),  # a word's own, the first
+        (f"xx ab {'- ' * 60}a", "a", None),  # past a line or so, none
+        ("y-- z", "-", "y-<u>-</u> z"),
+    ],
+)
+def test_a_word_is_sought_where_it_stands_alone(text: str, word: str, lit: str | None) -> None:
+    reading = _timed((1000, 3000, text, [(1500, 2000, word)]))
+    said = subverter.write("srt", reading, "word").text.split("\n\n")
+    assert [cue.splitlines()[2] for cue in said if "<u>" in cue] == ([lit] if lit else [])
+
+
+@pytest.mark.parametrize(
+    ("text", "words", "line"),
+    [
+        # before the first word: its quote its own, another word the cue's
+        ('"yes no', [(1500, None, "yes"), (2000, None, "no")], '<00:01.50>"yes <00:02.00>no'),
+        (
+            "zz a b",
+            [(1500, 1800, "a"), (2000, None, "b")],
+            "<00:01.00>zz <00:01.50>a<00:01.80> <00:02.00>b",
+        ),
+        ("z a", [(1500, None, "a")], "<00:01.00>z <00:01.50>a"),
+        ("zz a", [(1000, None, "a")], "<00:01.00>zz a"),
+        # a word abutting the one before, past an earlier blank
+        (
+            "a bc",
+            [(1000, None, "a"), (1500, None, "b"), (2000, None, "c")],
+            "<00:01.00>a <00:01.50>b<00:02.00>c",
+        ),
+        ("a, b", [(1000, None, "a"), (1500, None, "b")], "<00:01.00>a, <00:01.50>b"),
+    ],
+)
+def test_what_no_word_holds_is_of_the_one_beside(text: str, words: list[_Word], line: str) -> None:
+    written = subverter.write("lrc", _timed((1000, 3000, text, words)), "word").text
+    assert written == f"[00:01.00]{line}\n[00:03.00]\n"
+
+
+def test_by_chunk_a_words_loss_is_told_once() -> None:
+    reading = _timed((1000, 3000, "a b", [(1000, 1500, "a"), (2500, 2000, "b")]))
+    notes = subverter.write("whisperx", reading, "chunk").notes
+    assert [note for note in notes if "word" in note] == [
+        "2 word timings left out: written by chunk"
+    ]
+
+
+def test_a_highlighted_word_ends_its_cue() -> None:
+    reading = _timed((1000, 3000, "a", [(1000, 3000, "a")]))
+    written = "1\n00:00:01,000 --> 00:00:03,000\n<u>a</u>\n"
+    assert subverter.write("srt", reading, "word").text == written
+
+
+def test_an_asss_gap_keeps_the_look_about_it() -> None:
+    said = r"{\k50\b1}aa{\k50}{\k100}bb"
+    assert _texts("ass", _vtt("<b>aa<00:01.500><00:02.000>bb</b>")) == [said]
+
+
+def test_a_cue_of_one_word_is_its_row() -> None:
+    written = subverter.write("csv", _timed((1000, 3000, "a", [(1000, 3000, "a")])), "word")
+    assert not written.notes
+
+
+def test_each_cues_marks_are_noted_beside_the_files() -> None:
+    cues = ("a <00:09.000>b<i>c</i>", "d <00:09.000>e", "f --> g")
+    data = "WEBVTT\n\n" + "\n\n".join(f"00:01.000 --> 00:03.000\n{cue}" for cue in cues)
+    found = subverter.read("vtt", data.encode(), "t.vtt")
+    assert found.notes[-1] == (
+        "2 words' times ignored, outside their cue or earlier than the one before: the first, in "
+        "a <00:09.000>b<i>c</i>"
+    )
+    assert len(found.notes) > 1
+
+
+def test_a_mark_at_its_cues_end_is_its_own() -> None:
+    found = _vtt("a <00:03.000>b")
+    assert _words(found) == [(1000, 3000, "a"), (3000, 3000, "b")]
+    assert not found.notes
+
+
+def test_a_marks_words_are_all_their_cues() -> None:
+    assert {word.segment for word in _vtt("a b c <00:02.000>d e f").words} == {"0"}
+
+
+@pytest.mark.parametrize(
+    ("text", "chunk"),
+    [
+        ("<00:01.50> [00:09.00]foo", f"{_WJ} [00:09.00]foo"),
+        ("<00:01.50>[00:09.00]a<00:02.00>b", f"{_WJ}[00:09.00]ab"),
+    ],
+)
+def test_by_chunk_no_bracket_opens_an_lrcs_line(text: str, chunk: str) -> None:
+    written = subverter.write("lrc", _lrc_line(text), "chunk").text
+    assert written.splitlines()[0] == f"[00:01.00]{chunk}"
+
+
+@pytest.mark.parametrize("text", [r"{\k50}a{\kt200}b", r"{\k50}a{\k50\kt200}b"])
+def test_a_reset_begins_no_syllable(text: str) -> None:
+    assert _words(_ass(text)) == [(1000, 1500, "ab")]
