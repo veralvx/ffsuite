@@ -75,12 +75,14 @@ def write(fmt: str, reading: Reading, by: By | None = None) -> Written:
         why = ": written by chunk" if fmt in _BY_WORD else f", {form.name} holding none"
         left = (f"{count} word timings left out{why}",)
     if by == "chunk" and reading.has_words:
-        reading = _chunks(reading)
+        reading = _chunks(reading, form)
     found, notes = parts(reading, form)
     return Written(form.write(reading, found), (*notes, *left, *form.losses(reading, found)))
 
 
-def _chunks(reading: Reading) -> Reading:
-    """``reading`` without its words, nor the marks that time them."""
-    cues = (replace(cue, text=unmarked(cue.text, reading.markup)) for cue in reading.cues)
-    return replace(reading, has_words=False, cues=tuple(cues), words=())
+def _chunks(reading: Reading, form: Form) -> Reading:
+    """``reading`` without its words, nor, where its texts are written as they are, their marks."""
+    cues = reading.cues
+    if form.owns(reading):
+        cues = tuple(replace(cue, text=unmarked(cue.text, reading.markup)) for cue in cues)
+    return replace(reading, has_words=False, cues=cues, words=())
