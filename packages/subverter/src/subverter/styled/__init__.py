@@ -23,16 +23,25 @@ MARKS: Final = frozenset((webvtt.TIME, r"\k", r"\kt", _STAMP))  # what times wor
 def styler(reading: Reading) -> Callable[[Cue], Styled]:
     """How a cue of ``reading`` is read: by its markup, and what its header says of it.
 
-    Its speaker, on one line, is its runs' voice, its lead off its text; its spaces ``tidy``'s.
+    Its speaker, on one line, is its runs' voice, its lead off its text; its spaces ``tidy``'s. A
+    lead of its text's own (a highlighted sentence's, no field's) is read as its text is, and stays
+    there where it names none or nothing is after it.
     """
     read = _reader(reading)
 
     def styled(cue: Cue) -> Styled:
         found = read(replace(cue, text=cue.text[len(cue.lead) :]))
-        runs = found.runs
-        if voice := " ".join(cue.speaker.split()):
+        runs, speaker = found.runs, cue.speaker
+        if cue.lead and reading.markup is not Markup.PLAIN:
+            speaker = "".join(run.text for run in read(replace(cue, text=speaker)).runs)
+            if not (tidy(runs) and speaker.split()):
+                found = read(cue)
+                return found._replace(runs=tidy(found.runs))
+        lead = ""
+        if voice := " ".join(speaker.split()):
             runs = tuple(Run(r.text, replace(r.look, voice=voice)) for r in runs)
-        return found._replace(runs=tidy(runs))
+            lead = cue.lead.replace(cue.speaker, voice)
+        return found._replace(runs=tidy(runs), lead=lead)
 
     return styled
 

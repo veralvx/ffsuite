@@ -4510,8 +4510,19 @@ tests with 6.8.3's converters.*
       highlighted WebVTT's times lost at a `<3`; a cue cut by an empty line. Found and fixed: a
       word's syllables burned with a space between; a highlighted word holding a `<` read as
       none; an LRC's last line over before its last word.*
-- [ ] Every conversion between the sources and targets above: property tests, corpus
-      cases.
+- [x] Every conversion between the sources and targets above: property tests, corpus
+      cases. *Done: every source (SubRip, WebVTT, ASS, SSA, LRC, CSV, TSV, the whisper tools'
+      five JSONs), at random, into every target, by neither, by chunk and by word, and read back
+      (`test_round_trip.py`): each cue's times, text, looks, place and speaker, each word's
+      start, a cue's losses counted in their notes, what cannot be written by word refused; what is read
+      back worked from what the target holds, not from its writer; a file into its own format,
+      the same reading. Cases (the outcome corpus gains them with the command line, 6.8.4, as
+      6.6.3's did): 16 files, one a source and its word-timed forms, into every target by chunk
+      and by word, held whole, text and notes (`recorded/`). Found by them, and fixed: an LRC's
+      joiner left by chunk in every other format; a highlighted sentence's speaker written with
+      its markup's escapes, or, naming none, its text changed; two sentences that differ by a
+      space alone reading a whole file as WhisperX's `ja`; cues of no text, or a WebVTT of
+      timestamps, read as whisper's highlighting; a comment in braces dropped with no note.*
 
 *6.8.4 The command line* (`ffman-spec.md` first)
 

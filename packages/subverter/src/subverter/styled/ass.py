@@ -28,7 +28,7 @@ from subverter.script import (
     whole,
 )
 from subverter.script import header as matched
-from subverter.styled.form import BOTTOM, PLAIN, Look, Run, Styled, face, sized
+from subverter.styled.form import BOTTOM, COMMENT, PLAIN, Look, Run, Styled, face, sized
 from subverter.transcript import Cue, Reading
 
 __all__ = ["reader", "ssa_place", "subrip", "sung", "unsung"]
@@ -323,7 +323,9 @@ class _State:
         self.left: list[str] = []
 
     def block(self, tags: str) -> None:
-        """A block's tags."""
+        """A block's tags; what is before them, a comment, named ``COMMENT``."""
+        if tags.partition("\\")[0].strip():
+            self.left.append(COMMENT)
         for name, value, moved in _tags(tags):
             if not moved or name in _AT_ONCE:
                 self._tag(name, value)

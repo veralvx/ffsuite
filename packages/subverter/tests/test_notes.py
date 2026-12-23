@@ -96,3 +96,20 @@ def test_a_quote_is_cut_past_60_characters_and_escapes_only_what_prints_nothing(
     text: str, quoted: str
 ) -> None:
     assert shown(text) == quoted
+
+
+@pytest.mark.parametrize(
+    ("fmt", "text", "noted"),
+    [
+        ("srt", "keep {note} this", True),
+        ("srt", "a {\\an8}b {} c", False),
+        ("ass", "a {note\\b1}b", True),
+        ("ass", "a {\\b1}b { }", False),
+    ],
+)
+def test_a_comment_in_braces_is_noted(fmt: str, text: str, noted: bool) -> None:
+    # libass draws none of a block, and only its tags say anything of the look
+    events = "[Script Info]\nScriptType: v4.00+\n[Events]\nFormat: Start, End, Text\nDialogue: 0:00:01.00,0:00:02.00,"
+    data = f"{events}{text}\n" if fmt == "ass" else f"1\n00:00:01,000 --> 00:00:02,000\n{text}\n"
+    notes = subverter.write("csv", subverter.read(fmt, data.encode(), f"t.{fmt}")).notes
+    assert any("1 texts' comments in braces left out" in note for note in notes) == noted

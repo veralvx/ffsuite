@@ -1,0 +1,122 @@
+=== read
+=== srt, by chunk
+1
+00:00:01,005 --> 00:00:02,500
+(speaker 0) Salt & "pepper"
+
+2
+00:00:03,000 --> 00:00:04,000
+(speaker 1) 1 < 2, \{note}
+=== srt, by word
+refused: no word timings to write as SubRip by word: .csv times none
+=== vtt, by chunk
+WEBVTT
+
+00:00:01.005 --> 00:00:02.500
+<v 0>Salt &amp; "pepper"</v>
+
+00:00:03.000 --> 00:00:04.000
+<v 1>1 &lt; 2, {note}</v>
+=== vtt, by word
+refused: no word timings to write as WebVTT by word: .csv times none
+=== ass, by chunk
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,60,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,3.75,0,2,38,38,38,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:01.01,0:00:02.50,Default,0,0,0,0,,Salt & "pepper"
+Dialogue: 0,0:00:03.00,0:00:04.00,Default,1,0,0,0,,1 < 2, \{note\}
+=== ass, by word
+refused: no word timings to write as ASS by word: .csv times none
+=== lrc, by chunk
+[00:01.01](speaker 0) Salt & "pepper"
+[00:02.50]
+[00:03.00](speaker 1) 1 < 2, {note}
+[00:04.00]
+=== lrc, by word
+refused: no word timings to write as LRC by word: .csv times none
+=== csv, by chunk
+start,end,speaker,text
+1005,2500,"0"," Salt & ""pepper"""
+3000,4000,"1"," 1 < 2, {note}"
+=== csv, by word
+refused: no word timings to write as CSV by word: .csv times none
+=== tsv, by chunk
+start	end	text
+1005	2500	(speaker 0) Salt & "pepper"
+3000	4000	(speaker 1) 1 < 2, {note}
+=== tsv, by word
+refused: no word timings to write as TSV by word: .csv times none
+=== txt, by chunk
+(speaker 0) Salt & "pepper"
+(speaker 1) 1 < 2, {note}
+note: times left out, plain text holding none
+=== txt, by word
+refused: no word timings to write as plain text: it holds no time
+=== json, by chunk
+{
+	"result": {
+		"language": null
+	},
+	"transcription": [
+		{
+			"timestamps": {
+				"from": "00:00:01,005",
+				"to": "00:00:02,500"
+			},
+			"offsets": {
+				"from": 1005,
+				"to": 2500
+			},
+			"text": " Salt & \"pepper\"",
+			"speaker": "0"
+		},
+		{
+			"timestamps": {
+				"from": "00:00:03,000",
+				"to": "00:00:04,000"
+			},
+			"offsets": {
+				"from": 3000,
+				"to": 4000
+			},
+			"text": " 1 < 2, {note}",
+			"speaker": "1"
+		}
+	]
+}
+=== json, by word
+refused: no word timings to write as whisper-cli -ojf JSON: .csv times none
+=== json-full, by chunk
+as json, by chunk
+=== json-full, by word
+refused: no word timings to write as whisper-cli -ojf JSON: .csv times none
+=== whisperx, by chunk
+{
+	"segments": [
+		{
+			"start": 1.005,
+			"end": 2.5,
+			"text": " Salt & \"pepper\"",
+			"speaker": "0"
+		},
+		{
+			"start": 3.0,
+			"end": 4.0,
+			"text": " 1 < 2, {note}",
+			"speaker": "1"
+		}
+	],
+	"language": null
+}
+=== whisperx, by word
+refused: no word timings to write as WhisperX JSON: .csv times none

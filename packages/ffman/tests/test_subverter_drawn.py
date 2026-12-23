@@ -291,7 +291,7 @@ def test_an_events_look_said_again_in_tags_draws_the_same(
         styled = styler(read)
         cues: list[Cue] = []
         for cue in read.cues:
-            runs, place, _left = styled(cue)
+            runs, place, *_ = styled(cue)
             text = f"{{\\q2\\an{place}}}"
             for said, look in runs:
                 red, green, blue = ((look.colour or "#ffffff")[k : k + 2] for k in (1, 3, 5))

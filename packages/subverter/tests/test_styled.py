@@ -475,8 +475,15 @@ def test_the_other_markups_are_plain() -> None:
 
 def test_a_speaker_is_its_cues_voice_its_lead_off_the_text() -> None:
     assert _styled("csv", "start,end,speaker,text\n0,1,S1, hi\n") == Styled(
-        (Run("hi", Look(voice="S1")),)
+        (Run("hi", Look(voice="S1")),), lead="(speaker S1)"
     )
+
+
+def test_an_events_name_is_no_markup() -> None:
+    script = "[Script Info]\nScriptType: v4.00+\n[Events]\nFormat: Start, End, Name, Text\n"
+    script += "Dialogue: 0:00:01.00,0:00:02.00,{x}Al,a\n"
+    read = subverter.read("ass", script.encode(), "a.ass")
+    assert styler(read)(read.cues[0]).runs == (Run("a", Look(voice="{x}Al")),)
 
 
 def test_a_drawing_ended_with_none_begun_is_not_named() -> None:

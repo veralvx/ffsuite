@@ -7,9 +7,10 @@ from fractions import Fraction
 from itertools import groupby
 from typing import Final, NamedTuple
 
-__all__ = ["BOTTOM", "PLAIN", "Look", "Run", "Styled", "face", "sized", "tidy"]
+__all__ = ["BOTTOM", "COMMENT", "PLAIN", "Look", "Run", "Styled", "face", "sized", "tidy"]
 
 BOTTOM: Final = 2  # a cue's place where none is given: bottom centre, every player's
+COMMENT: Final = "{...}"  # a text in an override block, as what is left out names it
 _BLANKS: Final = str.maketrans({"\t": " ", "\f": " "})  # drawn as a space (libass)
 _ENDS: Final = re.compile(r"\r\n?")
 # what a line is laid out without (libass; W3C's ``white-space: pre-line``): the spaces at its
@@ -52,11 +53,15 @@ class Run(NamedTuple):
 
 
 class Styled(NamedTuple):
-    """A cue's text: its runs, its place (1 to 9, a keypad's), the markup the form does not hold."""
+    """A cue's text: its runs, its place (1 to 9, a keypad's), the markup the form does not hold.
+
+    ``lead``: the cue's, off the runs, its speaker as they name it.
+    """
 
     runs: tuple[Run, ...]
     place: int = BOTTOM
     left: tuple[str, ...] = ()
+    lead: str = ""
 
 
 def sized(size: Fraction) -> Fraction:

@@ -117,8 +117,7 @@ def read(data: bytes, name: str) -> Reading:
     found = read_cues(["", *lines[1:]], name, _DIALECT)  # blank: the lines keep their numbers
     # "WEBVTT - The title", as the syntax's examples write one
     title = label(rest.strip(_SPACES).removeprefix("- ").strip(_SPACES))
-    found = replace(found, title=title)
-    return found if found.has_words else worded(found, _marks)
+    return worded(replace(found, title=title), _marks)  # a highlighted one's cues hold no mark
 
 
 def _marks(cue: Cue) -> Marks:
@@ -126,6 +125,10 @@ def _marks(cue: Cue) -> Marks:
     for tag, said in cast("list[tuple[str, str]]", TOKEN.findall(cue.text)):
         at = TIMESTAMP.fullmatch(tag)
         yield (_ms(at[1], at[2], at[3], at[4]) if at else None), said
+
+
+def _is_timed(cue: Cue) -> bool:
+    return any(at is not None for at, _ in _marks(cue))
 
 
 def _outside(lines: list[str], skipped: list[int], timings: list[int]) -> Outside:
@@ -163,4 +166,5 @@ _DIALECT: Final = Dialect(
     notes=_notes,
     markup=Markup.WEBVTT,
     outside=_outside,
+    is_timed=_is_timed,
 )

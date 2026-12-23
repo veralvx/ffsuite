@@ -1206,6 +1206,46 @@ def test_without_a_gaps_cue_a_highlighted_sentences_spaces_are_as_written(data: 
     assert " " in cue.text
 
 
+def test_two_sentences_of_other_spaces_are_no_gap_joined_by_nothing() -> None:
+    # each its own spaces, no gap's cue: before, `ab` made every sentence's spaces whisper's
+    found = subverter.read(
+        "srt", _seconds("<u>a</u> b", "a <u>b</u>", "<u>a</u>b", "a<u>b</u>"), "a.srt"
+    )
+    assert found.cues[0].text == "a b"
+
+
+def test_a_gaps_cue_of_a_space_is_joined_by_spaces() -> None:
+    # `cd` a gap's joined by nothing, `a b` one that is not: WhisperX's `ja` has none such
+    texts = ("<u>a</u> b", "a b", "a <u>b</u>", "<u>c</u> d", "cd", "c <u>d</u>")
+    found = subverter.read("srt", _seconds(*texts), "a.srt")
+    assert found.cues[0].text == "a b"
+
+
+def test_a_word_said_twice_is_whispers_highlighting_too() -> None:
+    # WhisperX 3.8.5's cue of a segment of one word, wholly underlined
+    texts = (
+        "<u>No.</u>",
+        "<u>No.</u>",
+        "<u>No.</u>",
+        "<u>Yes.</u>",
+        "<u>Go</u> on.",
+        "Go <u>on.</u>",
+    )
+    found = subverter.read("srt", _seconds(*texts), "a.srt")
+    assert [word.text for word in found.words] == ["No.", "No.", "No.", "Yes.", "Go", "on."]
+
+
+@pytest.mark.parametrize("alike", ["", "<u>a</u> b"], ids=["no text", "one text"])
+def test_neighbours_alike_make_no_file_highlighted(alike: str) -> None:
+    # in one sentence whisper's underline moves, or goes
+    data = "WEBVTT\n\n" + "".join(
+        f"00:0{n}.000 --> 00:0{n + 1}.000\n{text}\n\n"
+        for n, text in enumerate((alike, alike, alike, "<u>c</u> d"), 1)
+    )
+    found = subverter.read("vtt", data.encode(), "a.vtt")
+    assert (found.has_words, len(found.cues)) == (False, 4)
+
+
 def test_a_speakers_form_underlined_is_a_word_no_lead() -> None:
     # OpenAI whisper's sentence opening `[Music]: `: its first word, not a speaker -- before, the
     # lead too, drawn twice in chunk-word

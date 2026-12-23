@@ -107,7 +107,7 @@ def test_each_loss_is_noted_the_first_named() -> None:
             "language left out, LRC holding none: en",
             "1 word timings left out: written by chunk",
             "1 titles' square brackets written round, one ending its tag: the first, T [live]",
-            "1 cues of no text left out, an empty line ending the one before: the first, ",
+            "1 cues of no text left out, an empty line ending the one before",
             "1 cues joined to another of their start: the first, c",
             f"1 {_ENDS}c",
             (
