@@ -209,6 +209,13 @@ HOSTILE: Final = {
         "[00:00.00]x<3 and y>2 <i>i</i>\n[00:00.10]C:\\temp\\new {\\an8}up &amp;\n"
         "[00:00.20]<00:00.20>Enhanced <00:00.25>word <00:00.29>times\n"
     ),
+    # words timed in a text itself (6.8.3): a WebVTT's timestamps, one ending a word before a blank;
+    # Enhanced LRC's stamps, a word by its syllables. Before: taken off, no word timed
+    "words.vtt": (
+        "WEBVTT\n\n00:00.000 --> 00:00.300\n<c>One</c><00:00.100> <00:00.150><c>two</c>\n\n"
+        "00:00.300 --> 00:00.400\nno times\n"
+    ),
+    "words.lrc": "[00:00.00]<00:00.00>ka<00:00.10>ra <00:00.20>oke<00:00.30>\n[00:00.40]\n",
     # a SubRip's tags and escapes as ffmpeg's decoder, then libass, read them (6.8.2's review): a
     # < a tag only to a name it knows, or likely one; <br> a line break; \t text, \n a space.
     # Before: every <...> a tag, <br> nothing, a typed \t a space -- burned `1 2`, `> onetwo`,
