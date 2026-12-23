@@ -4465,7 +4465,21 @@ tests with 6.8.3's converters.*
       where subverter's README promises notes on what the model does not hold; and a speaker as a
       value (`<v>`, ASS's `Name`, JSON's and CSV's `speaker`), in the text today. Each `Markup` read
       once into one form every writer takes, not a reading a pair of formats.
-@@DONE@@
+      *Done, in subverter (decisions' "ASS read", "Styled texts", "Written cues", "Written texts",
+      "Written speakers"): `subverter.write(format, reading)` writes `srt`, `vtt`, `ass`, `csv`,
+      `tsv`, `txt`, `json`, `json-full` and `whisperx`, each loss noted; ASS and SSA read, by
+      libass's lines (`script.py`, ffman's burn's reading moved there, one now). The list above is
+      held, but an ASS's `PlayRes` and every other header line, kept as written: a size is against
+      the script's own style, so no frame is asked. Each markup is read into one form (`styled/`).
+      ffmpeg's conversions weighed, none equal: text unescaped into WebVTT, colours, places and
+      speakers dropped, times rounded into overlaps. Proven: SubRip through each writer, and ASS
+      and SSA, drawn to the pixel as their source (300 events each); `overridden` against ffmpeg's
+      decoder; the WebVTT reading against Chromium's (38,420 texts) and 3,000 written read back by
+      it; every short text of the grammars' characters, and random files each way, read back.
+      Found by them and fixed: `{{}` into SubRip lost to a brace's own escape; `</>` in a WebVTT, an
+      IndexError; `</b x>` ending a `<b>`; two quadratic readings (a `STYLE` of no brace, a slice a
+      run). ffman's behaviour: the outcome report's 547 cases identical, one changed -- its refusal
+      of an unknown extension lists `ass` and `ssa` too, as the readers do.*
 - [ ] The LRC writer, last: no end times -- each line's start, the loss noted.
 - [ ] By word or by chunk: an output that holds either takes the choice (its
       flag decided in the spec), refused where the input times no words.
