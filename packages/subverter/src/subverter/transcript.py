@@ -118,3 +118,4 @@ class Reading:
     model: str = ""
     header: tuple[str, ...] = ()
     comments: tuple[Comment, ...] = ()
+    is_marked: bool = False  # its words timed by marks in its texts (``readers.words``)

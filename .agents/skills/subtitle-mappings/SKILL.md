@@ -127,16 +127,16 @@ as LRC with 0 cues).
 
 ## Word timings across formats
 
-| Form                                                | Holds                             | Sentence boundary                | ffman / subverter reads back?                                                                                         |
-| --------------------------------------------------- | --------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| whisper-cli `-ojf` (tokens)                         | start, end (ms x10); `-dtw` start | `transcription[]` entry          | yes (DTW where ordered inside sentence)                                                                               |
-| OpenAI whisper / WhisperX JSON (`segments[].words`) | start, end (seconds)              | `segments[]` entry               | yes (unaligned words placed between neighbours)                                                                       |
-| OpenAI API `verbose_json` (top-level `words`)       | start, end (seconds)              | `.segments` by midpoint, or none | yes (into `.segments`, or word cues alone)                                                                            |
-| SubRip / WebVTT `--highlight_words` (`<u>`)         | cue per word + gap cues           | run of same-text cues            | yes (unaligned words & WhisperX speaker kept)                                                                         |
-| WebVTT timestamps (`<00:01.500>`)                   | start only (ms)                   | cue                              | no (tags stripped; Chromium greys `:future`)                                                                          |
-| ASS karaoke (`\k`, `\kf`, `\ko`)                    | durations (cs) from event start   | event                            | no (subverter keeps the tags as text; ffman burns the ASS as it is)                                                   |
-| Enhanced LRC (`<mm:ss.xx>`)                         | start only (cs)                   | line                             | no (word stamps stripped by `unstamped`)                                                                              |
-| One cue / row / line per word                       | cue's own start, end (LRC: start) | none                             | cues alone (`word`/`word-highlight` work; `chunk-word` refuses: no word timings, or word-level when `has_words=True`) |
+| Form                                                | Holds                                  | Sentence boundary                | ffman / subverter reads back?                                                                                         |
+| --------------------------------------------------- | -------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| whisper-cli `-ojf` (tokens)                         | start, end (ms x10); `-dtw` start      | `transcription[]` entry          | yes (DTW where ordered inside sentence)                                                                               |
+| OpenAI whisper / WhisperX JSON (`segments[].words`) | start, end (seconds)                   | `segments[]` entry               | yes (unaligned words placed between neighbours)                                                                       |
+| OpenAI API `verbose_json` (top-level `words`)       | start, end (seconds)                   | `.segments` by midpoint, or none | yes (into `.segments`, or word cues alone)                                                                            |
+| SubRip / WebVTT `--highlight_words` (`<u>`)         | cue per word + gap cues                | run of same-text cues            | yes (unaligned words & WhisperX speaker kept)                                                                         |
+| WebVTT timestamps (`<00:01.500>`)                   | start (ms); an end by one before a gap | cue                              | yes (Chromium greys `:future`)                                                                                        |
+| ASS karaoke (`\k`, `\kf`, `\ko`)                    | durations (cs) from event start        | event                            | yes (subverter; ffman burns the ASS as it is)                                                                         |
+| Enhanced LRC (`<mm:ss.xx>`)                         | start (cs); an end by one before a gap | line                             | yes (the stamps taken off the text)                                                                                   |
+| One cue / row / line per word                       | cue's own start, end (LRC: start)      | none                             | cues alone (`word`/`word-highlight` work; `chunk-word` refuses: no word timings, or word-level when `has_words=True`) |
 
 - **Words from none**: never fabricate word timings from chunk durations. `ffman` only places
   untimed words inside a sentence that has at least one timed anchor; a bare sentence shows without

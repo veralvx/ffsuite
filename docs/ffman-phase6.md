@@ -4491,13 +4491,25 @@ tests with 6.8.3's converters.*
       overlap's and a cue of no length's are lost, noted. ffmpeg's muxer weighed: no end, a cue's
       lines each of one stamp, .995 s wrong. Proven by the readers themselves: Navidrome's,
       Jellyfin's and ffmpeg's, on random files of what their grammars turn on.*
-- [ ] By word or by chunk: an output that holds either takes the choice (its
+- [x] By word or by chunk: an output that holds either takes the choice (its
       flag decided in the spec), refused where the input times no words.
       Found by the SubRip and WebVTT review: ffmpeg's master, after 8.1, reads a WebVTT cue's
       timestamp tags as ASS karaoke (`\kf`) and writes them back (`webvttdec.c`, `webvttenc.c`):
       word timings a WebVTT holds, which ffman removes.
       Found by the `lrc` box: Enhanced LRC's word stamps (`<mm:ss.xx>`), word starts Navidrome
       and Jellyfin read, which ffman takes off its text (`unstamped`).
+      *Done (decisions' "Marked words" and "Written words"): `subverter.write(format, reading, by)`,
+      and the flag `--subs-by chunk|word` in the spec (3.16), 6.8.4's to parse. By word: SubRip,
+      whisper's highlighted cues; WebVTT, timestamps; ASS, `\k`; LRC, Enhanced LRC; CSV and TSV, a
+      row a word; JSON, `-ojf` -- each word's end kept where a mark can say it. Read back too,
+      from a WebVTT's timestamps, ASS's karaoke and an Enhanced LRC, so ffman's word modes burn
+      the first and the last. Proven by the players: libass, Chromium, ffmpeg, Navidrome and
+      Jellyfin. Reviewed by three independent reviewers (the code; the formats, by their
+      readers; the documents), each finding proven, fixed and tested: among them, in ASS, a
+      word of two looks or lines lit in parts; a coloured word never grey in Chromium; a
+      highlighted WebVTT's times lost at a `<3`; a cue cut by an empty line. Found and fixed: a
+      word's syllables burned with a space between; a highlighted word holding a `<` read as
+      none; an LRC's last line over before its last word.*
 - [ ] Every conversion between the sources and targets above: property tests, corpus
       cases.
 

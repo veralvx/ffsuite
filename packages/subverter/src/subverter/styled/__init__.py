@@ -6,13 +6,18 @@ Each markup is read once (``subrip`` and ``ass`` by ``styled.ass``, ``webvtt`` b
 
 from collections.abc import Callable
 from dataclasses import replace
+from typing import Final
 
-from subverter.markup import Markup, unstamped
+from subverter.markup import WJ, Markup, unstamped
 from subverter.styled import ass, webvtt
 from subverter.styled.form import Look, Run, Styled, tidy
 from subverter.transcript import Cue, Reading
 
-__all__ = ["Look", "Run", "Styled", "styler"]
+__all__ = ["MARKS", "Look", "Run", "Styled", "styler", "unmarked"]
+
+
+_STAMP: Final = "<mm:ss.xx>"
+MARKS: Final = frozenset((webvtt.TIME, r"\k", r"\kt", _STAMP))  # what times words, left
 
 
 def styler(reading: Reading) -> Callable[[Cue], Styled]:
@@ -35,7 +40,28 @@ def styler(reading: Reading) -> Callable[[Cue], Styled]:
 def _lrc(cue: Cue) -> Styled:
     """An LRC's text, its word stamps off and named."""
     text = unstamped(cue.text)
-    return Styled((Run(text),), left=() if text == cue.text else ("<mm:ss.xx>",))
+    return Styled((Run(text),), left=() if text == cue.text else (_STAMP,))
+
+
+def unmarked(text: str, markup: Markup) -> str:
+    """``text``, as written, without the marks that time its words (``readers.words``)."""
+    match markup:
+        case Markup.ASS:
+            return ass.unsung(text)
+        case Markup.WEBVTT:
+            return webvtt.untimed(text)
+        case Markup.LRC:
+            return "\n".join(map(_unstamped, text.split("\n")))
+        case _:  # a SubRip's cues time them, a table's rows, a JSON's own fields
+            return text
+
+
+def _unstamped(line: str) -> str:
+    """An LRC line's text without its word stamps, no line's stamp or tag bared by it."""
+    found = unstamped(line)
+    is_bare = found != line and found.lstrip().startswith("[")
+    # one closed before the first stamp was the text's own
+    return WJ + found if is_bare and "]" not in line.partition("<")[0] else found
 
 
 def _reader(reading: Reading) -> Callable[[Cue], Styled]:

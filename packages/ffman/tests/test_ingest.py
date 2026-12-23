@@ -896,7 +896,27 @@ def test_an_lrcs_text_is_as_its_readers_show_it_but_its_word_stamps(tmp_path: Pa
         "C:\\temp\\new {\\an8}up &amp;",
         "Enhanced word times",
     ]
-    assert t.notes == ()
+    assert [(w.start, w.end, w.text) for w in t.words] == [
+        (200, 250, "Enhanced"),
+        (250, 290, "word"),
+        (290, 3290, "times"),
+    ]
+    assert t.notes == ("2 sentences had no word timings: shown without word highlighting",)
+
+
+def test_words_timed_by_their_texts_marks(tmp_path: Path) -> None:
+    vtt = ingested(put(tmp_path, "words.vtt", HOSTILE["words.vtt"]))
+    assert [(c.text, c.segment) for c in vtt.chunks] == [("One two", "0"), ("no times", "1")]
+    assert vtt.words == (Word("0", 0, 100, "One"), Word("0", 150, 300, "two"))
+    assert vtt.notes == ("1 sentences had no word timings: shown without word highlighting",)
+    lrc = ingested(put(tmp_path, "words.lrc", HOSTILE["words.lrc"]))
+    assert [c.text for c in lrc.chunks] == ["kara oke"]
+    assert lrc.words == (
+        Word("0", 0, 100, "ka"),
+        Word("0", 100, 200, "ra"),
+        Word("0", 200, 300, "oke"),
+    )
+    assert (vtt.source, vtt.has_words, lrc.has_words) == (".vtt", True, True)
 
 
 _TAGGED: Final = "x<3 and y>2 <i>i</i>"

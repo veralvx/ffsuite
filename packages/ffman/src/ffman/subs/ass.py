@@ -167,6 +167,26 @@ def _ts(ms: int) -> str:
     return f"{cs // 360000}:{cs % 360000 // 6000:02d}:{cs % 6000 // 100:02d}.{cs % 100:02d}"
 
 
+def _gaps(text: str, words: list[str]) -> list[str]:
+    """What stands before each of a sentence's timed words but its first: a space, or nothing.
+
+    Nothing where two abut in its text: a script written without spaces, a word timed by its
+    syllables. Before or after a word the text does not hold there, a space if it has any.
+    """
+    text = text.strip()
+    apart = " " if " " in text else ""
+    gaps: list[str] = []
+    at = 0
+    is_held = False  # the word before, at ``at``
+    for word in words:
+        gap = "" if is_held and text.startswith(word, at) else apart
+        after = at + text.startswith(" ", at)
+        if is_held := text.startswith(word, after):
+            at = after + len(word)
+        gaps.append(gap)
+    return gaps[1:]
+
+
 @dataclass(slots=True)
 class _Lines:
     """A sentence laid out: its words, each word's line, each line's y.
@@ -470,11 +490,9 @@ class _Events:
                 self._block(self._wrap(*segments(c.text)), c.start, c.end)
                 continue
             words = [w.text for w in timed]
-            # unspaced text: its timed words abut -- its lead, a speaker, before them, no word
-            sep = " " if " " in c.text.removeprefix(c.lead).strip() else ""
             lead, between = segments(c.lead)  # broken as a plain line's, where it may
             spaced = c.text[len(c.lead) :][:1].isspace()  # its gap the text's: `(speaker 0)你好`
-            gaps = [*between, " " if lead and spaced else "", *(sep for _ in words[1:])]
+            gaps = [*between, " " if lead and spaced else "", *_gaps(c.text[len(c.lead) :], words)]
             self._chunk_events(c, timed, self._wrap([*lead, *words], gaps), len(lead))
 
     def _chunk_events(self, c: Chunk, timed: list[Word], lines: _Lines, led: int) -> None:

@@ -16,9 +16,12 @@ from subverter.styled.css import Rules
 from subverter.styled.form import PLAIN, Look, Run, Styled
 from subverter.transcript import Cue, Reading
 
-__all__ = ["reader"]
+__all__ = ["TIME", "TIMESTAMP", "TOKEN", "reader", "untimed"]
 
-_TOKEN: Final = re.compile(r"<([^>]*)>?|([^<]+)")  # a tag, to its ">" or the text's end; a text
+TOKEN: Final = re.compile(r"<([^>]*)>?|([^<]+)")  # a tag, to its ">" or the text's end; a text
+# a cue's timestamp ("collect a WebVTT timestamp"), a tag wholly one: hours, if any, to the ms
+TIMESTAMP: Final = re.compile(r"(?:([0-9]+):)?([0-5][0-9]):([0-5][0-9])\.([0-9]{3})")
+TIME: Final = "<time>"  # one's name, left
 _BLANKS: Final = re.compile(r"[ \t\n\f]+")
 _HUNDRED: Final = 100
 # an align's column (left-to-right text)
@@ -48,13 +51,23 @@ def reader(reading: Reading) -> Callable[[Cue], Styled]:
     return read
 
 
+def untimed(text: str) -> str:
+    """A cue's text, as written, without its timestamps, nor the lines they leave empty.
+
+    An empty line would end its cue, as would a ``-->`` its loss makes: its ``>`` a reference.
+    """
+    tokens = TOKEN.finditer(text)
+    kept = "".join(token[0] for token in tokens if not TIMESTAMP.fullmatch(token[1] or ""))
+    return "\n".join(filter(None, kept.replace("-->", "--&gt;").split("\n")))
+
+
 def _runs(text: str, plain: Look, rules: Rules) -> tuple[list[Run], list[str]]:
     """A cue's text's runs, and its tags the form does not hold."""
     runs: list[Run] = []
     left: list[str] = []
     # the open ones, each its name and its look
     nodes: list[tuple[str | None, Look]] = [(None, plain)]
-    for tag, said in cast("list[tuple[str, str]]", _TOKEN.findall(text)):
+    for tag, said in cast("list[tuple[str, str]]", TOKEN.findall(text)):
         name, look = nodes[-1]
         if said:
             runs.append(Run(decoded(said), look))
@@ -69,7 +82,8 @@ def _runs(text: str, plain: Look, rules: Rules) -> tuple[list[Run], list[str]]:
         opened, *classes = head.split(".")
         node = _node(look, opened, annotation, within=name)
         if node is None:
-            left += ["<time>"] if opened[:1].isdigit() else []  # a word's
+            if opened[:1].isdigit():  # of no name: a word's time, or a text's "<3"
+                left.append(TIME if TIMESTAMP.fullmatch(tag) else f"<{opened[0]}...>")
             continue
         left += [f"<{opened}>"] if opened in {"ruby", "lang"} else []
         selectors = ["*", opened]

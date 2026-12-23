@@ -18,10 +18,11 @@ from subverter.transcript import Comment, Cue, Reading, Timing
 
 __all__ = ["Dialect", "Found", "Odd", "Outside", "Timed", "read"]
 
-_UNDERLINE: Final = re.compile(r"<u>([^<]*)</u>")  # --highlight_words: the word
+_LIT: Final = r"(?:[^<]|<(?!/?u>))"  # a character of a lit word: a < but its tags'
+_UNDERLINE: Final = re.compile(rf"<u>({_LIT}*)</u>")  # --highlight_words: the word
 _UNDERLINES: Final = re.compile(r"</?u>")  # its tags (``_plain``)
 _SPEAKER: Final = re.compile(r"\[[^\]\n]*\]: ")  # WhisperX's diarized cue opens f"[{speaker}]: "
-_LIT_WORD: Final = re.compile(r"<u>[^<]+</u>")  # a cue wholly underlined: a word, its writer's
+_LIT_WORD: Final = re.compile(rf"<u>{_LIT}+</u>")  # a cue wholly underlined: a word, its writer's
 _RUN: Final = re.compile(r"\S+")  # a highlighted cue's word, between its spaces (``_words``)
 
 

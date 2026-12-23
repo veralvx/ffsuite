@@ -230,7 +230,7 @@ sorted, cleaned of their tags, their references decoded, each cut at the next st
 | end before start; zero duration; a cue without text                        | dropped                                                                                                                   |
 | out of order; two identical; overlapping                                   | sorted; one; each cut at the next start                                                                                   |
 | `<b>b</b> <b.loud>`, `<bogus>x</bogus>`, `<c.yellow>`, `<v Bob>`, `<lang>` | the tags removed, their text kept                                                                                         |
-| `<ruby>kanji<rt>reading</rt></ruby>`; timestamp tags                       | `kanjireading`; removed                                                                                                   |
+| `<ruby>kanji<rt>reading</rt></ruby>`; timestamp tags                       | `kanjireading`; removed, their words timed                                                                                |
 | `&amp; &lt; &gt; &lrm;&rlm; &nbsp;`; `&copy; &#38; &#x26; &bogus;`         | decoded, HTML's: `& < >`, U+200E U+200F, U+00A0; `© & & &bogus;`                                                          |
 | `a < b and c > d`; `before <b ends`                                        | `a d`; `before`, noted: "1 texts cut at a < with no > after it, a tag to their end (W3C): the first, <b ends"             |
 | `{\an8}not an override {x}`; `one\Ntwo \h a\nb\tc`                         | as written                                                                                                                |
@@ -249,6 +249,6 @@ sorted, cleaned of their tags, their references decoded, each cut at the next st
 | Text        | lines (no blank line, no `-->`), character references for `<` `&` and anything else                                                                                                              |
 | Styling     | `b i u`; classes, styled by `STYLE` blocks of CSS (`::cue`, `::cue-region`) or by the default colour classes -- `white lime cyan red yellow magenta blue black` and their `bg_` background forms |
 | Position    | per cue: `line`, `position`, `size`, `align`, `vertical`; regions (`REGION`)                                                                                                                     |
-| Word timing | timestamp tags inside the text, each a word's (or syllable's) start; no word end but the next's start (drawn by Chromium: `subtitle-mappings`' `words.md`)                                       |
+| Word timing | timestamp tags inside the text, each a word's (or syllable's) start; a word ends at the next tag, the next word's or one before a gap (drawn by Chromium: `subtitle-mappings`' `words.md`)       |
 | Speakers    | `<v name>` spans                                                                                                                                                                                 |
 | Other       | an identifier per cue; `NOTE` comments; the header line's free text; `lang` spans and ruby                                                                                                       |

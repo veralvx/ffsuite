@@ -2,17 +2,22 @@
 
 Each class is ruled in a ``STYLE`` block: Chromium draws none of the W3C's own colours, and no tag
 says a strike, a font or a size (``subtitle-mappings``' measurements).
+
+By word, a timestamp before each word but one its cue starts with, and one where a word ends before
+the next; each word in a ``<c>``, as browsers draw no bare text's (``:past``, ``:future``).
 """
 
 import re
+from collections.abc import Callable
 from typing import Final
 
-from subverter.markup import Markup
-from subverter.styled import Look
+from subverter.markup import WJ, Markup
+from subverter.styled import Look, Run
 from subverter.transcript import Reading
-from subverter.writers.parts import WJ, Form, Holds, Part, decimal, remarks, stamp
+from subverter.writers.parts import Form, Holds, Part, decimal, remarks, stamp
+from subverter.writers.words import Timed, losses, timed, units
 
-__all__ = ["FORM"]
+__all__ = ["FORM", "WORDS"]
 
 _REFERENCES: Final = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;"})
 _ROWS: Final = ("", "line:50%", "line:0")  # the bottom's, the default
@@ -20,8 +25,9 @@ _COLUMNS: Final = ("align:left", "", "align:right")
 _ARROW: Final = re.compile("--(?=>)")
 
 
-def _write(reading: Reading, parts: list[Part]) -> str:
-    own = FORM.owns(reading)
+def _write(reading: Reading, parts: list[Part], *, by_word: bool = False) -> str:
+    own = (WORDS if by_word else FORM).owns(reading)
+    words = timed(reading, parts) if by_word and not own else None
     title = reading.title.replace("\n", " ")
     signature = f"WEBVTT - {title}" if title else "WEBVTT"
     under, *header = reading.header if own and reading.header else ("",)
@@ -30,22 +36,44 @@ def _write(reading: Reading, parts: list[Part]) -> str:
     classes: dict[str, str] = {}
     fonts: dict[str, str] = {}
     cues: list[tuple[int, str]] = []
-    for part in parts:
+
+    def drawn(runs: tuple[Run, ...]) -> str:
+        return "".join(_marked(*run, classes, fonts) for run in runs)
+
+    for k, part in enumerate(parts):
         if own:
             cues.append((part.at, _cue(part, part.text, part.cue.settings)))
             continue
-        text = "".join(_marked(*run, classes, fonts) for run in part.styled.runs)
+        text = _worded(words[k], drawn) if words else ""
+        text = text or drawn(part.styled.runs)
         if text and part.speaker:
             text = f"<v {part.speaker.translate(_REFERENCES)}>{text}</v>"
         row, column = divmod(part.styled.place - 1, 3)
         cues.append((part.at, _cue(part, text, f"{_ROWS[row]} {_COLUMNS[column]}".strip())))
     if classes:
         rules = "\n".join(f"::cue(.{name}) {{ {rule} }}" for name, rule in classes.items())
-        header.append(f"STYLE\n{rules}")
+        # a colour of ours would else hide the browser's own grey: a rule of a file's wins
+        future = "\n::cue(:future) { color: gray }" if words is not None else ""
+        header.append(f"STYLE\n{rules}{future}")
     notes = [(before, _note(text)) for before, text in remarks(reading)]
     # a comment first, before the cue it stands before
     blocks = [text for _, text in sorted([*notes, *cues], key=lambda block: block[0])]
     return "\n\n".join([signature, *header, *blocks]) + "\n"
+
+
+def _worded(found: Timed, drawn: Callable[[tuple[Run, ...]], str]) -> str:
+    """A text with its words' timestamps; empty for one of no word's time."""
+    text = ""
+    last = found.part.start  # no timestamp of the cue's own start (W3C: each past it)
+    for unit in units(found):
+        text += f"<{stamp(unit.start, '.')}>" if unit.start > last else ""
+        text += f"<c>{drawn(unit.runs)}</c>"
+        last = unit.start
+        if unit.end < unit.after:
+            text += f"<{stamp(unit.end, '.')}>"
+            last = unit.end
+        text += drawn(unit.gap)
+    return text
 
 
 def _cue(part: Part, text: str, settings: str) -> str:
@@ -98,4 +126,13 @@ FORM: Final = Form(
     ),
     _write,
     Markup.WEBVTT,
+)
+WORDS: Final = Form(
+    "WebVTT by word",
+    FORM.holds | {Holds.WORDS},
+    lambda reading, parts: _write(reading, parts, by_word=True),
+    Markup.WEBVTT,
+    words=True,
+    by_word=True,
+    losses=lambda reading, parts: [] if WORDS.owns(reading) else losses(timed(reading, parts)),
 )

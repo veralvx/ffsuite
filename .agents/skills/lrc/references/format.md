@@ -70,7 +70,7 @@ end in ms, the text):
 | two lines of one stamp (`line one`, `line two`)                          | `line one` for no time, `line two` to the next: the last alone shown                      | one, `line one line two`, noted                                   |
 | `[00:03.00]` with no text                                                | an event of `\n`: the end of the line before it                                           | the end of the line before it, no line of its own                 |
 | `[00:01.00] Hello`                                                       | `Hello`: blanks after a stamp skipped                                                     | `Hello`                                                           |
-| `<00:01.00>one <00:01.50>two`                                            | the text as written                                                                       | `one two`: the word stamps off                                    |
+| `<00:01.00>one <00:01.50>two`                                            | the text as written                                                                       | `one two`, each word timed                                        |
 | `x<3 and y>2 <i>i</i> a\nb {\an8}c &amp;`                                | the text as written                                                                       | the same                                                          |
 | `[ti:Title] [ar:Artist] [al:] [au:] [by:] [re:] [ve:]`                   | `title`, `artist`, `album`, `author`, `creator`, `encoder`, `encoder_version`             | none read                                                         |
 | `[length: 03:20]`, `[xx:unknown]`                                        | `length` = ` 03:20` (the space kept), `xx` = `unknown`                                    | none read                                                         |
@@ -166,11 +166,11 @@ stamps at its start, blanks before and between them, `[m:ss.f]` -- minutes and s
 digits, the fraction optional, a decimal, a minus a time before 0, seconds past 60 of two digits;
 each stamp a line of the text after them, sorted, those of one start one, their texts joined by a
 line break (burned a space, nothing between two CJK characters), a text shown already once, each
-ending at the next start, the last 3 s on; any other line but a tag (`[`, a letter or `#`, then `:`)
+ending at the next start, the last 3 s on (from its last word stamp, where it has one); any other line but a tag (`[`, a letter or `#`, then `:`)
 or an empty one dropped; the blanks, the minus, the seconds, the shared starts and the dropped lines
 noted, each kind counted; the last `[offset:]` of whole ms moving every time, `+` sooner, noted,
 each reason another is ignored counted; the text as written but for Enhanced LRC's word stamps,
-taken off (`markup.unstamped`), its blanks squeezed and trimmed; a NUL or U+FFFE as U+FFFD, noted; a file of no
+its words' times (`readers/words.py`), taken off (`markup.unstamped`), its blanks squeezed and trimmed; a NUL or U+FFFE as U+FFFD, noted; a file of no
 line read refused, `no timed text found`, after its notes. The measured table above holds its
 column.
 
@@ -186,11 +186,11 @@ joined by one; a word joiner where a reader would read the text as syntax; each 
 
 ## What LRC holds
 
-| Property    | LRC                                                                                                                         |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Times       | starts only, hundredths by convention (any decimal read by ffmpeg); a line ends where the next starts                       |
-| Text        | one line a stamp; a cue of several lines becomes several timed lines (ffmpeg's muxer) or one, its breaks spaces (subverter) |
-| Styling     | none                                                                                                                        |
-| Position    | none                                                                                                                        |
-| Word timing | Enhanced LRC's `<mm:ss.xx>` word starts -- Navidrome and Jellyfin read them; ffmpeg and ffman do not                        |
-| Other       | ID tags (title, artist, album, author, lyricist, length, the file's author and tool); `offset`                              |
+| Property    | LRC                                                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Times       | starts only, hundredths by convention (any decimal read by ffmpeg); a line ends where the next starts                        |
+| Text        | one line a stamp; a cue of several lines becomes several timed lines (ffmpeg's muxer) or one, its breaks spaces (subverter)  |
+| Styling     | none                                                                                                                         |
+| Position    | none                                                                                                                         |
+| Word timing | Enhanced LRC's `<mm:ss.xx>` word starts, one before a gap an end -- Navidrome, Jellyfin and ffman read them; ffmpeg does not |
+| Other       | ID tags (title, artist, album, author, lyricist, length, the file's author and tool); `offset`                               |

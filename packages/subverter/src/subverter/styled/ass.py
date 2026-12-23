@@ -2,12 +2,13 @@ r"""An event's text as libass draws it (``ass_parse.c``, 0.17.5): its style's lo
 
 A SubRip's too: ffmpeg's subrip decoder writes it as ASS (``markup.overridden``), of one plain style
 of size 16. The tags read: ``\b \i \u \s``, ``\c`` (``\1c``), ``\fn``, ``\fs``, ``\an`` and ``\a``,
-``\r``, ``\q`` and ``\p``, whose drawing is no text; any other is named, its effect not held.
+``\r``, ``\q`` and ``\p``, whose drawing is no text; any other is named, its effect not held
+-- karaoke's its words' times (``sung``).
 """
 
 import re
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import Final, NamedTuple, cast
@@ -30,7 +31,7 @@ from subverter.script import header as matched
 from subverter.styled.form import BOTTOM, PLAIN, Look, Run, Styled, face, sized
 from subverter.transcript import Cue, Reading
 
-__all__ = ["reader", "ssa_place", "subrip"]
+__all__ = ["reader", "ssa_place", "subrip", "sung", "unsung"]
 
 # libass's names, in the order it tries them: the first a tag opens with
 _NAMES: Final = (
@@ -38,9 +39,17 @@ _NAMES: Final = (
     "|alpha|an|a|pos|fade|fad|org|t|clip|c|1c|2c|3c|4c|1a|2a|3a|4a|r|be|b|i|kt|kf|K|ko|k|shad|s|u"
     "|pbo|p|q|fe"
 )
+_EFFECTS: Final = {"k": "k", "kf": "kf", "K": "kf", "ko": "ko"}
+_SUNG: Final = re.compile(r"\\[ \t]*[kK][^\\()]*(?:\([^)]*\)?)?")  # a karaoke tag: no other's a k
+_MOVELESS: Final = re.compile(r"\\[ \t]*t[ \t]*\([^\\()]*\)")  # a \t of no tag
+# what a \t moves nothing of: libass applies it at once
+_AT_ONCE: Final = frozenset(("b", "i", "u", "s", "fn", "an", "a", "r", "p", "q"))
+_KARAOKE: Final = frozenset((*_EFFECTS, "kt"))
+_SYLLABLE: Final = "100"  # a tag's cs of no number
+_MOVE: Final = r"(?P<move>\\[ \t]*t[^\\(]*\([^\\)]*(?=\\))"  # a \t, to the first tag in it
 # a tag: its name, or one of none's first character; its value to the next, or in parentheses --
 # any tag within them their own
-_TAG: Final = re.compile(rf"\\[ \t]*(?:({_NAMES})|[^\\(])([^\\(]*)(?:\(([^)]*)\)?)?")
+_TAG: Final = re.compile(rf"{_MOVE}|\\[ \t]*(?:({_NAMES})|[^\\(])([^\\(]*)(?:\(([^)]*)\)?)?")
 _DECIMAL: Final = re.compile(
     r"[ \t]*([+-]?)([0-9]{0,9})(?:\.([0-9]{0,9}))?(?:(?<=[0-9.])[Ee]([+-]?[0-9]{1,3}))?"
 )
@@ -118,6 +127,105 @@ def reader(reading: Reading) -> Callable[[Cue], Styled]:
         return found._replace(left=(*found.left, *(key for key, value in beside.items() if value)))
 
     return read
+
+
+def sung(text: str) -> Iterator[tuple[int | None, str]]:
+    r"""An event's text by its karaoke: where each syllable starts, ms from the event's; its text.
+
+    A piece whose time is None goes on with the syllable before it. A syllable's end is given too,
+    of an empty text, where the next starts later, and the last's.
+
+    Counted as ``ass_process_karaoke_effects`` does (``_Karaoke``), but a syllable is one to its
+    end: libass lights what follows a change of style or a line break in it at its end.
+    """
+    last = _Karaoke()
+    shown = ""  # the kind of the syllable a text was last of
+    begin = end = 0  # its times
+    for kind, piece in pieces(text):
+        if kind == "{":
+            last.block(piece)
+        elif not last.drawing:
+            if not last.effect:
+                last.after = 0
+            elif last.length or last.effect != shown:
+                if not shown or last.begin != begin:
+                    if shown and end < last.begin:
+                        yield end, ""
+                    yield last.begin, ""
+                shown, begin, end = last.effect, last.begin, last.after
+            yield None, "\n" if kind and piece in {"N", "n"} else f"\\{piece}" if kind else piece
+    if shown:
+        yield end, ""
+
+
+@dataclass(slots=True)
+class _Karaoke:
+    r"""An event's karaoke tags as libass counts them: each from where the one before ends.
+
+    ``\kt`` is from its own time, of none where text of no syllable follows; a tag of no length, its
+    kind the last's, begins no syllable.
+    """
+
+    begin: int = 0  # the last tag's times
+    after: int = 0
+    length: int = 0
+    effect: str = ""  # its kind
+    drawing: bool = False
+
+    def block(self, block: str) -> None:
+        for name, value in _set(block):
+            if name == "p":
+                self.drawing = whole(value) > 0
+            elif name == "kt":
+                self.begin = self.after = _ms(value)
+                self.length = 0
+            else:
+                self.begin, self.length = self.after, _ms(value or _SYLLABLE)
+                self.after += self.length
+                self.effect = _EFFECTS[name]
+
+
+def _set(block: str) -> Iterator[tuple[str, str]]:
+    r"""A block's karaoke tags and ``\p``, each its value: a ``\t``'s too, for libass reads both."""
+    for name, value, _ in _tags(block):
+        if name == "p" or name in _KARAOKE:
+            yield name, value
+
+
+def _tags(block: str) -> Iterator[tuple[str, str, bool]]:
+    r"""A block's tags, each its value, whether in a ``\t``, to the first ``)`` after it."""
+    moved = False
+    for tag in _TAG.finditer(block):
+        if tag["move"]:
+            yield "t", "", moved
+            moved = True
+            continue
+        _, name, bare, inside = cast("tuple[None, str | None, str, str | None]", tag.groups())
+        if name:  # its first argument, a parenthesis' before its own: its end's blanks off
+            first = (inside or "").partition(",")[0].strip(BLANKS)
+            value = first or (bare.partition(")")[0] if moved else bare).rstrip(BLANKS)
+            yield name, value, moved
+        moved = moved and ")" not in tag[0]
+
+
+def _ms(value: str) -> int:
+    """A karaoke tag's centiseconds in ms, truncated (``dtoi32``)."""
+    sign, size = _decimal(value)
+    return int(-size * 10 if sign == "-" else size * 10)
+
+
+def unsung(text: str) -> str:
+    """An event's text, as written, without its karaoke tags; no block left empty by it."""
+    found: list[str] = []
+    for kind, piece in pieces(text):
+        if kind != "{":
+            found.append(kind + piece)
+            continue
+        block, count = _SUNG.subn("", piece)
+        if count:
+            block = _MOVELESS.sub("", block)
+        found.append("" if count and not block else f"{{{block}}}")
+    return "".join(found)
 
 
 def _header(header: tuple[str, ...]) -> tuple[dict[str, dict[str, str]], int]:
@@ -216,10 +324,9 @@ class _State:
 
     def block(self, tags: str) -> None:
         """A block's tags."""
-        for name, bare, inside in cast("list[tuple[str, str, str]]", _TAG.findall(tags)):
-            if name:  # its first argument, a parenthesis' before its own: its end's blanks off
-                first = inside.partition(",")[0].strip(BLANKS)
-                self._tag(name, first or bare.rstrip(BLANKS))
+        for name, value, moved in _tags(tags):
+            if not moved or name in _AT_ONCE:
+                self._tag(name, value)
 
     def _tag(self, name: str, value: str) -> None:
         count = whole(value)

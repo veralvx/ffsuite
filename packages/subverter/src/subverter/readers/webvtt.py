@@ -15,7 +15,7 @@ from bisect import bisect_left
 from dataclasses import replace
 from fractions import Fraction
 from itertools import groupby
-from typing import Final
+from typing import Final, cast
 
 from subverter._errors import refuse, shown
 from subverter.markup import Markup
@@ -23,6 +23,8 @@ from subverter.readers.cues import Dialect, Found, Outside, Timed
 from subverter.readers.cues import read as read_cues
 from subverter.readers.fields import exact, ms
 from subverter.readers.utf8 import UTF16_BOMS, file_text, label
+from subverter.readers.words import Marks, worded
+from subverter.styled.webvtt import TIMESTAMP, TOKEN
 from subverter.transcript import Comment, Cue, Reading
 
 __all__ = ["read", "split_lines"]
@@ -114,7 +116,16 @@ def read(data: bytes, name: str) -> Reading:
         refuse(f"not a WebVTT file: {name} (its first line is not WEBVTT)")
     found = read_cues(["", *lines[1:]], name, _DIALECT)  # blank: the lines keep their numbers
     # "WEBVTT - The title", as the syntax's examples write one
-    return replace(found, title=label(rest.strip(_SPACES).removeprefix("- ").strip(_SPACES)))
+    title = label(rest.strip(_SPACES).removeprefix("- ").strip(_SPACES))
+    found = replace(found, title=title)
+    return found if found.has_words else worded(found, _marks)
+
+
+def _marks(cue: Cue) -> Marks:
+    """A text's timestamps ("WebVTT cue timestamp"), its other tags dropped, its references kept."""
+    for tag, said in cast("list[tuple[str, str]]", TOKEN.findall(cue.text)):
+        at = TIMESTAMP.fullmatch(tag)
+        yield (_ms(at[1], at[2], at[3], at[4]) if at else None), said
 
 
 def _outside(lines: list[str], skipped: list[int], timings: list[int]) -> Outside:

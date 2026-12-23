@@ -213,6 +213,14 @@ camcorder:date=D,time=T`.
 - An LRC text is as written -- its tags, braces and backslashes too, as ffmpeg and Jellyfin show
   them -- but for Enhanced LRC's word stamps, `<mm:ss.xx>`, taken off, as Navidrome and Jellyfin
   read them: `x<3 and y>2` as written (New).
+- Words timed by a text's own marks are word timings, for `chunk-word`, `word` and `word-highlight`
+  too: a WebVTT's timestamps (`<00:01.500>`) and Enhanced LRC's stamps. A word lasts to the next
+  mark, the last to its cue's end; a mark with only blanks after it, or nothing, times no word: it
+  ends the one before; a mark outside its cue, or earlier than the mark before it, is ignored,
+  noted: `1 words' times ignored, outside their cue or earlier than the one before: the first, in
+  TEXT`. An LRC's last line lasts 3 s past its last stamp. In `chunk-word` a word timed by its
+  syllables has no space between them (`ka`, `ra`: `kara`); in `word` and `word-highlight` each is a
+  word of its own (New).
 - A CSV's, TSV's or JSON's text is as written -- its tags, braces, backslashes and a typed `\n`
   too: whisper-cli, OpenAI whisper, WhisperX and ffmpeg's whisper filter mark up none -- its tab
   a space, its line break as a cue's (New).
@@ -618,6 +626,25 @@ output (`--add-subs` too, its maps all but covers), the first one (others noted)
 Notes: `the cover (CODEC): WHY: left out`, WHY one of `a .EXT holds none`, `a
 .mov drops it, its muxer silent`, `Matroska's covers are JPEG or PNG`, `ffmpeg
 extracted none`; and `the cover: one kept, not two: left out`.
+
+### 3.16 Subtitles converted: by word or by chunk (New, 6.8.4)
+
+The conversion itself (`convert -i talk.json -o talk.vtt`) is 6.8.4's; its choice, decided:
+
+| Option        | Value                                    | Rule and message                                                                                                                   |
+| ------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `--subs-by M` | `chunk` (a cue a sentence or so), `word` | `--subs-by must be chunk or word: X`; without subtitles converted to subtitles: `--subs-by needs subtitles converted to subtitles` |
+
+- `word`: each word timed too, the way the format's readers have -- SubRip, whisper's
+  `--highlight_words` cues; WebVTT, timestamps; ASS, `\k`; LRC, Enhanced LRC's stamps; CSV and TSV,
+  a row a word; JSON, whisper-cli's `-ojf` or WhisperX's `words` (which one a `.json` output is,
+  6.8.4 decides). Its text is the same as by chunk.
+- `word` is refused where the input times no words, and into plain text: `no word timings to write
+  as WebVTT by word: .srt times none`, `no word timings to write as plain text: it holds no time`.
+- `chunk`: no word timed, those the input times noted: `6 word timings left out: written by chunk`.
+- Without it: by chunk, but a text written into its own format is as it was, its words' marks too --
+  but highlighted cues, read as one a sentence, are written so -- and whisper-cli's `-ojf` and
+  WhisperX's JSON have their words.
 
 ## 8. `meta` (New, 6.6)
 

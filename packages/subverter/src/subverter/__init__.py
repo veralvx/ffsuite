@@ -10,11 +10,12 @@ from subverter._errors import Error
 from subverter.markup import Drawn, Markup, decoded, drawn, unclosed, unstamped, untagged
 from subverter.readers import FORMATS, read
 from subverter.transcript import Chunk, Comment, Cue, Event, Reading, Timing, Transcript, Word
-from subverter.writers import WRITTEN, Written, write
+from subverter.writers import WRITTEN, By, Written, write
 
 __all__ = [
     "FORMATS",
     "WRITTEN",
+    "By",
     "Chunk",
     "Comment",
     "Cue",

@@ -64,7 +64,7 @@ it itself. **ffman** reads it with subverter (`readers/webvtt.py`, its cue block
 | Cues out of order; two identical                    | listed by start; both                                                | sorted; one                                                                           | sorted; both                                                                      | sorted; one, each cut at the next start          |
 | `<b> <i> <u>`                                       | bold, italic, underline                                              | the same -- and any tag whose name starts with `b`, `i` or `u`                        | the same                                                                          | removed                                          |
 | `<c.yellow>`, `<v Bob>`, `<lang>`, `<ruby>`         | classes (CSS), a speaker, a language, ruby                           | dropped, their text kept (ruby's `<rt>` run on)                                       | the 8 colour classes and `bg_` ones; a voice coloured by its name; others ignored | removed, their text kept (ruby's run on)         |
-| `<00:00:01.500>` (a timestamp)                      | the text after it current then (`:past`, `:future`)                  | karaoke, `{\kf}`, swept (ffmpeg 9; 8.1 dropped it)                                    | read, drawn only through a `STYLE` rule                                           | removed                                          |
+| `<00:00:01.500>` (a timestamp)                      | the text after it current then (`:past`, `:future`)                  | karaoke, `{\kf}`, swept (ffmpeg 9; 8.1 dropped it)                                    | read, drawn only through a `STYLE` rule                                           | its words' times; removed from the text          |
 | A `<` as text (`before <b ends`, `a < b and c > d`) | a tag: `before `, the rest of the cue lost; `a  d`                   | the same                                                                              | a tag only with a `>` after it: `before <b ends`; `a  d`                          | as Chromium, noted: `before`; `a d`              |
 | References                                          | HTML's, every one; `&amp` without `;` too                            | six, by name amp, lt, gt, lrm, rlm and nbsp; others as written                        | 124 named ones (nbsp, not lrm or rlm), `;` needed, and numeric ones               | HTML's, every one                                |
 | `{\an8}`, `\N` typed in the text                    | as written                                                           | as written                                                                            | as written                                                                        | as written                                       |
@@ -115,7 +115,8 @@ with `--highlight_words`, write a cue per word span, the word in `<u>`. Their de
    as written) -- write the character itself.
 7. Markup only `<b> <i> <u>`, each closed, nested not crossed. Classes, voices, `lang`, ruby,
    timestamps, settings, `STYLE` and `REGION` only for a browser (VLC honours some, the table
-   says which); ffmpeg, mpv and ffman drop them all but the timestamps into ASS (above), a tag's text kept.
+   says which); ffmpeg and mpv drop them all but the timestamps, into ASS (above), ffman all but the
+   timestamps, its words' times; a tag's text is kept.
 
 ## Reading one correctly
 

@@ -288,3 +288,100 @@ in = "subverter.writers.whisper._dumped"
 from = "return json.dumps(document, ensure_ascii=False, indent=\"\\t\") + \"\\n\""
 to = "return json.dumps(document, ensure_ascii=None, indent=\"\\t\") + \"\\n\""
 why = "read as a condition alone"
+
+[[equivalent]]
+in = "subverter.writers.parts._spoken"
+from = "found += [Run(run.text, replace(run.look, voice=\"\")) for run in spoken]"
+to = "found += [Run(run.text, replace(run.look, voice=None)) for run in spoken]"
+why = "read for its truth alone, then written over"
+
+[[equivalent]]
+in = "subverter.writers.words._timed"
+from = "at, last = 0, -1"
+to = "at, last = 0, -2"
+why = "a time is 0 or more"
+
+[[equivalent]]
+in = "subverter.writers.words._unnamed"
+from = "at = 0"
+to = "at = None"
+why = "a slice's own start"
+
+[[equivalent]]
+in = "subverter.writers.words.units"
+from = "first = _begun(text, 0, spans[0].at)"
+to = "first = _begun(text, None, spans[0].at)"
+why = "rfind's own start, and read for its truth alone"
+
+[[equivalent]]
+in = "subverter.writers.words.units"
+from = "for at, to in pairwise([0, *begins, len(text)]):"
+to = "for at, to in pairwise([1, *begins, len(text)]):"
+why = "a text begins with no blank"
+
+[[equivalent]]
+in = "subverter.writers._chunks"
+from = "return replace(reading, has_words=False, cues=tuple(cues), words=())"
+to = "return replace(reading, has_words=None, cues=tuple(cues), words=())"
+why = "read for its truth alone"
+
+[[equivalent]]
+in = "subverter.readers.lrc._marks"
+from = "at = 0"
+to = "at = None"
+why = "a slice's own start"
+
+[[equivalent]]
+in = "subverter.readers.words._taken"
+from = "is_out = False"
+to = "is_out = None"
+why = "read for its truth alone"
+times = 2
+
+[[equivalent]]
+in = "subverter.styled.webvtt.untimed"
+from = "kept = \"\".join(token[0] for token in tokens if not TIMESTAMP.fullmatch(token[1] or \"\"))"
+to = "kept = \"\".join(token[0] for token in tokens if not TIMESTAMP.fullmatch(token[1] or \"XXXX\"))"
+why = "no timestamp in either"
+
+[[equivalent]]
+in = "subverter.styled.ass.sung"
+from = "shown = \"\"  # the kind of the syllable a text was last of"
+to = "shown = None  # the kind of the syllable a text was last of"
+why = "read for its truth, or against a kind, which neither is"
+
+[[equivalent]]
+in = "subverter.styled.ass.sung"
+from = "begin = end = 0  # its times"
+to = "begin = end = None  # its times"
+why = "read of a syllable alone, which sets them"
+
+[[equivalent]]
+in = "subverter.styled.ass.sung"
+from = "begin = end = 0  # its times"
+to = "begin = end = 1  # its times"
+why = "read of a syllable alone, which sets them"
+
+[[equivalent]]
+in = "subverter.styled.ass.sung"
+from = "if shown and end < last.begin:"
+to = "if shown and end <= last.begin:"
+why = "a mark of no text, where the next one is"
+
+[[equivalent]]
+in = "subverter.styled.ass._Karaoke.block"
+from = "self.length = 0"
+to = "self.length = None"
+why = "read for its truth alone, a tag setting it"
+
+[[equivalent]]
+in = "subverter.styled.ass._tags"
+from = "moved = False"
+to = "moved = None"
+why = "read for its truth alone"
+
+[[equivalent]]
+in = "subverter.styled.ass._tags"
+from = "yield \"t\", \"\", moved"
+to = "yield \"t\", \"XXXX\", moved"
+why = "a \\t is named, its value read by none"

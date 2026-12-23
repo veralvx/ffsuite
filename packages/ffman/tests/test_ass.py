@@ -104,6 +104,30 @@ def test_in_a_bar_and_without_spaces() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("text", "words", "drawn"),
+    [
+        ("ka ra", ["ka", "ra"], "ka{A} ra"),
+        # a word by its syllables, as karaoke times one; a script without spaces beside words
+        ("kara oke", ["ka", "ra", "o", "ke"], "ka{A}ra oke"),
+        ("a 日本", ["a", "日", "本"], "a{A} 日本"),
+        ("karaoke", ["ka", "ra", "oke"], "ka{A}raoke"),
+        # not its text's: a space where it has any
+        ("ka ra", ["ka", "x", "ra"], "ka{A} x ra"),
+        ("kara", ["ka", "x", "ra"], "ka{A}xra"),
+        ("hello world", ["um", "hello", "world"], "um{A} hello world"),
+        ("kara oke", ["ka", "x", "ra", "o", "ke"], "ka{A} x ra oke"),
+    ],
+)
+def test_words_stand_as_their_text_has_them(text: str, words: list[str], drawn: str) -> None:
+    timed = tuple(Word("0", 100 * k, 100 * k + 100, word) for k, word in enumerate(words))
+    t = Transcript(
+        "vtt", "x", has_words=True, chunks=(Chunk(0, 900, text, "0"),), words=timed, notes=()
+    )
+    first = events(script(t, 1920, 1080, Style("chunk-word"))[0])[0]
+    assert first.endswith("}" + drawn.replace("{A}", "{\\alpha&H00&}"))
+
+
 def test_text_past_the_top_is_noted() -> None:
     _, notes = script(SIXTY_WORDS, 320, 1080, Style(size=Fraction(200)))
     assert notes == (
