@@ -89,6 +89,8 @@ def _extension(output: str) -> None:
 
 
 def _absent(output: str, *, overwrite: bool) -> None:
+    if Path(output).is_dir():
+        refuse(f"the output is a directory: {output}")
     if Path(output).exists() and not overwrite:
         refuse(f"output exists: {output} (use --overwrite to replace it)")
 

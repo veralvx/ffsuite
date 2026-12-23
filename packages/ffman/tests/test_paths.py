@@ -55,6 +55,16 @@ def test_output_needs_an_extension(given: str, output: str | None) -> None:
         _ = resolve_output(given, output, in_place=False, overwrite=False)
 
 
+@pytest.mark.parametrize("overwrite", [False, True])
+def test_an_output_is_no_directory(tmp_path: Path, *, overwrite: bool) -> None:
+    """Named as given: not the hidden file it would become."""
+    folder = tmp_path / "out.vtt"
+    folder.mkdir()
+    with pytest.raises(FfmanError) as error:
+        _ = resolve_output("in.srt", str(folder), in_place=False, overwrite=overwrite)
+    assert str(error.value) == f"the output is a directory: {folder}"
+
+
 def test_existing_output_needs_overwrite(tmp_path: Path) -> None:
     out = tmp_path / "out.mp4"
     _ = out.write_bytes(b"x")
