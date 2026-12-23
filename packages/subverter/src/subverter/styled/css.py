@@ -25,6 +25,7 @@ _FAMILY: Final = re.compile(r"""["]([^"]+)|'([^']+)|([^\s,"'][^,]*)""")
 _PERCENT: Final = re.compile(r"([0-9]{1,9}(?:\.[0-9]{1,9})?)(%|em)")
 _HUNDRED: Final = 100
 _WEIGHT: Final = re.compile(r"normal|lighter|bold|bolder|([1-9][0-9]{0,2}|1000)")
+_NORMAL: Final = 400
 _BOLD: Final = 600  # a weight's least drawn bold (CSS Fonts 4, "Relative Weights")
 # the W3C's classes ("Default text colors"): "presentational hints", below any rule
 _COLOURS: Final = ("white", "lime", "cyan", "red", "yellow", "magenta", "blue", "black")
@@ -139,7 +140,7 @@ def _fields(name: str, value: str) -> Iterator[tuple[str, _Value]]:
         case "font-size" if size := _PERCENT.fullmatch(lower):
             yield "size", Fraction(size[1]) / (_HUNDRED if size[2] == "%" else 1)
         case "font-weight" if weight := _WEIGHT.fullmatch(lower):
-            yield "bold", lower.startswith("bold") or int(weight[1] or 0) >= _BOLD
+            yield "bold", lower.startswith("bold") or int(weight[1] or _NORMAL) >= _BOLD
         case "font-style" if lower in {"normal", "italic", "oblique"}:
             yield "italic", lower != "normal"
         case "text-decoration" | "text-decoration-line":

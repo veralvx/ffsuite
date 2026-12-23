@@ -86,7 +86,7 @@ NUMBER: Final = r"[ \t]*([+-]?\d{1,9})"  # ``%d``: nine digits, an int's
 _INTEGER: Final = re.compile(
     r"(?:&h|0x)[ \t]*([+-]?)(?:0x)?([0-9a-f]+)|[ \t]*([+-]?)([0-9]{1,4300})", re.IGNORECASE
 )
-_WORD: Final = 1 << 32
+_HALF: Final = 1 << 31  # an int's, of 32 bits
 _TIME: Final = re.compile(rf"{NUMBER}:{NUMBER}:{NUMBER}\.{NUMBER}")  # ``string2timecode``
 _CUT_TIME: Final = re.compile(r"[ \t]*\d{1,9}:\d{1,9}:\d{1,9}")  # a comma took its fraction
 _FRACTION: Final = re.compile(r"\d{1,3}")
@@ -232,8 +232,8 @@ def number(value: str) -> int:
     if found is None:
         return 0
     size = int(found[2], 16) if found[2] else int(found[4])
-    size = (-size if "-" in (found[1], found[3]) else size) % _WORD
-    return size - _WORD if size >= _WORD // 2 else size
+    size = -size if "-" in (found[1], found[3]) else size
+    return (size + _HALF) % (2 * _HALF) - _HALF
 
 
 def centiseconds(value: str) -> int:

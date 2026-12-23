@@ -230,6 +230,12 @@ to = "return {name: value for name, value in zip(names, values, ) if value}"
 why = "zip's strict is False unless given"
 
 [[equivalent]]
+in = "subverter.script.number"
+from = "return (size + _HALF) % (2 * _HALF) - _HALF"
+to = "return (size - _HALF) % (2 * _HALF) - _HALF"
+why = "2 * _HALF apart, the modulus"
+
+[[equivalent]]
 in = "subverter.readers.ass._cue"
 from = "start, end = (centiseconds(fields.get(side, \"\")) * 10 for side in (\"start\", \"end\"))"
 to = "start, end = (centiseconds(fields.get(side, \"XXXX\")) * 10 for side in (\"start\", \"end\"))"
@@ -260,7 +266,7 @@ to = "self.drawing: bool = None"
 why = "read as a condition alone"
 
 [[equivalent]]
-in = "subverter.styled.webvtt._declared"
+in = "subverter.styled.css._fields"
 from = "case _:\npass"
 to = ""
 why = "a match no case takes does nothing"

@@ -58,6 +58,20 @@ def test_each_line_is_its_sections_word_and_fields() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("rest", "fields"),
+    [
+        ("1,", None),  # its second value none: cut
+        ("1,\t", None),
+        ("1,,", {"layer": "1", "style": "", "text": ""}),
+        ("1,S", {"layer": "1", "style": "S", "text": ""}),
+    ],
+)
+def test_an_event_cut_before_a_value_is_none(rest: str, fields: dict[str, str] | None) -> None:
+    script = f"[Events]\nFormat: Layer, Style, Text\nDialogue: {rest}"
+    assert _lines(script)[-1].fields == fields
+
+
 def test_before_any_section_a_line_is_none_of_its_own() -> None:
     assert _lines("Format: Text\nx\n") == [
         Line("Format: Text", "\n", ""),

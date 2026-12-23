@@ -66,7 +66,7 @@ def sized(size: Fraction) -> Fraction:
 
 def face(name: str) -> str:
     """A font's name as every target can hold it; none for one too long."""
-    name = _UNNAMED.sub("", name).strip()
+    name = _UNNAMED.sub("", name).strip(" \t")
     return name if len(name.encode()) <= _NAME_MAX else ""
 
 

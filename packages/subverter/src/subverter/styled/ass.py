@@ -154,7 +154,8 @@ def _size(fields: dict[str, str]) -> Fraction:
 def _style(fields: dict[str, str], font: str, main: Fraction) -> _Style:
     size = _size(fields) or main
     bold, italic, underline, strike = (
-        number(fields.get(key, "0")) != 0 for key in ("bold", "italic", "underline", "strikeout")
+        key in fields and number(fields[key]) != 0
+        for key in ("bold", "italic", "underline", "strikeout")
     )
     look = Look(
         bold,

@@ -102,6 +102,11 @@ def _vtt(text: str, settings: str = "", header: str = "") -> Styled:
         (r"\fs80\fs -5", Look()),
         (r"\fs(80,1)", Look(size=Fraction(2))),
         (r"\fs80\fs( )80", Look()),  # past its parentheses, nothing
+        ("\\fn\u00a0A\u00a0", Look(font="\u00a0A\u00a0")),
+        ("\\fn( \u00a0A\u00a0 )", Look(font="\u00a0A\u00a0")),
+        (r"\fn(A,B)", Look(font="A")),
+        (r"\fnA\fn 0", Look()),
+        ("\\fnA\\fn\u00a00", Look(font="\u00a00")),
         (r"\foo(\b1)\xyz", Look()),  # an unknown tag's parentheses are its own
         (r"\(\b1)", Look(bold=True)),  # but none's
         (r"\b1\\", Look(bold=True)),
@@ -406,6 +411,12 @@ def test_a_webvtts_rules_declarations(rule: str, look: Look) -> None:
         ("line:66.7% align:end", 3, ("line:",)),
         ("line:x", 2, ("line:",)),
         ("line:0 line:-5% line:101%", 8, ()),  # no percentage: the setting ignored (W3C)
+        ("line:-5% align:left", 1, ()),
+        ("line:0%", 8, ()),
+        ("line:0.5%", 8, ("line:",)),
+        ("line:100%", 2, ("line:",)),
+        ("position:9% line:0", 8, ("position:",)),
+        ("position:9% line:1", 8, ("position:", "line:")),
         ("align:left align:bogus", 1, ()),
         ("region:a:b", 2, ("region:",)),
         (
@@ -493,6 +504,9 @@ def test_a_carriage_return_is_a_line_break_one_before_an_lf_none() -> None:
         ("::cue(*){color:red}", "", ""),  # the text itself no tag's
         ("::cue(i, .a), ::cue( .b ){color:red}", "<c.a>", "#ff0000"),
         ("::cue(i, .a), ::cue( .b ){color:red}", "<c.b>", "#ff0000"),
+        ("::cue(i, .a), ::cue( .b ){color:red}", "<i>", "#ff0000"),
+        ("x, ::cue(.a){color:red}", "<c.a>", "#ff0000"),
+        ("::cue(.a){color:lime} ::cue, ::cue(.a){color:red}", "<c.a>", "#ff0000"),
         ("::CUE(.a){color:red", "<c.a>", "#ff0000"),  # its sheet's end ends it
         ("::cue(){color:red}", "<c>", ""),
         ("::cue(.a.b), ::cue(v[voice=A]){color:red}", "<c.a.b>", ""),  # not read
@@ -523,4 +537,5 @@ def test_a_size_nested_without_end_is_bounded() -> None:
 def test_a_font_no_format_could_name_is_named_left() -> None:
     long = "\u00e9" * 41  # 82 bytes
     assert _ass(f"{{\\fn{long}}}x") == Styled((Run("x"),), 2, ("\\fn",))
+    assert _ass(f"{{\\pos(1,2)\\fn{long}}}x").left == ("\\pos", "\\fn")
     assert _ass(r"{\fnA<B>;C}x") == Styled((Run("x", Look(font="ABC")),))

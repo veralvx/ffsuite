@@ -180,14 +180,15 @@ def _spoken(runs: tuple[Run, ...], cue: Cue, form: Form) -> tuple[tuple[Run, ...
 
 def _beside(reading: Reading, form: Form, *, own: bool) -> list[str]:
     """The notes of what stands outside the cues' texts."""
-    notes: list[str] = []
+    placeless = [word.text for word in reading.words if placed(word) is None]
+    notes = _counted(
+        placeless if Holds.WORDS in form.holds else (),
+        "words' times left out: ending before they begin",
+    )
     if Holds.TIMES not in form.holds and reading.cues:
         notes.append(f"times left out, {form.name} holding none")
     if reading.has_words and Holds.WORDS not in form.holds:
         notes.append(f"{len(reading.words)} word timings left out, {form.name} holding none")
-    elif Holds.WORDS in form.holds:
-        ends = [word.text for word in reading.words if placed(word) is None]
-        notes += _counted(ends, "words' times left out: ending before they begin")
     if Holds.IDENTIFIERS not in form.holds:
         identifiers = [cue.identifier for cue in reading.cues if cue.identifier]
         notes += _counted(identifiers, "identifiers left out", form.name)

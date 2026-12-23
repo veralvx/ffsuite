@@ -169,6 +169,10 @@ def test_an_event_of_no_style_field_is_libasss_own() -> None:
     assert (section, order) == ("[V4+ Styles]", f"Format: {STYLES['V4+ Styles']}")
     assert style.startswith("Style: libass Default,Arial,18,&H00FFFFFF,&H0000FFFF,0,&H80000000,")
     assert style.endswith(",0,0,0,0,100,100,0,0,1,2,3,2,20,20,20,1")
+    # one such order is enough
+    more = "Format: Start, End, Style, Text\nDialogue: 0:00:01.00,0:00:02.00,Default,b\n"
+    read = subverter.read("ass", (script + more).encode(), "a.ass")
+    assert (read.header[-1], len(read.cues)) == (style, 2)
     # one empty is the script's
     empty = script.replace("Start, End", "Start, End, Style").replace("2.00,", "2.00,,")
     read = subverter.read("ass", empty.encode(), "a.ass")

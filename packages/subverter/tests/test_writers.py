@@ -853,3 +853,31 @@ def test_a_words_times_are_from_0_and_in_order() -> None:
     assert (again["segments"][0]["words"], again["word_segments"]) == (said, said)
     note = "1 words' times left out: ending before they begin: the first, b"
     assert written.notes == (note,)
+    # a format of no words says that alone
+    said = subverter.write("csv", _from("json", json.dumps(doc))).notes
+    assert said == ("4 word timings left out, CSV holding none",)
+
+
+def test_a_texts_own_format_has_it_whole() -> None:
+    # a speaker's lead a part of a SubRip's text, not of a JSON's
+    cue = Cue(1000, 2000, "[S]: X", lead="[S]: ", speaker="S")
+    cues = (cue, replace(cue, text="X", lead=""))
+    own = Reading("t", has_words=False, cues=cues, markup=Markup.SUBRIP)
+    text = subverter.write("srt", own).text
+    assert re.findall("^.*X$", text, re.MULTILINE) == ["[S]: X", "X"]
+    text = subverter.write("json", replace(own, markup=Markup.PLAIN)).text
+    written = cast("dict[str, list[dict[str, object]]]", json.loads(text))
+    assert [entry["text"] for entry in written["transcription"]] == ["X", "X"]
+
+
+def test_a_voice_alone_is_no_look_lost() -> None:
+    vtt = "WEBVTT\n\n00:01.000 --> 00:02.000\n<v Bob>a\n"
+    assert subverter.write("csv", _from("vtt", vtt)).notes == ()
+
+
+def test_a_note_under_the_signature_is_its_header() -> None:
+    vtt = "WEBVTT\nNOTE x\n\n00:01.000 --> 00:02.000\na\n"
+    read = _from("vtt", vtt)
+    assert (read.header, read.comments) == (("NOTE x",), ())
+    read = _from("vtt", vtt.replace("NOTE x\n", "\nNOTE x\n"))
+    assert (read.header, [comment.cue.text for comment in read.comments]) == ((), ["x"])
