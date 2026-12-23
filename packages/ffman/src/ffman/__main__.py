@@ -41,9 +41,9 @@ def _streams() -> None:
         sys.stdout = Path(os.devnull).open("w", encoding="utf-8")  # noqa: SIM115 -- the process's
     if sys.stderr is None:  # typeshed: never None
         sys.stderr = Path(os.devnull).open("w", encoding="utf-8")  # noqa: SIM115 -- as above
-    out = cast("object", sys.stdout)
-    if isinstance(out, io.TextIOWrapper):
-        out.reconfigure(encoding=sys.getfilesystemencoding(), errors="surrogateescape")
+    out = cast("io.TextIOWrapper", sys.stdout)  # the process's own: a text file
+    encoding = sys.getfilesystemencoding()
+    io.TextIOWrapper.reconfigure(out, encoding=encoding, errors="surrogateescape")
 
 
 if __name__ == "__main__":

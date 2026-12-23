@@ -221,6 +221,15 @@ def gone_within(marker: str, seconds: float) -> bool:
     return not marked(marker, program="sleep ")
 
 
+@pytest.fixture
+def hangup() -> Generator[None]:
+    """SIGHUP as a terminal gives it: a suite run by ``nohup`` ignores it, and its jobs with it."""
+    held = signal.signal(signal.SIGHUP, signal.SIG_DFL)
+    yield
+    _ = signal.signal(signal.SIGHUP, held)
+
+
+@pytest.mark.usefixtures("hangup")
 @pytest.mark.parametrize(
     ("sig", "status", "tree", "honours_term"),
     [
@@ -363,6 +372,7 @@ def test_a_signal_while_a_tool_starts_stops_it(monkeypatch: pytest.MonkeyPatch) 
 
 
 @pytest.mark.usefixtures("handled")
+@pytest.mark.usefixtures("hangup")
 def test_a_signal_while_a_tool_fails_to_start_is_the_end(monkeypatch: pytest.MonkeyPatch) -> None:
     def absent(*_args: object, **_kwargs: object) -> None:
         _ = signal.raise_signal(signal.SIGHUP)
