@@ -6,13 +6,18 @@ Each markup is read once (``subrip`` and ``ass`` by ``styled.ass``, ``webvtt`` b
 
 from collections.abc import Callable
 from dataclasses import replace
+from typing import Final
 
-from subverter.markup import Markup, unstamped
+from subverter.markup import WJ, Markup, unstamped
 from subverter.styled import ass, webvtt
 from subverter.styled.form import Look, Run, Styled, tidy
 from subverter.transcript import Cue, Reading
 
-__all__ = ["Look", "Run", "Styled", "styler", "unmarked"]
+__all__ = ["MARKS", "Look", "Run", "Styled", "styler", "unmarked"]
+
+
+_STAMP: Final = "<mm:ss.xx>"
+MARKS: Final = frozenset((webvtt.TIME, r"\k", r"\kt", _STAMP))  # what times words, left
 
 
 def styler(reading: Reading) -> Callable[[Cue], Styled]:
@@ -33,8 +38,9 @@ def styler(reading: Reading) -> Callable[[Cue], Styled]:
 
 
 def _lrc(cue: Cue) -> Styled:
-    """An LRC's text, its word stamps off."""
-    return Styled((Run(unstamped(cue.text)),))
+    """An LRC's text, its word stamps off and named."""
+    text = unstamped(cue.text)
+    return Styled((Run(text),), left=() if text == cue.text else (_STAMP,))
 
 
 def unmarked(text: str, markup: Markup) -> str:
@@ -45,7 +51,10 @@ def unmarked(text: str, markup: Markup) -> str:
         case Markup.WEBVTT:
             return webvtt.untimed(text)
         case Markup.LRC:
-            return unstamped(text)
+            found = unstamped(text)
+            # a "[" its stamp stood before would open the line: a stamp's, or a tag's
+            is_bare = found.lstrip().startswith("[") and not text.lstrip().startswith("[")
+            return WJ + found if is_bare else found
         case _:  # a SubRip's cues time them, a table's rows, a JSON's own fields
             return text
 

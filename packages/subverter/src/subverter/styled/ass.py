@@ -2,7 +2,8 @@ r"""An event's text as libass draws it (``ass_parse.c``, 0.17.5): its style's lo
 
 A SubRip's too: ffmpeg's subrip decoder writes it as ASS (``markup.overridden``), of one plain style
 of size 16. The tags read: ``\b \i \u \s``, ``\c`` (``\1c``), ``\fn``, ``\fs``, ``\an`` and ``\a``,
-``\r``, ``\q`` and ``\p``, whose drawing is no text; any other is named, its effect not held.
+``\r``, ``\q`` and ``\p``, whose drawing is no text; any other is named, its effect not held
+-- karaoke's its words' times (``sung``).
 """
 
 import re
@@ -38,8 +39,12 @@ _NAMES: Final = (
     "|alpha|an|a|pos|fade|fad|org|t|clip|c|1c|2c|3c|4c|1a|2a|3a|4a|r|be|b|i|kt|kf|K|ko|k|shad|s|u"
     "|pbo|p|q|fe"
 )
-_KARAOKE: Final = frozenset(("kt", "kf", "K", "ko", "k"))
-_SYLLABLE: Final = 100  # a tag's cs of no number
+_EFFECTS: Final = {"k": "k", "kf": "kf", "K": "kf", "ko": "ko"}
+_MOVED: Final = re.compile(r"\\[ \t]*t[^\\(]*\([^\\]*")  # a \t, to the first tag in it
+_SUNG: Final = re.compile(r"\\[ \t]*[kK][^\\()]*(?:\([^)]*\)?)?")  # a karaoke tag: no other's a k
+_MOVELESS: Final = re.compile(r"\\[ \t]*t[ \t]*\([^\\()]*\)")  # a \t of no tag
+_KARAOKE: Final = frozenset((*_EFFECTS, "kt"))
+_SYLLABLE: Final = "100"  # a tag's cs of no number
 # a tag: its name, or one of none's first character; its value to the next, or in parentheses --
 # any tag within them their own
 _TAG: Final = re.compile(rf"\\[ \t]*(?:({_NAMES})|[^\\(])([^\\(]*)(?:\(([^)]*)\)?)?")
@@ -125,29 +130,65 @@ def reader(reading: Reading) -> Callable[[Cue], Styled]:
 def sung(text: str) -> Iterator[tuple[int | None, str]]:
     r"""An event's text by its karaoke: where each syllable starts, ms from the event's; its text.
 
-    A text of None goes on from the last; the last syllable's end is told too, of no text. As
-    ``ass_process_karaoke_effects`` counts: each tag from where the one before ends, ``\kt`` from
-    its own time. No other tag's text, nor a drawing; a break a line break, any other escape as
-    written.
+    A piece whose time is None goes on with the syllable before it. A syllable's end is given too,
+    of an empty text, where the next starts later, and the last's.
+
+    Counted as ``ass_process_karaoke_effects`` does (``_Karaoke``), but a syllable is one to its
+    end: libass lights what follows a change of style or a line break in it at its end.
     """
-    after = 0
-    drawing = sings = False
+    last = _Karaoke()
+    shown = ""  # the kind of the syllable a text was last of
+    begin = end = 0  # its times
     for kind, piece in pieces(text):
         if kind == "{":
-            for name, bare, inside in cast("list[tuple[str, str, str]]", _TAG.findall(piece)):
-                value = inside.partition(",")[0].strip(BLANKS) or bare.rstrip(BLANKS)
-                if name == "kt":
-                    after = _ms(value or "0")
-                elif name in _KARAOKE:
-                    yield after, ""
-                    after += _ms(value or str(_SYLLABLE))
-                    sings = True
-                elif name == "p":
-                    drawing = whole(value) > 0
-        elif not drawing:
+            last.block(piece)
+        elif not last.drawing:
+            if last.is_new and (last.length or last.effect != shown):
+                if not shown or last.begin != begin:
+                    if shown and end < last.begin:
+                        yield end, ""
+                    yield last.begin, ""
+                shown, begin, end = last.effect, last.begin, last.after
+            last.is_new = False
             yield None, "\n" if kind and piece in "Nn" else f"\\{piece}" if kind else piece
-    if sings:
-        yield after, ""
+    if shown:
+        yield end, ""
+
+
+@dataclass(slots=True)
+class _Karaoke:
+    r"""An event's karaoke tags as libass counts them: each from where the one before ends.
+
+    ``\kt`` is from its own time; a tag of no length, its kind the last's, begins no syllable.
+    """
+
+    begin: int = 0  # the last tag's times
+    after: int = 0
+    length: int = 0
+    effect: str = ""  # its kind
+    is_new: bool = False  # no text since
+    drawing: bool = False
+
+    def block(self, block: str) -> None:
+        for name, value in _set(block):
+            if name == "p":
+                self.drawing = whole(value) > 0
+            elif name == "kt":
+                self.begin = self.after = _ms(value)
+                self.length = 0
+            else:
+                self.begin, self.length = self.after, _ms(value or _SYLLABLE)
+                self.after += self.length
+                self.effect, self.is_new = _EFFECTS[name], True
+
+
+def _set(block: str) -> Iterator[tuple[str, str]]:
+    r"""A block's karaoke tags and ``\p``, each its value: a ``\t``'s too, for libass reads both."""
+    tags = _TAG.findall(_MOVED.sub("", block))
+    for name, bare, inside in cast("list[tuple[str, str, str]]", tags):
+        if name == "p" or name in _KARAOKE:
+            value = inside.partition(",")[0].strip(BLANKS)
+            yield name, value or bare.partition(")")[0].strip(BLANKS)
 
 
 def _ms(value: str) -> int:
@@ -158,17 +199,15 @@ def _ms(value: str) -> int:
 
 def unsung(text: str) -> str:
     """An event's text, as written, without its karaoke tags; no block left empty by it."""
-
-    def kept(tag: re.Match[str]) -> str:
-        return "" if tag[1] in _KARAOKE else tag[0]
-
     found: list[str] = []
     for kind, piece in pieces(text):
-        if kind == "{":
-            block = _TAG.sub(kept, piece)
-            found.append(f"{{{block}}}" if block or not piece else "")
-        else:
+        if kind != "{":
             found.append(kind + piece)
+            continue
+        block, count = _SUNG.subn("", piece)
+        if count:
+            block = _MOVELESS.sub("", block)
+        found.append("" if count and not block else f"{{{block}}}")
     return "".join(found)
 
 
@@ -301,8 +340,6 @@ class _State:
                 self.left += ["\\p"] if self.drawing else []
             case "q":
                 self.wrap = count if value and count in _WRAPS else self._sheet.wrap
-            case "k" | "kt":
-                pass  # a word's time (``sung``), drawn as every format draws one: at once
             case _:
                 self.left.append(f"\\{name}")
 

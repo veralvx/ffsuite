@@ -11,10 +11,10 @@ import re
 from collections.abc import Callable
 from typing import Final
 
-from subverter.markup import Markup
+from subverter.markup import WJ, Markup
 from subverter.styled import Look, Run
 from subverter.transcript import Reading
-from subverter.writers.parts import WJ, Form, Holds, Part, decimal, remarks, stamp
+from subverter.writers.parts import Form, Holds, Part, decimal, remarks, stamp
 from subverter.writers.words import Timed, losses, timed, units
 
 __all__ = ["FORM", "WORDS"]
@@ -52,7 +52,9 @@ def _write(reading: Reading, parts: list[Part], *, by_word: bool = False) -> str
         cues.append((part.at, _cue(part, text, f"{_ROWS[row]} {_COLUMNS[column]}".strip())))
     if classes:
         rules = "\n".join(f"::cue(.{name}) {{ {rule} }}" for name, rule in classes.items())
-        header.append(f"STYLE\n{rules}")
+        # a colour of ours would else hide the browser's own grey: a rule of a file's wins
+        future = "\n::cue(:future) { color: gray }" if words is not None else ""
+        header.append(f"STYLE\n{rules}{future}")
     notes = [(before, _note(text)) for before, text in remarks(reading)]
     # a comment first, before the cue it stands before
     blocks = [text for _, text in sorted([*notes, *cues], key=lambda block: block[0])]

@@ -5,23 +5,24 @@ order, an SSA's styles made ASS's. Another's is one style, ffmpeg's own (Arial 1
 outline 1, its margins 10) at 1080 lines, each look tags. A word joiner (U+2060) breaks a ``\``
 before what libass would read with it; a ``{`` and a ``}`` are escaped.
 
-By word, each word its ``\k``, a gap one of its own: to come in the style's SecondaryColour, the
-grey Chromium draws a WebVTT's in (``video::cue(:future)``), then at once in its own.
+By word, each word has a ``\k``, and so has each gap. A word to come is in the style's
+SecondaryColour, the grey Chromium draws a WebVTT's in (``video::cue(:future)``); at its start it
+takes its own colour, at once.
 """
 
 import re
 from bisect import bisect_left
 from dataclasses import replace
-from typing import Final
+from typing import Final, cast
 
-from subverter.markup import Markup
+from subverter.markup import WJ, Markup
 from subverter.script import EVENT, STYLES, declared, lines, names, number
 from subverter.script import stamp as clock
 from subverter.styled import Look, Run
 from subverter.styled.ass import ssa_place
 from subverter.styled.form import BOTTOM, PLAIN, tidy
 from subverter.transcript import Cue, Event, Reading
-from subverter.writers.parts import WJ, Form, Holds, Part, decimal, remarks
+from subverter.writers.parts import Form, Holds, Part, decimal, remarks
 from subverter.writers.words import Timed, losses, timed, units
 
 __all__ = ["FORM", "WORDS"]
@@ -41,6 +42,7 @@ Format: {STYLES["V4+ Styles"]}
 Style: Default,Arial,{_SIZE},{_COLOURS},0,0,0,0,100,100,0,0,1,3.75,0,2,38,38,38,1"""
 _TO_COME: Final = _COLOURS.replace("FFFFFF,&H00FFFFFF", "FFFFFF,&H00808080")
 _CENTISECOND: Final = 10  # ms
+_PIECE: Final = re.compile(r"[ \n]+|[^ \n]+[ \n]*")  # a word and the blanks after it
 _EVENT: Final = Event("0", "Default", ("0", "0", "0"), "")
 _PLAIN: Final = Cue(None, None, "")
 _MARKED: Final = re.compile(r"Marked=.*", re.IGNORECASE)  # an SSA event's first field
@@ -147,7 +149,8 @@ def _sung(found: Timed) -> list[_Group]:
 
     def until(ms: int, runs: tuple[Run, ...]) -> None:
         nonlocal last
-        groups.append((f"\\k{(ms - last) // _CENTISECOND}", runs))
+        length = (ms - last) // _CENTISECOND
+        groups.extend(_lit(length, runs) or [(f"\\k{length}", ())])
         last = ms
 
     said = units(found)
@@ -161,6 +164,25 @@ def _sung(found: Timed) -> list[_Group]:
         else:
             until(after, unit.runs + unit.gap)
     return groups
+
+
+def _lit(length: int, runs: tuple[Run, ...]) -> list[_Group]:
+    r"""What a ``\k`` times, the ``\k`` said again at each look and word in it.
+
+    libass times a run of one look and one line by its own tag (``split_style_runs``,
+    ``trim_whitespace``), one of none where the syllable before it ends: so ``\k-N\kN``, back to
+    this one's start. A line may break, by its width, at any blank.
+    """
+    texts = [
+        run._replace(text=piece)
+        for run in runs
+        for piece in cast("list[str]", _PIECE.findall(run.text))
+    ]
+    again = f"\\k-{length}\\k{length}"
+    return [
+        (again if k and run.text.strip() else "" if k else f"\\k{length}", (run,))
+        for k, run in enumerate(texts)
+    ]
 
 
 def _text(groups: list[_Group], place: int) -> str:

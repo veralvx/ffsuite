@@ -106,16 +106,17 @@ where the reading times none; `by="chunk"` times none:
 | Format       | By word                                                                                                                                         |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `srt`        | OpenAI whisper's and WhisperX's highlighted cues: a cue a word, underlined in its sentence, and the sentence alone between words; no other look |
-| `vtt`        | a timestamp before each word, and one where a word ends before the next                                                                         |
+| `vtt`        | a timestamp before each word but one its cue starts with, and one where a word ends before the next                                             |
 | `ass`        | `\k`, a gap one of its own; the words to come grey                                                                                              |
 | `lrc`        | Enhanced LRC: a stamp before each word, and one where a word ends before the next                                                               |
 | `csv`, `tsv` | a row a word, none saying its cue                                                                                                               |
 | `json`       | `json-full`'s                                                                                                                                   |
 | `txt`        | refused: it holds no time                                                                                                                       |
 
-The text stays the same: a word without a time of its own goes with the word before it, and a time
-the format cannot say is left out, noted. Without `by`, a text into its own format keeps its words'
-marks, and `whisperx` its words.
+The text stays the same: a word without a time of its own goes with the word before it (before the
+first, it has the cue's start), and a time the format cannot say is left out, noted. Without `by`,
+a text into its own format keeps its words' marks -- but highlighted cues, read as one a sentence,
+are written so -- and `whisperx` its words.
 
 Into its own format a text, its settings and its header are kept as written; into another they are
 as its players draw them: bold, italic, underline, strike, colour, font and size, one of nine places

@@ -13,11 +13,11 @@ sentence by their text, so each is written alike, a joiner about every character
 import re
 from typing import Final
 
-from subverter.markup import STYLE, TAG_OPENER, Markup
+from subverter.markup import STYLE, TAG_OPENER, WJ, Markup
 from subverter.styled import Look, Run
 from subverter.styled.form import BOTTOM, PLAIN
 from subverter.transcript import Reading
-from subverter.writers.parts import WJ, Form, Holds, Part, stamp
+from subverter.writers.parts import Form, Holds, Part, stamp
 from subverter.writers.words import Span, losses, timed
 
 __all__ = ["FORM", "WORDS"]

@@ -12,6 +12,7 @@ __all__ = [
     "LRC_TIME",
     "STYLE",
     "TAG_OPENER",
+    "WJ",
     "Drawn",
     "Markup",
     "decoded",
@@ -23,6 +24,9 @@ __all__ = [
     "untagged",
 ]
 
+# a word joiner, drawn as nothing: what breaks characters a reader would read together, where its
+# format has no escape
+WJ: Final = "\u2060"
 _TAG: Final = re.compile(r"<[^>]*>")  # <u>, <i>, <font ...>: SubRip's and WebVTT's, closed
 _DECIMAL: Final = re.compile(r"&#([0-9]+);?")  # a decimal reference
 _DIGITS_MAX: Final = 7  # a decimal reference's: 10**7 is past U+10FFFF
@@ -59,7 +63,8 @@ _ESCAPES: Final = {"N": "\n", "n": " ", "h": "\u00a0", "{": "{", "}": "}"}
 # an LRC stamp's time, ``mm:ss.xx`` -- minutes, then seconds, a decimal -- its lines' in brackets
 # (``readers.lrc``), Enhanced LRC's words' in angle brackets (``unstamped``)
 LRC_TIME: Final = r"([0-9]+):([0-9]+(?:[.][0-9]+)?)"
-# an LRC's last line's length, ms, where no empty line ends it: ffman's own (docs/decisions.md)
+# an LRC's last line's length, ms, past its start or its last word stamp, where no empty line ends
+# it: ffman's own (docs/decisions.md)
 LRC_LAST: Final = 3000
 _WORD_STAMP: Final = re.compile(rf"<{LRC_TIME}>")
 

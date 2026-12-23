@@ -10,24 +10,25 @@ from typing import Final, NamedTuple
 
 from subverter._errors import shown
 from subverter.markup import Markup
-from subverter.styled import Run, Styled, styler, unmarked
+from subverter.styled import MARKS, Run, Styled, styler
 from subverter.styled.form import BOTTOM, PLAIN, tidy
 from subverter.transcript import Cue, Reading, Timing
 
 __all__ = [
     "HEADED",
-    "WJ",
     "Form",
     "Holds",
     "Part",
     "Written",
     "decimal",
     "flat",
+    "is_timed",
     "noted",
     "parts",
     "placed",
     "remarks",
     "stamp",
+    "timings",
 ]
 
 
@@ -68,6 +69,7 @@ class Part(NamedTuple):
     styled: Styled
     text: str
     speaker: str
+    said: tuple[str, ...]  # the speakers named in its text: no word's
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,19 +87,9 @@ class Form:
 
     def owns(self, reading: Reading) -> bool:
         """Whether ``reading``'s texts are in this format's markup: by word, their marks too."""
-        return self.markup is reading.markup and (not self.by_word or marked(reading))
+        return self.markup is reading.markup and (not self.by_word or reading.is_marked)
 
 
-def marked(reading: Reading) -> bool:
-    """Whether ``reading``'s words are timed by marks in its texts (``styled.unmarked``)."""
-    return reading.has_words and any(
-        unmarked(cue.text, reading.markup) != cue.text for cue in reading.cues
-    )
-
-
-# a word joiner, drawn as nothing: what breaks characters a reader would read together, where its
-# format has no escape
-WJ: Final = "\u2060"
 _ZEROS: Final = re.compile(r"\.?0+\Z")  # a decimal's last
 # a header's line of the title, which is held apart (``Reading.title``): an LRC's, an ASS's
 HEADED: Final = re.compile(r"\[ti:|[ \t]*Title:", re.IGNORECASE)
@@ -138,11 +130,15 @@ def parts(reading: Reading, form: Form) -> tuple[list[Part], tuple[str, ...]]:
             early.append(said)
         if not own:
             _losses(read, said, form, lost)
-            for name in read.left:
+            for name in _left(read, reading):
                 markup.setdefault(name, []).append(said)
-        runs, speaker = (read.runs, cue.speaker) if own else _spoken(read.runs, cue, form)
+        runs, speaker, named = (
+            (read.runs, cue.speaker, ()) if own else _spoken(read.runs, cue, form)
+        )
         text = _written(cue, reading.markup) if own else flat(runs)
-        found.append(Part(cue, at, max(start, 0), end, read._replace(runs=runs), text, speaker))
+        found.append(
+            Part(cue, at, max(start, 0), end, read._replace(runs=runs), text, speaker, named)
+        )
     notes = [
         *noted(untimed, "cues left out: no time read for their start or end"),
         *noted(reversed_, "cues left out: ending before they begin, or by 0"),
@@ -164,6 +160,11 @@ def _written(cue: Cue, markup: Markup) -> str:
     return cue.text[len(cue.lead) :] if markup is Markup.PLAIN else cue.text
 
 
+def _left(read: Styled, reading: Reading) -> list[str]:
+    """What of a text's markup is left out, but its words' marks: noted as their times."""
+    return [name for name in read.left if not (reading.is_marked and name in MARKS)]
+
+
 def _losses(read: Styled, said: str, form: Form, lost: dict[Holds, list[str]]) -> None:
     """What of a text ``form`` does not hold, into ``lost``."""
     here = {
@@ -176,22 +177,26 @@ def _losses(read: Styled, said: str, form: Form, lost: dict[Holds, list[str]]) -
             lost[kind].append(said)
 
 
-def _spoken(runs: tuple[Run, ...], cue: Cue, form: Form) -> tuple[tuple[Run, ...], str]:
-    """The runs, and the speaker of them all where ``form`` holds one.
+def _spoken(
+    runs: tuple[Run, ...], cue: Cue, form: Form
+) -> tuple[tuple[Run, ...], str, tuple[str, ...]]:
+    """The runs, the speaker of them all where ``form`` holds one, and those named in the runs.
 
     Else each speaker is before their words: as the source's writer has it (``Cue.lead``), or as
     WhisperX has one, ``[Bob]: ``.
     """
     voices = list(dict.fromkeys(run.look.voice for run in runs))
     if Holds.SPEAKERS in form.holds and len(voices) <= 1:
-        return runs, voices[0] if voices else " ".join(cue.speaker.split())
+        return runs, voices[0] if voices else " ".join(cue.speaker.split()), ()
     found: list[Run] = []
+    named: list[str] = []
     for voice, spoken in groupby(runs, lambda run: run.look.voice):
         if voice:
             gap = cue.text[len(cue.lead) :][:1].isspace()  # whisper-cli's, in the text
+            named.append(cue.lead or f"[{voice}]:")
             found.append(Run(f"{cue.lead}{' ' * gap}" if cue.lead else f"[{voice}]: "))
         found += [Run(run.text, replace(run.look, voice="")) for run in spoken]
-    return tidy(found), ""
+    return tidy(found), "", tuple(named)
 
 
 def _beside(reading: Reading, form: Form, *, own: bool) -> list[str]:
@@ -203,8 +208,6 @@ def _beside(reading: Reading, form: Form, *, own: bool) -> list[str]:
     )
     if Holds.TIMES not in form.holds and reading.cues:
         notes.append(f"times left out, {form.name} holding none")
-    if reading.has_words and Holds.WORDS not in form.holds and not (own and marked(reading)):
-        notes.append(f"{len(reading.words)} word timings left out, {form.name} holding none")
     if Holds.IDENTIFIERS not in form.holds:
         identifiers = [cue.identifier for cue in reading.cues if cue.identifier]
         notes += noted(identifiers, "identifiers left out", form.name)
@@ -225,6 +228,16 @@ def _beside(reading: Reading, form: Form, *, own: bool) -> list[str]:
         if value and kind not in form.holds:
             notes.append(f"{name} left out, {form.name} holding none: {shown(value)}")
     return notes
+
+
+def timings(reading: Reading) -> int:
+    """How many of its words have a time."""
+    return sum(map(is_timed, reading.words))
+
+
+def is_timed(word: Timing) -> bool:
+    """Whether a word has a time, a start or an end."""
+    return word.start is not None or word.end is not None
 
 
 def placed(word: Timing) -> tuple[int | None, int | None] | None:

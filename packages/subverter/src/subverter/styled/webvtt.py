@@ -16,10 +16,13 @@ from subverter.styled.css import Rules
 from subverter.styled.form import PLAIN, Look, Run, Styled
 from subverter.transcript import Cue, Reading
 
-__all__ = ["TOKEN", "reader", "untimed"]
+__all__ = ["TIME", "TIMESTAMP", "TOKEN", "reader", "untimed"]
 
 TOKEN: Final = re.compile(r"<([^>]*)>?|([^<]+)")  # a tag, to its ">" or the text's end; a text
-_TIMES: Final = re.compile(r"<[0-9][^>]*>?")  # a tag no name opens: a time, or nothing
+# a cue's timestamp ("collect a WebVTT timestamp"), a tag wholly one: hours, if any, to the ms
+TIMESTAMP: Final = re.compile(r"(?:([0-9]+):)?([0-5][0-9]):([0-5][0-9])\.([0-9]{3})")
+_TIMES: Final = re.compile(rf"<{TIMESTAMP.pattern}(?:>|\Z)")
+TIME: Final = "<time>"  # one's name, left
 _BLANKS: Final = re.compile(r"[ \t\n\f]+")
 _HUNDRED: Final = 100
 # an align's column (left-to-right text)
@@ -50,8 +53,11 @@ def reader(reading: Reading) -> Callable[[Cue], Styled]:
 
 
 def untimed(text: str) -> str:
-    """A cue's text, as written, without its timestamps."""
-    return _TIMES.sub("", text)
+    """A cue's text, as written, without its timestamps, nor the lines they leave empty.
+
+    An empty line would end its cue.
+    """
+    return "\n".join(line for line in _TIMES.sub("", text).split("\n") if line)
 
 
 def _runs(text: str, plain: Look, rules: Rules) -> tuple[list[Run], list[str]]:
@@ -75,6 +81,8 @@ def _runs(text: str, plain: Look, rules: Rules) -> tuple[list[Run], list[str]]:
         opened, *classes = head.split(".")
         node = _node(look, opened, annotation, within=name)
         if node is None:
+            if opened[:1].isdigit():  # of no name: a word's time, or a text's "<3"
+                left.append(TIME if TIMESTAMP.fullmatch(tag) else f"<{opened[0]}...>")
             continue
         left += [f"<{opened}>"] if opened in {"ruby", "lang"} else []
         selectors = ["*", opened]

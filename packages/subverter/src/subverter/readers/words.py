@@ -1,7 +1,7 @@
 """The words a cue's text times itself: WebVTT's timestamps, ASS's karaoke, Enhanced LRC's stamps.
 
 Each format's reader gives its cues' marks (``Marks``); a mark's time runs to the next's, the last's
-to the cue's end, as ffmpeg (``webvttdec.c``), libass and Navidrome have it. A mark before blanks
+to the cue's end, as ffmpeg (``webvttdec.c``) and Navidrome have it. A mark before blanks
 alone, or before nothing, times no word: it ends the one before.
 """
 
@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import replace
 from typing import Final, cast
 
+from subverter._errors import shown
 from subverter.transcript import Cue, Reading, Timing
 
 __all__ = ["Marks", "worded"]
@@ -29,30 +30,48 @@ def worded(reading: Reading, marks: Callable[[Cue], Marks]) -> Reading:
     """
     cues: list[Cue] = []
     words: list[Timing] = []
+    lost: list[str] = []
     is_marked = False
     for k, cue in enumerate(reading.cues):
         cue = replace(cue, segment=str(k))  # noqa: PLW2901 -- the cue, its words' sentence
         cues.append(cue)
         if cue.start is None or cue.end is None:
             continue
-        found = _taken(marks(cue), cue.start, cue.end)
+        found, dropped = _taken(marks(cue), cue.start, cue.end)
+        lost += [cue.text] * dropped
         is_marked |= len(found) > 1
         words += _words(cue, found)
+    notes = reading.notes
+    if lost:
+        what = "words' times ignored, outside their cue or earlier than the one before"
+        notes += (f"{len(lost)} {what}: the first, in {shown(lost[0])}",)
     if not is_marked:
-        return reading
-    return replace(reading, has_words=True, cues=tuple(cues), words=tuple(words))
+        return replace(reading, notes=notes)
+    return replace(
+        reading, has_words=True, is_marked=True, cues=tuple(cues), words=tuple(words), notes=notes
+    )
 
 
-def _taken(marks: Marks, start: int, end: int) -> list[tuple[int, str]]:
-    """The marks inside the cue and in order, as ffmpeg takes them: another's text is the last's."""
+def _taken(marks: Marks, start: int, end: int) -> tuple[list[tuple[int, str]], int]:
+    """The marks inside the cue and in order, as ffmpeg takes them, and how many others time a word.
+
+    Such a one's text is the last's.
+    """
     last = start
     found: list[tuple[int, list[str]]] = [(start, [])]
+    dropped = 0
+    is_out = False
     for at, text in marks:
-        if at is not None and last <= at <= end:
-            found.append((at, []))
-            last = at
+        if at is not None:
+            is_out = not last <= at <= end
+            if not is_out:
+                found.append((at, []))
+                last = at
+        if is_out and _WORD.search(text):
+            dropped += 1
+            is_out = False
         found[-1][1].append(text)
-    return [(at, "".join(texts)) for at, texts in found]
+    return [(at, "".join(texts)) for at, texts in found], dropped
 
 
 def _words(cue: Cue, marks: list[tuple[int, str]]) -> list[Timing]:

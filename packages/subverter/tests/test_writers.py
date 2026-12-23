@@ -481,10 +481,10 @@ def test_a_webvtt_holds_a_title_and_comments() -> None:
         + "NOTE for the lost\n\n00:00:03.000 --> 00:00:04.000\nb\n\nNOTE\n",
         (
             _LOST,
-            "1 word timings left out, WebVTT holding none",
             "2 header lines or blocks not copied, another format's: the first, one",
             "language left out, WebVTT holding none: en",
             "model left out, WebVTT holding none: tiny",
+            "1 word timings left out: written by chunk",
         ),
     )
 
@@ -501,11 +501,11 @@ def test_an_ass_holds_a_title_and_comments_at_the_next_events_start() -> None:
         + comment(4, ""),
         (
             _LOST,
-            "1 word timings left out, ASS holding none",
             "1 identifiers left out, ASS holding none: the first, x",
             "2 header lines or blocks not copied, another format's: the first, one",
             "language left out, ASS holding none: en",
             "model left out, ASS holding none: tiny",
+            "1 word timings left out: written by chunk",
         ),
     )
     alone = Reading(
@@ -521,13 +521,13 @@ def test_an_ass_holds_a_title_and_comments_at_the_next_events_start() -> None:
 def test_a_subrip_holds_neither() -> None:
     assert subverter.write("srt", _beside(Markup.PLAIN)).notes == (
         _LOST,
-        "1 word timings left out, SubRip holding none",
         "1 identifiers left out, SubRip holding none: the first, x",
         "2 header lines or blocks not copied, another format's: the first, one",
         "3 comments left out, SubRip holding none: the first, to \\N --> {b}\\n x",
         "title left out, SubRip holding none: The\\ntitle",
         "language left out, SubRip holding none: en",
         "model left out, SubRip holding none: tiny",
+        "1 word timings left out: written by chunk",
     )
 
 
@@ -598,7 +598,7 @@ def test_whisper_clis_json_is_its_own_structure() -> None:
         "result": {"language": "en"},
         "transcription": [{**_times(500, 1250), "text": "Hi there", "speaker": "S1"}, second],
     }
-    assert notes == ("3 word timings left out, whisper-cli JSON holding none",)
+    assert notes == ("2 word timings left out: written by chunk",)
     text, notes = subverter.write("json-full", _whisper())
     tokens = [{"text": " Hi", **_times(500, 800), "t_dtw": -1}, {"text": " there", "t_dtw": -1}]
     assert json.loads(text)["transcription"] == [
@@ -795,7 +795,7 @@ def test_a_title_kept_is_no_header_line_lost() -> None:
 
 def test_an_lrcs_word_stamps_are_noted() -> None:
     lrc = "[00:01.00]<00:01.00>Hello <00:01.50>there\n"
-    note = "2 word timings left out, SubRip holding none"
+    note = "2 word timings left out: written by chunk"
     assert subverter.write("srt", _from("lrc", lrc)).notes == (note,)
 
 
@@ -864,7 +864,7 @@ def test_a_words_times_are_from_0_and_in_order() -> None:
     assert written.notes == (note,)
     # a format of no words says that alone
     said = subverter.write("csv", _from("json", json.dumps(doc))).notes
-    assert said == ("4 word timings left out, CSV holding none",)
+    assert said == ("4 word timings left out: written by chunk",)
 
 
 def test_a_texts_own_format_has_it_whole() -> None:

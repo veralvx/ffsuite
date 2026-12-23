@@ -10,7 +10,7 @@ from typing import Final, cast
 from subverter.markup import Markup
 from subverter.readers.whisper import UNSPACED
 from subverter.transcript import Reading, Timing
-from subverter.writers.parts import Form, Holds, Part, stamp
+from subverter.writers.parts import Form, Holds, Part, noted, stamp
 from subverter.writers.words import by_sentence
 
 __all__ = ["CLI", "CLI_FULL", "WHISPERX"]
@@ -104,5 +104,9 @@ CLI_FULL: Final = Form(
     lambda reading, parts: _cli(reading, parts, full=True),
     Markup.PLAIN,
     words=True,
+    losses=lambda reading, _parts: noted(
+        [word.text for word in reading.words if (word.start is None) != (word.end is None)],
+        "words' times left out: a start or an end alone, a token's being both",
+    ),
 )
 WHISPERX: Final = Form("WhisperX JSON", _HELD | {Holds.WORDS}, _whisperx, Markup.PLAIN)

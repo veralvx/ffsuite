@@ -186,9 +186,9 @@ def test_an_asss_text_is_its_characters_drawn(text: str, wrap: int, said: str) -
 
 def test_what_the_form_does_not_hold_is_named_once() -> None:
     text = r"{\pos(1,2)\p1\k20\t(0,9,\fs9\i1)}m 0 0{\p0\k30\bord2\fscx90\1a&H1&}a{\p1\p0}"
-    left = (r"\pos", r"\p", r"\t", r"\bord", r"\fscx", r"\1a")  # its words' times apart
-    assert _ass(text) == Styled((Run("a"),), 2, left)
-    assert _ass(r"{\k1\kt1\kf1\K1\ko1}a").left == (r"\kf", r"\K", r"\ko")  # how one is drawn
+    assert _ass(text) == Styled(
+        (Run("a"),), 2, (r"\pos", r"\p", r"\k", r"\t", r"\bord", r"\fscx", r"\1a")
+    )
 
 
 @pytest.mark.parametrize(
@@ -432,12 +432,17 @@ def test_a_webvtts_settings_are_its_place(settings: str, place: int, left: tuple
 
 def test_a_webvtts_markup_left_is_named_once() -> None:
     assert _vtt("<x>a").left == ()
+    assert _vtt("a<1:00:00.000>b").left == ("<time>",)
     text = "<lang en>a</lang><ruby>b</ruby><00:01.500><00:01.700><c.x.x>c</c>"
-    assert _vtt(text, "size:9%") == Styled((Run("abc"),), 2, ("<lang>", "<ruby>", ".x", "size:"))
+    assert _vtt(text, "size:9%") == Styled(
+        (Run("abc"),), 2, ("<lang>", "<ruby>", "<time>", ".x", "size:")
+    )
 
 
 def test_the_other_markups_are_plain() -> None:
-    assert _styled("lrc", "[00:01.00]<00:01.00>a <b>{\\N\n") == Styled((Run("a <b>{\\N"),))
+    assert _styled("lrc", "[00:01.00]<00:01.00>a <b>{\\N\n") == Styled(
+        (Run("a <b>{\\N"),), 2, ("<mm:ss.xx>",)
+    )
     assert _styled("lrc", "[00:01.00]a\n") == Styled((Run("a"),))
     assert _styled("csv", "0,1,<b>&amp;\\N") == Styled((Run("<b>&amp;\\N"),))
 

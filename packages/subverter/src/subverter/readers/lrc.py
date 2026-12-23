@@ -162,7 +162,7 @@ def _offset(lines: list[str]) -> tuple[int, tuple[str, ...]]:
 
 
 def _rows(lines: list[str], name: str, offset: int) -> tuple[list[Cue], Nuls, _Lines]:
-    """Starts only, ``offset`` ms sooner: each line ends where the next starts (the last 3 s on).
+    """Starts only, ``offset`` ms sooner: each line ends where the next starts (``last_end``).
 
     A line's stamps open it, after any blanks (Navidrome trims a line, Jellyfin finds a stamp
     anywhere; ffmpeg 8.1.2 drops the line, its ``sscanf`` given the blanks ``read_ts`` skipped).
@@ -207,7 +207,7 @@ def _rows(lines: list[str], name: str, offset: int) -> tuple[list[Cue], Nuls, _L
 
 
 def _cues(timed: list[_Timed], odd: _Lines) -> list[Cue]:
-    """A cue a start, each ending where the next starts (the last 3 s on), from ``timed``.
+    """A cue a start, each ending where the next starts (the last: ``last_end``), from ``timed``.
 
     The lines of one start are one cue, their texts joined by a line break -- ffmpeg's lrcenc
     writes a cue's lines each with its stamp, Navidrome and Jellyfin show each (ffmpeg's lrcdec

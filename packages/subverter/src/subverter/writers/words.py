@@ -1,8 +1,8 @@
 """A cue's words where its text holds them: what the writers by word are given.
 
-A word is found in its cue's text, so that by word a text says what it says by chunk. One of no
-time a format can say -- none, before the last's or with it, at its cue's end or past it -- is of
-the word before, as is what no word holds: a time is moved or left out, never made up.
+A word is found in its cue's text, so that by word a text says what it says by chunk. One whose time
+a format cannot say (none; not after the word before's; at its cue's end or past it) is joined to
+the word before, as is text no word holds. A word begun before its cue begins with it.
 """
 
 from collections.abc import Iterable, Iterator
@@ -74,11 +74,14 @@ def _timed(part: Part, words: list[Timing], step: int) -> Timed:
     found: list[tuple[int, int, int, Timing]] = []
     late: list[str] = []
     at, last = 0, -1
+    text = _unnamed(part)
     for word in words:
-        here = _sought(part.text, word.text, at)
+        here = _sought(text, word.text, at)
         if here is not None:
             at = here + len(word.text)
         start = None if word.start is None else max(whole(word.start), part.start)
+        if word.end is not None and whole(word.end) < part.start:
+            start = None  # over before its cue
         if here is not None and start is not None and last < start < part.end:
             found.append((here, at, start, word))
             last = start
@@ -94,6 +97,17 @@ def _timed(part: Part, words: list[Timing], step: int) -> Timed:
             end = limit
         spans.append(Span(here, to, start, end))
     return Timed(part, spans, late, cut)
+
+
+def _unnamed(part: Part) -> str:
+    """A part's text, the speakers named in it no word's: as long, each character a NUL."""
+    pieces: list[str] = []
+    at = 0
+    for name in part.said:
+        if (here := part.text.find(name, at)) >= 0:  # its blanks may be tidied
+            pieces += [part.text[at:here], "\0" * len(name)]
+            at = here + len(name)
+    return "".join([*pieces, part.text[at:]])
 
 
 def _sought(text: str, word: str, at: int) -> int | None:
@@ -129,10 +143,14 @@ def units(found: Timed) -> list[Unit]:
         begins.insert(0, first)
         starts.insert(0, part.start)
         ends.insert(0, starts[1])
-    edges = [0, *begins, len(text)]
+    # each unit's edges: where it begins, where the blanks after it do
+    edges = [0]
+    for at, to in pairwise([0, *begins, len(text)]):
+        edges += [at + len(text[at:to].rstrip(" \n")), to]
+    cuts = _cuts(part.styled.runs, edges)
     return [
-        _unit(part.styled.runs, text, edge, start, end)
-        for edge, start, end in zip(pairwise(edges), starts, ends, strict=True)
+        Unit(runs, next(cuts), start, end)
+        for runs, start, end in zip(cuts, starts, ends, strict=False)
     ]
 
 
@@ -145,19 +163,19 @@ def _begun(text: str, after: int, at: int) -> int:
     return blank + 1 if blank >= 0 else at if after else 0
 
 
-def _unit(runs: tuple[Run, ...], text: str, edge: tuple[int, int], start: int, end: int) -> Unit:
-    at, to = edge
-    body = at + len(text[at:to].rstrip(" \n"))
-    return Unit(tuple(_cut(runs, at, body)), tuple(_cut(runs, body, to)), start, end)
-
-
-def _cut(runs: tuple[Run, ...], at: int, to: int) -> Iterator[Run]:
-    """The runs' characters from ``at`` to ``to``."""
-    begun = 0
-    for run in runs:
-        if said := run.text[max(at - begun, 0) : max(to - begun, 0)]:
-            yield run._replace(text=said)
-        begun += len(run.text)
+def _cuts(runs: tuple[Run, ...], edges: list[int]) -> Iterator[tuple[Run, ...]]:
+    """The runs' characters from each of ``edges`` to the next, in one pass."""
+    k = begun = 0  # a run, and where it begins
+    for at, to in pairwise(edges):
+        found: list[Run] = []
+        while begun < to:
+            run = runs[k]
+            found.append(run._replace(text=run.text[max(at - begun, 0) : to - begun]))
+            if begun + len(run.text) > to:
+                break
+            begun += len(run.text)
+            k += 1
+        yield tuple(found)
 
 
 def split(reading: Reading, parts: list[Part]) -> list[Part]:
@@ -183,5 +201,8 @@ def losses(found: list[Timed]) -> list[str]:
     return [
         *noted(whole, "cues written whole, holding no word of a time"),
         *noted(late, "words' times left out: not in order in their cue, or their text not in its"),
-        *noted(cut, "words' ends left out: past the next's start or their cue's end, or by theirs"),
+        *noted(
+            cut,
+            "words' ends left out: past the next's start or their cue's end, or not past their own",
+        ),
     ]

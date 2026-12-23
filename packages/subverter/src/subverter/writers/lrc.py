@@ -18,10 +18,10 @@ import re
 from itertools import groupby
 from typing import Final, NamedTuple
 
-from subverter.markup import Markup, lrc_time
+from subverter.markup import WJ, Markup, lrc_time
 from subverter.readers.lrc import last_end
 from subverter.transcript import Cue, Reading
-from subverter.writers.parts import HEADED, WJ, Form, Holds, Part, flat, noted
+from subverter.writers.parts import HEADED, Form, Holds, Part, flat, is_timed, noted
 from subverter.writers.words import Timed, losses, timed, units
 
 __all__ = ["FORM", "WORDS"]
@@ -94,9 +94,15 @@ def _parted(name: re.Match[str]) -> str:
 
 
 def _sung(reading: Reading, lines: list[_Line]) -> list[Timed]:
-    """Each line's words: its first cue's, the only ones in order past its start."""
+    """Each line's words: its first cue's alone, a joined one's beginning again at its start."""
     firsts = [line.parts[0]._replace(end=line.until) for line in lines]
     return timed(reading, firsts, _HUNDREDTH)
+
+
+def _unsung(reading: Reading, lines: list[_Line]) -> list[str]:
+    """The texts of the joined cues' words of a time (``_sung``)."""
+    joined = {part.cue.segment for line in lines for part in line.parts[1:]}
+    return [word.text for word in reading.words if word.segment in joined and is_timed(word)]
 
 
 def _stamped(line: _Line, found: Timed) -> list[str]:
@@ -156,6 +162,10 @@ def _losses(reading: Reading, parts: list[Part], *, by_word: bool = False) -> li
         *noted(joined, "cues joined to another of their start"),
         *noted(endless, "cues' ends left out, LRC ending a line where the next begins"),
         *noted(late, "lines begun or ended past 99 minutes, a stamp Navidrome reads as text"),
+        *noted(
+            _unsung(reading, lines) if by_word and not own else [],
+            "words' times left out: of a cue joined to another",
+        ),
         *losses(words),
     ]
 

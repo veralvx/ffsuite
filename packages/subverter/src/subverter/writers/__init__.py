@@ -14,7 +14,7 @@ from subverter._errors import refuse
 from subverter.styled import unmarked
 from subverter.transcript import Reading
 from subverter.writers import ass, lrc, subrip, table, webvtt, whisper
-from subverter.writers.parts import Form, Written, parts
+from subverter.writers.parts import Form, Holds, Written, parts, timings
 
 __all__ = ["WRITTEN", "By", "Written", "write"]
 
@@ -66,11 +66,15 @@ def write(fmt: str, reading: Reading, by: By | None = None) -> Written:
         form = _BY_WORD[fmt]
     elif by == "chunk":
         form = _BY_CHUNK[fmt]
-    if form.words and not reading.has_words:
+    count = timings(reading)
+    if form.words and not count:
         refuse(f"no word timings to write as {form.name}: {reading.source} times none")
     left: tuple[str, ...] = ()
+    is_marked = form.owns(reading) and reading.is_marked
+    if count and (by == "chunk" or not (is_marked or Holds.WORDS in form.holds)):
+        why = ": written by chunk" if fmt in _BY_WORD else f", {form.name} holding none"
+        left = (f"{count} word timings left out{why}",)
     if by == "chunk" and reading.has_words:
-        left = (f"{len(reading.words)} word timings left out: written by chunk",)
         reading = _chunks(reading)
     found, notes = parts(reading, form)
     return Written(form.write(reading, found), (*notes, *left, *form.losses(reading, found)))
