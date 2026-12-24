@@ -22,6 +22,7 @@ _LIT: Final = r"(?:[^<]|<(?!/?u>))"  # a character of a lit word: a < but its ta
 _UNDERLINE: Final = re.compile(rf"<u>({_LIT}*)</u>")  # --highlight_words: the word
 _UNDERLINES: Final = re.compile(r"</?u>")  # its tags (``_plain``)
 _SPEAKER: Final = re.compile(r"\[[^\]\n]*\]: ")  # WhisperX's diarized cue opens f"[{speaker}]: "
+_BLANKS: Final = re.compile(r"[^\S\u00a0\u2007\u202f]")  # but the no-break ones
 _LIT_WORD: Final = re.compile(rf"<u>({_LIT}+)</u>")  # a cue wholly underlined
 _SPOKEN: Final = re.compile(r"\w")
 _RUN: Final = re.compile(r"\S+")  # a highlighted cue's word, between its spaces (``_words``)
@@ -318,7 +319,7 @@ def _is_lit_word(text: str) -> bool:
     ``merge_punctuations`` joins to it (``- I``).
     """
     lit = _LIT_WORD.fullmatch(_unspeakered(text))
-    return lit is not None and sum(map(bool, map(_SPOKEN.search, re.split("[ \\n]", lit[1])))) <= 1
+    return lit is not None and sum(map(bool, map(_SPOKEN.search, _BLANKS.split(lit[1])))) <= 1
 
 
 def _is_highlighted(cues: list[Cue]) -> bool:
@@ -378,7 +379,7 @@ def _highlighted(cues: list[Cue], *, unspaced: bool) -> tuple[list[Cue], list[Ti
     parts: list[_Part] = []
     gaps: list[str] = []  # the sentences of no underline since the last part: their keys
     firsts: list[int] = []
-    current, text, lead, ce, last, sid = "", "", "", None, -1, -1
+    current, text, lead, ce, sid = "", "", "", None, -1
     lit: list[tuple[int, Timing]] = []  # the sentence's words, each at its underline's offset
     shown = ""  # a highlighted cue's text without its underline: its words, each where it stands
 
@@ -401,17 +402,17 @@ def _highlighted(cues: list[Cue], *, unspaced: bool) -> tuple[list[Cue], list[Ti
         underline = _UNDERLINE.search(cue.text)
         offset = len(_plain(cue.text[: underline.start()])) if underline else -1
         moves = underline and lit  # on in its sentence, or back in another
-        if key != current or (offset <= last if moves else current and cue.start != ce):
+        if key != current or (offset <= lit[-1][0] if moves else current and cue.start != ce):
             if current:
                 close()
-            sid, current, last, lit, shown = sid + 1, key, -1, [], ""
+            sid, current, lit, shown = sid + 1, key, [], ""
             firsts.append(k)
             text = _sentence(cue.text, unspaced=unspaced)
             lead = text[: _spoken(text)]
         ce = cue.end
         if underline:
             lit.append((offset, Timing(str(sid), cue.start, cue.end, underline[1])))
-            shown, last = shown or _plain(cue.text), offset
+            shown = shown or _plain(cue.text)
             if offset < len(lead):  # a word, not a speaker: OpenAI whisper's `[Music]:` underlined
                 lead = ""
     if current:

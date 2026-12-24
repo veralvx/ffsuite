@@ -84,10 +84,8 @@ def _loads(data: bytes) -> tuple[object, Errors]:
         return _parsed(text), "surrogateescape"
 
 
-def _parsed(data: bytes | str) -> object:
-    return cast(
-        "object", json.loads(data, parse_float=json_number, parse_int=json_int, strict=False)
-    )
+def _parsed(s: bytes | str) -> object:
+    return cast("object", json.loads(s, parse_float=json_number, parse_int=json_int, strict=False))
 
 
 def _deeper_than(root: object, limit: int) -> bool:
@@ -239,7 +237,7 @@ def _tokens(
         has = bool(ends) and len(ends) == len(ws)
         bounds: list[int] = []  # each word's start, and the last one's end
         if has and a is not None and z is not None:
-            first = before if before is not None and a < before < ends[0] else a
+            first = a if before is None or before >= ends[0] else max(a, before)
             found = [first, *ends]
             is_inside = found[-2] + found[-1] <= 2 * z  # the last word, by its middle
             if is_inside and all(one < after for one, after in pairwise(found)):

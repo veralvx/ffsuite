@@ -81,21 +81,15 @@ why = "the run is of lines no cue holds, the arrow's line none of them: never eq
 
 [[equivalent]]
 in = "subverter.readers.cues._highlighted"
-from = "current, text, lead, ce, last, sid = \"\", \"\", \"\", None, -1, -1"
-to = "current, text, lead, ce, last, sid = \"\", \"XXXX\", \"\", None, -1, -1"
+from = "current, text, lead, ce, sid = \"\", \"\", \"\", None, -1"
+to = "current, text, lead, ce, sid = \"\", \"XXXX\", \"\", None, -1"
 why = "set again at the first cue of any text, before it is read"
 
 [[equivalent]]
 in = "subverter.readers.cues._highlighted"
-from = "current, text, lead, ce, last, sid = \"\", \"\", \"\", None, -1, -1"
-to = "current, text, lead, ce, last, sid = \"\", \"\", \"XXXX\", None, -1, -1"
+from = "current, text, lead, ce, sid = \"\", \"\", \"\", None, -1"
+to = "current, text, lead, ce, sid = \"\", \"\", \"XXXX\", None, -1"
 why = "set again at the first cue of any text, before it is read"
-
-[[equivalent]]
-in = "subverter.readers.cues._highlighted"
-from = "current, text, lead, ce, last, sid = \"\", \"\", \"\", None, -1, -1"
-to = "current, text, lead, ce, last, sid = \"\", \"\", \"\", None, -2, -1"
-why = "below every word's place, 0 and up, as -1 is"
 
 [[equivalent]]
 in = "subverter.readers.cues._highlighted"
@@ -120,12 +114,6 @@ in = "subverter.readers.cues._highlighted"
 from = "offset = len(_plain(cue.text[: underline.start()])) if underline else -1"
 to = "offset = len(_plain(cue.text[: underline.start()])) if underline else -2"
 why = "read where an underline is alone"
-
-[[equivalent]]
-in = "subverter.readers.cues._highlighted"
-from = "sid, current, last, lit, shown = sid + 1, key, -1, [], \"\""
-to = "sid, current, last, lit, shown = sid + 1, key, -2, [], \"\""
-why = "below every offset, which is 0 or more, as -1 is"
 
 [[equivalent]]
 in = "subverter.readers.cues._words"
@@ -182,15 +170,9 @@ to = "first = min(found, key=lambda n: n.at, default=Nuls(1, None))"
 why = "the default's total is not read: the sum is"
 
 [[equivalent]]
-in = "subverter.readers.whisper._loads"
-from = "return json.loads(data, parse_float=json_number, strict=False), \"strict\""
-to = "return json.loads(data, parse_float=json_number, strict=None), \"strict\""
-why = "json reads strict for its truth alone"
-
-[[equivalent]]
-in = "subverter.readers.whisper._loads"
-from = "return json.loads(text, parse_float=json_number, strict=False), \"surrogateescape\""
-to = "return json.loads(text, parse_float=json_number, strict=None), \"surrogateescape\""
+in = "subverter.readers.whisper._parsed"
+from = "return cast(\"object\", json.loads(s, parse_float=json_number, parse_int=json_int, strict=False))"
+to = "return cast(\"object\", json.loads(s, parse_float=json_number, parse_int=json_int, strict=None))"
 why = "json reads strict for its truth alone"
 
 [[equivalent]]
