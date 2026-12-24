@@ -14,7 +14,7 @@ from typing import Final, Literal
 from ffman.graph import Filter, Labels, Open
 from ffman.graph.light import HDR, check_blur, from_light, to_light
 from ffman.graph.sizes import Displayed, Target
-from ffman.graph.source import halved, planar
+from ffman.graph.source import halved, packed, planar
 from ffman.media.probe import Video
 from ffman.values import decimal
 
@@ -151,6 +151,7 @@ def _blurred_bars(
         Filter("crop", (str(target.width), str(target.height))),
         _BLACK if measure else Filter("gblur", (("sigma", sigma), ("steps", BLUR_STEPS))),
         *from_light(video),
+        *packed(video),
         *restore,
     )
     fitted_scale = _scaled(target, ("force_original_aspect_ratio", "decrease"), *picture.even)

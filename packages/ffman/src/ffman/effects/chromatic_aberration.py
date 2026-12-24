@@ -9,7 +9,7 @@ from typing import Final
 from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Param, Request, Stage, asked, between
 from ffman.graph import Chain, Filter, Labels, Open
-from ffman.graph.source import rgb, tagged
+from ffman.graph.source import opaque, rgb, tagged
 from ffman.values import round_half_up
 
 EFFECT: Final = Effect(
@@ -34,7 +34,7 @@ def build(graph: Open, request: Request, frame: Frame, labels: Labels) -> Open:
     green, blue, red = (labels.new(n) for n in ("cg", "cb", "cr"))
     green2, blue2, red2 = (labels.new(n) for n in ("cg2", "cb2", "cr2"))
     planar = rgb(frame.video)
-    split = graph.then(Filter("format", (planar,)), Filter("extractplanes", ("r+g+b",))).end(
+    split = graph.then(*opaque(frame.video), Filter("extractplanes", ("r+g+b",))).end(
         (red, green, blue)  # its outputs in this order, whatever the flags' (vf_extractplanes.c)
     )
     shown = "1" if frame.squared else f"{frame.sar.numerator}/{frame.sar.denominator}"

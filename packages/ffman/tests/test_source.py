@@ -15,7 +15,16 @@ from ffman.graph import Labels, Open
 from ffman.graph.gif import gif_tail
 from ffman.graph.light import check_blur, from_light, to_light
 from ffman.graph.sizes import Displayed, Target
-from ffman.graph.source import deep, fields_note, halved, interlaced, rgb, tagged, transparent
+from ffman.graph.source import (
+    deep,
+    fields_note,
+    halved,
+    interlaced,
+    opaque,
+    rgb,
+    tagged,
+    transparent,
+)
 from ffman.media.probe import Rational, Video, parse
 from ffman.plan.geometry import check_fit
 from tests.support.media import tool
@@ -88,13 +97,13 @@ def test_which_pictures_are_fields(order: str | None, *, fields: bool) -> None:
 @pytest.mark.parametrize("rotation", [None, "0", "90", "180", "-90"])
 def test_a_turned_pictures_fields_are_left(order: str, rotation: str | None) -> None:
     held = replace(video(field_order=order), rotation=rotation)
-    square = rotation in {None, "0"}
-    assert interlaced(held) is (order == "tt" and square)
+    rows = rotation in {None, "0", "180"}
+    assert interlaced(held) is (order == "tt" and rows)
     told = {
         True: "interlaced: deinterlaced, a frame a pair of fields",
         False: "interlaced, and turned by its display matrix: its fields left as they are",
     }
-    assert fields_note(held) == (told[square] if order == "tt" else None)
+    assert fields_note(held) == (told[rows] if order == "tt" else None)
 
 
 @pytest.mark.parametrize(
@@ -136,10 +145,19 @@ def test_an_alpha_is_put_back_after_the_effects() -> None:
     whole = "map0s=0:map0p=0:map1s=0:map1p=1:map2s=0:map2p=2:map3s=1:map3p=0"
     assert built("yuva444p10le") == (
         "[0:V:0]format=gbrap16le,split[ac][aw];[aw]extractplanes=a[aa];"
-        "[ac]format=gbrp16le,negate,format=gbrp16le[ad];"
+        "[ac]format=rgb48le,format=gbrp16le,negate,format=gbrp16le[ad];"
         f"[ad][aa]mergeplanes={whole}:format=gbrap16le,format=yuva444p10le[v]"
     )
     assert f"mergeplanes={whole}:format=gbrap,format=rgba[v]" in built("rgba")
+
+
+def test_a_deep_alphas_colours_go_packed_where_swscale_loses_rows() -> None:
+    assert [f.render() for f in opaque(video(pix_fmt="gbrap16le"))] == [
+        "format=rgb48le",
+        "format=gbrp16le",
+    ]
+    assert [f.render() for f in opaque(video(pix_fmt="gbrap10le"))] == ["format=gbrp16le"]
+    assert [f.render() for f in opaque(video(pix_fmt="gbrap"))] == ["format=gbrp"]
 
 
 def test_whose_alpha_is_kept() -> None:
@@ -148,6 +166,9 @@ def test_whose_alpha_is_kept() -> None:
     assert keeps_alpha(Effects(asked, clear, Labels()), ALL)
     assert not keeps_alpha(Effects(asked, opaque, Labels()), ALL)
     assert not keeps_alpha(Effects((), clear, Labels()), ALL)
+    drawn = clear.ass("s.ass", "f")
+    assert keeps_alpha(Effects((), clear, Labels(), drawn), ALL)
+    assert not keeps_alpha(Effects((), opaque, Labels(), drawn), ALL)
     assert not keeps_alpha(Effects(asked, clear, Labels()), STAGE_A)
 
 

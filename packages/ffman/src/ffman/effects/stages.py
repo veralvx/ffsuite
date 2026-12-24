@@ -114,7 +114,7 @@ def chain(
     graph = apply(POST, fx, graph, stages)
     if alpha is not None:
         graph = rejoined(graph, alpha, fx.frame.video, fx.labels)
-    if not restore or not fx.requests:  # bash: fx_any -- subtitles alone keep the format
+    if not restore or not (fx.requests or alpha):  # subtitles on an opaque one keep the format
         return graph
     pix_fmt = fx.frame.video.pix_fmt
     if pix_fmt is None:
@@ -132,7 +132,8 @@ def _scripts(fx: Effects) -> list[Filter]:
 
 def keeps_alpha(fx: Effects, stages: frozenset[Stage]) -> bool:
     """Whether the picture's transparency goes past the effects: a mosh's file has none."""
-    return bool(fx.requests) and transparent(fx.frame.video) and stages == ALL
+    drawn = bool(fx.requests) or fx.subtitles is not None
+    return drawn and transparent(fx.frame.video) and stages == ALL
 
 
 def check_restorable(requests: Sequence[Request], video: Video, *, restore: bool) -> None:

@@ -98,6 +98,7 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
     ),
     "deep.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "yuv420p10le"),
     "clear.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "yuva420p", *_colour(1, 1, 1)),
+    "deepclear.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "gbrap16le"),
     "v.h264": (
         "-i",
         "v.mp4",
@@ -613,6 +614,7 @@ def _resize() -> list[Case]:
         _conv("resize/interlaced-turned", "-i", "turned.mp4", "-w", "160"),
         _conv("resize/interlaced-dv", "-i", "dv.avi", "-w", "160", "--video-codec", "ffv1"),
         _conv("resize/odd-still", "-i", "p.jpg", "-w", "101", "-o", "o.webp"),
+        _conv("resize/deep-clear-bars", "-i", "deepclear.mkv", "-w", "90", "-a", "9:16", "-b"),
         _conv("resize/odd-clear-still", "-i", "clear.mkv", "-w", "101", "-o", "o.webp"),
         _conv("resize/two-pictures", "-i", "two.mkv", "-w", "160"),
         _conv("remux/timecode", "-i", "coded.mp4", "--audio-codec", "aac"),
@@ -646,6 +648,7 @@ def _effects() -> list[Case]:
             "x.mp4",
         ),
         _conv("vfx/deep", "-i", "deep.mkv", "--vfx", "halation"),
+        _conv("vfx/deep-clear", "-i", "deepclear.mkv", "--vfx", "invert"),
         _conv("vfx/clear-drawn", "-i", "clear.mkv", "--vfx", "camcorder"),
         _conv("vfx/hdr", "-i", "hdr.mp4", "--vfx", "blur", "--vfx", "halation"),
     ]

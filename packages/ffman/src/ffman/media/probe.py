@@ -43,8 +43,14 @@ _MEASURED: Final = re.compile(  # of the stream as it was coded: a render's is a
     re.IGNORECASE,
 )
 _ORIENTED: Final = frozenset({"mjpeg", "png", "tiff", "webp"})  # the decoders that read an EXIF
-# the decoders whose streams name no field order, and whose frames do (measured, 9.0.2)
-_FRAMED: Final = frozenset({"dnxhd", "dvvideo", "mjpeg", "mpeg4"})
+# the decoders that mark a frame's fields, their stream saying none (AV_FRAME_FLAG_INTERLACED in
+# libavcodec, 9.0.2): not PNG, whose mark is of its own passes
+_FRAMED: Final = frozenset(
+    {
+        *("cfhd", "dnxhd", "dvvideo", "ffv1", "mjpeg", "mpeg4"),
+        *("prores", "utvideo", "v210", "vc1", "wmv3"),
+    }
+)
 _STATISTIC: Final = re.compile(r"[0-9]+:[0-9]{2}:[0-9]{2}\.[0-9]{9}")  # matroskaenc.c's, a track's
 _INTEGER: Final = re.compile(r"0|-?[1-9][0-9]*")  # %d: no leading zero, no "-0"
 

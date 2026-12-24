@@ -190,22 +190,24 @@ def test_the_pictures_own_tags_and_marks(ffprobe: str, capsys: pytest.CaptureFix
     assert (stream["disposition"]["forced"], stream["disposition"]["default"]) == (1, 0)
 
 
-def alphas(path: str) -> set[int]:
-    """The alpha of a picture's pixels."""
-    whole = raw(*GEN, "-i", path, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "-")
+def alphas(path: str, part: str = "null") -> set[int]:
+    """The alpha of a picture's pixels, of a part of it."""
+    whole = raw(
+        *GEN, "-i", path, "-vf", part, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "-"
+    )
     return set(whole[3::4])
 
 
-@pytest.mark.parametrize(
-    "effect", [e.name for e in VIDEO if e.name not in {"datamosh", "camcorder"}]
-)
+@pytest.mark.parametrize("effect", [e.name for e in VIDEO if e.name != "datamosh"])
 def test_an_effect_keeps_a_pictures_transparency(
     capsys: pytest.CaptureFixture[str], effect: str
 ) -> None:
     half = "color=red:s=64x64,format=rgba,geq=r=200:g=100:b=30:a='if(lt(X,32),0,255)'"
     _ = tool(*GEN, "-f", "lavfi", "-i", half, "-frames:v", "1", "in.png")
     _ = converted(capsys, "-i", "in.png", "--vfx", effect, "-o", "o.png")
-    assert alphas("o.png") == {0, 255}  # opaque, whole, by six of them
+    drawn = effect == "camcorder"  # its stamp seen on the clear half too, partly clear itself
+    assert alphas("o.png", "crop=32:64:32:0") == {255}
+    assert alphas("o.png", "crop=32:64:0:0") == {0} or drawn
 
 
 def test_a_mosh_tells_of_a_transparency_it_loses(capsys: pytest.CaptureFixture[str]) -> None:
@@ -416,6 +418,28 @@ def test_a_caption_is_seen_on_a_transparent_part(
     assert max(composited(ffmpeg, "c.mkv")) > 200
 
 
+@pytest.mark.parametrize("effects", [(), ("--vfx", "invert")], ids=["alone", "with an effect"])
+@pytest.mark.parametrize("pix_fmt", ["yuva420p", "gbrap16le"])
+def test_a_half_clear_box_over_an_alpha(
+    capsys: pytest.CaptureFixture[str], effects: tuple[str, ...], pix_fmt: str
+) -> None:
+    ramp = "color=red:s=640x360:d=0.04,format=gbrap,geq=r=0:g=0:b=0:a='if(lt(X,320),0,if(lt(X,480),100,255))'"
+    _ = tool(*GEN, "-f", "lavfi", "-i", ramp, "-pix_fmt", pix_fmt, "-c:v", "ffv1", "in.mkv")
+    box = r"{\p1\an7\pos(0,0)\bord0\shad0\1a&H80&}m 0 0 l 640 0 640 360 0 360"
+    _ = Path("s.ass").write_text(
+        "[Script Info]\nScriptType: v4.00+\nPlayResX: 640\nPlayResY: 360\n\n"
+        + "[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: S,DejaVu Sans,20\n\n"
+        + "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+        + f"Dialogue: 0,0:00:00.00,0:00:09.00,S,,0,0,0,,{box}\n"
+    )
+    _ = converted(capsys, "-i", "in.mkv", "--burn-subs", "s.ass", *effects, "-o", "o.mkv")
+    assert alphas("o.mkv", "crop=100:360:500:0") == {255}
+    for left, held in ((0, 0), (340, 100)):  # what neither covers shows through both
+        want = 255 - (255 - held) * 128 / 255
+        found = alphas("o.mkv", f"crop=100:300:{left}:20")
+        assert max(abs(a - want) for a in found) <= 2, found
+
+
 @pytest.mark.parametrize("pix_fmt", ["yuv420p", "yuv420p10le", "gray16le", "gbrap16le"])
 def test_halation_leaves_black_black(capsys: pytest.CaptureFixture[str], pix_fmt: str) -> None:
     black = ("-f", "lavfi", "-i", "color=black:s=64x64:d=0.04", "-pix_fmt", pix_fmt)
@@ -452,11 +476,21 @@ def test_planes_merged_keep_their_colours_names(
     assert probe(ffprobe, "o.mkv", "stream=color_transfer,color_primaries") == "smpte2084xbt2020"
 
 
-@pytest.mark.parametrize("ext", ["avi", "mov"])
-def test_an_interlaced_dv_is_deinterlaced(capsys: pytest.CaptureFixture[str], ext: str) -> None:
+@pytest.mark.parametrize("ext", ["avi", "mov", "nut"])
+def test_fields_no_stream_names_are_deinterlaced(
+    capsys: pytest.CaptureFixture[str], ext: str
+) -> None:
     fields = ("-vf", "tinterlace=interleave_top,setfield=tff", "-flags", "+ildct+ilme")
     source = ("-f", "lavfi", "-i", "testsrc2=s=720x576:r=50:d=0.2", *fields)
-    _ = tool(*GEN, *source, "-pix_fmt", "yuv420p", "-c:v", "dvvideo", f"in.{ext}")
+    _ = tool(
+        *GEN,
+        *source,
+        "-pix_fmt",
+        "yuv420p",
+        "-c:v",
+        "ffv1" if ext == "nut" else "dvvideo",
+        f"in.{ext}",
+    )
     lossless = ("--video-codec", "ffv1")
     said = converted(capsys, "-i", f"in.{ext}", "--vfx", "invert", *lossless, "-o", "o.mkv")
     assert "ffman: interlaced: deinterlaced, a frame a pair of fields\n" in said
@@ -495,3 +529,34 @@ def test_a_timecode_track_is_no_other_containers(
         ffprobe, "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", f"o.{ext}"
     )
     assert set(kinds.split()) == {"video"}
+
+
+@pytest.mark.parametrize(
+    "job",
+    [
+        ("--vfx", "invert"),
+        ("--vfx", "blur"),
+        ("--vfx", "chromatic-aberration"),
+        ("--burn-subs", "s.srt"),
+    ],
+    ids=["invert", "blur", "planes", "burn"],
+)
+def test_a_deep_clear_pictures_rows_are_whole(
+    capsys: pytest.CaptureFixture[str], job: tuple[str, ...]
+) -> None:
+    grey = "color=gray:s=640x360:d=0.04,format=gbrap16le,colorchannelmixer=aa=0.5"
+    _ = tool(*GEN, "-f", "lavfi", "-i", grey, "-c:v", "ffv1", "in.mkv")
+    _ = Path("s.srt").write_text("1\n00:00:05,000 --> 00:00:06,000\nlate\n")
+    _ = converted(capsys, "-i", "in.mkv", *job, "-o", "o.mkv")
+    planes = raw(*GEN, "-i", "o.mkv", "-f", "rawvideo", "-pix_fmt", "rgba64le", "-")
+    levels = {int.from_bytes(planes[i : i + 2], "little") for i in range(0, len(planes), 8)}
+    assert max(levels) - min(levels) <= 0x200, levels  # one grey, no black row
+
+
+def test_deep_clear_bars_rows_are_whole(capsys: pytest.CaptureFixture[str]) -> None:
+    grey = "color=gray:s=320x360:d=0.04,format=gbrap16le"
+    _ = tool(*GEN, "-f", "lavfi", "-i", grey, "-c:v", "ffv1", "in.mkv")
+    _ = converted(capsys, "-i", "in.mkv", "-w", "640", "-H", "360", "--bblur", "5", "-o", "o.mkv")
+    planes = raw(*GEN, "-i", "o.mkv", "-f", "rawvideo", "-pix_fmt", "rgba64le", "-")
+    levels = {int.from_bytes(planes[i : i + 2], "little") for i in range(0, len(planes), 8)}
+    assert max(levels) - min(levels) <= 0x200, levels

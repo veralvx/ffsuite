@@ -11,6 +11,7 @@ from typing import Final, Literal
 
 from ffman.errors import refuse
 from ffman.graph import Filter
+from ffman.graph.source import packed
 from ffman.media.probe import Video
 
 type Transfer = Literal["srgb", "bt1886"]
@@ -61,8 +62,8 @@ def to_light(video: Video) -> tuple[Filter, ...]:
     """
     if (hdr := video.color_transfer) in HDR:
         undone = Filter("zscale", (("transferin", hdr), ("transfer", "linear")))
-        return (_RGB16, undone, Filter("format", ("gbrpf32le",)))
-    return (_RGB16, _curves(DECODE[transfer(video)]))
+        return (*packed(video), _RGB16, undone, Filter("format", ("gbrpf32le",)))
+    return (*packed(video), _RGB16, _curves(DECODE[transfer(video)]))
 
 
 def from_light(video: Video) -> tuple[Filter, ...]:

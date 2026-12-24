@@ -99,3 +99,7 @@ Moved from that run-book; nixos-config's own couplings stay there.
 33. ffmpeg's image2 demuxer still takes a name's `%d`, or `%` before a glob's mark, for a pattern
     (`img2dec.c`, `is_glob`; `utils.c`, `av_get_frame_filename2`), and `concat:file:NAME|` still
     opens it by its content (`media/paths.py`); extractplanes' outputs are still in one order.
+34. what ffman steps around in ffmpeg 9.0.2, dropped once it is mended: swscale still loses rows
+    from `gbrap16le` to `gbrp16le` and back (`ff_copyPlane`: `graph/source.py`'s `PACKED`); blend's
+    16-bit screen still overflows (`effects/halation.py`); mergeplanes still drops the primaries'
+    and transfer's names (`tagged`); the `ass` filter's `alpha` still thins an opaque picture's.

@@ -5,7 +5,6 @@ from fractions import Fraction
 from typing import Self
 
 from ffman.graph import Filter
-from ffman.graph.source import transparent
 from ffman.media.probe import Video
 from ffman.values import round_half_up
 
@@ -46,13 +45,9 @@ class Frame:
         return cls(width, height, Fraction(1), video, squared=True)
 
     def ass(self, script: str, fonts: str) -> Filter:
-        """An ASS script burned onto the frame, its glyphs drawn for the pixels' shape.
-
-        Into a transparent picture's alpha too: they would be seen on its opaque parts alone.
-        """
+        """An ASS script burned onto the frame, its glyphs drawn for the pixels' shape."""
         shaped = () if self.sar == 1 else (("original_size", self._shown),)
-        clear = (("alpha", "1"),) if transparent(self.video) else ()
-        return Filter("ass", (("filename", script), ("fontsdir", fonts), *shaped, *clear))
+        return Filter("ass", (("filename", script), ("fontsdir", fonts), *shaped))
 
     @property
     def _shown(self) -> str:
