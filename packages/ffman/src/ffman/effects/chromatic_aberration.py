@@ -29,6 +29,8 @@ EFFECT: Final = Effect(
 )
 # a side's most, padded, or 1 px of a 4K frame takes 2.9 GB (measured): past it, to half a pixel
 _PADDED: Final = 4096
+# blue's least at an edge, px: under it a side is left, or 100 rows are padded to 3840 for a 20th
+_SEEN: Final = Fraction(1, 16)
 _PLANES: Final = "gbr"  # planar RGB's order
 
 
@@ -46,8 +48,10 @@ class Side:
         """``own`` pixels, green's magnification 1 + ``scale`` and blue's 1 + 2 ``scale``.
 
         Within ``scale / 2`` of a pixel at the edge, blue twice that: the pad is rounded.
-        Past ``_PADDED``, within half a pixel.
+        Past ``_PADDED``, within half a pixel; under ``_SEEN``, none.
         """
+        if scale * own < _SEEN:
+            return cls(own, 0, 0, 0)
         grown = ceil(scale * own / 2)
         pad = min(round_half_up(grown / scale - Fraction(own, 2)), max(_PADDED - own, 0) // 2)
         whole = own + 2 * pad
