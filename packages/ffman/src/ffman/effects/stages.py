@@ -26,7 +26,7 @@ from ffman.effects.frame import Frame
 from ffman.effects.spec import Request, Stage
 from ffman.errors import refuse
 from ffman.graph import NULL, Filter, Labels, Open
-from ffman.graph.source import aside, rejoined, transparent
+from ffman.graph.source import aside, held_in, rejoined, transparent
 from ffman.media.probe import Video
 
 STAGE_A: Final = frozenset({Stage.PICTURE, Stage.LENS})  # baked into the datamosh pass
@@ -103,8 +103,9 @@ def chain(
     if not fx.requests and fx.subtitles is None:
         return graph
     alpha = None
+    held = held_in(fx.frame.video, own=not fx.requests)
     if keeps_alpha(fx, stages):  # they draw opaque: their colours under the source's own
-        graph, alpha = aside(graph, fx.frame.video, fx.labels, _scripts(fx))
+        graph, alpha = aside(graph, held, fx.labels, _scripts(fx))
     graph = before_dither(fx, graph, stages)
     if dither.dithered(fx.requests) is not None:
         if palette is None:
@@ -113,7 +114,7 @@ def chain(
         graph = dither.use_palette(graph, palette, fx.labels)
     graph = apply(POST, fx, graph, stages)
     if alpha is not None:
-        graph = rejoined(graph, alpha, fx.frame.video, fx.labels)
+        graph = rejoined(graph, alpha, held, fx.frame.video, fx.labels)
     if not restore or not (fx.requests or alpha):  # subtitles on an opaque one keep the format
         return graph
     pix_fmt = fx.frame.video.pix_fmt

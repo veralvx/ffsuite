@@ -17,13 +17,16 @@ from ffman.graph.light import check_blur, from_light, to_light
 from ffman.graph.sizes import Displayed, Target
 from ffman.graph.source import (
     deep,
+    depth,
     fields_note,
     halved,
+    held_in,
     interlaced,
     opaque,
     rgb,
     tagged,
     transparent,
+    without_alpha,
 )
 from ffman.media.probe import Rational, Video, parse
 from ffman.plan.geometry import check_fit
@@ -76,7 +79,7 @@ def test_every_format_ffmpeg_has(ffmpeg: str) -> None:
         if name.startswith("bayer"):  # a sensor's: its component's bits a pixel's share
             continue
         held = video(pix_fmt=name)
-        assert deep(held) == (max(int(d) for d in depths.split("-")) > 8), name
+        assert depth(held) == max(8, *(int(d) for d in depths.split("-"))), name
         assert transparent(held) == (int(components) in {2, 4} or name == "pal8"), name
 
 
@@ -133,6 +136,58 @@ def test_every_format_of_halved_colours(ffprobe: str) -> None:
             continue
         shifts = (of.get("log2_chroma_w"), of.get("log2_chroma_h"))
         assert halved(video(pix_fmt=str(of["name"]))) == any(shifts), of["name"]
+
+
+@pytest.mark.ffmpeg
+def test_every_transparent_format_less_its_alpha(ffprobe: str) -> None:
+    listed = tool(ffprobe, "-v", "error", "-show_pixel_formats", "-of", "json")
+    formats = cast("dict[str, list[dict[str, object]]]", json.loads(listed))["pixel_formats"]
+    known = {str(of["name"]): of for of in formats}
+    shape = ("log2_chroma_w", "log2_chroma_h")
+    for name, of in known.items():
+        if not transparent(video(pix_fmt=name)) or name.endswith("be"):
+            continue
+        left = without_alpha(video(pix_fmt=name))[-1].render().removeprefix("format=")
+        flags = cast("dict[str, int]", known[left]["flags"])
+        assert not flags["alpha"], (name, left)
+        assert [known[left].get(k) for k in shape] == [of.get(k) for k in shape], (name, left)
+        assert deep(video(pix_fmt=left)) == deep(video(pix_fmt=name)), (name, left)
+
+
+@pytest.mark.parametrize(
+    ("held", "left"),
+    [
+        ("yuva420p", ["format=yuv420p"]),
+        ("yuva444p10le", ["format=yuv444p10le"]),
+        ("gbrap", ["format=gbrp"]),
+        ("gbrap12le", ["format=rgb48le", "format=gbrp12le"]),
+        ("rgba", ["format=gbrp"]),
+        ("ya8", ["format=gray"]),
+        ("ya16le", ["format=gray16le"]),
+        ("yaf32le", ["format=gbrp16le"]),
+        ("ayuv64le", ["format=yuv444p16le"]),
+        ("vuya", ["format=yuv444p"]),
+    ],
+)
+def test_a_format_without_its_alpha(held: str, left: list[str]) -> None:
+    assert [f.render() for f in without_alpha(video(pix_fmt=held))] == left
+
+
+def test_a_script_alone_is_drawn_on_the_sources_own_format() -> None:
+    clear = video(pix_fmt="yuva420p10le", color_range="tv", color_primaries="bt709")
+    fx = Effects((), frame := Frame.resized(64, 36, clear), Labels(), frame.ass("s", "f"))
+    made = chain(fx, Open(("0:V:0",)), restore=True).close("v").render()
+    alone = "map0s=0:map0p=3:map1s=0:map1p=3:map2s=0:map2p=3:format=gbrp10le"
+    ends = "format=yuva420p10le,setparams=range=tv:color_primaries=bt709,format=yuva420p10le[v]"
+    assert made.startswith("[0:V:0]format=yuva420p10le,split[ac][aw];")
+    assert f"[aw]mergeplanes={alone},negate,split" in made
+    assert "[ac]ass=filename=s:fontsdir=f,format=yuva420p10le,setparams=range=pc[ad]" in made
+    assert made.endswith(ends)
+    assert held_in(video(pix_fmt="gbrap12le"), own=True) == "gbrap12le"
+    assert held_in(video(pix_fmt="gbrap12le"), own=False) == "gbrap16le"
+    assert held_in(video(pix_fmt="rgba"), own=True) == "gbrap"
+    assert held_in(video(pix_fmt="gbrapf32le"), own=True) == "gbrap16le"
+    assert held_in(video(pix_fmt=None), own=True) == "gbrap"
 
 
 def built(pix_fmt: str) -> str:
