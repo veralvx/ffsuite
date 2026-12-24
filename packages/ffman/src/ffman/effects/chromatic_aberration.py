@@ -9,7 +9,7 @@ from typing import Final
 from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Param, Request, Stage, asked, between
 from ffman.graph import Chain, Filter, Labels, Open
-from ffman.graph.source import rgb
+from ffman.graph.source import rgb, tagged
 from ffman.values import round_half_up
 
 EFFECT: Final = Effect(
@@ -50,4 +50,4 @@ def build(graph: Open, request: Request, frame: Frame, labels: Labels) -> Open:
     planes = (grown(green, 1, green2), grown(blue, 2, blue2), Chain((sar,), (red,), (red2,)))
     maps = tuple((f"map{i}{part}", str(v)) for i in range(3) for part, v in (("s", i), ("p", 0)))
     merge = Filter("mergeplanes", (*maps, ("format", planar)))
-    return Open((green2, blue2, red2), (merge,), (*split, *planes))
+    return Open((green2, blue2, red2), (merge, *tagged(frame.video)), (*split, *planes))

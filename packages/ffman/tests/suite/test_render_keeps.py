@@ -197,7 +197,7 @@ def alphas(path: str) -> set[int]:
 
 
 @pytest.mark.parametrize(
-    "effect", [e.name for e in VIDEO if e.name != "datamosh"]
+    "effect", [e.name for e in VIDEO if e.name not in {"datamosh", "camcorder"}]
 )
 def test_an_effect_keeps_a_pictures_transparency(
     capsys: pytest.CaptureFixture[str], effect: str
@@ -205,7 +205,7 @@ def test_an_effect_keeps_a_pictures_transparency(
     half = "color=red:s=64x64,format=rgba,geq=r=200:g=100:b=30:a='if(lt(X,32),0,255)'"
     _ = tool(*GEN, "-f", "lavfi", "-i", half, "-frames:v", "1", "in.png")
     _ = converted(capsys, "-i", "in.png", "--vfx", effect, "-o", "o.png")
-    assert alphas("o.png") == {0, 255}  # opaque, whole, by seven of them
+    assert alphas("o.png") == {0, 255}  # opaque, whole, by six of them
 
 
 def test_a_mosh_tells_of_a_transparency_it_loses(capsys: pytest.CaptureFixture[str]) -> None:
@@ -380,12 +380,62 @@ def test_an_odd_full_colour_video_for_youtube(
     assert probe(ffprobe, "o.mp4", "stream=width,height") == "160x90"
 
 
+def composited(ffmpeg: str, path: str) -> bytes:
+    """The transparent left half of a picture, over black: its light."""
+    over = "color=black:s=640x360[b];[b][0:v]overlay=format=auto,crop=320:360:0:0"
+    return raw(
+        ffmpeg,
+        "-v",
+        "error",
+        "-i",
+        path,
+        "-filter_complex",
+        over,
+        "-frames:v",
+        "1",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "gray",
+        "-",
+    )
+
+
+@pytest.mark.parametrize("effects", [(), ("--vfx", "invert")], ids=["alone", "with an effect"])
+@pytest.mark.parametrize("pix_fmt", ["yuva420p", "gbrap16le"])
+def test_a_caption_is_seen_on_a_transparent_part(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], effects: tuple[str, ...], pix_fmt: str
+) -> None:
+    half = "color=red:s=640x360:d=0.2,format=gbrap,geq=r=0:g=0:b=0:a='if(lt(X,320),0,255)'"
+    _ = tool(*GEN, "-f", "lavfi", "-i", half, "-pix_fmt", pix_fmt, "-c:v", "ffv1", "in.mkv")
+    _ = Path("s.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nWWWWWWWWWWWWWWWW\n")
+    burn = ("--burn-subs", "s.srt", *effects)
+    _ = converted(capsys, "-i", "in.mkv", *burn, "-o", "o.mkv")
+    assert max(composited(ffmpeg, "o.mkv")) > 200
+    _ = converted(capsys, "-i", "in.mkv", "--vfx", "camcorder", "-o", "c.mkv")
+    assert max(composited(ffmpeg, "c.mkv")) > 200
+
+
 @pytest.mark.parametrize("pix_fmt", ["yuv420p", "yuv420p10le", "gray16le", "gbrap16le"])
 def test_halation_leaves_black_black(capsys: pytest.CaptureFixture[str], pix_fmt: str) -> None:
     black = ("-f", "lavfi", "-i", "color=black:s=64x64:d=0.04", "-pix_fmt", pix_fmt)
     _ = tool(*GEN, *black, "-c:v", "ffv1", "in.mkv")
     _ = converted(capsys, "-i", "in.mkv", "--vfx", "halation", "-o", "o.mkv")
     assert max(raw(*GEN, "-i", "o.mkv", "-f", "rawvideo", "-pix_fmt", "gray", "-")) <= 1
+
+
+@pytest.mark.parametrize(
+    ("effect", "pix_fmt"),
+    [("invert", "yuva444p10le"), ("blur", "yuva420p"), ("chromatic-aberration", "yuv420p10le")],
+)
+def test_planes_merged_keep_their_colours_names(
+    ffprobe: str, capsys: pytest.CaptureFixture[str], effect: str, pix_fmt: str
+) -> None:
+    tagged = "setparams=color_trc=smpte2084:color_primaries=bt2020:colorspace=bt2020nc"
+    source = ("-f", "lavfi", "-i", f"testsrc2=s=64x64:d=0.04,format={pix_fmt},{tagged}")
+    _ = tool(*GEN, *source, "-c:v", "ffv1", "in.mkv")
+    _ = converted(capsys, "-i", "in.mkv", "--vfx", effect, "-o", "o.mkv")
+    assert probe(ffprobe, "o.mkv", "stream=color_transfer,color_primaries") == "smpte2084xbt2020"
 
 
 @pytest.mark.parametrize("ext", ["avi", "ts", "mkv"])

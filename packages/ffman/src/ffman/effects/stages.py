@@ -104,7 +104,7 @@ def chain(
         return graph
     alpha = None
     if keeps_alpha(fx, stages):  # they draw opaque: their colours under the source's own
-        graph, alpha = aside(graph, fx.frame.video, fx.labels)
+        graph, alpha = aside(graph, fx.frame.video, fx.labels, _scripts(fx))
     graph = before_dither(fx, graph, stages)
     if dither.dithered(fx.requests) is not None:
         if palette is None:
@@ -121,6 +121,13 @@ def chain(
         msg = "an unknown pixel format to give back: check_restorable refuses it first"
         raise ValueError(msg)
     return graph.then(Filter("format", (pix_fmt,)))
+
+
+def _scripts(fx: Effects) -> list[Filter]:
+    """What is drawn on the picture past its own shape: the camcorder's stamp, the subtitles."""
+    stamp = fx.frame.camcorder
+    drawn = [] if stamp is None else [fx.frame.ass(stamp.script, stamp.fonts)]
+    return drawn if fx.subtitles is None else [*drawn, fx.subtitles]
 
 
 def keeps_alpha(fx: Effects, stages: frozenset[Stage]) -> bool:

@@ -1,6 +1,7 @@
 """What the source's own picture asks of a graph: its fields, its depth, its transparency."""
 
 import re
+from collections.abc import Sequence
 from typing import Final
 
 from ffman.graph import Chain, Filter, Labels, Open
@@ -14,6 +15,7 @@ DEINTERLACE: Final = Filter("bwdif", (("mode", "send_frame"), ("parity", "auto")
 _ALPHA: Final = re.compile(r"rgba|bgra|argb|abgr|gbrap|yuva|ayuv|vuya|uyva|ya\d|yaf|pal8")
 # a depth past 8 bits: a component's, or an RGB's pixel's, then its byte order
 _DEEP: Final = re.compile(r"(?:9|1[0246]|32|48|64|96|128|nv20|xv3[06])(?:msb)?(?:le|be)$|v30xle$")
+_UNSAID: Final = frozenset({"unknown", "reserved"})  # ffprobe's names for no tag
 # mergeplanes' map: the drawn picture's G, B and R, then the other input's one plane
 _FOUR: Final = tuple(
     (f"map{plane}{part}", str(at))
@@ -42,11 +44,16 @@ def rgb(video: Video) -> str:
     return "gbrp16le" if deep(video) else "gbrp"
 
 
-def aside(graph: Open, video: Video, labels: Labels) -> tuple[Open, str]:
-    """``graph``'s colours, open, and the label its alpha waits on (``rejoined``)."""
+def aside(
+    graph: Open, video: Video, labels: Labels, scripts: Sequence[Filter] = ()
+) -> tuple[Open, str]:
+    """``graph``'s colours, open, and the label its alpha waits on (``rejoined``).
+
+    ``scripts``: what draws on the picture past its own shape, seen in the alpha too.
+    """
     colour, whole, alpha = (labels.new(n) for n in ("ac", "aw", "aa"))
     split = graph.then(Filter("format", (_rgba(video),)), Filter("split")).end((colour, whole))
-    kept = Chain((Filter("extractplanes", ("a",)),), (whole,), (alpha,))
+    kept = Chain((*scripts, Filter("extractplanes", ("a",))), (whole,), (alpha,))
     return Open((colour,), (), (*split, kept)), alpha
 
 
@@ -55,7 +62,14 @@ def rejoined(graph: Open, alpha: str, video: Video, labels: Labels) -> Open:
     drawn = labels.new("ad")
     chains = graph.then(Filter("format", (rgb(video),))).end((drawn,))
     joined = Filter("mergeplanes", (*_FOUR, ("format", _rgba(video))))
-    return Open((drawn, alpha), (joined,), chains)
+    return Open((drawn, alpha), (joined, *tagged(video)), chains)
+
+
+def tagged(video: Video) -> tuple[Filter, ...]:
+    """The source's primaries and transfer, named again: mergeplanes' frames say none."""
+    said = (("color_primaries", video.color_primaries), ("color_trc", video.color_transfer))
+    given = tuple((key, value) for key, value in said if value and value not in _UNSAID)
+    return (Filter("setparams", given),) if given else ()
 
 
 def _rgba(video: Video) -> str:
