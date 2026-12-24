@@ -30,7 +30,7 @@ _WIDEST: Final = 1024  # pixelize's largest block (vf_pixelize.c, n9.0.2)
 
 def build(graph: Open, request: Request, frame: Frame, labels: Labels) -> Open:
     """Blocks of ``size`` px down the frame, square on screen, and with them the alpha it keeps."""
-    down = int(asked(request, "size") or max(frame.shown_shorter // 64, 2))
+    down = int(asked(request, "size") or max(frame.shown_shorter / 64, 2))
     # a block past pixelize's widest is filled in equal parts, rounded up: none left at the edge
     across = min(round_half_up(down / frame.sar), frame.width) or 1
     parts = -(-across // _WIDEST)
