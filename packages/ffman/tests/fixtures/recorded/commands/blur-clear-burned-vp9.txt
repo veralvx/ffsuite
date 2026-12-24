@@ -1,0 +1,30 @@
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:clear-420.mkv
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:clear-420.mkv -map '0:V?' -c:v libvpx-vp9 -lossless 1 -deadline good -cpu-used 0 -row-mt 1 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.webm
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 1 -i file:clear-420.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 2 -i file:clear-420.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 3 -i file:clear-420.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 4 -i file:clear-420.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 5 -i file:clear-420.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 6 -i file:clear-420.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 7 -i file:clear-420.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:clear-420.mkv -filter_complex '[0:V:0]format=gbrap16le,setparams=alpha_mode=premultiplied,zscale=transferin=bt709:transfer=linear,format=gbrapf32le,setparams=alpha_mode=straight,premultiply=inplace=1,gblur=sigma=1.8:sigmaV=1.8:steps=6,unpremultiply=inplace=1,setparams=alpha_mode=premultiplied,zscale=transferin=linear:transfer=bt709,format=gbrap16le,setparams=alpha_mode=straight,setparams=color_trc=unknown,format=yuva420p,split[ac][aw];[aw]setparams=colorspace=unknown,mergeplanes=map0s=0:map0p=3:map1s=0:map1p=3:map2s=0:map2p=3:format=gbrp,negate,split[ae][af];[ae]ass=filename=$WORK/subs.ass:fontsdir=fonts[ag];[af]lutrgb=r=0:g=0:b=0,ass=filename=$WORK/subs.ass:fontsdir=fonts[ah];[ag][ah]blend=all_mode=subtract,extractplanes=g,negate[aa];[ac]ass=filename=$WORK/subs.ass:fontsdir=fonts,format=yuva420p,setparams=range=pc:colorspace=unknown[ad];[ad][aa]mergeplanes=map0s=0:map0p=0:map1s=0:map1p=1:map2s=0:map2p=2:map3s=1:map3p=0:format=yuva420p,setparams=range=unknown:colorspace=unknown,format=yuva420p[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libvpx-vp9 -lossless 1 -deadline good -cpu-used 0 -row-mt 1 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.webm
+| [Script Info]
+| ScriptType: v4.00+
+| PlayResX: 1920
+| PlayResY: 1080
+| WrapStyle: 2
+| ScaledBorderAndShadow: yes
+| Kerning: yes
+| YCbCr Matrix: None
+| 
+| [V4+ Styles]
+| Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+| Style: Default,IBM Plex Sans,57,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.475,0,2,96,96,60,-1
+| 
+| [Events]
+| Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+| Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hello there
+| Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,you
+x.webm
+exit 0

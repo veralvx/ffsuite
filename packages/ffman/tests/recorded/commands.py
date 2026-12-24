@@ -174,6 +174,7 @@ MEDIA: Final[dict[str, tuple[list[Json], dict[str, str]]]] = {
         {},
     ),
     "grey.png": ([V | {"codec_name": "png", "pix_fmt": "gray"}], {}),
+    "clear-420.mkv": ([CLEAR | {"pix_fmt": "yuva420p"}, A], {}),
     "clear.png": ([V | {"codec_name": "png", "pix_fmt": "rgba"}], {}),
     "p.png": ([V | {"codec_name": "png", "pix_fmt": "rgb24"}], {}),
     "g.gif": ([V | {"codec_name": "gif", "pix_fmt": "bgra"}], {}),
@@ -716,6 +717,15 @@ JOBS: Final[dict[str, _Job]] = {
         *("--vfx", "blur"),
     ),
     "resize-blurred-clear": _j("-i", "clear.png", *SMALL, "-a", "9:16", "-b", "-o", "x.png"),
+    "blur-clear-image": _j("-i", "clear.png", "--vfx", "blur", "-o", "x.png"),
+    "resize-blurred-clear-vp9": _j(
+        *("-i", "clear-420.mkv", *SMALL, "-a", "9:16", "-b", "--video-codec", "vp9"),
+        *("-o", "x.webm"),
+    ),
+    "blur-clear-burned-vp9": _j(
+        *("-i", "clear-420.mkv", "--burn-subs", "cues.srt", "--vfx", "blur"),
+        *("--video-codec", "vp9", "-o", "x.webm"),
+    ),
     "blur-clear-gif": _j("-i", "clear.mkv", "--vfx", "blur", "-o", "x.gif"),
     "blur-clear-jpeg": _j("-i", "clear.png", *SMALL, "-a", "9:16", "-b", "-o", "x.jpg"),
     "blur-one-pixel": _j("-i", "dot.png", "--vfx", "invert", "--vfx", "blur"),

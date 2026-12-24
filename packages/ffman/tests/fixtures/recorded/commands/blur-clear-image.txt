@@ -1,0 +1,6 @@
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:clear.png
+? ffprobe -v error -select_streams V:0 -read_intervals '%+#1' -show_entries frame=interlaced_frame,top_field_first:frame_side_data=rotation -of json -- file:clear.png
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:clear.png -filter_complex '[0:V:0]split[bo][bs];[bs]format=gbrap16le,setparams=alpha_mode=premultiplied,zscale=transferin=iec61966-2-1:transfer=linear,format=gbrapf32le,setparams=alpha_mode=straight,premultiply=inplace=1,gblur=sigma=1.8:sigmaV=1.8:steps=6,unpremultiply=inplace=1,setparams=alpha_mode=premultiplied,zscale=transferin=linear:transfer=iec61966-2-1,format=gbrap16le,setparams=alpha_mode=straight,setparams=color_trc=unknown[sft];[bo]format=gbrap16le[icc];[icc][sft]blend=all_mode=normal:all_opacity=0,format=gbrap[v]' -map '[v]' -frames:v 1 -update 1 -c:v png $HERE/.ffman.PARTIAL.png
+$ oxipng -q -o max -- $HERE/.ffman.PARTIAL.png
+x.png
+exit 0

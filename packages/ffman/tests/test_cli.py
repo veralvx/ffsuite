@@ -247,12 +247,15 @@ def test_a_signal_is_its_status_silently_and_the_handlers_come_back(
         raise Interrupted(signal.SIGTERM)
 
     monkeypatch.setitem(COMMANDS, "convert", stopped)
-    # the caller's: a handler no run of ffman leaves
-    before = {sig: signal.signal(sig, signal.SIG_IGN) for sig in SIGNALS}
+
+    def callers(_signum: int, _frame: object) -> None:  # no SIG_IGN: ffman never replaces it
+        """The caller's handler."""
+
+    before = {sig: signal.signal(sig, callers) for sig in SIGNALS}
     try:
         assert main(["convert"]) == 143
         assert capsys.readouterr() == ("", "")
-        assert [signal.getsignal(sig) for sig in SIGNALS] == [signal.SIG_IGN] * len(SIGNALS)
+        assert [signal.getsignal(sig) for sig in SIGNALS] == [callers] * len(SIGNALS)
     finally:
         for sig, handler in before.items():
             _ = signal.signal(sig, handler)

@@ -1,0 +1,7 @@
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:clear-420.mkv
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:clear-420.mkv -map '0:V?' -c:v libvpx-vp9 -lossless 1 -deadline good -cpu-used 0 -row-mt 1 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.webm
+ffman: --bblur auto: sigma 8.2 for 320x180 into 160x284 (set it with --bblur N)
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:clear-420.mkv -filter_complex '[0:V:0]split=2[bg][fg];[bg]format=gbrap16le,setparams=alpha_mode=premultiplied,zscale=transferin=bt709:transfer=linear,format=gbrapf32le,setparams=alpha_mode=straight,premultiply=inplace=1,zscale=w=505:h=284:filter=lanczos,crop=160:284,gblur=sigma=8.2:sigmaV=8.2:steps=6,unpremultiply=inplace=1,setparams=alpha_mode=premultiplied,zscale=transferin=linear:transfer=bt709,format=gbrap16le,setparams=alpha_mode=straight,setparams=color_trc=unknown,format=yuva420p[bgb];[fg]scale=160:284:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int[fgs];[bgb][fgs]overlay=(W-w)/2:(H-h)/2:format=auto,format=yuva420p,setsar=1[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libvpx-vp9 -lossless 1 -deadline good -cpu-used 0 -row-mt 1 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.webm
+x.webm
+exit 0
