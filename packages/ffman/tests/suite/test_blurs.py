@@ -247,6 +247,20 @@ def test_a_blurred_image_keeps_its_depth(
 
 @pytest.mark.ffmpeg
 @pytest.mark.usefixtures("here")
+def test_a_dither_colours_a_faint_picture_as_an_opaque_one(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # paletteuse gave every pixel under half clear one colour
+    seen: list[bytes] = []
+    for name, alpha in (("faint.png", 100), ("whole.png", 255)):
+        held = drawn(name, f"testsrc2=s=96x64,format=gbrap,lutrgb=a={alpha}")
+        assert ff(capsys, "-i", held, "--vfx", "dither", "-o", "o.png", "-y")[0] == 0
+        seen.append(frames_of(ffmpeg, "o.png", "rgb24", (64, 96, 3)).tobytes())
+    assert seen[0] == seen[1]
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
 def test_a_picture_that_keeps_no_transparency_is_blurred_as_it_is_seen(
     ffmpeg: str, capsys: pytest.CaptureFixture[str]
 ) -> None:

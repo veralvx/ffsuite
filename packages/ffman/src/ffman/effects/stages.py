@@ -26,7 +26,7 @@ from ffman.effects.frame import Frame
 from ffman.effects.spec import Request, Stage
 from ffman.errors import refuse
 from ffman.graph import NULL, Filter, Labels, Open
-from ffman.graph.source import aside, held_in, planar, rejoined, transparent
+from ffman.graph.source import aside, held_in, planar, rejoined, rgb, transparent
 from ffman.media.probe import Video
 
 STAGE_A: Final = frozenset({Stage.PICTURE, Stage.LENS})  # baked into the datamosh pass
@@ -114,6 +114,8 @@ def chain(
         if palette is None:
             msg = "a dither needs its palette's stream"
             raise ValueError(msg)
+        if alpha is not None:  # apart: paletteuse gives a pixel under half clear one colour for all
+            graph = graph.then(Filter("format", (rgb(fx.frame.video),)))
         graph = dither.use_palette(graph, palette, fx.labels)
     graph = apply(POST, fx, graph, stages)
     if alpha is not None:

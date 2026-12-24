@@ -692,6 +692,7 @@ JOBS: Final[dict[str, _Job]] = {
     ),
     "camcorder-raw-unrated": _j("-i", "raw-unrated.h264", "--vfx", "camcorder", "-o", "x.mkv"),
     "blur-image": _j("-i", "p.png", "--vfx", "blur", "-o", "x.png"),
+    "dither-clear": _j("-i", "clear-rgb.mkv", "--vfx", "dither"),
     "mosh-clear-blurred": _j("-i", "clear.mkv", "--vfx", "blur", "--vfx", "datamosh"),
     "blur-clear": _j("-i", "clear.mkv", "--vfx", "blur"),
     "blur-clear-lost": _j("-i", "clear.mkv", "--vfx", "blur", "--video-codec", "h264"),
