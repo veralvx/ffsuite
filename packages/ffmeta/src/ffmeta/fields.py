@@ -175,9 +175,8 @@ def key_in(name: str, fmt: Format) -> str:
 
     Vorbis' DESCRIPTION is the comment.
     """
-    if fmt == "ffmetadata" and folded(name) == "description":
-        return "description"
-    return key(name)
+    name = folded(name)
+    return name if fmt == "ffmetadata" and name == "description" else key(name)
 
 
 def spelled(name: str, fmt: Format) -> str:
