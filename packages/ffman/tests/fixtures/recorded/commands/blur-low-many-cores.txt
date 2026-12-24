@@ -1,0 +1,7 @@
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.mp4
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -movflags +faststart -t 0 -y $TRIAL/trial.mp4
+ffman: --bblur auto: sigma 10.4 for 320x180 into 640x32 (set it with --bblur N)
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -filter_threads 32 -filter_complex_threads 32 -cpuflags 0 -threads 32 -i file:v.mp4 -filter_complex '[0:V:0]split=2[bg][fg];[bg]format=gbrp16le,zscale=transferin=bt709:transfer=linear,format=gbrpf32le,zscale=w=640:h=360:filter=lanczos,crop=640:32,gblur=sigma=10.4:sigmaV=10.4:steps=6,zscale=transferin=linear:transfer=bt709,format=gbrp16le,setparams=color_trc=unknown,format=yuv420p[bgb];[fg]scale=640:32:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int[fgs];[bgb][fgs]overlay=(W-w)/2:(H-h)/2:format=auto,format=yuv420p,setsar=1[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -movflags +faststart $HERE/.ffman.PARTIAL.mp4
+v.ffman.mp4
+exit 0

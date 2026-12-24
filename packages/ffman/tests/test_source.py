@@ -13,7 +13,6 @@ from ffman.effects.stages import ALL, STAGE_A, Effects, chain, keeps_alpha
 from ffman.errors import FfmanError
 from ffman.graph import Labels, Open
 from ffman.graph.gif import gif_tail
-from ffman.graph.light import check_blur
 from ffman.graph.sizes import Displayed, Target
 from ffman.graph.source import (
     deep,
@@ -301,11 +300,3 @@ def test_a_fit_too_thin(
     shapes = f"{size[0]}x{size[1]} into {target[0]}x{target[1]}"
     why = f"a fit of {shapes} leaves no picture: --resize-mode cover or stretch"
     assert str(refused.value) == why
-
-
-def test_a_blur_of_one_pixel() -> None:
-    with pytest.raises(FfmanError) as refused:
-        check_blur("--bblur", 1, 1)
-    assert str(refused.value) == "--bblur: a picture of one pixel has none beside it to blur with"
-    check_blur("--bblur", 1, 2)
-    check_blur("--bblur", 2, 1)

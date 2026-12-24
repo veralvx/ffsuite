@@ -6,7 +6,7 @@ from fractions import Fraction
 import pytest
 
 from ffman.graph import Filter, Open
-from ffman.graph.light import curve, from_light, gaussian, to_light
+from ffman.graph.light import curve, from_light, gaussian, outpaced, to_light
 from ffman.media.probe import Video
 from tests.test_source import video
 
@@ -105,3 +105,11 @@ def test_a_sigma_s_digits() -> None:
         "[a]gblur=sigma=10.8:sigmaV=12.5:steps=6[b]"
     )
     assert "sigma=0.333333333:" in rendered(*gaussian(Fraction(1, 3), Fraction(1, 3)))
+
+
+@pytest.mark.parametrize(
+    ("size", "broken"),
+    [((16, 1080), True), ((17, 1080), False), ((1920, 20), True), ((1920, 21), False)],
+)
+def test_the_sizes_gblurs_vector_code_breaks_at(size: tuple[int, int], broken: bool) -> None:
+    assert outpaced(*size, threads=20) is broken

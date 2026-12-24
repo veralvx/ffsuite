@@ -704,6 +704,16 @@ JOBS: Final[dict[str, _Job]] = {
     "blur-clear-gif": _j("-i", "clear.mkv", "--vfx", "blur", "-o", "x.gif"),
     "blur-clear-jpeg": _j("-i", "clear.png", *SMALL, "-a", "9:16", "-b", "-o", "x.jpg"),
     "blur-one-pixel": _j("-i", "dot.png", "--vfx", "invert", "--vfx", "blur"),
+    "blur-narrow": _j("-i", "v.mp4", "-w", "16", "--vfx", "blur"),
+    "blur-low": _j("-i", "v.mp4", *("-w", "640", "-H", "16"), "--vfx", "halation"),
+    "blur-low-enough": _j("-i", "v.mp4", *("-w", "640", "-H", "18"), "--vfx", "vhs"),
+    "blur-low-many-cores": _j("-i", "v.mp4", *("-w", "640", "-H", "32"), "-b", cores=31),
+    "blur-low-enough-many-cores": _j("-i", "v.mp4", *("-w", "640", "-H", "34"), "-b", cores=32),
+    "narrow-unblurred": _j("-i", "v.mp4", *("-w", "16"), "--vfx", "invert"),
+    "narrow-fit": _j("-i", "v.mp4", *("-w", "16", "-H", "90")),
+    "mosh-blurred-narrow": _j(
+        "-i", "v.mp4", "-w", "16", "--vfx", "blur", "--vfx", "datamosh", "--vfx", "dither"
+    ),
     "invert-one-pixel": _j("-i", "dot.png", "--vfx", "invert"),
     "resize-blurred-to-one-pixel": _j("-i", "p.png", "-w", "1", "-H", "1", "-b"),
     "chapters-replaced": _j(

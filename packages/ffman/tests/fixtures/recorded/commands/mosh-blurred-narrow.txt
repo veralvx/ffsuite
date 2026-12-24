@@ -1,0 +1,10 @@
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.mp4
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -movflags +faststart -t 0 -y $TRIAL/trial.mp4
+? ffmpeg -hide_banner -nostdin -cpuflags 0 -i file:v.mp4 -filter_complex '[0:V:0]scale=16:10:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=16:10:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=gbrp16le,zscale=transferin=bt709:transfer=linear,format=gbrpf32le,gblur=sigma=0.1:sigmaV=0.1:steps=6,zscale=transferin=linear:transfer=bt709,format=gbrp16le,setparams=color_trc=unknown,scdet=threshold=10' -f null -
+ffman: --datamosh: no scene cut found, so nothing melts
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -cpuflags 0 -i file:v.mp4 -filter_complex '[0:V:0]scale=16:10:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=16:10:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=gbrp16le,zscale=transferin=bt709:transfer=linear,format=gbrpf32le,gblur=sigma=0.1:sigmaV=0.1:steps=6,zscale=transferin=linear:transfer=bt709,format=gbrp16le,setparams=color_trc=unknown[v]' -map '[v]' -an -sn -c:v mpeg4 -q:v 2 -bf 0 -g 9999 -sc_threshold 1000000000 -bsf:v 'noise=drop='"'"'key*gt(n\,0)*not(0)'"'"'' $WORK/mosh.mkv
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -cpuflags 0 -i file:$WORK/mosh.mkv -filter_complex '[0:V:0]null,palettegen=max_colors=16:stats_mode=full:reserve_transparent=0[p]' -map '[p]' -frames:v 1 -update 1 $WORK/palette.png
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -cpuflags 0 -i file:v.mp4 -i $WORK/mosh.mkv -i $WORK/palette.png -filter_complex '[1:v:0]null[di];[di][2:v]paletteuse=dither=bayer:bayer_scale=2,format=yuv420p[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -movflags +faststart -fps_mode cfr -r 25/1 -enc_time_base:v 1/25 $HERE/.ffman.PARTIAL.mp4
+v.ffman.mp4
+exit 0

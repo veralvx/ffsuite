@@ -12,7 +12,7 @@ from fractions import Fraction
 from typing import Final, Literal
 
 from ffman.graph import Filter, Labels, Open
-from ffman.graph.light import check_blur, from_light, gaussian, to_light
+from ffman.graph.light import from_light, gaussian, to_light
 from ffman.graph.sizes import Displayed, Target
 from ffman.graph.source import halved, packed, planar
 from ffman.media.probe import Video
@@ -133,7 +133,6 @@ def _blurred_bars(
     bblur: BBlur, picture: Picture, graph: Open, labels: Labels, *, measure: bool
 ) -> tuple[Open, str | None]:
     source, target, video = picture.source, picture.target, picture.video
-    check_blur("--bblur", target.width, target.height)
     sigma = bblur_sigma(bblur, source, target)
     note = None
     if bblur == "auto":
