@@ -1,3 +1,4 @@
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -6,7 +7,6 @@ from typing import Final
 import pytest
 from hypothesis import settings
 
-from ffman.values import is_safe_path
 from tests.support.media import CD_SECONDS, tool
 
 # Reproducible everywhere, the Nix sandbox included: the same examples each run,
@@ -22,8 +22,11 @@ _PINNED: Final = frozenset({"ffmpeg", "metaflac"})
 
 
 def pytest_configure() -> None:
-    """Refuse a temporary folder a filter would split: the job's own is then /tmp, its tests not."""
-    if not is_safe_path(folder := tempfile.gettempdir()):
+    """Refuse a temporary folder a filter would split: the job's own is then /tmp, its tests not.
+
+    Its own rule, not ffman's: before a test runs, a mutant's failure would be no test's.
+    """
+    if re.fullmatch(r"[A-Za-z0-9_./+@-]+", folder := tempfile.gettempdir()) is None:
         message = f"TMPDIR holds a character a filter splits at: {folder}"
         raise pytest.UsageError(message)
 
