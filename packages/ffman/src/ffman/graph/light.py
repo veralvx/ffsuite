@@ -1,17 +1,17 @@
 """Light: a picture's transfer curve undone and redone around a blur, and the blur itself.
 
 Blurs average light, so they run on it (Poynton's Gamma FAQ: simulating a lens needs linear light;
-Filter Effects 1, section 10: ``linearRGB``). The curve is the stream's (H.273, table 3), undone and
-redone by zimg (zscale) in floats: in 16 bits of light the darkest codes share few values, or none.
-Clear pixels weigh by their alpha, and the alpha is blurred too (Filter Effects 1, section 9.1:
-premultiplied RGBA): the colours hidden under a clear part never show.
+Filter Effects 1, section 10: ``feGaussianBlur`` in ``linearRGB``). The curve is the stream's
+(H.273, table 3), undone and redone by zimg (zscale) in floats: in 16 bits of light the darkest
+codes share few values, or none. Clear pixels weigh by their alpha, and the alpha is blurred too
+(Filter Effects 1, section 9.1: premultiplied RGBA): the colours hidden under a clear part
+never show.
 """
 
 import math
 from fractions import Fraction
 from typing import Final
 
-from ffman.errors import refuse
 from ffman.graph import Filter
 from ffman.graph.source import packed
 from ffman.media.probe import Video
@@ -26,7 +26,7 @@ _DISPLAY: Final = "bt709"
 # the HDR transfers, as ffprobe and zscale both name them: PQ, SMPTE ST 2084; HLG, ARIB STD-B67
 HDR: Final = frozenset({"smpte2084", "arib-std-b67"})
 # the curves of their own, by the same two names: sRGB, H.273's displays of 2.2 and 2.8, no curve,
-# two logarithms. Every other (BT.601, BT.2020, ...) is a camera's, shown at 2.4
+# two logarithms. Every other is a camera's (BT.601, BT.2020), shown at 2.4, or unnamed in zscale
 _OWN: Final = HDR | {_SRGB, "bt470m", "bt470bg", "linear", "log100", "log316"}
 _RGB16: Final = Filter("format", ("gbrp16le",))
 _RGBA16: Final = Filter("format", ("gbrap16le",))
@@ -35,18 +35,19 @@ STEPS: Final = 6  # gblur's most, its nearest to a Gaussian (decisions.md: Blurs
 _WIDEST: Final = 1024  # gblur's largest sigma (vf_gblur.c, n9.0.2)
 # The largest one filter of STEPS holds: each step multiplies by about sigma^2 / 12, across and
 # down, before one scale at the end (vf_gblur.c): (100^2 / 12)^12 of a PQ's light (100, 10,000 nits)
-# is 1.6e37, a float's most 3.4e38. Past it the picture was white, or black.
+# is 1.1e37, a float's most 3.4e38. Past it the picture was white, or black.
 _WHOLE: Final = 100
+_VECTOR: Final = 16  # an AVX-512 register's floats: the columns gblur blurs at once
 _HALVES: Final = 2  # filters of half the steps past it: the same kernel, scaled between
 
 
-def check_blur(flag: str, width: int, height: int) -> None:
-    """Refused: a blur of one pixel -- gblur writes outside its memory there, and ffmpeg aborts.
+def outpaced(width: int, height: int, threads: int) -> bool:
+    """Whether gblur's vector code (x86's AVX2, AVX-512) breaks at a size, blurred by ``threads``.
 
-    vf_gblur.c, n9.0.2.
+    16 columns or fewer are read as 16 where a thread has 16 rows, and one row a thread is misread:
+    pixels past white, or memory past its own (x86/vf_gblur.asm, n9.0.2; measured). Its C is right.
     """
-    if (width, height) == (1, 1):
-        refuse(f"{flag}: a picture of one pixel has none beside it to blur with")
+    return width <= _VECTOR or height <= threads
 
 
 def gaussian(across: Fraction, down: Fraction) -> tuple[Filter, ...]:

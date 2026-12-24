@@ -1,4 +1,7 @@
 ? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:p.png
 ? ffprobe -v error -select_streams V:0 -read_intervals '%+#1' -show_entries frame=interlaced_frame,top_field_first:frame_side_data=rotation -of json -- file:p.png
-ffman: error: --bblur: a picture of one pixel has none beside it to blur with
-exit 1
+ffman: --bblur auto: sigma 1.0 for 320x180 into 1x1 (set it with --bblur N)
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -cpuflags 0 -i file:p.png -filter_complex '[0:V:0]split=2[bg][fg];[bg]format=gbrp16le,zscale=transferin=iec61966-2-1:transfer=linear,format=gbrpf32le,zscale=w=2:h=1:filter=lanczos,crop=1:1,gblur=sigma=1:sigmaV=1:steps=6,zscale=transferin=linear:transfer=iec61966-2-1,format=gbrp16le,setparams=color_trc=unknown,format=rgb24[bgb];[fg]scale=1:1:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_int[fgs];[bgb][fgs]overlay=(W-w)/2:(H-h)/2:format=auto,format=rgb24,setsar=1[v]' -map '[v]' -frames:v 1 -update 1 -c:v png $HERE/.ffman.PARTIAL.png
+$ oxipng -q -o max -- $HERE/.ffman.PARTIAL.png
+p.ffman.png
+exit 0

@@ -273,3 +273,22 @@ def test_a_picture_that_keeps_no_transparency_is_blurred_as_it_is_seen(
         assert ff(capsys, "-i", source, "--vfx", "blur:4", "-o", "o.jpg", "-y")[0] == 0
         seen.append(frames_of(ffmpeg, "o.jpg", "rgb24", (96, 96, 3)).tobytes())
     assert seen[0] == seen[1]
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("size", [(1, 1), (1, 4), (1, 40), (2, 300), (16, 300), (100, 1), (100, 3)])
+def test_a_small_picture_blurred(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], size: tuple[int, int]
+) -> None:
+    """gblur's vector code gave pixels past white, or wrote past its memory."""
+    width, height = size
+    stripes = f"color=black:s={width}x{height},format=gray,geq=lum='64+128*mod(X+Y\\,2)'"
+    held = drawn("s.png", stripes)
+    assert ff(capsys, "-i", held, "--vfx", "blur:3", "-o", "o.png", "-y")[0] == 0
+    seen = frames_of(ffmpeg, "o.png", "gray", (height, width))
+    if size == (1, 1):
+        assert seen.tolist() == [[[64]]]
+    else:  # the light of 64 and of 192, and between them (sRGB): 0.051, 0.527: 0.289, a code of 146
+        inner = seen[:, height // 3 : height - height // 3, width // 3 : width - width // 3]
+        assert np.all(abs(inner - 146) <= 12)

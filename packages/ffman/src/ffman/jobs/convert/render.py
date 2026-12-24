@@ -42,6 +42,7 @@ ONE_FRAME: Final = ("-frames:v", "1", "-update", "1")  # one picture, written ov
 class Passes:
     """What the effects' own passes give the render: its inputs, its picture, its output options."""
 
+    plain: list[str]  # before the source: ffmpeg's C alone, for a small picture's blur
     inputs: list[str]  # after the source: the mosh pass's file, the palette
     graph: Open
     output: list[str]  # after the mosh: a constant frame rate
@@ -131,7 +132,7 @@ class Render:
 
 def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
     """The last pass, as bash's resize and overlay both ended: GIF, image, or the video."""
-    inputs = ["-i", file_url(o.input), *r.passes.inputs]
+    inputs = [*r.passes.plain, "-i", file_url(o.input), *r.passes.inputs]
     extra, kept = kept_metadata(inputs, r.applied.path)  # a GIF, an image: none (3.10)
     match r.encoding:
         case GifEncoding():

@@ -364,11 +364,8 @@ def test_sizes_a_filter_refuses(capsys: pytest.CaptureFixture[str]) -> None:
     for name, size in (("dot", "1x1"), ("row", "40x1"), ("wide", "1000x2")):
         _ = tool(*GEN, "-f", "lavfi", "-i", f"color=red:s={size}", "-frames:v", "1", f"{name}.png")
     for effect in ("blur", "halation", "vhs"):  # ffmpeg aborted: its gblur wrote past its memory
-        status, err = ff(capsys, "-i", "dot.png", "--vfx", effect, "-o", "o.png")
-        why = f"--vfx {effect}: a picture of one pixel has none beside it to blur with"
-        assert (status, f"ffman: error: {why}\n" in err) == (1, True)
-    status, err = ff(capsys, "-i", "dot.png", "-w", "1", "-H", "1", "-b", "-o", "p.png")
-    assert (status, "--bblur: a picture of one pixel" in err) == (1, True)
+        _ = converted(capsys, "-i", "dot.png", "--vfx", effect, "-o", f"{effect}.png")
+    _ = converted(capsys, "-i", "dot.png", "-w", "1", "-H", "1", "-b", "-o", "b.png")
     _ = converted(capsys, "-i", "row.png", "--vfx", "vhs", "-o", "o.png")
     status, err = ff(capsys, "-i", "wide.png", "-w", "100", "-H", "100", "-o", "p.png")
     assert (status, "a fit of 1000x2 into 100x100 leaves no picture" in err) == (1, True)

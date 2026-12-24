@@ -33,7 +33,7 @@ SIGNALS: Final = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 _POLLS: Final = 10  # x 0.3 s: bash's wait for a stopped tool's group
 _POLL_SECONDS: Final = 0.3
 _NATIVE_ENCODER: Final = re.compile(r" -c:v (ffv1|mpeg4|png|mjpeg) ")
-_AUTO_THREADS_CAP: Final = 16  # libavcodec's and libavutil's MAX_AUTO_THREADS
+AUTO_THREADS_CAP: Final = 16  # libavcodec's and libavutil's MAX_AUTO_THREADS
 _TMP: Final = "/tmp"  # noqa: S108 -- the POSIX default, as mktemp's
 
 
@@ -143,7 +143,7 @@ def ffmpeg_args(args: Sequence[str], cores: int) -> list[str]:
     encoder (not libx264, whose own auto is 1.5x cores).
     """
     n = cores + 1
-    if n <= _AUTO_THREADS_CAP:
+    if n <= AUTO_THREADS_CAP:
         return list(args)
     out: list[str] = []
     for arg in args:

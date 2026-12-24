@@ -703,6 +703,7 @@ def _effects() -> list[Case]:
         _conv("vfx/blur-two-values", "-i", "v.mp4", "--vfx", "blur:3,4"),
         _conv("vfx/pixelate-1", "-i", "v.mp4", "--vfx", "pixelate:1"),
         _conv("vfx/dither-300", "-i", "v.mp4", "--vfx", "dither:300"),
+        _conv("vfx/blur-narrow", "-i", "v.mp4", "-w", "16", "--vfx", "blur"),
         _conv("vfx/blur-large", "-i", "v.mp4", "--vfx", "blur:400"),
         _conv("vfx/blur-clear-invert", "-i", "clear.mkv", "--vfx", "blur", "--vfx", "invert"),
         _conv("vfx/blur-clear-lost", "-i", "clear.mkv", "--vfx", "blur", "--video-codec", "h264"),

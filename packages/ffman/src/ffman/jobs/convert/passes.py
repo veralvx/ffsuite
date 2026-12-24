@@ -13,14 +13,15 @@ from ffman.effects.frame import Frame, Stamp
 from ffman.effects.spec import Request
 from ffman.effects.stages import ALL, STAGE_A, STAGE_B, Effects, before_dither, chain, keeps_alpha
 from ffman.graph import Open
-from ffman.graph.light import HDR, check_blur
+from ffman.graph.light import HDR, outpaced
+from ffman.graph.resize import blurred_fit
 from ffman.graph.sizes import Displayed, Target
 from ffman.graph.source import DEINTERLACE, fields_note, interlaced
 from ffman.jobs.convert import render
 from ffman.jobs.convert.fonts import fonts_dir
 from ffman.media.paths import file_url
 from ffman.media.probe import Media, Video
-from ffman.media.run import Runner, ffmpeg_args, note
+from ffman.media.run import AUTO_THREADS_CAP, Runner, ffmpeg_args, note
 from ffman.plan.request import ConvertOptions
 from ffman.subs import hdr
 from ffman.values import decimal
@@ -82,9 +83,7 @@ def effects(
     o: ConvertOptions, runner: Runner, fx: Effects, headed: Open, *, restore: bool
 ) -> render.Passes:
     """The mosh and palette passes, as bash ran them (mosh_prepare, fx_palette), and the chain."""
-    blurred = next((r.effect.name for r in fx.requests if r.effect.name in _BLURRING), None)
-    if blurred is not None:
-        check_blur(f"--vfx {blurred}", fx.frame.width, fx.frame.height)
+    plain = _plain(o, runner, fx)
     inputs: list[str] = []
     output: list[str] = []
     start, stages, reads = headed, ALL, file_url(o.input)
@@ -96,10 +95,14 @@ def effects(
         picture = before_dither(fx, headed, STAGE_A)  # the head, the picture's and the lens's
         seconds = mosh_request.values.get("seconds")
         heal = None if seconds in (None, "auto") else seconds
-        plan = mosh(_scene_cuts(runner, o.input, picture), heal, fx.frame.video.avg_frame_rate)
+        plan = mosh(
+            _scene_cuts(runner, [*plain, "-i", file_url(o.input)], picture),
+            heal,
+            fx.frame.video.avg_frame_rate,
+        )
         keys = ["-force_key_frames", plan.keys] if plan.keys else []
         melt = [*MOSH_CODEC, *keys, "-bsf:v", plan.drop, str(moshed)]
-        runner.ffmpeg(["-i", file_url(o.input), *render.mapped(picture), *melt])
+        runner.ffmpeg([*plain, "-i", file_url(o.input), *render.mapped(picture), *melt])
         output = plan.output
         late = fx.frame.video.begins  # which ffmpeg takes off a file of the picture alone
         inputs = [*(["-itsoffset", decimal(late)] if late else []), "-i", str(moshed)]
@@ -114,15 +117,25 @@ def effects(
         made = palette_graph(before, colours).render()
         path = str(runner.workdir / "palette.png")
         runner.ffmpeg(
-            ["-i", reads, "-filter_complex", made, "-map", "[p]", *render.ONE_FRAME, path]
+            [*plain, "-i", reads, "-filter_complex", made, "-map", "[p]", *render.ONE_FRAME, path]
         )
         inputs += ["-i", path]
-    return render.Passes(inputs, graph, output)
+    return render.Passes(plain, inputs, graph, output)
 
 
-def _scene_cuts(runner: Runner, path: str, picture: Open) -> list[str]:
+def _plain(o: ConvertOptions, runner: Runner, fx: Effects) -> list[str]:
+    """Options for ffmpeg's C alone, where its vector code breaks on a blur (``outpaced``)."""
+    frame = fx.frame
+    bars = frame.squared and blurred_fit(o.resize_mode, o.bblur)
+    if not (bars or any(r.effect.name in _BLURRING for r in fx.requests)):
+        return []
+    threads = max(AUTO_THREADS_CAP, runner.cores + 1)  # the most ffmpeg blurs by (ffmpeg_args)
+    return ["-cpuflags", "0"] if outpaced(frame.width, frame.height, threads) else []
+
+
+def _scene_cuts(runner: Runner, source: list[str], picture: Open) -> list[str]:
     """The scene cuts, found on the picture the mosh melts (read-only: --dry-run runs it too)."""
-    analysis = ["-i", file_url(path), "-filter_complex", picture.then(SCENE_CUTS).close().render()]
+    analysis = [*source, "-filter_complex", picture.then(SCENE_CUTS).close().render()]
     argv = [
         "ffmpeg",
         "-hide_banner",
