@@ -15,7 +15,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Final
 
-from tests.support.media import turned
+from tests.support.pictures import turned
 from tests.support.transcripts import ASS_HEAD, HOSTILE, encoded
 
 EVERYTHING: Final = "all.mkv"  # every kind of stream (6.6.5, proven): built last, by hand
@@ -97,7 +97,13 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
         *("-c:v", "dvvideo", "-pix_fmt", "yuv420p"),
     ),
     "deep.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "yuv420p10le"),
-    "clear.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "yuva420p", *_colour(1, 1, 1)),
+    "clear.mkv": (
+        *_PICTURE,
+        "-c:v",
+        "ffv1",
+        "-vf",
+        "format=yuva420p,setparams=color_trc=bt709:color_primaries=bt709",
+    ),
     "deepclear.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "gbrap16le"),
     "v.h264": (
         "-i",

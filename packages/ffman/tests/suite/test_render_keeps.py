@@ -12,7 +12,8 @@ from typing import cast
 import pytest
 
 from ffman.effects import VIDEO
-from tests.support.media import ff, frames, probe, raw, tool, turned
+from tests.support.media import ff, frames, probe, raw, tool
+from tests.support.pictures import turned
 
 GEN = ("ffmpeg", "-v", "error", "-y")
 CLIP = ("-f", "lavfi", "-i", "testsrc2=s=160x90:r=25:d=0.4")

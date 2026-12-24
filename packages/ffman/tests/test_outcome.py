@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Final, cast
 
@@ -277,3 +278,17 @@ def test_ffman_alone_imports_its_src_alone(tmp_path: Path) -> None:
     for folder in (src, stray):
         folder.mkdir(parents=True)
     assert pythonpath(src) == str(src)
+
+
+def test_the_report_needs_no_test_tool() -> None:
+    """CI runs it on the packages alone (nix.yml: ``uv sync --no-dev``)."""
+    without = "import sys; sys.modules |= dict.fromkeys(('pytest', 'numpy', 'hypothesis'))"
+    argv = [sys.executable, "-c", f"{without}; import tests.outcome.__main__"]
+    done = subprocess.run(argv, cwd=SRC.parent, capture_output=True, text=True, check=False)  # noqa: S603 -- this Python
+    assert (done.returncode, done.stderr) == (0, "")
+
+
+@pytest.mark.heavy
+def test_every_source_of_the_corpus_is_made(ffmpeg: str, tmp_path: Path) -> None:
+    corpus.build(tmp_path / "c", ffmpeg)
+    assert all((tmp_path / "c" / name).stat().st_size for name in corpus.SOURCES)
