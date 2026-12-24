@@ -60,6 +60,8 @@ PRE: Final[dict[str, Builder]] = {  # fx_pre's, in the registry's (bash's) order
 }
 # the picture's own that average it, first of PRE's: their alpha with their colours, where kept
 AVERAGING: Final = {name: PRE[name] for name in (blur.EFFECT.name, pixelate.EFFECT.name)}
+# with the lens's own, which moves the alpha too: all of PRE's up to it
+_THROUGH_THE_LENS: Final = (*AVERAGING, invert.EFFECT.name, chromatic_aberration.EFFECT.name)
 POST: Final[dict[str, Builder]] = {crt.EFFECT.name: crt.build}  # fx_post's: after the subtitles
 
 
@@ -84,7 +86,7 @@ def apply(
 def before_dither(fx: Effects, graph: Open, stages: frozenset[Stage] = ALL) -> Open:
     """The effects up to the display's, then the subtitles (bash's DITHER_PRE); ``null`` if none."""
     graph, fx = _as_it_is(graph, fx, stages)
-    if fx.frame.clear and any(r.effect.name in AVERAGING for r in fx.requests):
+    if fx.frame.clear and _weighed(fx):
         graph, fx = _averaged(graph, fx)
         # packed between: swscale loses rows from one planar form to the other (``PACKED``)
         graph = graph.then(PACKED, Filter("format", (rgb(fx.frame.video),)))
@@ -116,30 +118,53 @@ def chain(
     if not fx.requests and fx.subtitles is None:
         return graph
     graph, fx = _as_it_is(graph, fx, stages)
-    asked, alpha, own = fx.requests, None, None
+    asked = fx.requests
     clear = keeps_alpha(fx, stages)
     if clear and fx.frame.clear:
         graph, fx = _averaged(graph, fx)
     held = held_in(fx.frame.video, own=not fx.requests)
-    if clear and (fx.requests or fx.subtitles):  # they draw opaque: their colours under its alpha
-        if profiled(fx.frame.video):
-            own, bare = fx.labels.new("ap"), fx.labels.new("ab")
-            graph = Open((bare,), (), graph.then(Filter("split")).end((own, bare)))
-        graph, alpha = aside(graph, held, fx.frame.video, fx.labels, _scripts(fx))
-    graph = _drawn(fx, graph, stages)
+    apart = clear and bool(fx.requests or fx.subtitles)
+
+    def drawn(colours: Open) -> Open:
+        return _dithered(fx, _drawn(fx, colours, stages), stages, palette, apart=apart)
+
+    # they draw opaque: a transparent one's colours under its alpha
+    graph = _under(fx, graph, drawn, held, _scripts(fx)) if apart else drawn(graph)
+    return _given_back(graph, asked, fx.frame.video, restore=restore, merged=apart)
+
+
+def _dithered(
+    fx: Effects, graph: Open, stages: frozenset[Stage], palette: str | None, *, apart: bool
+) -> Open:
+    """``graph`` in its palette's colours, where asked, then through the display's effects.
+
+    ``apart``: its alpha is.
+    """
     if dither.dithered(fx.requests) is not None:
         if palette is None:
             msg = "a dither needs its palette's stream"
             raise ValueError(msg)
-        if alpha is not None:  # apart: paletteuse gives a pixel under half clear one colour for all
+        if apart:  # paletteuse gives a pixel under half clear one colour for all
             graph = graph.then(Filter("format", (rgb(fx.frame.video),)))
         graph = dither.use_palette(graph, palette, fx.labels)
-    graph = apply(POST, fx, graph, stages)
-    if alpha is not None:
-        graph = rejoined(graph, alpha, held, fx.frame.video, fx.labels)
-    if own is not None:
-        graph = with_profile(graph, Open((own,)), fx.labels, held)
-    return _given_back(graph, asked, fx.frame.video, restore=restore, merged=alpha is not None)
+    return apply(POST, fx, graph, stages)
+
+
+def _under(
+    fx: Effects,
+    graph: Open,
+    draw: Callable[[Open], Open],
+    held: str,
+    scripts: Sequence[Filter] = (),
+) -> Open:
+    """``graph`` as ``draw`` leaves its colours, opaque, under its own alpha: ``aside``'s."""
+    video, labels, own = fx.frame.video, fx.labels, None
+    if profiled(video):
+        own, bare = labels.new("ap"), labels.new("ab")
+        graph = Open((bare,), (), graph.then(Filter("split")).end((own, bare)))
+    graph, alpha = aside(graph, held, labels, scripts)
+    graph = rejoined(draw(graph), alpha, held, video, labels)
+    return graph if own is None else with_profile(graph, Open((own,)), labels, held)
 
 
 def _given_back(
@@ -180,8 +205,28 @@ def _as_it_is(graph: Open, fx: Effects, stages: frozenset[Stage]) -> tuple[Open,
 
 def _averaged(graph: Open, fx: Effects) -> tuple[Open, Effects]:
     """A transparent picture through what averages it, its alpha too; and what is left to draw."""
-    rest = tuple(r for r in fx.requests if r.effect.name not in AVERAGING)
-    return apply(AVERAGING, fx, graph, ALL), replace(fx, requests=rest)
+    names = _weighed(fx)
+    first = replace(fx, requests=tuple(r for r in fx.requests if r.effect.name in names))
+    rest = tuple(r for r in fx.requests if r.effect.name not in names)
+    builders = {**PRE, invert.EFFECT.name: _inverted}
+    return apply(builders, first, graph, ALL), replace(fx, requests=rest)
+
+
+def _weighed(fx: Effects) -> set[str]:
+    """The effects asked for that draw a transparent picture's alpha, and those before them."""
+    names = {r.effect.name for r in fx.requests}
+    lens = chromatic_aberration.EFFECT.name in names
+    return names.intersection(_THROUGH_THE_LENS if lens else AVERAGING)
+
+
+def _inverted(graph: Open, request: Request, frame: Frame, labels: Labels) -> Open:
+    """A transparent picture inverted between two that draw its alpha: its own left."""
+
+    def turned(colours: Open) -> Open:
+        return invert.build(colours, request, frame, labels)
+
+    held = held_in(frame.video, own=False)
+    return _under(Effects((), frame, labels), graph, turned, held)
 
 
 def _scripts(fx: Effects) -> list[Filter]:

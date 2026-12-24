@@ -328,6 +328,9 @@ def test_a_blur_too_small_to_see_changes_nothing(
     assert np.max(abs(before - after)) <= 1
 
 
+_KEEPING = ("blur", "pixelate", "invert", "chromatic-aberration", "dither")
+
+
 @pytest.mark.ffmpeg
 @pytest.mark.usefixtures("here")
 @pytest.mark.parametrize("pix_fmt", ["rgb24", "rgba"])
@@ -335,7 +338,7 @@ def test_a_blur_too_small_to_see_changes_nothing(
 @pytest.mark.parametrize(
     "asked",
     [
-        *(("--vfx", name) for name in ("blur", "pixelate", "invert", "dither")),
+        *(("--vfx", name) for name in _KEEPING),
         ("-w", "64", "-H", "96", "-b"),
     ],
 )

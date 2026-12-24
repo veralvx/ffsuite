@@ -9,6 +9,7 @@ part never show.
 """
 
 import math
+from collections.abc import Callable
 from fractions import Fraction
 from typing import Final
 
@@ -95,18 +96,18 @@ def in_light(
 ) -> Open:
     """``graph`` through ``averaged`` as light, an image's ICC profile kept (``with_profile``)."""
     lit = (*to_light(video, clear=clear), *averaged, *from_light(video, clear=clear))
-    return through(graph, lit, video, labels, coded_in(clear=clear))
+    return through(graph, lambda own: own.then(*lit), video, labels, coded_in(clear=clear))
 
 
 def through(
-    graph: Open, filters: tuple[Filter, ...], video: Video, labels: Labels, held: str
+    graph: Open, draw: Callable[[Open], Open], video: Video, labels: Labels, held: str
 ) -> Open:
-    """``graph`` through ``filters`` that would drop an image's ICC profile, kept: to ``held``."""
+    """``graph`` as ``draw`` leaves it, in ``held``, an image's ICC profile it drops given back."""
     if not profiled(video):
-        return graph.then(*filters)
+        return draw(graph)
     own, bare = labels.new("bo"), labels.new("bs")
     split = graph.then(Filter("split")).end((own, bare))
-    return with_profile(Open((bare,), filters, split), Open((own,)), labels, held)
+    return with_profile(draw(Open((bare,), (), split)), Open((own,)), labels, held)
 
 
 def coded_in(*, clear: bool) -> str:
@@ -134,17 +135,26 @@ def curve(video: Video) -> str:
     return tag if tag in _OWN else _DISPLAY
 
 
-def to_light(video: Video, *, clear: bool) -> tuple[Filter, ...]:
+def to_light(video: Video, *, clear: bool, padded: tuple[Filter, ...] = ()) -> tuple[Filter, ...]:
     """The picture as light: linear RGB in floats.
 
-    ``clear``: with its alpha, by which it is weighed; else its colours alone.
+    ``clear``: with its alpha, by which it is weighed; else its colours alone. ``padded``: what
+    widens it first, which takes no floats.
     """
     coded = Filter("format", (coded_in(clear=clear),))
     undone = Filter("zscale", (("transferin", curve(video)), ("transfer", "linear")))
     if clear:
         weighed = Filter("premultiply", (("inplace", "1"),))
-        return (coded, _LEFT, undone, Filter("format", ("gbrapf32le",)), _STRAIGHT, weighed)
-    return (*packed(video), coded, undone, Filter("format", ("gbrpf32le",)))
+        return (
+            coded,
+            *padded,
+            _LEFT,
+            undone,
+            Filter("format", ("gbrapf32le",)),
+            _STRAIGHT,
+            weighed,
+        )
+    return (*packed(video), coded, *padded, undone, Filter("format", ("gbrpf32le",)))
 
 
 def from_light(video: Video, *, clear: bool) -> tuple[Filter, ...]:

@@ -130,6 +130,29 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     "chromatic-aberration-anamorphic": lambda: _effects(
         (720, 480), "chromatic-aberration", sar=Fraction(32, 27)
     ),
+    # as it is; padded down alone; to the most a side is, and past it
+    "chromatic-aberration-whole": lambda: _effects((1280, 640), "chromatic-aberration:4"),
+    "chromatic-aberration-4k": lambda: _effects((3840, 2160), "chromatic-aberration:1"),
+    "chromatic-aberration-8k": lambda: _effects((7680, 4320), "chromatic-aberration:1"),
+    "chromatic-aberration-hdr": lambda: _effects(SMALL, "chromatic-aberration", video=PQ),
+    "chromatic-aberration-image": lambda: _effects(
+        SMALL, "chromatic-aberration", video=replace(VIDEO, codec="png", pix_fmt="rgb24")
+    ),
+    "chromatic-aberration-clear": lambda: _effects(SMALL, "chromatic-aberration", video=CLEAR),
+    "chromatic-aberration-clear-inverted": lambda: _effects(
+        SMALL, "chromatic-aberration", "invert", video=CLEAR
+    ),
+    "chromatic-aberration-clear-blurred-inverted": lambda: _effects(
+        SMALL, "chromatic-aberration", "invert", "blur", "halation", video=DEEP_CLEAR
+    ),
+    "chromatic-aberration-clear-palette": lambda: before_dither(
+        Effects(
+            parse_specs(["dither", "chromatic-aberration"]),
+            Frame.resized(*SMALL, CLEAR, clear=True),
+            Labels(),
+        ),
+        START,
+    ).close("v"),
     "halation": lambda: _effects(SMALL, "halation"),
     "halation-tall": lambda: _effects(TALL, "halation"),
     "halation-deep": lambda: _effects(SMALL, "halation", video=PQ),

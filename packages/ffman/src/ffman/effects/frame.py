@@ -22,8 +22,7 @@ class Frame:
     """What the effects are sized by: the frame they receive, and its SAR.
 
     ``sar`` is the frame's (bash's FX_SAR): 1 after a resize, which squares the
-    pixels -- ``squared`` -- else the stream's own. Chromatic aberration prints it
-    as bash did: ``1`` when squared, else ``N/M`` (``1/1`` for square pixels).
+    pixels -- ``squared`` -- else the stream's own.
     """
 
     width: int
@@ -64,3 +63,8 @@ class Frame:
     def shown_shorter(self) -> Fraction:
         """The shorter side as displayed, in pixels down the frame."""
         return min(self.width * self.sar, Fraction(self.height))
+
+    @property
+    def shown_longer(self) -> Fraction:
+        """The longer side as displayed, in pixels down the frame."""
+        return max(self.width * self.sar, Fraction(self.height))

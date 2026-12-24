@@ -168,7 +168,7 @@ def held_in(video: Video, *, own: bool) -> str:
 
 
 def aside(
-    graph: Open, held: str, video: Video, labels: Labels, scripts: Sequence[Filter] = ()
+    graph: Open, held: str, labels: Labels, scripts: Sequence[Filter] = ()
 ) -> tuple[Open, str]:
     """``graph``'s colours, open, and the label its alpha waits on (``rejoined``).
 
@@ -176,9 +176,7 @@ def aside(
     alpha too (``_over``).
     """
     colour, whole, alpha = (labels.new(n) for n in ("ac", "aw", "aa"))
-    # said where unknown: an effect may name one, and mergeplanes takes one alone
-    square = (Filter("setsar", ("1",)),) if video.sar is None else ()
-    split = graph.then(*square, Filter("format", (held,)), Filter("split")).end((colour, whole))
+    split = graph.then(Filter("format", (held,)), Filter("split")).end((colour, whole))
     bare = Filter("extractplanes", ("a",))
     kept = (
         _over(whole, alpha, held, labels, scripts)

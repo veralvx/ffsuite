@@ -1,4 +1,4 @@
-[0:v:0]setsar=1,format=gbrap,split[ac][aw]
+[0:v:0]format=gbrap,split[ac][aw]
 [aw]extractplanes=a[aa]
 [ac]format=gbrp,negate,format=gbrp[ad]
 [ad][aa]mergeplanes=map0s=0:map0p=0:map1s=0:map1p=1:map2s=0:map2p=2:map3s=1:map3p=0:format=gbrap,format=gbrap[v]

@@ -6,7 +6,7 @@ Video effects, in the order they run (--vfx NAME[:VALUE]):
                           size: auto or a block size from 2 to 1024 px (auto: ~64 blocks across the displayed shorter side)
   invert                invert the colours
   chromatic-aberration  lateral chromatic aberration: red and blue apart, growing to the edges
-                          px: auto or a shift from 1 to 255 px (auto: red and blue 1/135 of the shorter side apart at the edges)
+                          px: auto or a shift from 1 to 255 px (auto: red and blue 1/135 of the displayed shorter side apart at the farther edges)
   halation              a red-orange glow around highlights, as on film
   datamosh              melt each scene cut into the next (a moving source)
                           seconds: auto or the seconds each mosh lasts (auto: never heals)

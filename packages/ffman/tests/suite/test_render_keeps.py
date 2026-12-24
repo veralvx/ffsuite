@@ -208,7 +208,8 @@ def test_an_effect_keeps_a_pictures_transparency(
     _ = tool(*GEN, "-f", "lavfi", "-i", half, "-frames:v", "1", "in.png")
     _ = converted(capsys, "-i", "in.png", "--vfx", effect, "-o", "o.png")
     drawn = effect == "camcorder"  # its stamp seen on the clear half too, partly clear itself
-    near = 8 if effect == "blur" else 0  # it softens the edge between (auto: a sigma of 0.64)
+    # the edge between, softened (auto: a sigma of 0.64), or its next pixel by a hundredth moved
+    near = {"blur": 8, "chromatic-aberration": 1}.get(effect, 0)
     assert alphas("o.png", f"crop={32 - near}:64:{32 + near}:0") == {255}
     assert alphas("o.png", f"crop={32 - near}:64:0:0") == {0} or drawn
 

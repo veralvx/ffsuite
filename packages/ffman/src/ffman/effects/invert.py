@@ -58,7 +58,7 @@ def first(graph: Open, frame: Frame, labels: Labels) -> Open | None:
     named, turned = filters
     if turned.name == "negate":  # keeps an image's profile
         return graph.then(named, turned)
-    return through(graph, filters, video, labels, _named(video))
+    return through(graph, lambda own: own.then(*filters), video, labels, _named(video))
 
 
 def as_it_is(video: Video) -> tuple[Filter, ...]:

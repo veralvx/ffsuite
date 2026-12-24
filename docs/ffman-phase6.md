@@ -4611,7 +4611,18 @@ tests with 6.8.3's converters.*
   - [x] a grey, or RGB, said limited taken for full: a grey's white came out 20, not 16, and its range
         changed;
   - [x] a matrix swscale has not (YCgCo) refused by ffmpeg.
-- [ ] `chromatic-aberration`
+- [x] `chromatic-aberration`. *Done: `.agents/skills/vfx-chromatic-aberration`, measured by its script;
+      its sources Greivenkamp's and Sasian's lectures, Kaufmann and Ladstädter (2005), lensfun's code and
+      database, Adobe's lens model, Imatest, Unity's and `chromaber_vulkan`'s shaders. Its code boxes, each
+      with a test that fails on the code before it:*
+  - [x] planes scaled to whole, even sizes, up to half a pixel off, in a small picture not moved at
+        all: now to the fraction asked, the picture padded until its size is whole;
+  - [x] codes resampled, not light: a thin line lost a fifth of its green and blue;
+  - [x] a portrait's shift larger than the same picture's turned, and pixels of another shape's not
+        as shown: now by the longer side as shown;
+  - [x] the colour hidden under a clear part shown at its edge, and the fringes cut there: weighed by the
+        alpha, which moves with each colour;
+  - [x] an opaque image's ICC profile dropped.
 - [ ] `halation`
 - [ ] `datamosh`
 - [ ] `camcorder`
