@@ -26,7 +26,8 @@ from ffman.effects.frame import Frame
 from ffman.effects.spec import Request, Stage
 from ffman.errors import refuse
 from ffman.graph import NULL, Filter, Labels, Open
-from ffman.graph.source import aside, held_in, planar, rejoined, rgb, transparent
+from ffman.graph.light import profiled, with_profile
+from ffman.graph.source import PACKED, aside, grey, held_in, planar, rejoined, rgb, transparent
 from ffman.media.probe import Video
 
 STAGE_A: Final = frozenset({Stage.PICTURE, Stage.LENS})  # baked into the datamosh pass
@@ -57,6 +58,8 @@ PRE: Final[dict[str, Builder]] = {  # fx_pre's, in the registry's (bash's) order
     camcorder.EFFECT.name: camcorder.build,
     vhs.EFFECT.name: vhs.build,
 }
+# the picture's own that average it, first of PRE's: their alpha with their colours, where kept
+AVERAGING: Final = {name: PRE[name] for name in (blur.EFFECT.name, pixelate.EFFECT.name)}
 POST: Final[dict[str, Builder]] = {crt.EFFECT.name: crt.build}  # fx_post's: after the subtitles
 
 
@@ -80,6 +83,10 @@ def apply(
 
 def before_dither(fx: Effects, graph: Open, stages: frozenset[Stage] = ALL) -> Open:
     """The effects up to the display's, then the subtitles (bash's DITHER_PRE); ``null`` if none."""
+    if fx.frame.clear and any(r.effect.name in AVERAGING for r in fx.requests):
+        graph, fx = _averaged(graph, fx)
+        # packed between: swscale loses rows from one planar form to the other (``PACKED``)
+        graph = graph.then(PACKED, Filter("format", (rgb(fx.frame.video),)))
     graph = apply(PRE, fx, graph, stages)
     if fx.subtitles is not None and stages >= STAGE_B:  # drawn after the tape's: never in the mosh
         graph = graph.then(fx.subtitles)
@@ -102,13 +109,16 @@ def chain(
     """
     if not fx.requests and fx.subtitles is None:
         return graph
-    asked, alpha = fx.requests, None
+    asked, alpha, own = fx.requests, None, None
     clear = keeps_alpha(fx, stages)
     if clear and fx.frame.clear:
-        graph, fx = _blurred(graph, fx)
+        graph, fx = _averaged(graph, fx)
     held = held_in(fx.frame.video, own=not fx.requests)
     if clear and (fx.requests or fx.subtitles):  # they draw opaque: their colours under its alpha
-        graph, alpha = aside(graph, held, fx.labels, _scripts(fx))
+        if profiled(fx.frame.video):
+            own, bare = fx.labels.new("ap"), fx.labels.new("ab")
+            graph = Open((bare,), (), graph.then(Filter("split")).end((own, bare)))
+        graph, alpha = aside(graph, held, fx.frame.video, fx.labels, _scripts(fx))
     graph = before_dither(fx, graph, stages)
     if dither.dithered(fx.requests) is not None:
         if palette is None:
@@ -120,6 +130,8 @@ def chain(
     graph = apply(POST, fx, graph, stages)
     if alpha is not None:
         graph = rejoined(graph, alpha, held, fx.frame.video, fx.labels)
+    if own is not None:
+        graph = with_profile(graph, Open((own,)), fx.labels, held)
     return _given_back(graph, asked, fx.frame.video, restore=restore, merged=alpha is not None)
 
 
@@ -131,24 +143,22 @@ def _given_back(
         kept = not asked or dither.dithered(asked) is not None  # a palette's picture is its own
         if kept:
             return graph
-        # a grey one blurred is grey: each of three planes rounded its own way, it was tinted
-        grey = video.pixels.startswith("gray") and [r.effect for r in asked] == [blur.EFFECT]
-        return graph.then(Filter("format", (video.pixels if grey else planar(video),)))
+        # a grey one averaged is grey: each of three planes rounded its own way, it was tinted
+        if video.pixels.startswith("gray") and {r.effect.name for r in asked} <= {*AVERAGING}:
+            return graph.then(*grey(video), Filter("format", (video.pixels,)))
+        return graph.then(Filter("format", (planar(video),)))
     if not (asked or merged):  # subtitles on an opaque one keep the format
         return graph
     if video.pix_fmt is None:
         msg = "an unknown pixel format to give back: check_restorable refuses it first"
         raise ValueError(msg)
-    return graph.then(Filter("format", (video.pix_fmt,)))
+    return graph.then(*grey(video), Filter("format", (video.pix_fmt,)))
 
 
-def _blurred(graph: Open, fx: Effects) -> tuple[Open, Effects]:
-    """A transparent picture through its blur, its alpha blurred too; and what is left to draw."""
-    asked = next((r for r in fx.requests if r.effect is blur.EFFECT), None)
-    if asked is None:
-        return graph, fx
-    rest = tuple(r for r in fx.requests if r is not asked)
-    return blur.blurred(graph, asked, fx.frame, fx.labels), replace(fx, requests=rest)
+def _averaged(graph: Open, fx: Effects) -> tuple[Open, Effects]:
+    """A transparent picture through what averages it, its alpha too; and what is left to draw."""
+    rest = tuple(r for r in fx.requests if r.effect.name not in AVERAGING)
+    return apply(AVERAGING, fx, graph, ALL), replace(fx, requests=rest)
 
 
 def _scripts(fx: Effects) -> list[Filter]:

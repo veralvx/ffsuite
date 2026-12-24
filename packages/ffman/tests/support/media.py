@@ -84,3 +84,12 @@ def metadata_seen(ffprobe: str, path: str) -> Seen:
             for c in chapters
         ],
     )
+
+
+GEN = ("ffmpeg", "-v", "error", "-y")
+
+
+def drawn(name: str, source: str, *how: str) -> str:
+    """One frame of lavfi's ``source`` in ``name``, in the test's directory."""
+    _ = tool(*GEN, "-f", "lavfi", "-i", source, "-frames:v", "1", *how, name)
+    return name

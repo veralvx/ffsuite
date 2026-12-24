@@ -1,0 +1,17 @@
+{
+  "skill_name": "vfx-pixelate",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I run ffmpeg -i in.mp4 -vf pixelize=w=9:h=9 out.mp4 but when I zoom in the blocks are 8 pixels wide, not 9. Bug? How do I get exactly 9?",
+      "expected_output": "The video is 4:2:0: pixelize halves the block for the chroma planes (9 >> 1 = 4) and doubles it back for the luma (8), so odd sizes lose a pixel. Convert to a format without subsampled chroma first: format=yuv444p,pixelize=w=9:h=9 (or gbrp), then format=yuv420p for the output. Bonus: it averages gamma-coded values, so averaging in linear light is better; ffman convert --vfx pixelate:9 does both.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Pixelate the licence plate in this dashcam clip with ffmpeg so nobody can read it, I'm publishing it.",
+      "expected_output": "Warns that a mosaic is not a redaction: characters can be recovered (brute force; hidden Markov models, Hill et al., PoPETs 2016), and in video the plate moving under a fixed grid lets several frames be combined to recover it (Cavedon et al., WOOT 2011). Recommends an opaque box instead (drawbox=...:black:fill) covering the plate in every frame, says that drawbox does not follow it (its x and y are read once, its t is the thickness): a box as large as the whole path, or one for each span of time with enable=between(t,A,B). Gives the command and says to check every frame.",
+      "files": []
+    }
+  ]
+}

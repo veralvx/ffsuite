@@ -1,0 +1,6 @@
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:clear.png
+? ffprobe -v error -select_streams V:0 -read_intervals '%+#1' -show_entries frame=interlaced_frame,top_field_first:frame_side_data=rotation -of json -- file:clear.png
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:clear.png -filter_complex '[0:V:0]split[ap][ab];[ab]format=gbrap,split[ac][aw];[aw]extractplanes=a[aa];[ac]format=gbrp,negate,format=gbrp[ad];[ad][aa]mergeplanes=map0s=0:map0p=0:map1s=0:map1p=1:map2s=0:map2p=2:map3s=1:map3p=0:format=gbrap[sft];[ap]format=gbrap[icc];[icc][sft]blend=all_mode=normal:all_opacity=0,format=gbrap[v]' -map '[v]' -frames:v 1 -update 1 -c:v png $HERE/.ffman.PARTIAL.png
+$ oxipng -q -o max -- $HERE/.ffman.PARTIAL.png
+x.png
+exit 0

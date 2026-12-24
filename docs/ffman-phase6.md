@@ -298,18 +298,18 @@ Ten effects (`ffman effects`): `blur`, `pixelate`, `invert`,
 
 Already flagged, to fold into each effect's research:
 
-| Effect                 | Flagged                                                                                                                                                                           |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| all                    | resizing in gamma, not linear light (every resize, effects or none)                                                                                                               |
-| `blur`                 | its SAR and sigma through `calc` (F1)                                                                                                                                             |
-| `pixelate`             | ignores SAR (a review finding); averages codes, not light, and the colours hidden under clear parts (`blur`'s box)                                                                |
-| `chromatic-aberration` | its scale `k = px / w` and sizes through `calc`; `px`'s auto `(shorter + 67) // 135`; prints `setsar=1` resized, `1/1` not (bash's text: `Frame.squared`, 6.0)                    |
-| `halation`             | ignores SAR; its sigma through `calc`; the colours hidden under clear parts glow too (`blur`'s box: to measure)                                                                   |
-| `datamosh`             | the half-frame tolerance and time-text keyframes (F2)                                                                                                                             |
-| `camcorder`            | its width rounded twice; gawk's `strftime` (F3)                                                                                                                                   |
-| `vhs`                  | four sigmas and three sizes through `calc`; constants inline, against their source                                                                                                |
-| `dither`               | auto 16 colours: the reason, against the source                                                                                                                                   |
-| `crt`                  | decodes images with 2.4, not sRGB (a review finding); the gain's undocumented 1.01 (F2); its light in 16 bits, the darkest codes black, and an ICC profile dropped (`blur`'s box) |
+| Effect                 | Flagged                                                                                                                                                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| all                    | resizing in gamma, not linear light (every resize, effects or none)                                                                                                                                                                   |
+| `blur`                 | its SAR and sigma through `calc` (F1)                                                                                                                                                                                                 |
+| `pixelate`             | ignores SAR (a review finding); averages codes, not light, and the colours hidden under clear parts (`blur`'s box)                                                                                                                    |
+| `chromatic-aberration` | its scale `k = px / w` and sizes through `calc`; `px`'s auto `(shorter + 67) // 135`; prints `setsar=1` resized, `1/1` not (bash's text: `Frame.squared`, 6.0); drops an opaque image's ICC profile (`mergeplanes`; `pixelate`'s box) |
+| `halation`             | ignores SAR; its sigma through `calc`; the colours hidden under clear parts glow too (`blur`'s box: to measure)                                                                                                                       |
+| `datamosh`             | the half-frame tolerance and time-text keyframes (F2)                                                                                                                                                                                 |
+| `camcorder`            | its width rounded twice; gawk's `strftime` (F3)                                                                                                                                                                                       |
+| `vhs`                  | four sigmas and three sizes through `calc`; constants inline, against their source                                                                                                                                                    |
+| `dither`               | auto 16 colours: the reason, against the source                                                                                                                                                                                       |
+| `crt`                  | decodes images with 2.4, not sRGB (a review finding); the gain's undocumented 1.01 (F2); its light in 16 bits, the darkest codes black, and an ICC profile dropped (`blur`'s box)                                                     |
 
 ## 5. Skills
 
@@ -4594,7 +4594,14 @@ tests with 6.8.3's converters.*
   - [x] garbage, or a crash, on a picture of 16 columns or fewer, or fewer rows than threads: gblur's
         vector code, so ffmpeg's C there, and one pixel blurred, no longer refused;
   - [x] a picture under half opaque dithered to one colour (the dither's fault, not the blur's).
-- [ ] `pixelate`
+- [x] `pixelate`. *Done: `.agents/skills/vfx-pixelate`, measured by its script; its sources
+      `pixelize`'s, `geq`'s and GEGL's code, Harmon (1973), and the papers that undo a mosaic. Its code
+      boxes, each with a test that fails on the code before it:*
+  - [x] codes averaged, not light, and in 8 bits: now light, in floats, HDR's too;
+  - [x] blocks not square on pixels of another shape; past 1024 across, refused by ffmpeg;
+  - [x] an odd block a pixel too small on 4:2:0 and 4:2:2: `pixelate:3` drew 2;
+  - [x] the colour hidden under a clear part averaged in: premultiplied, as the blur is;
+  - [x] a transparent image's ICC profile dropped by every effect but the blur.
 - [ ] `invert`
 - [ ] `chromatic-aberration`
 - [ ] `halation`

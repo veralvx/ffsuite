@@ -45,6 +45,8 @@ _LEVEL: Final = Filter("setparams", (("range", "pc"), _NO_MATRIX))
 _NO_ALPHA: Final = (("yuva4", "yuv4"), ("gbrap", "gbrp"), ("ya8", "gray"), ("ya", "gray"))
 _WHOLE: Final = re.compile(r"(?:p|a8|(?:9|1[0246])le)$")  # its samples whole, 16 bits at most
 _PACKED_YUV: Final = ("ayuv", "vuya", "uyva")
+# green made the luma: BT.601's (2.5.1), as swscale's grey is
+_LUMA: Final = (("gr", "0.299"), ("gg", "0.587"), ("gb", "0.114"))
 # mergeplanes' map: the drawn picture's G, B and R, then the other input's one plane
 _FOUR: Final = tuple(
     (f"map{plane}{part}", str(at))
@@ -108,6 +110,22 @@ def opaque(video: Video) -> tuple[Filter, ...]:
     return (*packed(video), Filter("format", (rgb(video),)))
 
 
+def grey(video: Video) -> tuple[Filter, ...]:
+    """A deep grey source's planar RGB, one plane again: its luma; nothing for another source's.
+
+    swscale's own deep grey is a 256th too light, the last of it clipped, and a lesser depth
+    dithered (9.0.2; measured): zscale's are rounded.
+    """
+    if not (video.pixels.startswith("gray") and deep(video)):
+        return ()
+    own = Filter("format", (f"gbrp{min(depth(video), 16)}le",))
+    return (
+        *(Filter("colorchannelmixer", _LUMA), Filter("zscale"), own),
+        Filter("extractplanes", ("g",)),
+        Filter("setparams", (("colorspace", _matrix(video)),)),  # else called RGB's
+    )
+
+
 def packed(video: Video) -> tuple[Filter, ...]:
     """The step between, where swscale would lose rows (``PACKED``); none where not."""
     return (PACKED,) if video.pix_fmt == _LOSSY else ()
@@ -145,7 +163,7 @@ def held_in(video: Video, *, own: bool) -> str:
 
 
 def aside(
-    graph: Open, held: str, labels: Labels, scripts: Sequence[Filter] = ()
+    graph: Open, held: str, video: Video, labels: Labels, scripts: Sequence[Filter] = ()
 ) -> tuple[Open, str]:
     """``graph``'s colours, open, and the label its alpha waits on (``rejoined``).
 
@@ -153,7 +171,9 @@ def aside(
     alpha too (``_over``).
     """
     colour, whole, alpha = (labels.new(n) for n in ("ac", "aw", "aa"))
-    split = graph.then(Filter("format", (held,)), Filter("split")).end((colour, whole))
+    # said where unknown: an effect may name one, and mergeplanes takes one alone
+    square = (Filter("setsar", ("1",)),) if video.sar is None else ()
+    split = graph.then(*square, Filter("format", (held,)), Filter("split")).end((colour, whole))
     bare = Filter("extractplanes", ("a",))
     kept = (
         _over(whole, alpha, held, labels, scripts)
@@ -204,8 +224,7 @@ def rejoined(graph: Open, alpha: str, held: str, video: Video, labels: Labels) -
     drawn_in = rgb(video) if held == _rgba(video) else held
     colours = (Filter("format", (drawn_in,)), *((_LEVEL,) if yuv else ()))
     joined = Filter("mergeplanes", (*_FOUR, ("format", held)))
-    matrix = video.color_space if video.color_space not in UNSAID else None
-    own = (("range", video.color_range or "unknown"), ("colorspace", matrix or "unknown"))
+    own = (("range", video.color_range or "unknown"), ("colorspace", _matrix(video)))
     chains = graph.then(*colours).end((drawn,))
     return Open((drawn, alpha), (joined, *tagged(video, own if yuv else ())), chains)
 
@@ -226,6 +245,12 @@ def tagged(video: Video, own: tuple[tuple[str, str], ...] = ()) -> tuple[Filter,
     said = (("color_primaries", video.color_primaries), ("color_trc", video.color_transfer))
     given = tuple((key, value) for key, value in said if value and value not in UNSAID)
     return (Filter("setparams", (*own, *given)),) if own or given else ()
+
+
+def _matrix(video: Video) -> str:
+    """The source's matrix as ``setparams`` takes it: ``unknown`` where none is said."""
+    said = video.color_space
+    return "unknown" if said is None or said in UNSAID else said
 
 
 def _rgba(video: Video) -> str:

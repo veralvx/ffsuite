@@ -3,7 +3,7 @@
 import json
 from dataclasses import replace
 from fractions import Fraction
-from typing import Literal, cast
+from typing import Final, Literal, cast
 
 import pytest
 
@@ -18,6 +18,7 @@ from ffman.graph.source import (
     deep,
     depth,
     fields_note,
+    grey,
     halved,
     held_in,
     interlaced,
@@ -30,6 +31,8 @@ from ffman.graph.source import (
 from ffman.media.probe import Rational, Video, parse
 from ffman.plan.geometry import check_fit
 from tests.support.media import tool
+
+SQUARE: Final = Rational(1, 1)
 
 
 def video(**stream: object) -> Video:
@@ -175,7 +178,7 @@ def test_a_format_without_its_alpha(held: str, left: list[str]) -> None:
 
 def test_a_script_alone_is_drawn_on_the_sources_own_format() -> None:
     clear = video(pix_fmt="yuva420p10le", color_range="tv", color_primaries="bt709")
-    clear = replace(clear, color_space="bt709")
+    clear = replace(clear, color_space="bt709", sar=Rational(1, 1))
     fx = Effects((), frame := Frame.resized(64, 36, clear), Labels(), frame.ass("s", "f"))
     made = chain(fx, Open(("0:V:0",)), restore=True).close("v").render()
     alone = "map0s=0:map0p=3:map1s=0:map1p=3:map2s=0:map2p=3:format=gbrp10le"
@@ -194,8 +197,8 @@ def test_a_script_alone_is_drawn_on_the_sources_own_format() -> None:
     assert held_in(video(pix_fmt=None), own=True) == "gbrap"
 
 
-def built(pix_fmt: str) -> str:
-    frame = Frame.resized(64, 36, video(pix_fmt=pix_fmt))
+def built(pix_fmt: str, sar: Rational | None = SQUARE) -> str:
+    frame = Frame.resized(64, 36, replace(video(pix_fmt=pix_fmt), sar=sar))
     fx = Effects(parse_specs(["invert"]), frame, Labels())
     return chain(fx, Open(("0:V:0",)), restore=True).close("v").render()
 
@@ -208,6 +211,34 @@ def test_an_alpha_is_put_back_after_the_effects() -> None:
         f"[ad][aa]mergeplanes={whole}:format=gbrap16le,format=yuva444p10le[v]"
     )
     assert f"mergeplanes={whole}:format=gbrap,format=rgba[v]" in built("rgba")
+
+
+def test_an_aspect_not_said_is_square_before_the_alpha_is_apart() -> None:
+    assert built("rgba", None) == built("rgba").replace("[0:V:0]", "[0:V:0]setsar=1,")
+    assert "setsar" not in built("rgb24", None)
+
+
+@pytest.mark.parametrize(
+    ("pix_fmt", "own"),
+    [("gray10le", "gbrp10le"), ("gray16be", "gbrp16le"), ("grayf32le", "gbrp16le")],
+)
+@pytest.mark.parametrize(
+    ("said", "matrix"),
+    [(None, "unknown"), ("reserved", "unknown"), ("unknown", "unknown"), ("bt709", "bt709")],
+)
+def test_a_deep_greys_way_back(pix_fmt: str, own: str, said: str | None, matrix: str) -> None:
+    assert [f.render() for f in grey(video(pix_fmt=pix_fmt, color_space=said))] == [
+        "colorchannelmixer=gr=0.299:gg=0.587:gb=0.114",
+        "zscale",
+        f"format={own}",
+        "extractplanes=g",
+        f"setparams=colorspace={matrix}",
+    ]
+
+
+@pytest.mark.parametrize("pix_fmt", ["gray", "yuv420p10le", "gbrp16le", "ya16le", None])
+def test_no_other_goes_that_way(pix_fmt: str | None) -> None:
+    assert grey(video(pix_fmt=pix_fmt)) == ()
 
 
 def test_a_deep_alphas_colours_go_packed_where_swscale_loses_rows() -> None:

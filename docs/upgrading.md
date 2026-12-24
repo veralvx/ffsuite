@@ -44,7 +44,7 @@ Moved from that run-book; nixos-config's own couplings stay there.
     `ffmpeg -h filter=gblur`), and its floats still overflow past sigma 113 at 6 for PQ's peak
     (`graph/light.py`: 100): `python3 .agents/skills/vfx-blur/scripts/measure.py` measures it.
     zscale still weighs a frame's colours by its alpha unless its `alpha_mode` says so, and drops an
-    ICC profile.
+    ICC profile, as mergeplanes does.
 16. `-noaccurate_seek` still starts at the keyframe before -ss, and a raw stream still yields no
     frames after `-ss 0` (`subs/layout.py` samples it unseeked).
 17. palettegen still reserves a transparency slot by default; negate is still 255-v; gblur still
@@ -52,7 +52,10 @@ Moved from that run-book; nixos-config's own couplings stay there.
     fails on split-and-merged graphs.
 18. noise's uniform mode still adds RAND_N(s) - s/2 (odd s unbiased), chromashift still reads
     y - offset (positive: down), and swscale still dithers when it reduces bit depth.
-19. geq still clamps float output to [0, 1] (the CRT masks are stored / K); a looped generated
+19. geq's float output is still not clamped (an HDR mosaic's light goes past 1; this list said it
+    was, to [0, 1]: no release since 5.1, the first with floats, does), its `psum` still a sum in doubles that goes on mirrored past the edge, and
+    pixelize still takes no floats, a block of 1024 at most, `mode=max`:
+    `python3 .agents/skills/vfx-pixelate/scripts/measure.py` measures them; a looped generated
     source blended in still keeps frames and timestamps; CRT-Royale's beam defaults still
     0.02-0.3, power 1/3, geometry flat.
 20. MAX_AUTO_THREADS still 16 in libavcodec and libavutil (else `media/run.py`'s threshold
@@ -107,4 +110,5 @@ Moved from that run-book; nixos-config's own couplings stay there.
     from a deep `gbrap` to the `gbrp` of its depth and back (`ff_copyPlane`: `graph/source.py`'s
     `PACKED`); what codec holds an alpha (`plan/encode.py`, `holds_alpha`); blend's
     16-bit screen still overflows (`effects/halation.py`); mergeplanes still drops the primaries'
-    and transfer's names (`tagged`); the `ass` filter's `alpha` still thins an opaque picture's.
+    and transfer's names (`tagged`); the `ass` filter's `alpha` still thins an opaque picture's; swscale's
+    RGB to a deep grey is still a 256th too light, and dithers (`grey`).

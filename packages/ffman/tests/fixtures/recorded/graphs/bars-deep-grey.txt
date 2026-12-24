@@ -1,0 +1,4 @@
+[0:V:0]split=2[bg][fg]
+[bg]format=gbrp16le,zscale=transferin=bt709:transfer=linear,format=gbrpf32le,zscale=w=758:h=426:filter=lanczos,crop=240:426,gblur=sigma=4:sigmaV=4:steps=6,zscale=transferin=linear:transfer=bt709,format=gbrp16le,setparams=color_trc=unknown,colorchannelmixer=gr=0.299:gg=0.587:gb=0.114,zscale,format=gbrp10le,extractplanes=g,setparams=colorspace=unknown,format=gray10le[bgb]
+[fg]scale=240:426:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int[fgs]
+[bgb][fgs]overlay=(W-w)/2:(H-h)/2:format=auto,format=gray10le,setsar=1[v]

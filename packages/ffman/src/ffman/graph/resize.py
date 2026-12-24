@@ -12,9 +12,9 @@ from fractions import Fraction
 from typing import Final, Literal
 
 from ffman.graph import Filter, Labels, Open
-from ffman.graph.light import from_light, gaussian, profiled, to_light, with_profile
+from ffman.graph.light import coded_in, from_light, gaussian, profiled, to_light, with_profile
 from ffman.graph.sizes import Displayed, Target
-from ffman.graph.source import halved, packed, planar
+from ffman.graph.source import grey, halved, packed, planar
 from ffman.media.probe import Video
 from ffman.values import decimal
 
@@ -154,8 +154,8 @@ def _blurred_bars(
     )
     if own:
         size = Filter("scale", (str(target.width), str(target.height)))
-        behind = with_profile(behind, Open(own).then(size), labels, clear=picture.clear)
-    behind = behind.then(*(() if picture.clear else packed(video)), *restore)
+        behind = with_profile(behind, Open(own).then(size), labels, coded_in(clear=picture.clear))
+    behind = behind.then(*(() if picture.clear else (*packed(video), *grey(video))), *restore)
     fitted_scale = _scaled(target, ("force_original_aspect_ratio", "decrease"), *picture.even)
     ahead = Open((front,)).then(fitted_scale)
     overlay = Filter("overlay", ("(W-w)/2", "(H-h)/2", ("format", "auto")))
