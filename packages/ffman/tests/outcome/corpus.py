@@ -91,6 +91,13 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
     "v60.mp4": (*_LAVFI, "testsrc2=s=320x180:r=60:d=0.4", *_H264),
     "ntsc.mp4": (*_LAVFI, "testsrc2=s=320x180:r=30000/1001:d=0.4", *_H264),
     "inter.mp4": (*_PICTURE, *_H264, "-vf", "setfield=tff", "-flags", "+ildct+ilme"),
+    "turned.mp4": ("-display_rotation", "90", "-i", "inter.mp4", "-c", "copy"),  # its fields too
+    "dv.avi": (  # fields its stream does not name
+        *(*_LAVFI, "testsrc2=s=720x576:r=25:d=0.2", "-vf", "setfield=bff", "-flags", "+ildct+ilme"),
+        *("-c:v", "dvvideo", "-pix_fmt", "yuv420p"),
+    ),
+    "deep.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "yuv420p10le"),
+    "clear.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "yuva420p", *_colour(1, 1, 1)),
     "v.h264": (
         "-i",
         "v.mp4",
@@ -603,6 +610,10 @@ def _resize() -> list[Case]:
         _conv("resize/clear-gif", "-i", "clear.png", "-w", "160", "-o", "x.gif"),
         _conv("resize/fast-gif", "-i", "v60.mp4", "-w", "160", "-o", "x.gif"),
         _conv("resize/interlaced", "-i", "inter.mp4", "-w", "160"),
+        _conv("resize/interlaced-turned", "-i", "turned.mp4", "-w", "160"),
+        _conv("resize/interlaced-dv", "-i", "dv.avi", "-w", "160", "--video-codec", "ffv1"),
+        _conv("resize/odd-still", "-i", "p.jpg", "-w", "101", "-o", "o.webp"),
+        _conv("resize/odd-clear-still", "-i", "clear.mkv", "-w", "101", "-o", "o.webp"),
         _conv("resize/two-pictures", "-i", "two.mkv", "-w", "160"),
         _conv("remux/timecode", "-i", "coded.mp4", "--audio-codec", "aac"),
         _conv("remux/timecode-mkv", "-i", "coded.mp4", "-o", "x.mkv"),
@@ -634,6 +645,8 @@ def _effects() -> list[Case]:
             "-o",
             "x.mp4",
         ),
+        _conv("vfx/deep", "-i", "deep.mkv", "--vfx", "halation"),
+        _conv("vfx/clear-drawn", "-i", "clear.mkv", "--vfx", "camcorder"),
         _conv("vfx/hdr", "-i", "hdr.mp4", "--vfx", "blur", "--vfx", "halation"),
     ]
     return [
@@ -733,6 +746,10 @@ def _burn() -> list[Case]:
         _conv("burn/odd-width", *_SRT, "-w", "161"),
         _conv("burn/bblur", *_SRT, "-w", "108", "-a", "9:16", "-b"),
         _conv("burn/no-duration", "-i", "v.h264", "--burn-subs", "regular.srt", "-o", "x.mp4"),
+        _conv("burn/clear", "-i", "clear.mkv", "--burn-subs", "regular.srt"),
+        _conv(
+            "burn/clear-effect", "-i", "clear.mkv", "--burn-subs", "regular.srt", "--vfx", "blur"
+        ),
         _conv("burn/hdr", "-i", "hdr.mp4", "--burn-subs", "regular.srt"),
         _conv("burn/to-png", *_SRT, "--vfx", "datamosh", "-o", "x.png"),
         _conv("burn/on-png", "-i", "p.png", "--burn-subs", "regular.srt"),

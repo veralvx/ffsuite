@@ -14,6 +14,7 @@ DEINTERLACE: Final = Filter("bwdif", (("mode", "send_frame"), ("parity", "auto")
 # ffmpeg); pal8's colours may have one
 _ALPHA: Final = re.compile(r"rgba|bgra|argb|abgr|gbrap|yuva|ayuv|vuya|uyva|ya\d|yaf|pal8")
 # a depth past 8 bits: a component's, or an RGB's pixel's, then its byte order
+_HALVED: Final = re.compile(r"(?:yuv[aj]?4(?!44)|nv(?!24|42)|p[02]|y21|yuyv|uyvy|uyyv|yvyu|v210)")
 _DEEP: Final = re.compile(r"(?:9|1[0246]|32|48|64|96|128|nv20|xv3[06])(?:msb)?(?:le|be)$|v30xle$")
 _UNSAID: Final = frozenset({"unknown", "reserved"})  # ffprobe's names for no tag
 # mergeplanes' map: the drawn picture's G, B and R, then the other input's one plane
@@ -22,6 +23,11 @@ _FOUR: Final = tuple(
     for plane, taken in enumerate(((0, 0), (0, 1), (0, 2), (1, 0)))
     for part, at in zip("sp", taken, strict=True)
 )
+
+
+def halved(video: Video) -> bool:
+    """Whether its pixel format holds fewer colours than pixels: a chroma's for two or four."""
+    return _HALVED.match(video.pix_fmt or "") is not None
 
 
 def interlaced(video: Video) -> bool:
@@ -58,6 +64,11 @@ def deep(video: Video) -> bool:
 def rgb(video: Video) -> str:
     """Planar RGB at the source's depth: 8 bits, or 16."""
     return "gbrp16le" if deep(video) else "gbrp"
+
+
+def planar(video: Video) -> str:
+    """Planar RGB at the source's depth, its alpha kept."""
+    return _rgba(video) if transparent(video) else rgb(video)
 
 
 def aside(

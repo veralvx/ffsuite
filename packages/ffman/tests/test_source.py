@@ -1,8 +1,9 @@
 """What the source holds, kept: its depth, alpha, fields, light and rate (graph/source.py...)."""
 
 import json
+from dataclasses import replace
 from fractions import Fraction
-from typing import Literal
+from typing import Literal, cast
 
 import pytest
 
@@ -14,7 +15,7 @@ from ffman.graph import Labels, Open
 from ffman.graph.gif import gif_tail
 from ffman.graph.light import check_blur, from_light, to_light
 from ffman.graph.sizes import Displayed, Target
-from ffman.graph.source import deep, interlaced, rgb, transparent
+from ffman.graph.source import deep, fields_note, halved, interlaced, rgb, tagged, transparent
 from ffman.media.probe import Rational, Video, parse
 from ffman.plan.geometry import check_fit
 from tests.support.media import tool
@@ -81,6 +82,48 @@ def test_every_format_ffmpeg_has(ffmpeg: str) -> None:
 )
 def test_which_pictures_are_fields(order: str | None, *, fields: bool) -> None:
     assert interlaced(video(field_order=order)) is fields
+
+
+@pytest.mark.parametrize("order", ["tt", "progressive"])
+@pytest.mark.parametrize("rotation", [None, "0", "90", "180", "-90"])
+def test_a_turned_pictures_fields_are_left(order: str, rotation: str | None) -> None:
+    held = replace(video(field_order=order), rotation=rotation)
+    square = rotation in {None, "0"}
+    assert interlaced(held) is (order == "tt" and square)
+    told = {
+        True: "interlaced: deinterlaced, a frame a pair of fields",
+        False: "interlaced, and turned by its display matrix: its fields left as they are",
+    }
+    assert fields_note(held) == (told[square] if order == "tt" else None)
+
+
+@pytest.mark.parametrize(
+    ("primaries", "transfer", "said"),
+    [
+        ("bt2020", "smpte2084", "setparams=color_primaries=bt2020:color_trc=smpte2084"),
+        ("bt709", None, "setparams=color_primaries=bt709"),
+        ("unknown", "bt709", "setparams=color_trc=bt709"),
+        ("reserved", "unknown", None),
+        (None, None, None),
+    ],
+)
+def test_the_colours_names_a_merge_is_given(
+    primaries: str | None, transfer: str | None, said: str | None
+) -> None:
+    held = video(color_primaries=primaries, color_transfer=transfer)
+    assert [f.render() for f in tagged(held)] == ([] if said is None else [said])
+
+
+@pytest.mark.ffmpeg
+def test_every_format_of_halved_colours(ffprobe: str) -> None:
+    listed = tool(ffprobe, "-v", "error", "-show_pixel_formats", "-of", "json")
+    formats = cast("dict[str, list[dict[str, object]]]", json.loads(listed))["pixel_formats"]
+    for of in formats:
+        flags = cast("dict[str, int]", of["flags"])
+        if flags["hwaccel"] or str(of["name"]).startswith("bayer"):
+            continue
+        shifts = (of.get("log2_chroma_w"), of.get("log2_chroma_h"))
+        assert halved(video(pix_fmt=str(of["name"]))) == any(shifts), of["name"]
 
 
 def built(pix_fmt: str) -> str:

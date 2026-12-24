@@ -424,6 +424,20 @@ def test_halation_leaves_black_black(capsys: pytest.CaptureFixture[str], pix_fmt
     assert max(raw(*GEN, "-i", "o.mkv", "-f", "rawvideo", "-pix_fmt", "gray", "-")) <= 1
 
 
+@pytest.mark.parametrize("transfer", ["smpte2084", "arib-std-b67"])
+def test_an_hdr_whites_blurred_bars_are_as_bright(
+    capsys: pytest.CaptureFixture[str], transfer: str
+) -> None:
+    tagged = f"setparams=color_trc={transfer}:color_primaries=bt2020:colorspace=bt2020nc"
+    white = (
+        f"color=white:s=192x108:d=0.04,scale=out_color_matrix=bt2020nc,format=yuv420p10,{tagged}"
+    )
+    _ = tool(*GEN, "-f", "lavfi", "-i", white, "-c:v", "ffv1", "in.mkv")
+    _ = converted(capsys, "-i", "in.mkv", "-w", "100", "-H", "100", "--bblur", "5", "-o", "o.mkv")
+    first = raw(*GEN, "-i", "o.mkv", "-f", "rawvideo", "-pix_fmt", "yuv420p10le", "-")[:2]
+    assert abs(int.from_bytes(first, "little") - 940) <= 4  # limited range's white, in the bar
+
+
 @pytest.mark.parametrize(
     ("effect", "pix_fmt"),
     [("invert", "yuva444p10le"), ("blur", "yuva420p"), ("chromatic-aberration", "yuv420p10le")],
@@ -446,6 +460,27 @@ def test_an_interlaced_dv_is_deinterlaced(capsys: pytest.CaptureFixture[str], ex
     lossless = ("--video-codec", "ffv1")
     said = converted(capsys, "-i", f"in.{ext}", "--vfx", "invert", *lossless, "-o", "o.mkv")
     assert "ffman: interlaced: deinterlaced, a frame a pair of fields\n" in said
+
+
+@pytest.mark.parametrize("ext", ["webp", "tiff", "png", "jpg"])
+@pytest.mark.parametrize("size", [("-w", "40"), ("-w", "41", "-H", "23", "--resize-mode", "cover")])
+def test_a_stills_odd_size_is_its_own(
+    ffprobe: str, capsys: pytest.CaptureFixture[str], ext: str, size: tuple[str, ...]
+) -> None:
+    _ = tool(
+        *GEN,
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=s=160x90",
+        "-pix_fmt",
+        "yuvj420p",
+        "-frames:v",
+        "1",
+        "in.jpg",
+    )
+    _ = converted(capsys, "-i", "in.jpg", *size, "-o", f"o.{ext}")
+    assert probe(ffprobe, f"o.{ext}", "stream=width,height") == f"{size[1]}x23"
 
 
 @pytest.mark.parametrize("ext", ["avi", "ts", "mkv"])

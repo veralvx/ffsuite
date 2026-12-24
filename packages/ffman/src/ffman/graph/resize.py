@@ -6,13 +6,15 @@ picture, covered and blurred, behind itself: blurred in linear light (a blur
 averages light), in 16-bit RGB, from before the scale (scaling averages too).
 """
 
+import math
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Final, Literal
 
 from ffman.graph import Filter, Labels, Open
-from ffman.graph.light import check_blur, from_light, to_light
+from ffman.graph.light import HDR, check_blur, from_light, to_light
 from ffman.graph.sizes import Displayed, Target
+from ffman.graph.source import halved, planar
 from ffman.media.probe import Video
 from ffman.values import decimal
 
@@ -97,6 +99,9 @@ def head(  # noqa: PLR0913 -- the resize, the picture, its labels, where from; t
     source, target = picture.source, picture.target
     size = (str(target.width), str(target.height))
     graph = Open(("0:V:0",)) if start is None else start  # Open(()): unlabelled, for -vf
+    if not picture.moving and (target.width % 2 or target.height % 2) and halved(picture.video):
+        # else pad and crop, on colours halved, round an image's odd side to an even one
+        graph = graph.then(Filter("format", (planar(picture.video),)))
     if source.sar != 1:
         graph = graph.then(Filter("scale", ("iw*sar", "ih", ("flags", SCALER))), _SQUARE)
     match mode:
@@ -111,6 +116,18 @@ def head(  # noqa: PLR0913 -- the resize, the picture, its labels, where from; t
             return graph.then(fit, pad, _SQUARE), None
         case _:  # fit, the borders the picture blurred
             return _blurred_bars(bblur, picture, graph, labels, measure=measure)
+
+
+def _covering(video: Video, source: Displayed, target: Target) -> Filter:
+    """The picture's light scaled to cover the target.
+
+    An HDR one's in floats, past 1.0 above 100 nits: zscale's, for swscale clips them to it.
+    """
+    if video.color_transfer not in HDR:
+        return _scaled(target, ("force_original_aspect_ratio", "increase"))
+    zoom = max(Fraction(target.width, source.width), Fraction(target.height, source.height))
+    size = ((k, str(math.ceil(v * zoom))) for k, v in (("w", source.width), ("h", source.height)))
+    return Filter("zscale", (*size, ("filter", "lanczos")))
 
 
 def _blurred_bars(
@@ -130,7 +147,7 @@ def _blurred_bars(
     chains = graph.then(Filter("split", ("2",))).end((back, front))
     behind = Open((back,)).then(
         *to_light(video),
-        _scaled(target, ("force_original_aspect_ratio", "increase")),
+        _covering(video, source, target),
         Filter("crop", (str(target.width), str(target.height))),
         _BLACK if measure else Filter("gblur", (("sigma", sigma), ("steps", BLUR_STEPS))),
         *from_light(video),
