@@ -28,12 +28,12 @@ def _mutmut(folder: Path, *args: str) -> str:
 
 
 def _run(folder: Path) -> None:
-    """``mutmut run``, each of its pytests' temporary folders apart (``apart.py``)."""
+    """``mutmut run``: its pytests' temporary folders apart (``apart.py``), no timer (``timed.py``)."""
     path = os.pathsep.join(filter(None, (str(Path(__file__).parent), os.environ.get("PYTHONPATH"))))
-    options = f"{os.environ.get('PYTEST_ADDOPTS', '')} -p apart"
+    options = f"{os.environ.get('PYTEST_ADDOPTS', '')} -p apart --timeout=600"
     with tempfile.TemporaryDirectory() as root:  # what a mutant killed outright leaves goes too
         added = {"PYTHONPATH": path, "PYTEST_ADDOPTS": options, "PYTEST_DEBUG_TEMPROOT": root}
-        command = [sys.executable, "-m", "mutmut", "run"]
+        command = [sys.executable, "-m", "timed", "run"]
         _ = subprocess.run(command, cwd=folder, env=os.environ | added, check=True)  # noqa: S603 -- mutmut
 
 

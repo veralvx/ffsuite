@@ -1,0 +1,6 @@
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:clear.mkv
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:clear.mkv -map '0:V?' -c:v ffv1 -level 3 -g 1 -slicecrc 1 -color_range pc -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.mkv
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:clear.mkv -filter_complex '[0:V:0]format=gbrap16le,setparams=alpha_mode=premultiplied,zscale=transferin=bt709:transfer=linear,format=gbrapf32le,setparams=alpha_mode=straight,premultiply=inplace=1,gblur=sigma=1.8:sigmaV=1.8:steps=6,unpremultiply=inplace=1,setparams=alpha_mode=premultiplied,zscale=transferin=linear:transfer=bt709,format=gbrap16le,setparams=alpha_mode=straight,setparams=color_trc=unknown,format=yuva444p12le[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v ffv1 -level 3 -g 1 -slicecrc 1 -color_range pc -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.mkv
+clear.ffman.mkv
+exit 0

@@ -45,7 +45,7 @@ def read_file(path: str) -> bytes:
     """An input file's bytes; refused when there is no such file (a directory is none)."""
     try:
         return Path(path).read_bytes()
-    except (FileNotFoundError, IsADirectoryError):
+    except FileNotFoundError, IsADirectoryError:
         refuse(f"no such file: {path}")
 
 

@@ -19,6 +19,7 @@ from ffman.plan.encode import (
     container_flags,
     ffv1_slices,
     gif_args,
+    holds_alpha,
     image_args,
     lossless_args,
     lost_notes,
@@ -41,6 +42,7 @@ ONE_FRAME: Final = ("-frames:v", "1", "-update", "1")  # one picture, written ov
 class Passes:
     """What the effects' own passes give the render: its inputs, its picture, its output options."""
 
+    plain: list[str]  # before the source: ffmpeg's C alone, for a small picture's blur
     inputs: list[str]  # after the source: the mosh pass's file, the palette
     graph: Open
     output: list[str]  # after the mosh: a constant frame rate
@@ -105,6 +107,16 @@ def encoding(
     return VideoEncoding(codec, audio, kept_subtitles, attached, streams)
 
 
+def clear(o: ConvertOptions, encoded: Encoding, video: Video, out_ext: str) -> bool:
+    """Whether the output keeps a transparency of the source's (a GIF's pixel: clear or opaque)."""
+    if not transparent(video) or _moshed(o):
+        return False
+    if isinstance(encoded, GifEncoding):
+        return True
+    codec = encoded.encoder if isinstance(encoded, ImageEncoding) else encoded.codec
+    return holds_alpha(codec, out_ext, video.pixels)
+
+
 @dataclass(frozen=True, slots=True)
 class Render:
     """What the last pass needs: where, its encoding, the source's streams, the picture's graph."""
@@ -120,7 +132,7 @@ class Render:
 
 def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
     """The last pass, as bash's resize and overlay both ended: GIF, image, or the video."""
-    inputs = ["-i", file_url(o.input), *r.passes.inputs]
+    inputs = [*r.passes.plain, "-i", file_url(o.input), *r.passes.inputs]
     extra, kept = kept_metadata(inputs, r.applied.path)  # a GIF, an image: none (3.10)
     match r.encoding:
         case GifEncoding():

@@ -1,13 +1,17 @@
 """The mutation gate's judgement (``tests/mutation/judge.py``): what a surviving mutant may be."""
 
 import os
+import runpy
+import sys
 from collections import Counter
 from pathlib import Path
+from pkgutil import resolve_name
+from types import ModuleType
 from typing import Final
 
 import pytest
 
-from tests.mutation import apart
+from tests.mutation import apart, timed
 from tests.mutation.judge import LISTS, Mutant, by_rule, judged, listed, read
 
 _MUTATED: Final = """\
@@ -147,3 +151,23 @@ def test_each_run_s_temporary_folders_are_apart(
     assert (made.parent, made.is_dir()) == (tmp_path, True)
     apart.pytest_unconfigure()
     assert (os.environ.get(root), made.exists()) == (before, False)
+
+
+def test_mutmut_s_timer_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """It signals a process number, whosever it is by then."""
+    seen: list[object] = []
+
+    def mutmut(name: str, **_how: object) -> dict[str, object]:
+        seen.extend((name, resolve_name(timed.TIMER)))
+        return {}
+
+    timer = object()  # mutmut stood in for: Nix's checks run without it
+    for name in ("mutmut", "mutmut.workers", "mutmut.workers.isolation"):
+        monkeypatch.setitem(sys.modules, name, ModuleType(name))
+    monkeypatch.setattr(
+        sys.modules["mutmut.workers.isolation"], "register_timeout", timer, raising=False
+    )
+    monkeypatch.setattr(runpy, "run_module", mutmut)
+    timed.main()
+    assert seen == ["mutmut", timed.untimed]
+    assert resolve_name(timed.TIMER) is timer

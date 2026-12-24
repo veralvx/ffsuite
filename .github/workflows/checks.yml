@@ -1,5 +1,5 @@
 # csan's checks.yml, adapted: the dev group (ruff, basedpyright, ty, vulture, pytest) on
-# each supported Python, without ffmpeg -- the runner image has none (actions/runner-images'
+# Python 3.15, the packages' floor, without ffmpeg -- the runner image has none (actions/runner-images'
 # Ubuntu 24.04 list). The tests needing the pinned ffmpeg 9.0 or FLAC 1.5 -- marked `ffmpeg`, by
 # hand or by the fixture they take (the conftests) -- are left out here and run in nix.yml.
 name: Checks
@@ -21,12 +21,8 @@ permissions:
 
 jobs:
   checks:
-    name: Checks (Python ${{ matrix.python-version }})
+    name: Checks (Python 3.15)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.13", "3.14", "3.15"]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,7 +30,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.15"
 
       - name: Lock and environment
         run: |
@@ -48,12 +44,10 @@ jobs:
           uv run --no-sync ruff format --check
 
       - name: Types (basedpyright)
-        # the matrix's Python: pyproject.toml's pythonVersion (the floor) would override the
-        # environment's, analysing 3.13 on each
-        run: uv run --no-sync basedpyright --pythonversion ${{ matrix.python-version }}
+        run: uv run --no-sync basedpyright
 
       - name: Types (ty)
-        run: uv run --no-sync ty check --python-version ${{ matrix.python-version }} --output-format=github
+        run: uv run --no-sync ty check --output-format=github
 
       - name: Dead code
         run: uv run --no-sync vulture

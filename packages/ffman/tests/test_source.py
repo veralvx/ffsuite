@@ -13,7 +13,6 @@ from ffman.effects.stages import ALL, STAGE_A, Effects, chain, keeps_alpha
 from ffman.errors import FfmanError
 from ffman.graph import Labels, Open
 from ffman.graph.gif import gif_tail
-from ffman.graph.light import check_blur, from_light, to_light
 from ffman.graph.sizes import Displayed, Target
 from ffman.graph.source import (
     deep,
@@ -232,18 +231,6 @@ def test_whose_alpha_is_kept() -> None:
     assert not keeps_alpha(Effects(asked, clear, Labels()), STAGE_A)
 
 
-@pytest.mark.parametrize("transfer", ["smpte2084", "arib-std-b67"])
-def test_an_hdr_pictures_light_is_in_floats(transfer: str) -> None:
-    held = video(color_transfer=transfer)
-    there = Open(("a",)).then(*to_light(held)).close("b").render()
-    assert (
-        there
-        == f"[a]format=gbrp16le,zscale=transferin={transfer}:transfer=linear,format=gbrpf32le[b]"
-    )
-    back = Open(("a",)).then(*from_light(held)).close("b").render()
-    assert back == f"[a]zscale=transferin=linear:transfer={transfer},format=gbrp16le[b]"
-
-
 @pytest.mark.parametrize(
     ("rate", "loop", "fps"),
     [
@@ -313,11 +300,3 @@ def test_a_fit_too_thin(
     shapes = f"{size[0]}x{size[1]} into {target[0]}x{target[1]}"
     why = f"a fit of {shapes} leaves no picture: --resize-mode cover or stretch"
     assert str(refused.value) == why
-
-
-def test_a_blur_of_one_pixel() -> None:
-    with pytest.raises(FfmanError) as refused:
-        check_blur("--bblur", 1, 1)
-    assert str(refused.value) == "--bblur: a picture of one pixel has none beside it to blur with"
-    check_blur("--bblur", 1, 2)
-    check_blur("--bblur", 2, 1)

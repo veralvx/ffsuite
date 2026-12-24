@@ -170,7 +170,7 @@ def overridden(text: str) -> str:
     return "".join(kept) + text[k:]
 
 
-def _tag(text: str, found: re.Match[str], fonts: "_Fonts") -> tuple[str, int]:
+def _tag(text: str, found: re.Match[str], fonts: _Fonts) -> tuple[str, int]:
     r"""What ffmpeg's subrip decoder writes for a ``<`` a tag follows, and where it goes on.
 
     Its name, after spaces, to the first space. A name it knows (``_KNOWN``): a block (``fonts``);

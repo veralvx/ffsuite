@@ -1,7 +1,7 @@
 """The Unicode Character Database's tables ffman reads: generated, never edited by hand.
 
 python -m tests.support.ucd UCD_DIR > src/ffman/subs/ucd.py -- Unicode 15.1, every property
-ffman reads, whatever the Python: unicodedata is the interpreter's (3.13's 15.1, 3.14's 16.0),
+ffman reads, whatever the Python: unicodedata is the interpreter's (3.14's 16.0, 3.15's 17.0),
 and a subtitle would break by which ran it. tests/test_ucd.py checks it is that output, byte
 for byte.
 """

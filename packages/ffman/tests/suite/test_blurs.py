@@ -4,10 +4,11 @@ A blur averages light: gamma-encoded, a fine black/white pattern kept 38% of
 it, and a red|green edge dipped below red's own luminance. The PNGs are sRGB.
 """
 
+import numpy as np
 import pytest
 
-from tests.support.measures import border_detail, light, red_green_dip, roundness
-from tests.support.media import ff, tool
+from tests.support.measures import border_detail, frames_of, light, red_green_dip, roundness
+from tests.support.media import ff, probe, tool
 
 GEN = ("ffmpeg", "-v", "error", "-y")
 
@@ -137,3 +138,211 @@ def test_a_fixed_sigma_does_not(
 ) -> None:  # S203
     ratio = detail_ratio(ffmpeg, capsys, detailed, "6")
     assert ratio > 1.3, ratio
+
+
+def drawn(name: str, source: str, *how: str) -> str:
+    """One frame of lavfi's ``source`` in ``name``, in the test's directory."""
+    _ = tool(*GEN, "-f", "lavfi", "-i", source, "-frames:v", "1", *how, name)
+    return name
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("sigma", ["90", "200", "1024"])
+def test_a_large_blur_leaves_a_plain_picture_plain(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], sigma: str
+) -> None:
+    # gblur's floats overflowed: white from 90, black at 400
+    plain = drawn("g.png", "color=gray:s=64x48")
+    assert ff(capsys, "-i", plain, "--vfx", f"blur:{sigma}", "-o", "o.png", "-y")[0] == 0
+    before, after = (frames_of(ffmpeg, p, "gray", (48, 64)) for p in (plain, "o.png"))
+    assert np.array_equal(before, after)
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+def test_bars_of_a_large_auto_blur_are_the_pictures(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    plain = drawn("p.png", "color=gray:s=108x192")
+    asked = ("-w", "3840", "-a", "16:9", "--bblur")
+    status, notes = ff(capsys, "-i", plain, *asked, "-o", "o.png", "-y")
+    assert (status, "sigma 111.0" in notes) == (0, True)
+    assert np.unique(frames_of(ffmpeg, "o.png", "gray", (2160, 3840))).size == 1
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+def test_a_large_blur_on_tall_pixels(ffmpeg: str, capsys: pytest.CaptureFixture[str]) -> None:
+    # 2048 across: past gblur's 1024, which refused it
+    tall = drawn("t.mkv", "color=gray:s=2100x16,setsar=1/2", "-c:v", "ffv1")
+    asked = ("--vfx", "blur:1024", "--video-codec", "ffv1")
+    assert ff(capsys, "-i", tall, *asked, "-o", "o.mkv", "-y")[0] == 0
+    before, after = (frames_of(ffmpeg, p, "gray", (16, 2100)) for p in (tall, "o.mkv"))
+    assert np.array_equal(before, after)
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("pix_fmt", ["gray", "gray10le"])
+def test_a_blur_keeps_the_darkest_codes(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], pix_fmt: str
+) -> None:
+    """Forty codes from black, 32 pixels each: the middle of each, past the blur's reach, is kept."""
+    # in 16 bits of light the first were one: of 10 bits, 0 to 9 all black
+    steps = f"color=black:s=1280x16,format={pix_fmt},geq=lum='trunc(X/32)'"
+    dark = drawn("d.mkv", steps, "-c:v", "ffv1")
+    asked = ("--vfx", "blur:1", "--video-codec", "ffv1")
+    assert ff(capsys, "-i", dark, *asked, "-o", "o.mkv", "-y")[0] == 0
+    before, after = (
+        frames_of(ffmpeg, p, "gray16le", (16, 1280))[0, 8, 16::32] for p in (dark, "o.mkv")
+    )
+    assert np.unique(before).size == 40
+    assert np.array_equal(before, after)
+
+
+# a white square, its surroundings clear over a green none should see
+CLEAR = (
+    "color=green@0:s=96x96,format=rgba,drawbox=32:32:32:32:white@1:t=fill:replace=1,"
+    "format={pix_fmt}"
+)
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("asked", [("--vfx", "blur:4"), ("-w", "96", "-H", "192", "-b", "4")])
+@pytest.mark.parametrize(("pix_fmt", "ext"), [("rgba", "png"), ("gbrap16le", "mkv")])
+def test_a_clear_parts_colours_never_show(
+    ffmpeg: str,
+    capsys: pytest.CaptureFixture[str],
+    asked: tuple[str, ...],
+    pix_fmt: str,
+    ext: str,
+) -> None:
+    """Filter Effects 1, 9.1: blurred premultiplied -- the edge soft, all it shows the square's."""
+    codec = () if ext == "png" else ("-c:v", "ffv1")
+    source, out = drawn(f"c.{ext}", CLEAR.format(pix_fmt=pix_fmt), *codec), f"o.{ext}"
+    into = () if ext == "png" else ("--video-codec", "ffv1")
+    assert ff(capsys, "-i", source, *asked, *into, "-o", out, "-y")[0] == 0
+    height = 192 if "-H" in asked else 96
+    seen = frames_of(ffmpeg, out, "rgba", (height, 96, 4)).reshape(-1, 4)
+    alpha = seen[:, 3]
+    codes = set(alpha.astype(np.uint8).tobytes())
+    assert (min(codes), max(codes)) == (0, 255)
+    assert len(codes) > 20  # soft: it was the square's own, all or nothing
+    shown = seen[alpha > 8, :3]
+    assert np.all(shown >= 250)
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("depth", ["rgb24", "rgb48be"])
+@pytest.mark.parametrize(
+    "effects", [("blur",), ("blur", "pixelate"), ("camcorder", "blur"), ("crt",)]
+)
+def test_an_image_keeps_its_depth(
+    ffprobe: str, capsys: pytest.CaptureFixture[str], depth: str, effects: tuple[str, ...]
+) -> None:
+    held = drawn("i.png", "testsrc2=s=64x48", "-pix_fmt", depth)
+    asked = [arg for name in effects for arg in ("--vfx", name)]
+    assert ff(capsys, "-i", held, *asked, "-o", "o.png", "-y")[0] == 0
+    assert probe(ffprobe, "o.png", "stream=pix_fmt") == depth
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+def test_a_dither_colours_a_faint_picture_as_an_opaque_one(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # paletteuse gave every pixel under half clear one colour
+    seen: list[bytes] = []
+    for name, alpha in (("faint.png", 100), ("whole.png", 255)):
+        held = drawn(name, f"testsrc2=s=96x64,format=gbrap,lutrgb=a={alpha}")
+        assert ff(capsys, "-i", held, "--vfx", "dither", "-o", "o.png", "-y")[0] == 0
+        seen.append(frames_of(ffmpeg, "o.png", "rgb24", (64, 96, 3)).tobytes())
+    assert seen[0] == seen[1]
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+def test_a_picture_that_keeps_no_transparency_is_blurred_as_it_is_seen(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Weighed by an alpha the JPEG drops, the square would spread, solid, over the black."""
+    square = "drawbox=32:32:32:32:white@1:t=fill:replace=1"
+    clear = drawn("c.png", f"color=black@0:s=96x96,format=rgba,{square}")
+    whole = drawn("w.png", f"color=black:s=96x96,format=rgb24,{square}")
+    seen: list[bytes] = []
+    for source in (clear, whole):
+        assert ff(capsys, "-i", source, "--vfx", "blur:4", "-o", "o.jpg", "-y")[0] == 0
+        seen.append(frames_of(ffmpeg, "o.jpg", "rgb24", (96, 96, 3)).tobytes())
+    assert seen[0] == seen[1]
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("size", [(1, 1), (1, 4), (1, 40), (2, 300), (16, 300), (100, 1), (100, 3)])
+def test_a_small_picture_blurred(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], size: tuple[int, int]
+) -> None:
+    """gblur's vector code gave pixels past white, or wrote past its memory."""
+    width, height = size
+    stripes = f"color=black:s={width}x{height},format=gray,geq=lum='64+128*mod(X+Y\\,2)'"
+    held = drawn("s.png", stripes)
+    assert ff(capsys, "-i", held, "--vfx", "blur:3", "-o", "o.png", "-y")[0] == 0
+    seen = frames_of(ffmpeg, "o.png", "gray", (height, width))
+    if size == (1, 1):
+        assert seen.tolist() == [[[64]]]
+    else:  # the light of 64 and of 192, and between them (sRGB): 0.051, 0.527: 0.289, a code of 146
+        inner = seen[:, height // 3 : height - height // 3, width // 3 : width - width // 3]
+        assert np.all(abs(inner - 146) <= 12)
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("asked", [("--vfx", "blur:4"), ("-w", "96", "-H", "192", "-b", "4")])
+def test_a_greys_soft_edge_is_as_grey(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], asked: tuple[str, ...]
+) -> None:
+    """Weighed again by zscale around its curve, it turned white where clear."""
+    square = "color=black@0:s=96x96,format=rgba,drawbox=32:32:32:32:0x808080@1:t=fill:replace=1"
+    assert ff(capsys, "-i", drawn("g.png", square), *asked, "-o", "o.png", "-y")[0] == 0
+    seen = frames_of(ffmpeg, "o.png", "rgba", (192 if "-H" in asked else 96, 96, 4)).reshape(-1, 4)
+    assert np.all(abs(seen[seen[:, 3] > 8, :3] - 128) <= 1)
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+def test_a_grey_image_blurred_is_grey(ffmpeg: str, capsys: pytest.CaptureFixture[str]) -> None:
+    """Dithered to 8 bits plane by plane, 550 of its pixels were tinted."""
+    held = drawn("g.png", "testsrc2=s=250x186,format=gray", "-pix_fmt", "gray")
+    assert ff(capsys, "-i", held, "--vfx", "blur:3", "-o", "o.png", "-y")[0] == 0
+    seen = frames_of(ffmpeg, "o.png", "rgb24", (186, 250, 3))
+    assert np.array_equal(seen.max(axis=-1), seen.min(axis=-1))
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("sigma", ["0.0001", "0.001"])
+def test_a_blur_too_small_to_see_changes_nothing(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], sigma: str
+) -> None:
+    held = drawn("i.png", "testsrc2=s=64x48", "-pix_fmt", "rgb24")
+    assert ff(capsys, "-i", held, "--vfx", f"blur:{sigma}", "-o", "o.png", "-y")[0] == 0
+    before, after = (frames_of(ffmpeg, name, "rgb24", (48, 64, 3)) for name in (held, "o.png"))
+    assert np.max(abs(before - after)) <= 1
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("pix_fmt", ["rgb24", "rgba"])
+@pytest.mark.parametrize("asked", [("--vfx", "blur"), ("-w", "64", "-H", "96", "-b")])
+def test_a_blur_keeps_an_icc_profile(
+    ffprobe: str, capsys: pytest.CaptureFixture[str], pix_fmt: str, asked: tuple[str, ...]
+) -> None:
+    wide = "iccgen=color_primaries=smpte432:color_trc=iec61966-2-1"
+    held = drawn("p3.png", f"testsrc2=s=64x48,format={pix_fmt},{wide}")
+    for name in (held, "o.png"):
+        if name != held:
+            assert ff(capsys, "-i", held, *asked, "-o", name, "-y")[0] == 0
+        assert "ICC profile" in probe(ffprobe, name, "frame_side_data=side_data_type")

@@ -34,16 +34,16 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     encoded = render.encoding(o, runner, media, kind, out_ext)
     labels = Labels()
     headed = passes.source(video)
+    clear = render.clear(o, encoded, video, out_ext)
+    sized = passes.frame_for(source, size, video, clear=clear)
     if size is not None and o.resize_mode == "fit":
         check_fit(source, size, video=moving)
     if size is not None:  # bash: no size, no head -- the effects see the frame as it is
         headed, blur_note = head(
-            o.resize_mode, o.bblur, Picture(source, size, video, moving), labels, headed
+            o.resize_mode, o.bblur, Picture(source, size, video, moving, clear), labels, headed
         )
         if blur_note:
             note(blur_note)
-    fx = Effects(
-        o.effects, passes.camcorder(o, runner, media, passes.frame_for(source, size, video)), labels
-    )
+    fx = Effects(o.effects, passes.camcorder(o, runner, media, sized), labels)
     prepared = passes.effects(o, runner, fx, headed, restore=restore)
     render.run(o, runner, render.Render(target, encoded, media, video, fx, prepared, tags))

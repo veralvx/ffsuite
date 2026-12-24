@@ -1,78 +1,125 @@
-"""Light: the transfer curves undone and redone around a blur (lutrgb expressions, 16-bit).
+"""Light: a picture's transfer curve undone and redone around a blur, and the blur itself.
 
-Blurs average light, so they run on it (Poynton's Gamma FAQ: simulating a lens
-needs linear light). The stream's transfer is undone, then redone: sRGB
-(IEC 61966-2-1) for a stream so tagged, or an image untagged; else BT.1886,
-the display's 2.4; PQ and HLG, theirs, by zscale. The bash ffman's light_luts, its
-expressions raw -- ffman.graph escapes them.
+Blurs average light, so they run on it (Poynton's Gamma FAQ: simulating a lens needs linear light;
+Filter Effects 1, section 10: ``feGaussianBlur`` in ``linearRGB``). The curve is the stream's
+(H.273, table 3), undone and redone by zimg (zscale) in floats: in 16 bits of light the darkest
+codes share few values, or none. Clear pixels weigh by their alpha, and the alpha is blurred too
+(Filter Effects 1, section 9.1: premultiplied RGBA): the colours hidden under a clear part
+never show.
 """
 
-from typing import Final, Literal
+import math
+from fractions import Fraction
+from typing import Final
 
-from ffman.errors import refuse
-from ffman.graph import Filter
-from ffman.graph.source import packed
+from ffman.graph import Filter, Labels, Open
+from ffman.graph.source import UNSAID, packed
 from ffman.media.probe import Video
-
-type Transfer = Literal["srgb", "bt1886"]
 
 _IMAGE_CODECS: Final = frozenset(
     {"png", "mjpeg", "webp", "gif", "bmp", "tiff", "jpeg2000", "jpegxl"}
 )
 _SRGB: Final = "iec61966-2-1"
-
-# sRGB's piecewise curve on 16-bit values: linear below 0.04045 (2651/65535) encoded,
-# 0.0031308 (205/65535) linear; the 2.4 power with its 0.055 offset above.
-DECODE: Final[dict[Transfer, str]] = {
-    "srgb": "if(lte(val,2651),val/12.92,pow((val/65535+0.055)/1.055,2.4)*65535)",
-    "bt1886": "pow(val/65535,2.4)*65535",
-}
-ENCODE: Final[dict[Transfer, str]] = {
-    "srgb": "if(lte(val,205),val*12.92,(1.055*pow(val/65535,1/2.4)-0.055)*65535)",
-    "bt1886": "pow(val/65535,1/2.4)*65535",
-}
-
-
+# BT.1886, a display's 2.4: zimg's for BT.709 (gamma.cpp: rec_1886_eotf), whose own curve is a
+# camera's
+_DISPLAY: Final = "bt709"
 # the HDR transfers, as ffprobe and zscale both name them: PQ, SMPTE ST 2084; HLG, ARIB STD-B67
 HDR: Final = frozenset({"smpte2084", "arib-std-b67"})
-RGB16: Final = Filter("format", ("gbrp16le",))
+# the curves of their own, by the same two names: sRGB, H.273's displays of 2.2 and 2.8, no curve,
+# two logarithms. Every other is a camera's (BT.601, BT.2020), shown at 2.4, or none zscale names
+_OWN: Final = HDR | {_SRGB, "bt470m", "bt470bg", "linear", "log100", "log316"}
+_RGB16: Final = Filter("format", ("gbrp16le",))
+_RGBA16: Final = Filter("format", ("gbrap16le",))
+# zscale weighs straight colours by their alpha before its curve, and unweighs them after
+# (vf_zscale.c, n9.0.2; measured: a grey's edge came out white): said to be weighed, they are left
+_LEFT: Final = Filter("setparams", (("alpha_mode", "premultiplied"),))
+_STRAIGHT: Final = Filter("setparams", (("alpha_mode", "straight"),))
+
+STEPS: Final = 6  # gblur's most, its nearest to a Gaussian (decisions.md: Blurs review)
+_LEAST: Final = (
+    0.01  # under it gblur's floats lose the light (0.001: a tenth; measured), nothing blurred
+)
+_WIDEST: Final = 1024  # gblur's largest sigma (vf_gblur.c, n9.0.2)
+# The largest given to one filter of STEPS, with a margin (a PQ's peak overflows from 114): each
+# step multiplies by about sigma^2 / 12, across and down, before one scale at the end (vf_gblur.c):
+# (100^2 / 12)^12 of a PQ's light (100, 10,000 nits) is 1.1e37, a float's most 3.4e38.
+_WHOLE: Final = 100
+_VECTOR: Final = 16  # an AVX-512 register's floats: the columns gblur blurs at once
+_HALVES: Final = 2  # filters of half the steps past it: the same kernel, scaled between
 
 
-def check_blur(flag: str, width: int, height: int) -> None:
-    """Refused: a blur of one pixel -- gblur writes outside its memory there, and ffmpeg aborts.
+def outpaced(width: int, height: int, threads: int) -> bool:
+    """Whether gblur's vector code (x86's AVX2, AVX-512) breaks at a size, blurred by ``threads``.
 
-    vf_gblur.c, n9.0.2.
+    16 columns or fewer are read as 16 where a thread has 16 rows, and one row a thread is misread:
+    pixels past white, or memory past its own (x86/vf_gblur.asm, n9.0.2; measured). Its C is right.
     """
-    if (width, height) == (1, 1):
-        refuse(f"{flag}: a picture of one pixel has none beside it to blur with")
+    return width <= _VECTOR or height <= threads
 
 
-def transfer(video: Video) -> Transfer:
-    """The curve to undo: sRGB when tagged so, or an image untagged; else BT.1886 (light_luts)."""
+def gaussian(across: Fraction, down: Fraction) -> tuple[Filter, ...]:
+    """A Gaussian blur of two sigmas: one gblur, or for a large one several in a row.
+
+    Variances add, so each of n is given sigma / sqrt(n).
+    """
+    widest = max(across, down)
+    if widest <= _WHOLE:
+        return (_gblur(float(across), float(down), STEPS),)
+    times = max(_HALVES, math.ceil((widest / _WIDEST) ** 2))
+    root = math.sqrt(times)
+    return (_gblur(float(across) / root, float(down) / root, STEPS // _HALVES),) * times
+
+
+def _gblur(across: float, down: float, steps: int) -> Filter:
+    """One gblur, its sigmas to the nine digits that tell any two C floats apart (its options')."""
+    sigmas = ((k, f"{max(v, _LEAST):.9g}") for k, v in (("sigma", across), ("sigmaV", down)))
+    return Filter("gblur", (*sigmas, ("steps", str(steps))))
+
+
+def profiled(video: Video) -> bool:
+    """Whether it may hold an ICC profile: an image."""
+    return video.codec in _IMAGE_CODECS
+
+
+def with_profile(soft: Open, own: Open, labels: Labels, *, clear: bool) -> Open:
+    """``soft``, just from light, with the ICC profile of ``own``, a picture of its size.
+
+    zscale drops one with the curve; blend's frames are its first input's, their pixels here the
+    second's.
+    """
+    held, drawn = labels.new("icc"), labels.new("sft")
+    kept = own.then(_RGBA16 if clear else _RGB16).end((held,))
+    given = Filter("blend", (("all_mode", "normal"), ("all_opacity", "0")))
+    return Open((held, drawn), (given,), (*soft.end((drawn,)), *kept))
+
+
+def curve(video: Video) -> str:
+    """The transfer to undo, as zscale names it: the stream's, or an untagged image's sRGB."""
     tag = video.color_transfer
-    untagged_image = video.codec in _IMAGE_CODECS and tag in (None, "unknown")
-    return "srgb" if tag == _SRGB or untagged_image else "bt1886"
+    if (tag is None or tag in UNSAID) and video.codec in _IMAGE_CODECS:
+        return _SRGB
+    return tag if tag in _OWN else _DISPLAY
 
 
-def to_light(video: Video) -> tuple[Filter, ...]:
-    """The picture in RGB, its transfer undone: 16-bit, or a PQ's or HLG's in floats.
+def to_light(video: Video, *, clear: bool) -> tuple[Filter, ...]:
+    """The picture as light: linear RGB in floats.
 
-    Those reach 10,000 and 1,000 nits: in 16 bits their darks, where the eye is finest, would
-    share few values. zimg's curves (zscale), redone by ``from_light``'s same ones.
+    ``clear``: with its alpha, by which it is weighed; else its colours alone.
     """
-    if (hdr := video.color_transfer) in HDR:
-        undone = Filter("zscale", (("transferin", hdr), ("transfer", "linear")))
-        return (*packed(video), RGB16, undone, Filter("format", ("gbrpf32le",)))
-    return (*packed(video), RGB16, _curves(DECODE[transfer(video)]))
+    undone = Filter("zscale", (("transferin", curve(video)), ("transfer", "linear")))
+    if clear:
+        weighed = Filter("premultiply", (("inplace", "1"),))
+        return (_RGBA16, _LEFT, undone, Filter("format", ("gbrapf32le",)), _STRAIGHT, weighed)
+    return (*packed(video), _RGB16, undone, Filter("format", ("gbrpf32le",)))
 
 
-def from_light(video: Video) -> tuple[Filter, ...]:
-    """``to_light`` undone."""
-    if (hdr := video.color_transfer) in HDR:
-        return (Filter("zscale", (("transferin", "linear"), ("transfer", hdr))), RGB16)
-    return (_curves(ENCODE[transfer(video)]),)
-
-
-def _curves(expression: str) -> Filter:
-    """``expression`` applied to each RGB channel."""
-    return Filter("lutrgb", (("r", expression), ("g", expression), ("b", expression)))
+def from_light(video: Video, *, clear: bool) -> tuple[Filter, ...]:
+    """``to_light`` undone, in RGB of 16 bits, its transfer named as the source names it."""
+    redone = Filter("zscale", (("transferin", "linear"), ("transfer", curve(video))))
+    tag = video.color_transfer
+    said = "unknown" if tag is None or tag in UNSAID else tag
+    named = () if said == curve(video) else (Filter("setparams", (("color_trc", said),)),)
+    if clear:
+        unweighed = Filter("unpremultiply", (("inplace", "1"),))
+        return (unweighed, _LEFT, redone, _RGBA16, _STRAIGHT, *named)
+    return (redone, _RGB16, *named)

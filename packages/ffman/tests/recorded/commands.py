@@ -165,6 +165,17 @@ MEDIA: Final[dict[str, tuple[list[Json], dict[str, str]]]] = {
         {},
     ),
     "a-second.webm": ([V, OPUS | {"index": 2}], {}),
+    "reserved.png": (
+        [
+            V
+            | {"codec_name": "png", "pix_fmt": "rgb24"}
+            | dict.fromkeys(("color_primaries", "color_transfer", "color_space"), "reserved")
+        ],
+        {},
+    ),
+    "grey.png": ([V | {"codec_name": "png", "pix_fmt": "gray"}], {}),
+    "clear-420.mkv": ([CLEAR | {"pix_fmt": "yuva420p"}, A], {}),
+    "clear.png": ([V | {"codec_name": "png", "pix_fmt": "rgba"}], {}),
     "p.png": ([V | {"codec_name": "png", "pix_fmt": "rgb24"}], {}),
     "g.gif": ([V | {"codec_name": "gif", "pix_fmt": "bgra"}], {}),
 }
@@ -690,7 +701,44 @@ JOBS: Final[dict[str, _Job]] = {
         "-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv", packets="N/A\n"
     ),
     "camcorder-raw-unrated": _j("-i", "raw-unrated.h264", "--vfx", "camcorder", "-o", "x.mkv"),
+    "blur-grey": _j("-i", "grey.png", "--vfx", "blur:0.001", "-o", "x.png"),
+    "blur-grey-tinted": _j("-i", "grey.png", "--vfx", "blur", "--vfx", "halation", "-o", "x.png"),
+    "invert-grey": _j("-i", "grey.png", "--vfx", "invert", "-o", "x.png"),
+    "resize-blurred-image": _j("-i", "p.png", *SMALL, "-a", "9:16", "-b", "-o", "x.png"),
+    "blur-reserved": _j("-i", "reserved.png", "--vfx", "blur", "-o", "x.png"),
+    "blur-image": _j("-i", "p.png", "--vfx", "blur", "-o", "x.png"),
+    "dither-clear": _j("-i", "clear-rgb.mkv", "--vfx", "dither"),
+    "mosh-clear-blurred": _j("-i", "clear.mkv", "--vfx", "blur", "--vfx", "datamosh"),
+    "blur-clear": _j("-i", "clear.mkv", "--vfx", "blur"),
+    "blur-clear-lost": _j("-i", "clear.mkv", "--vfx", "blur", "--video-codec", "h264"),
+    "blur-clear-dithered": _j("-i", "clear.mkv", "--vfx", "blur", "--vfx", "dither"),
+    "blur-clear-burned": _j(
+        *("-i", "clear.mkv", *SMALL, "-a", "9:16", "-b", "--burn-subs", "cues.srt"),
+        *("--vfx", "blur"),
+    ),
+    "resize-blurred-clear": _j("-i", "clear.png", *SMALL, "-a", "9:16", "-b", "-o", "x.png"),
+    "blur-clear-image": _j("-i", "clear.png", "--vfx", "blur", "-o", "x.png"),
+    "resize-blurred-clear-vp9": _j(
+        *("-i", "clear-420.mkv", *SMALL, "-a", "9:16", "-b", "--video-codec", "vp9"),
+        *("-o", "x.webm"),
+    ),
+    "blur-clear-burned-vp9": _j(
+        *("-i", "clear-420.mkv", "--burn-subs", "cues.srt", "--vfx", "blur"),
+        *("--video-codec", "vp9", "-o", "x.webm"),
+    ),
+    "blur-clear-gif": _j("-i", "clear.mkv", "--vfx", "blur", "-o", "x.gif"),
+    "blur-clear-jpeg": _j("-i", "clear.png", *SMALL, "-a", "9:16", "-b", "-o", "x.jpg"),
     "blur-one-pixel": _j("-i", "dot.png", "--vfx", "invert", "--vfx", "blur"),
+    "blur-narrow": _j("-i", "v.mp4", "-w", "16", "--vfx", "blur"),
+    "blur-low": _j("-i", "v.mp4", *("-w", "640", "-H", "16"), "--vfx", "halation"),
+    "blur-low-enough": _j("-i", "v.mp4", *("-w", "640", "-H", "18"), "--vfx", "vhs"),
+    "blur-low-many-cores": _j("-i", "v.mp4", *("-w", "640", "-H", "32"), "-b", cores=31),
+    "blur-low-enough-many-cores": _j("-i", "v.mp4", *("-w", "640", "-H", "34"), "-b", cores=32),
+    "narrow-unblurred": _j("-i", "v.mp4", *("-w", "16"), "--vfx", "invert"),
+    "narrow-fit": _j("-i", "v.mp4", *("-w", "16", "-H", "90")),
+    "mosh-blurred-narrow": _j(
+        "-i", "v.mp4", "-w", "16", "--vfx", "blur", "--vfx", "datamosh", "--vfx", "dither"
+    ),
     "invert-one-pixel": _j("-i", "dot.png", "--vfx", "invert"),
     "resize-blurred-to-one-pixel": _j("-i", "p.png", "-w", "1", "-H", "1", "-b"),
     "chapters-replaced": _j(

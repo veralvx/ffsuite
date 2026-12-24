@@ -14,7 +14,7 @@ let
     buildPython: root: attrs:
     let
       project = (lib.importTOML (root + "/pyproject.toml")).project;
-      # requires-python, a floor alone (">=3.13"): an older interpreter refused at evaluation
+      # requires-python, a floor alone (">=3.15"): an older interpreter refused at evaluation
       floor = builtins.match ">=([0-9.]+)" project.requires-python;
       oldest = lib.throwIf (floor == null) "${project.name}: requires-python is no floor alone" (
         lib.head floor

@@ -1,1 +1,1 @@
-[0:v:0]format=gbrp16le,lutrgb=r=pow(val/65535\,2.4)*65535:g=pow(val/65535\,2.4)*65535:b=pow(val/65535\,2.4)*65535,gblur=sigma=2.5:sigmaV=2.5:steps=6,lutrgb=r=pow(val/65535\,1/2.4)*65535:g=pow(val/65535\,1/2.4)*65535:b=pow(val/65535\,1/2.4)*65535[v]
+[0:v:0]format=gbrp16le,zscale=transferin=bt709:transfer=linear,format=gbrpf32le,gblur=sigma=2.5:sigmaV=2.5:steps=6,zscale=transferin=linear:transfer=bt709,format=gbrp16le,setparams=color_trc=unknown,format=gbrp[v]

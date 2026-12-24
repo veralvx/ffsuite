@@ -31,6 +31,7 @@ class Frame:
     sar: Fraction
     video: Video
     camcorder: Stamp | None = None  # the camcorder's, when it runs
+    clear: bool = False  # its transparency is kept: the source has one, the output holds it
     squared: bool = False  # a resize squared the pixels (FX_SAR's "1")
 
     def __post_init__(self) -> None:
@@ -40,9 +41,9 @@ class Frame:
             raise ValueError(msg)
 
     @classmethod
-    def resized(cls, width: int, height: int, video: Video) -> Self:
+    def resized(cls, width: int, height: int, video: Video, *, clear: bool = False) -> Self:
         """The frame after a resize: its size, its pixels squared."""
-        return cls(width, height, Fraction(1), video, squared=True)
+        return cls(width, height, Fraction(1), video, clear=clear, squared=True)
 
     def ass(self, script: str, fonts: str) -> Filter:
         """An ASS script burned onto the frame, its glyphs drawn for the pixels' shape."""

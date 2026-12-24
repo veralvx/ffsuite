@@ -28,7 +28,7 @@ identifier and ASS event.
 pip install subverter
 ```
 
-Python 3.13 or later; the standard library alone.
+Python 3.15 or later; the standard library alone.
 
 ## Using it
 

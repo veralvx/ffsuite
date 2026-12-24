@@ -1,1 +1,1 @@
-[0:v:0]pixelize=w=9:h=9[v]
+[0:v:0]pixelize=w=9:h=9,format=gbrp[v]

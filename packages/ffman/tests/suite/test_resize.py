@@ -82,7 +82,7 @@ def test_every_blur_is_gblurs_closest_to_a_gaussian() -> None:  # S195
         Displayed(320, 180, 320, 180, Fraction(1)), Target(90, 160, None), video, moving=True
     )
     assert (
-        "gblur=sigma=7:steps=6"
+        "gblur=sigma=7:sigmaV=7:steps=6"
         in head(o.resize_mode, o.bblur, picture, Labels())[0].close("v").render()
     )
 

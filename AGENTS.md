@@ -7,8 +7,8 @@ ffman, the command line, and its libraries ffmeta and subverter. Read ffman's
 line's contract, and [`docs/decisions.md`](docs/decisions.md) for
 why each behaviour is what it is -- each row names the module it lives in.
 The agent skills for the formats ffman reads and writes -- cue sheets,
-ffmetadata, Vorbis comments, SubRip, WebVTT, ASS, LRC, the whisper tools' transcripts -- and the
-mappings between them are in
+ffmetadata, Vorbis comments, SubRip, WebVTT, ASS, LRC, the whisper tools' transcripts --, the
+mappings between them and the effects (`vfx-*`) are in
 [`.agents/skills/`](.agents/skills/README.md), with their rules; ffmeta's tests
 read them as oracles.
 
@@ -61,7 +61,7 @@ and numpy's libraries the dev shell's `LD_LIBRARY_PATH`: run the checks in it. W
 run ffmpeg and metaflac hold them to the pins' 9.0 and 1.5; `-m "not ffmpeg"` leaves each out, the
 conftests marking every test that takes either fixture). `nix fmt` formats the Nix files.
 
-`nix flake check` (`just nix`) runs the same, each on Python 3.13, 3.14 and 3.15 (pytest against the
+`nix flake check` (`just nix`) runs the same, on Python 3.15 (pytest against the
 installed packages): `tests-*`, `matrix-*`, `types-*`, `vulture-*`, and `installed-*` -- the built
 binary through its wrapper alone (`nix/installed.sh`), which nothing else reaches: the suite calls
 `main()` in-process; `lint` once (ruff, nixfmt, shellcheck: no interpreter); `pins`, every pin in
@@ -69,7 +69,7 @@ the dependency groups, and uv's `required-version`, this nixpkgs' version -- Dep
 of them. At a nixpkgs bump,
 the tools' behaviour ffman holds to, re-checked: [`docs/upgrading.md`](docs/upgrading.md).
 
-GitHub runs them too (`.github/workflows/`): `checks.yml`, the dev group's tools on 3.13, 3.14 and 3.15
+GitHub runs them too (`.github/workflows/`): `checks.yml`, the dev group's tools on 3.15
 without ffmpeg (`-m "not ffmpeg and not slow"`) and `uv lock --check`; `nix.yml`, `nix
 flake check` built on x86_64 and aarch64 Linux and Apple silicon and evaluated for all three at
 once, and on a pull request the outcome report against its base; `security.yml`, pip-audit over the
@@ -91,13 +91,14 @@ shell, from `packages/ffman`:
 uv run python -m tests.outcome compare HEAD   # HEAD's src and this tree's: identical, same graph, or changed
 ```
 
-It runs a fixed corpus (`packages/ffman/tests/outcome/corpus.py`: 653 cases, every flow, effect,
+It runs a fixed corpus (`packages/ffman/tests/outcome/corpus.py`: 660 cases, every flow, effect,
 transcript and refusal) under `--dry-run` and records each case's exit status,
 stdout (the commands), stderr (notes, refusals) and work files (the ASS and SRT
 ffman writes) -- not pixels, which are the suite's. "Same graph": a filtergraph
-whose text differs where ffmpeg reads it the same. Exit 1 on any change, each
-one's diff printed; `report SRC OUT` and `diff OLD NEW` are its halves. It
-fails, never records, when it cannot vouch for a case: a work directory printed
+whose text differs where ffmpeg reads it the same. Exit 3 on any change, each
+one's diff printed; `report SRC OUT` and `diff OLD NEW` are its halves. A pull request's job
+(`nix.yml`) then passes, with a warning and the changed cases in its summary: red, the report
+itself failed. It fails (exit 1), never records, when it cannot vouch for a case: a work directory printed
 but not captured, a capture that fails, a `src` without its `pyproject.toml`, a path it cannot
 name (beyond `[A-Za-z0-9._/-]`: a checkout's `ffsuite (1)`).
 Its burns measure their lines by ffman's own fonts, copied from `ffman/fonts`:
@@ -130,7 +131,9 @@ whole line, unseen. ffman's run needs the dev shell (its ffmpeg) and takes the q
 not `tests/suite`, nor a test marked `heavy` -- so what a constant or an argument does is asserted
 where it is made, not by its pixels alone. mutmut mutates no module's top level and no decorated
 function but a lone `staticmethod` or `classmethod`: what stands there (a property, a context
-manager) is held by its tests and coverage alone.
+manager) is held by its tests and coverage alone. No test module calls a mutated function as it
+loads (a parametrize's value, a constant): mutmut's forced failure would leave the module half
+loaded, and every mutant its tests reach unjudged (`suspicious`).
 
 Each run is from nothing: mutmut's second run keeps a kill though the constant, callee, helper or
 fixture it rests on changed. While at work, from `packages/ffman`, `uv run python -m

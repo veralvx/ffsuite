@@ -11,6 +11,7 @@ from tests.outcome.diff import Comparison, compare, summary
 from tests.outcome.report import load, make, save
 
 SRC = Path(__file__).resolve().parents[2] / "src"
+CHANGED = 3  # an exit status of its own: Python's for a crash is 1, argparse's for its usage 2
 
 
 def _has(root: str, commit: str, path: str) -> bool:
@@ -70,7 +71,7 @@ def _compare_rev(rev: str, keep: Path | None) -> Comparison:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """The three commands; ``diff`` and ``compare`` exit 1 when anything changed."""
+    """The three commands; ``diff`` and ``compare`` exit ``CHANGED`` when anything did."""
     args = _parser().parse_args(argv)
     command = cast("str", args.command)
     if command == "report":
@@ -81,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         result = _compare_rev(cast("str", args.rev), cast("Path | None", args.keep))
     _ = sys.stdout.write(summary(result) + "\n")
-    return 1 if result.changed else 0
+    return CHANGED if result.changed else 0
 
 
 if __name__ == "__main__":

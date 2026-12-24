@@ -140,7 +140,7 @@ class Open:
     filters: tuple[Filter, ...] = ()
     chains: tuple[Chain, ...] = ()
 
-    def then(self, *filters: Filter) -> "Open":
+    def then(self, *filters: Filter) -> Open:
         """The open chain, extended."""
         return replace(self, filters=(*self.filters, *filters))
 

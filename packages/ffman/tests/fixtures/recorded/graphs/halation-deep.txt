@@ -1,4 +1,4 @@
 [0:v:0]split[ha][hb]
 [hb]format=gray16le,lut=c0=clip((val-maxval*179/255)*255/76\,0\,maxval),gblur=sigma=4.5:steps=3,format=gbrp16le,colorchannelmixer=gg=0.35:bb=0.12,format=gbrpf32le[hc]
 [ha]format=gbrpf32le[hd]
-[hd][hc]blend=all_mode=screen:all_opacity=0.6,format=gbrp16le[v]
+[hd][hc]blend=all_mode=screen:all_opacity=0.6,format=gbrp16le,format=gbrp16le[v]

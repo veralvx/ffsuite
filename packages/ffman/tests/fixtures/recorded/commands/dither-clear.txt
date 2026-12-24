@@ -1,0 +1,7 @@
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:clear-rgb.mkv
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:clear-rgb.mkv -map '0:V?' -c:v ffv1 -level 3 -g 1 -slicecrc 1 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.mkv
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:clear-rgb.mkv -filter_complex '[0:V:0]null,palettegen=max_colors=16:stats_mode=full:reserve_transparent=0[p]' -map '[p]' -frames:v 1 -update 1 $WORK/palette.png
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:clear-rgb.mkv -i $WORK/palette.png -filter_complex '[0:V:0]format=gbrap,split[ac][aw];[aw]extractplanes=a[aa];[ac]format=gbrp[di];[di][1:v]paletteuse=dither=bayer:bayer_scale=2,format=gbrp[ad];[ad][aa]mergeplanes=map0s=0:map0p=0:map1s=0:map1p=1:map2s=0:map2p=2:map3s=1:map3p=0:format=gbrap,format=gbrap[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v ffv1 -level 3 -g 1 -slicecrc 1 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.mkv
+clear-rgb.ffman.mkv
+exit 0

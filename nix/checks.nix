@@ -1,4 +1,4 @@
-# The flake's checks. On each Python ffman supports: the tests (pytest from the root over its
+# The flake's checks. On Python 3.15, the packages' floor: the tests (pytest from the root over its
 # three trees, against the installed packages), the matrix, the installed binary
 # (nix/installed.sh), types and dead code; once, interpreter-free: ruff, nixfmt, shellcheck, and
 # the dependency groups' pins held to this nixpkgs.
@@ -39,7 +39,7 @@ let
   # The default Python, ahead of nixpkgs' own: cache.nixos.org has none of its packages, so each is
   # built here -- the checks' tools without their own test suites, which would build matplotlib and
   # its fonttools, whose tests fail on 3.15 (nixpkgs' 4.63.0). Once nixpkgs' python3 is 3.15:
-  # python3Packages, as the others.
+  # python3Packages.
   untested315 = pkgs.python315.override {
     self = untested315;
     packageOverrides =
@@ -121,8 +121,7 @@ let
         );
       };
       # basedpyright resolves the workspace from the tree (pyproject's extraPaths); the tests'
-      # third-party imports from this interpreter, analysed as its version -- pyproject's
-      # pythonVersion is the floor, which `just static` checks
+      # third-party imports from this interpreter, analysed as its version
       python = python3Packages.python.withPackages (ps: [
         ps.pytest
         ps.hypothesis
@@ -164,9 +163,7 @@ let
           '';
     };
 in
-onPython "py313" pkgs.python313Packages
-// onPython "py314" pkgs.python314Packages
-// onPython "py315" untested315.pkgs
+onPython "py315" untested315.pkgs
 // {
   lint =
     pkgs.runCommand "lint"

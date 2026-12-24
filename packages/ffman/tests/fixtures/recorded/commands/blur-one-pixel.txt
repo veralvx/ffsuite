@@ -1,4 +1,6 @@
 ? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:dot.png
 ? ffprobe -v error -select_streams V:0 -read_intervals '%+#1' -show_entries frame=interlaced_frame,top_field_first:frame_side_data=rotation -of json -- file:dot.png
-ffman: error: --vfx blur: a picture of one pixel has none beside it to blur with
-exit 1
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -cpuflags 0 -i file:dot.png -filter_complex '[0:V:0]split[bo][bs];[bs]format=gbrp16le,zscale=transferin=iec61966-2-1:transfer=linear,format=gbrpf32le,gblur=sigma=0.01:sigmaV=0.01:steps=6,zscale=transferin=linear:transfer=iec61966-2-1,format=gbrp16le,setparams=color_trc=unknown[sft];[bo]format=gbrp16le[icc];[icc][sft]blend=all_mode=normal:all_opacity=0,format=gbrp,negate,format=gbrp[v]' -map '[v]' -frames:v 1 -update 1 -c:v png $HERE/.ffman.PARTIAL.png
+$ oxipng -q -o max -- $HERE/.ffman.PARTIAL.png
+dot.ffman.png
+exit 0

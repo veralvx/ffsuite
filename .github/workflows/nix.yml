@@ -56,8 +56,9 @@ jobs:
         run: nix flake check --no-build --all-systems
 
   outcome:
-    # What the pull request changes in ffman's outcomes (AGENTS.md, "The outcome report"): exit 1
-    # on any change, each one's diff printed -- a signal to read, not a required check.
+    # What the pull request changes in ffman's outcomes (AGENTS.md, "The outcome report"): the
+    # changed cases in the summary, their diffs in the log. A change passes, with a warning; the
+    # job fails when the report does, which a failure at every change had hidden.
     name: Outcome report
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -78,4 +79,19 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           nix develop ../.. --command uv sync --locked --no-dev
-          nix develop ../.. --command uv run --no-sync python -m tests.outcome compare "$BASE"
+          report="$RUNNER_TEMP/outcome.txt" status=0
+          nix develop ../.. --command uv run --no-sync python -m tests.outcome compare "$BASE" \
+            > "$report" || status=$?
+          cat "$report"
+          if [ "$status" -ne 0 ] && [ "$status" -ne 3 ]; then # 3: changed (tests/outcome/__main__.py)
+            echo "::error::The outcome report itself failed"
+            exit "$status"
+          fi
+          counts=$(grep -m 1 -E '^[0-9]+ identical, ' "$report")
+          {
+            echo "### Outcome report: $counts"
+            sed -n 's/^== \(.*\)$/- `\1`/p' "$report"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -eq 3 ]; then
+            echo "::warning title=ffman's outcomes changed::$counts: read each diff in this job's log"
+          fi

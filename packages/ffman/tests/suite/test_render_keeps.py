@@ -5,6 +5,7 @@ Each measured on the output file, against what the source was made with.
 
 import json
 import math
+import zlib
 from itertools import pairwise
 from pathlib import Path
 from typing import cast
@@ -207,8 +208,9 @@ def test_an_effect_keeps_a_pictures_transparency(
     _ = tool(*GEN, "-f", "lavfi", "-i", half, "-frames:v", "1", "in.png")
     _ = converted(capsys, "-i", "in.png", "--vfx", effect, "-o", "o.png")
     drawn = effect == "camcorder"  # its stamp seen on the clear half too, partly clear itself
-    assert alphas("o.png", "crop=32:64:32:0") == {255}
-    assert alphas("o.png", "crop=32:64:0:0") == {0} or drawn
+    near = 8 if effect == "blur" else 0  # it softens the edge between (auto: a sigma of 0.64)
+    assert alphas("o.png", f"crop={32 - near}:64:{32 + near}:0") == {255}
+    assert alphas("o.png", f"crop={32 - near}:64:0:0") == {0} or drawn
 
 
 def test_a_mosh_tells_of_a_transparency_it_loses(capsys: pytest.CaptureFixture[str]) -> None:
@@ -363,11 +365,8 @@ def test_sizes_a_filter_refuses(capsys: pytest.CaptureFixture[str]) -> None:
     for name, size in (("dot", "1x1"), ("row", "40x1"), ("wide", "1000x2")):
         _ = tool(*GEN, "-f", "lavfi", "-i", f"color=red:s={size}", "-frames:v", "1", f"{name}.png")
     for effect in ("blur", "halation", "vhs"):  # ffmpeg aborted: its gblur wrote past its memory
-        status, err = ff(capsys, "-i", "dot.png", "--vfx", effect, "-o", "o.png")
-        why = f"--vfx {effect}: a picture of one pixel has none beside it to blur with"
-        assert (status, f"ffman: error: {why}\n" in err) == (1, True)
-    status, err = ff(capsys, "-i", "dot.png", "-w", "1", "-H", "1", "-b", "-o", "p.png")
-    assert (status, "--bblur: a picture of one pixel" in err) == (1, True)
+        _ = converted(capsys, "-i", "dot.png", "--vfx", effect, "-o", f"{effect}.png")
+    _ = converted(capsys, "-i", "dot.png", "-w", "1", "-H", "1", "-b", "-o", "b.png")
     _ = converted(capsys, "-i", "row.png", "--vfx", "vhs", "-o", "o.png")
     status, err = ff(capsys, "-i", "wide.png", "-w", "100", "-H", "100", "-o", "p.png")
     assert (status, "a fit of 1000x2 into 100x100 leaves no picture" in err) == (1, True)
@@ -681,3 +680,18 @@ def test_what_a_gif_and_a_mosh_leave_of_a_transparency(
         told = converted(capsys, "-i", "in.mkv", *mosh, codec, "-o", "m.mkv", "-y")
         assert told.count("transparency") == 1  # the mosh's
         assert probe(ffprobe, "m.mkv", "stream=pix_fmt") == "yuv444p"
+
+
+@pytest.mark.parametrize("asked", [("-w", "32"), ("--vfx", "blur"), ("--vfx", "invert")])
+def test_a_reserved_colour_tag_is_none(
+    ffprobe: str, capsys: pytest.CaptureFixture[str], asked: tuple[str, ...]
+) -> None:
+    """ffmpeg's filters refuse a frame whose transfer, or primaries, are H.273's value 3."""
+    _ = tool(*GEN, "-f", "lavfi", "-i", "testsrc2=s=64x48", "-frames:v", "1", "in.png")
+    whole = Path("in.png").read_bytes()
+    chunk = b"cICP" + bytes((3, 3, 0, 1))  # after the header, 33 bytes
+    said = (4).to_bytes(4) + chunk + zlib.crc32(chunk).to_bytes(4)
+    _ = Path("said.png").write_bytes(whole[:33] + said + whole[33:])
+    assert probe(ffprobe, "said.png", "stream=color_transfer") == "reserved"
+    _ = converted(capsys, "-i", "said.png", *asked, "-o", "o.png")
+    assert probe(ffprobe, "o.png", "stream=color_transfer") == "unknown"

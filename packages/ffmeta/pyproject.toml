@@ -12,7 +12,7 @@ readme = "README.md"
 # the owner's: MIT or Apache-2.0, the user's choice
 license = "MIT OR Apache-2.0"
 license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
-requires-python = ">=3.13"
+requires-python = ">=3.15"
 authors = [{ name = "VERA LVX", email = "veralvx@veralvx.com" }]
 maintainers = [{ name = "VERA LVX", email = "veralvx@veralvx.com" }]
 keywords = [
@@ -36,8 +36,6 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
     "Topic :: Multimedia :: Sound/Audio",
     "Topic :: Multimedia :: Video",

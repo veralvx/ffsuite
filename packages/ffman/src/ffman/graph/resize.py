@@ -2,8 +2,8 @@
 
 Non-square pixels are squared first: scale's force_original_aspect_ratio
 ignores the SAR. ``fit`` pads with black, or -- with --bblur -- puts the
-picture, covered and blurred, behind itself: blurred in linear light (a blur
-averages light), in 16-bit RGB, from before the scale (scaling averages too).
+picture, covered and blurred, behind itself: in light (``light.py``) from
+before the scale, for scaling averages too.
 """
 
 import math
@@ -12,7 +12,7 @@ from fractions import Fraction
 from typing import Final, Literal
 
 from ffman.graph import Filter, Labels, Open
-from ffman.graph.light import HDR, RGB16, check_blur, from_light, to_light
+from ffman.graph.light import from_light, gaussian, profiled, to_light, with_profile
 from ffman.graph.sizes import Displayed, Target
 from ffman.graph.source import halved, packed, planar
 from ffman.media.probe import Video
@@ -22,8 +22,6 @@ SCALER: Final = "lanczos+accurate_rnd+full_chroma_int"  # bash's SWS: every resc
 # the auto sigma: a 34.6th of the shorter side of the picture scaled to cover the
 # frame -- the blur-fill recipe's boxblur min(h,w)/20, as a Gaussian (decisions.md)
 AUTO_BLUR_DIVISOR: Final = 34.6
-# gblur steps: 6 approximates a Gaussian closely (its default 1 is 14% off; decisions.md)
-BLUR_STEPS: Final = "6"
 
 
 ResizeMode = Literal["fit", "cover", "stretch"]
@@ -32,7 +30,9 @@ BBLUR_MAX: Final = 1024  # sigma, the spec's range (and gblur's)
 type BBlur = Fraction | Literal["auto"]  # --bblur: a sigma (0 is off), or auto
 
 
-_BLACK: Final = Filter("drawbox", (("color", "black"), ("t", "fill")))  # a frame, filled
+# a frame made black, in floats: drawbox takes none, and ffmpeg's own conversion before it named no
+# matrix, which zscale refuses
+_BLACK: Final = Filter("colorchannelmixer", (("rr", "0"), ("gg", "0"), ("bb", "0")))
 
 
 def blurred_fit(mode: ResizeMode, bblur: BBlur) -> bool:
@@ -67,6 +67,7 @@ class Picture:
     target: Target
     video: Video
     moving: bool
+    clear: bool = False  # its transparency is kept: the source has one, the output holds it
 
     @property
     def even(self) -> tuple[tuple[str, str], ...]:
@@ -118,28 +119,20 @@ def head(  # noqa: PLR0913 -- the resize, the picture, its labels, where from; t
             return _blurred_bars(bblur, picture, graph, labels, measure=measure)
 
 
-def _covering(video: Video, source: Displayed, target: Target) -> Filter:
+def _covering(source: Displayed, target: Target) -> Filter:
     """The picture's light scaled to cover the target.
 
-    An HDR one's in floats, past 1.0 above 100 nits: zscale's, for swscale clips them to it.
+    In floats, an HDR one's past 1.0 above 100 nits: zscale's, for swscale clips them to it.
     """
-    if video.color_transfer not in HDR:
-        return _scaled(target, ("force_original_aspect_ratio", "increase"))
     zoom = max(Fraction(target.width, source.width), Fraction(target.height, source.height))
     size = ((k, str(math.ceil(v * zoom))) for k, v in (("w", source.width), ("h", source.height)))
     return Filter("zscale", (*size, ("filter", "lanczos")))
-
-
-def _sixteen(video: Video) -> tuple[Filter, ...]:
-    """What follows ``_covering``: scale would give the depth asked for after the blur."""
-    return () if video.color_transfer in HDR else (RGB16,)
 
 
 def _blurred_bars(
     bblur: BBlur, picture: Picture, graph: Open, labels: Labels, *, measure: bool
 ) -> tuple[Open, str | None]:
     source, target, video = picture.source, picture.target, picture.video
-    check_blur("--bblur", target.width, target.height)
     sigma = bblur_sigma(bblur, source, target)
     note = None
     if bblur == "auto":
@@ -149,17 +142,20 @@ def _blurred_bars(
     # chose one with an alpha plane otherwise; a paletted one scale never outputs
     restore = (Filter("format", (video.pix_fmt,)),) if video.pix_fmt not in (None, "pal8") else ()
     back, front, blurred, fitted = (labels.new(n) for n in ("bg", "fg", "bgb", "fgs"))
-    chains = graph.then(Filter("split", ("2",))).end((back, front))
+    own = (labels.new("own"),) if profiled(video) else ()
+    ends = (back, front, *own)
+    chains = graph.then(Filter("split", (str(len(ends)),))).end(ends)
     behind = Open((back,)).then(
-        *to_light(video),
-        _covering(video, source, target),
-        *_sixteen(video),
+        *to_light(video, clear=picture.clear),
+        _covering(source, target),
         Filter("crop", (str(target.width), str(target.height))),
-        _BLACK if measure else Filter("gblur", (("sigma", sigma), ("steps", BLUR_STEPS))),
-        *from_light(video),
-        *packed(video),
-        *restore,
+        *((_BLACK,) if measure else gaussian(Fraction(sigma), Fraction(sigma))),
+        *from_light(video, clear=picture.clear),
     )
+    if own:
+        size = Filter("scale", (str(target.width), str(target.height)))
+        behind = with_profile(behind, Open(own).then(size), labels, clear=picture.clear)
+    behind = behind.then(*(() if picture.clear else packed(video)), *restore)
     fitted_scale = _scaled(target, ("force_original_aspect_ratio", "decrease"), *picture.even)
     ahead = Open((front,)).then(fitted_scale)
     overlay = Filter("overlay", ("(W-w)/2", "(H-h)/2", ("format", "auto")))
