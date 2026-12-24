@@ -287,6 +287,12 @@ def test_a_signal_stops_the_tree_and_cleans_up(
             job.kill()
 
 
+def installed() -> None:
+    """ffman's handlers, seen in place before a signal: its default would end the tests, not fail one."""
+    install_signal_handlers()
+    assert signal.SIG_DFL not in {signal.getsignal(sig) for sig in SIGNALS}
+
+
 def test_a_stop_survives_macos_refusing_a_group_of_zombies(monkeypatch: pytest.MonkeyPatch) -> None:
     # macOS's killpg gives EPERM where Linux signals a zombie; here every call does. The tool
     # signals ffman (this process) once it is surely waited on, then exits: the stop that
@@ -298,9 +304,7 @@ def test_a_stop_survives_macos_refusing_a_group_of_zombies(monkeypatch: pytest.M
     monkeypatch.setattr(run_module, "_POLL_SECONDS", 0.01)
     previous = {sig: signal.getsignal(sig) for sig in SIGNALS}
     try:
-        install_signal_handlers()
-        # its own: a default one would end the tests, not fail one
-        assert signal.getsignal(signal.SIGTERM) != previous[signal.SIGTERM]
+        installed()
         with Runner(dry_run=False, cores=1) as runner, pytest.raises(Interrupted) as stop:
             _ = runner.run(["sh", "-c", "sleep 0.2; kill -TERM $PPID"])
         assert stop.value.status == 143
@@ -313,9 +317,7 @@ def test_a_stop_survives_macos_refusing_a_group_of_zombies(monkeypatch: pytest.M
 def test_the_first_signal_resets_the_handlers() -> None:
     previous = {sig: signal.signal(sig, signal.SIG_DFL) for sig in SIGNALS}
     try:
-        install_signal_handlers()
-        # its own, seen before one is raised: a default SIGHUP would end the tests, not fail one
-        assert all(signal.getsignal(sig) != signal.SIG_DFL for sig in SIGNALS)
+        installed()
         with pytest.raises(Interrupted) as stop:
             _ = signal.raise_signal(signal.SIGHUP)
         assert stop.value.status == 129
@@ -332,7 +334,7 @@ def test_a_signal_ignored_stays_ignored() -> None:
     previous = {sig: signal.signal(sig, signal.SIG_DFL) for sig in SIGNALS}
     try:
         _ = signal.signal(signal.SIGHUP, signal.SIG_IGN)
-        install_signal_handlers()
+        installed()
         _ = signal.raise_signal(signal.SIGHUP)  # nothing
         with pytest.raises(Interrupted):
             _ = signal.raise_signal(signal.SIGTERM)
@@ -349,7 +351,7 @@ def handled(heard: None) -> Generator[None]:
     """ffman's handlers in place, the tests' own after."""
     assert heard is None  # a fixture for what it does first
     previous = {sig: signal.getsignal(sig) for sig in SIGNALS}
-    install_signal_handlers()
+    installed()
     yield
     for sig, handler in previous.items():
         _ = signal.signal(sig, handler)
@@ -371,7 +373,7 @@ def test_a_signal_while_a_tool_starts_stops_it(monkeypatch: pytest.MonkeyPatch) 
     assert stop.value.status == 143
     assert tree.calls[0] == ("signal", signal.SIGTERM)
     assert tree.calls[-1] == ("wait", tree.pid)
-    install_signal_handlers()  # the next is held no more
+    installed()  # the next is held no more
     with pytest.raises(Interrupted) as stop:
         _ = signal.raise_signal(signal.SIGINT)
     assert stop.value.status == 130
