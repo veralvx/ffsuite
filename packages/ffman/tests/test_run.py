@@ -296,6 +296,8 @@ def test_a_stop_survives_macos_refusing_a_group_of_zombies(monkeypatch: pytest.M
     previous = {sig: signal.getsignal(sig) for sig in SIGNALS}
     try:
         install_signal_handlers()
+        # its own: a default one would end the tests, not fail one
+        assert signal.getsignal(signal.SIGTERM) != previous[signal.SIGTERM]
         with Runner(dry_run=False, cores=1) as runner, pytest.raises(Interrupted) as stop:
             _ = runner.run(["sh", "-c", "sleep 0.2; kill -TERM $PPID"])
         assert stop.value.status == 143

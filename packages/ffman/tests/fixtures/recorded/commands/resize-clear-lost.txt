@@ -1,0 +1,7 @@
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:clear-444.mkv
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:clear-444.mkv -map '0:V?' -c:v libvpx-vp9 -lossless 1 -deadline good -cpu-used 0 -row-mt 1 -enc_time_base:v 1/12800 -filter:v:0 format=yuv444p -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.webm
+ffman: the picture's transparency: vp9 in a .webm holds none of yuva444p: left out
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:clear-444.mkv -filter_complex '[0:V:0]scale=160:90:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=160:90:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=yuv444p[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libvpx-vp9 -lossless 1 -deadline good -cpu-used 0 -row-mt 1 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.webm
+x.webm
+exit 0

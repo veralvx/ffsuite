@@ -157,11 +157,13 @@ def holds_alpha(codec: str, ext: str, pix_fmt: str) -> bool:
 
 def alpha_notes(video: Video, codec: str, ext: str, named: str = "the picture") -> tuple[str, ...]:
     """What a transparent picture loses in ``codec``: its transparency, or colours for it."""
-    held = video.pix_fmt or ""
+    held = video.pixels
     if not transparent(video) or video.codec == "gif" or held == _MAYBE_CLEAR:
         return ()
     if codec == "gif":
-        return (f"{named}'s transparency: a .gif holds a pixel clear or opaque: the rest rounded",)
+        return (
+            f"{named}'s transparency: a .{ext} holds a pixel clear or opaque: the rest rounded",
+        )
     if not holds_alpha(codec, ext, held):
         holder = (
             {"vp9": f"vp9 in a .{ext}"}.get(codec, codec) if codec in _LOSSLESS else f"a .{ext}"

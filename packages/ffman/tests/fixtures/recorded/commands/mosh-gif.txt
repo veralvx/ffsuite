@@ -1,0 +1,7 @@
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.mp4
+? ffmpeg -hide_banner -nostdin -i file:v.mp4 -filter_complex '[0:V:0]null,scdet=threshold=10' -f null -
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -filter_complex '[0:V:0]null[v]' -map '[v]' -an -sn -c:v mpeg4 -q:v 2 -bf 0 -g 9999 -sc_threshold 1000000000 -force_key_frames 1.5 -bsf:v 'noise=drop='"'"'key*gt(n\,0)*not(0)'"'"'' $WORK/mosh.mkv
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -i $WORK/mosh.mkv -filter_complex '[1:v:0]null,split[ga][gb];[ga]palettegen=stats_mode=single:reserve_transparent=0[gp];[gb][gp]paletteuse=new=1[v]' -map '[v]' -c:v gif -loop -1 -an -fps_mode cfr -r 25/1 -enc_time_base:v 1/25 $HERE/.ffman.PARTIAL.gif
+$ gifsicle -b -O3 -- $HERE/.ffman.PARTIAL.gif
+x.gif
+exit 0

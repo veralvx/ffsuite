@@ -10,7 +10,7 @@ import os
 import signal
 import sys
 from pathlib import Path
-from typing import Final, cast
+from typing import Final, TextIO, cast
 
 from ffman.errors import PROG
 
@@ -31,6 +31,10 @@ def main() -> int:
         return 128 + signal.SIGINT
 
 
+def _nowhere() -> TextIO:
+    return Path(os.devnull).open("w", encoding="utf-8")
+
+
 def _streams() -> None:
     """Standard output and error there to write to, and a path printed as its own bytes.
 
@@ -38,9 +42,9 @@ def _streams() -> None:
     Python before 3.15 writes to no UTF-8 locale's output.
     """
     if sys.stdout is None:  # typeshed: never None
-        sys.stdout = Path(os.devnull).open("w", encoding="utf-8")  # noqa: SIM115 -- the process's
+        sys.stdout = _nowhere()
     if sys.stderr is None:  # typeshed: never None
-        sys.stderr = Path(os.devnull).open("w", encoding="utf-8")  # noqa: SIM115 -- as above
+        sys.stderr = _nowhere()
     out = cast("io.TextIOWrapper", sys.stdout)  # the process's own: a text file
     encoding = sys.getfilesystemencoding()
     io.TextIOWrapper.reconfigure(out, encoding=encoding, errors="surrogateescape")

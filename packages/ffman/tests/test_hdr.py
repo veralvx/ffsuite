@@ -53,6 +53,13 @@ def test_a_styles_colours_by_its_format() -> None:
     assert coded(outside, PQ) == outside
 
 
+def test_a_colon_in_a_field_is_its_own() -> None:
+    head = "[V4+ Styles]\n"  # a line's word ends at its first
+    assert coded(f"{head}Style: a,b:c,64,&HFFFFFF", PQ) == f"{head}Style: a,b:c,64,&H00949494"
+    named = f"{head}Format: Name, a:b, PrimaryColour\n"
+    assert coded(f"{named}Style: S,F,&HFFFFFF", PQ) == f"{named}Style: S,F,&H00949494"
+
+
 def test_an_overrides_colour_as_libass_bounds_it() -> None:
     said = {  # strtoll's, to an int of 32 bits: a drawing's colour measured
         r"\c&H80123456&": r"\c&H949494&",

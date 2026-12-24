@@ -137,12 +137,14 @@ def test_closed_streams_and_a_name_not_utf8(
     with written.open("w", encoding="ascii") as out:  # strict, as a locale's before 3.15
         monkeypatch.setattr(sys, "stdout", out)
         assert installed() == 0
+        assert out.encoding == sys.getfilesystemencoding()
     assert written.read_bytes() == b"n\xe9.srt\n"
     monkeypatch.setattr(sys, "stdout", None)
     monkeypatch.setattr(sys, "stderr", None)
     assert installed() == 0
     with sys.stdout, sys.stderr:
         assert (sys.stdout.name, sys.stderr.name) == (os.devnull, os.devnull)
+        assert sys.stderr.encoding == "utf-8"  # whatever the locale's
         assert sys.stderr.write("\u263a") == 1
 
 

@@ -57,6 +57,14 @@ from ffman.subs.breaks import SKIPPED, breakable, is_wide, segments
         ("\u11ab", "\u11ab", False),  # T T
         ("한", "\u1161", True),  # LVT V: another syllable
         ("한", "글", True),
+        ("\u1112", "\u1100", False),  # L and the first of L
+        ("\u1112", "가", False),  # L and the first syllable
+        ("\u1112", "\ud7a3", False),  # and the last
+        ("가", "\u11ab", False),  # the first, LV, T
+        ("\ud7a3", "\u11ab", False),  # the last, LVT, T
+        ("가", "\u1161", False),  # the first, LV, V
+        ("\ud788", "\u1161", False),  # the last LV, V
+        ("각", "\u1161", True),  # the first LVT, V
         ("하", "\u1112", True),  # LV L
         ("\u1161", "한", True),  # V LVT
         ("日\u034f", "本", False),  # nor a combining grapheme joiner: a mark, but GL, not CM
@@ -104,6 +112,7 @@ def test_a_text_s_units_and_gaps() -> None:
         ("日本\u2060語", ["日", "本\u2060", "語"]),  # a word joiner too
         ("👍\U0001f3fd日", ["👍\U0001f3fd", "日"]),  # a skin tone
         ("\u1112\u1161\u11ab\u1100\u1173\u11af", ["\u1112\u1161\u11ab", "\u1100\u1173\u11af"]),
+        ("\u11ab\u11af", ["\u11ab\u11af"]),  # T T
         ("\u200e\u200f", ["\u200e\u200f"]),  # nothing else: a unit of its own
     ],
 )

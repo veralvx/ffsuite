@@ -407,3 +407,13 @@ def test_a_contradiction_by_the_outputs_keys_is_refused(
     message = "--set comment and --unset description contradict"
     assert (status, err) == (1, f"ffman: error: {message}\n")
     assert not (tmp_path / "o.txt").exists()
+
+
+def test_ffmetadata_s_description_is_beside_its_comment(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    source, target = tmp_path / "v.ffmeta", tmp_path / "o.ffmeta"
+    _ = source.write_text(";FFMETADATA1\ncomment=C\ndescription=D\n")
+    argv = ("-i", str(source), "-o", str(target))
+    status, _, err = meta(capsys, *argv, "--set", "comment=1", "--unset", "description")
+    assert (status, err, target.read_text()) == (0, "", ";FFMETADATA1\ncomment=1\n")

@@ -109,6 +109,11 @@ class Video:
     tags: tuple[tuple[str, str], ...] = ()  # its own: none that measures it as coded
     marks: tuple[str, ...] = ()  # its dispositions set
 
+    @property
+    def pixels(self) -> str:
+        """Its pixel format's name, empty where unknown."""
+        return self.pix_fmt or ""
+
     def frame_rate(self) -> Rational | None:
         """The rate its frames come at: the average, else (ffprobe's 0/0) the base rate.
 

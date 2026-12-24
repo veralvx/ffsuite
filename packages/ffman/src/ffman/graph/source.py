@@ -42,7 +42,7 @@ _BLACK: Final = Filter("lutrgb", (("r", "0"), ("g", "0"), ("b", "0")))  # drawbo
 _NO_MATRIX: Final = ("colorspace", "unknown")
 _LEVEL: Final = Filter("setparams", (("range", "pc"), _NO_MATRIX))
 # a format with an alpha, its name without one (libavutil/pixdesc.c); a packed one's by its depth
-_NO_ALPHA: Final = (("yuva4", "yuv4"), ("gbrap", "gbrp"), ("ya", "gray"))
+_NO_ALPHA: Final = (("yuva4", "yuv4"), ("gbrap", "gbrp"), ("ya8", "gray"), ("ya", "gray"))
 _WHOLE: Final = re.compile(r"(?:p|a8|(?:9|1[0246])le)$")  # its samples whole, 16 bits at most
 _PACKED_YUV: Final = ("ayuv", "vuya", "uyva")
 # mergeplanes' map: the drawn picture's G, B and R, then the other input's one plane
@@ -55,7 +55,7 @@ _FOUR: Final = tuple(
 
 def halved(video: Video) -> bool:
     """Whether its pixel format holds fewer colours than pixels: a chroma's for two or four."""
-    return _HALVED.match(video.pix_fmt or "") is not None
+    return _HALVED.match(video.pixels) is not None
 
 
 def interlaced(video: Video) -> bool:
@@ -82,12 +82,12 @@ def _turned(video: Video) -> bool:
 
 def transparent(video: Video) -> bool:
     """Whether its pixel format holds an alpha."""
-    return _ALPHA.match(video.pix_fmt or "") is not None
+    return _ALPHA.match(video.pixels) is not None
 
 
 def depth(video: Video) -> int:
     """The bits a component holds: its format names them last, past 8."""
-    named = _DEEP.search(video.pix_fmt or "")
+    named = _DEEP.search(video.pixels)
     if named is None:
         return 8
     return _PER_PIXEL.get(named[1]) or int(named[1])
@@ -115,10 +115,10 @@ def packed(video: Video) -> tuple[Filter, ...]:
 
 def opaque_format(video: Video) -> str:
     """The source's own format but its alpha."""
-    held = video.pix_fmt or ""
+    held = video.pixels
     for clear, name in _NO_ALPHA:
         if held.startswith(clear) and _WHOLE.search(held):
-            return name + held.removeprefix(clear).removeprefix("8")
+            return name + held.removeprefix(clear)
     if held.startswith(_PACKED_YUV):
         return "yuv444p16le" if deep(video) else "yuv444p"
     return rgb(video)
@@ -126,7 +126,7 @@ def opaque_format(video: Video) -> str:
 
 def without_alpha(video: Video) -> tuple[Filter, ...]:
     """The picture in ``opaque_format``: named, for ffmpeg would halve the colours for an alpha."""
-    lost = (PACKED,) if deep(video) and (video.pix_fmt or "").startswith("gbrap") else ()
+    lost = (PACKED,) if deep(video) and video.pixels.startswith("gbrap") else ()
     return (*lost, Filter("format", (opaque_format(video),)))
 
 
@@ -140,7 +140,7 @@ def held_in(video: Video, *, own: bool) -> str:
 
     ``own``: the source's, for a script draws on that, and what it leaves is then exact.
     """
-    held = video.pix_fmt or ""
+    held = video.pixels
     return held if own and _PLANES.match(held) else _rgba(video)
 
 

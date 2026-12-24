@@ -141,9 +141,8 @@ def check_held(
     if error is None:
         return
     for held in kinds:
-        if held.codec == "none" and held.asked:  # dropped: nothing to hold
-            continue
-        if holds(runner, [*inputs, *held.args, *container_flags(ext)], ext) is None:
+        dropped = held.codec == "none" and held.asked  # nothing to hold
+        if dropped or holds(runner, [*inputs, *held.args, *container_flags(ext)], ext) is None:
             continue
         flag = f"--{held.kind}-codec"
         if held.asked:
@@ -171,7 +170,7 @@ def source_slices(runner: Runner, media: Media) -> int | None:
 
 def opaque(video: Video, codec: str, ext: str) -> tuple[Filter, ...]:
     """What leaves out an alpha the output's ``codec`` cannot hold; none where it can."""
-    if not transparent(video) or holds_alpha(codec, ext, video.pix_fmt or ""):
+    if not transparent(video) or holds_alpha(codec, ext, video.pixels):
         return ()
     return without_alpha(video)
 

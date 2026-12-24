@@ -1,0 +1,1 @@
+[0:V:0]format=gbrp,scale=159:90:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_int,pad=159:90:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]

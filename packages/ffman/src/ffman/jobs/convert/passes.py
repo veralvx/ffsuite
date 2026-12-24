@@ -56,7 +56,7 @@ def camcorder(o: ConvertOptions, runner: Runner, media: Media, frame: Frame) -> 
     now = datetime.now()  # noqa: DTZ005 -- bash's date: local wall-clock time, read as UTC
     start = clock(media.creation_time, stamp.values.get("date"), stamp.values.get("time"), now)
     path = runner.workdir / "camcorder.ass"
-    seconds = media.duration or _length(runner, o.input, media.video)
+    seconds = media.duration or _length(runner, o.input, frame.video)
     text = script(start, seconds, width(frame.width, frame.height))
     _ = path.write_bytes(text.encode())
     coded(path, frame.video)
@@ -69,12 +69,12 @@ def coded(script: Path, video: Video) -> None:
         _ = script.write_bytes(hdr.coded(script.read_bytes().decode(), transfer).encode())
 
 
-def _length(runner: Runner, path: str, video: Video | None) -> Fraction | None:
+def _length(runner: Runner, path: str, video: Video) -> Fraction | None:
     """The picture's length by its packets, where the file holds none (a raw H.264)."""
     shown = ("-select_streams", "V:0", "-count_packets", "-show_entries", "stream=nb_read_packets")
     argv = ["ffprobe", "-v", "error", *shown, "-of", "csv=p=0", "--", file_url(path)]
     count = runner.capture(argv).stdout.strip()
-    frame = video.frame_time() if video is not None else None
+    frame = video.frame_time()
     return int(count) * frame if frame is not None and count.isdecimal() else None
 
 

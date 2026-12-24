@@ -1,0 +1,7 @@
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:timecoded.mp4
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:timecoded.mp4 -map 0:d:0 -c:d copy -movflags +faststart -t 0 -y $TRIAL/trial.mov
+? ffmpeg -hide_banner -nostdin -v error -i file:timecoded.mp4 -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map 0:d:0 -c:d copy -map_metadata 0 -map_chapters 0 -movflags +faststart -t 0 -y $TRIAL/trial.mov
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:timecoded.mp4 -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map 0:d:0 -c:d copy -map_metadata 0 -map_chapters 0 -movflags +faststart $HERE/.ffman.PARTIAL.mov
+x.mov
+exit 0

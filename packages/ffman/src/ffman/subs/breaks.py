@@ -61,6 +61,8 @@ _FOLLOWING: Final = frozenset("\u0e30\u0e32\u0e33\u0e45\u0e46\u0eb0\u0eb2\u0eb3\
 _LEADING: Final = re.compile("[\u1100-\u115f\ua960-\ua97c]")
 _VOWEL: Final = re.compile("[\u1160-\u11a7\ud7b0-\ud7c6]")
 _TRAILING: Final = re.compile("[\u11a8-\u11ff\ud7cb-\ud7fb]")
+_SYLLABLE: Final = re.compile("[\uac00-\ud7a3]")
+_HANGUL: Final = "\u1100"  # its first letter: what comes before it is none
 _TRAILINGS: Final = 28  # none, or one of 27: how a syllable's code point counts them
 _TONES: Final = points((0x1F3FB, 0x1F3FF))  # emoji-data's Emoji_Modifier
 _ZWJ: Final = "\u200d"  # the zero-width joiner: one sequence of the characters around it
@@ -137,20 +139,19 @@ def _joins(unit: str, c: str) -> bool:
 
 def _one_syllable(before: str, after: str) -> bool:
     """Whether two Hangul letters, or a syllable and one, are one syllable (LB26, UAX #29)."""
-    if after < "\u1100":
+    if after < _HANGUL:
         return False
     if _LEADING.fullmatch(before):
-        syllable = "\uac00" <= after <= "\ud7a3"
-        return syllable or bool(_LEADING.fullmatch(after) or _VOWEL.fullmatch(after))
+        return any(kind.fullmatch(after) for kind in (_LEADING, _VOWEL, _SYLLABLE))
     if _VOWEL.fullmatch(before) or _open(before):
         return bool(_VOWEL.fullmatch(after) or _TRAILING.fullmatch(after))
-    closed = "\uac00" <= before <= "\ud7a3" or bool(_TRAILING.fullmatch(before))
-    return closed and bool(_TRAILING.fullmatch(after))
+    closed = _SYLLABLE.fullmatch(before) or _TRAILING.fullmatch(before)
+    return bool(closed and _TRAILING.fullmatch(after))
 
 
 def _open(c: str) -> bool:
     """A precomposed syllable with no trailing letter (LV)."""
-    return "\uac00" <= c <= "\ud7a3" and (ord(c) - 0xAC00) % _TRAILINGS == 0
+    return bool(_SYLLABLE.fullmatch(c)) and (ord(c) - 0xAC00) % _TRAILINGS == 0
 
 
 def _base(unit: str) -> str:

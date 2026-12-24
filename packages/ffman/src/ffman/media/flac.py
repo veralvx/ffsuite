@@ -12,8 +12,8 @@ from typing import BinaryIO, Final
 _MAGIC: Final = b"fLaC"
 _ID3: Final = b"ID3"
 _ID3_HEADER: Final = 10  # and its footer's
+_ID3_REST: Final = 6  # past what is read as a magic
 _ID3_FOOTER: Final = 0x10  # its flag
-_SYNCSAFE: Final = (21, 14, 7, 0)
 _HEADER: Final = 4  # a metadata block's: its flag and type, a 24-bit length
 _VORBIS_COMMENT: Final = 4
 _CUESHEET: Final = 5  # metaflac --list: "type: 5 (CUESHEET)"
@@ -45,10 +45,9 @@ def _magic(file: BinaryIO) -> bytes:
     A tag: ``ID3``, its version, flags and size (10 bytes; the size's four of 7 bits), then a
     footer of 10 more if the flag says so (id3.org, ID3v2.4.0 section 3).
     """
-    while (magic := file.read(4))[:3] == _ID3:
-        rest = file.read(6)
-        size = sum((byte & 0x7F) << shift for byte, shift in zip(rest[2:], _SYNCSAFE, strict=False))
-        _ = file.seek(size + (_ID3_HEADER if rest[1:2] and rest[1] & _ID3_FOOTER else 0), 1)
+    while (magic := file.read(4))[:3] == _ID3 and len(rest := file.read(6)) == _ID3_REST:
+        size = sum((byte & 0x7F) << 7 * k for k, byte in enumerate(reversed(rest[2:])))
+        _ = file.seek(size + (_ID3_HEADER if rest[1] & _ID3_FOOTER else 0), 1)
     return magic
 
 

@@ -81,6 +81,10 @@ def test_each_data_stream_as_the_output_holds_it(monkeypatch: pytest.MonkeyPatch
     assert held(monkeypatch, media(private), ext="ts") == held(monkeypatch, media(TMCD)) == one
     assert held(monkeypatch, media(KLV), ext="ts") == one
     assert held(monkeypatch, media(private), ext="avi").args == ()
+    unnamed = ("data track 1 (unknown): a .mp4 holds it not: left out",)  # a kind of no name
+    assert held(monkeypatch, media(Data(None, None))) == output.Kept((), unnamed)
+    after = ("-map", "0:d:1", "-c:d", "copy")
+    assert held(monkeypatch, media(CHAPTERS, KLV, chapters=True)) == output.Kept(after)
     # what the muxer writes anew: a timecode from its tag, chapters' text -- but text of none
     assert held(monkeypatch, media(TMCD), "0") == output.Kept()
     assert held(monkeypatch, media(CHAPTERS, chapters=True)) == output.Kept()

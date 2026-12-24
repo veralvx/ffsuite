@@ -52,6 +52,7 @@ def video(**stream: object) -> Video:
         ("rgba", False, True),
         ("ya8", False, True),
         ("gbrap", False, True),
+        ("yuv420p9le", True, False),
         ("yuv420p10le", True, False),
         ("p010le", True, False),
         ("gray12be", True, False),
@@ -97,10 +98,10 @@ def test_which_pictures_are_fields(order: str | None, *, fields: bool) -> None:
 
 
 @pytest.mark.parametrize("order", ["tt", "progressive"])
-@pytest.mark.parametrize("rotation", [None, "0", "90", "180", "-90"])
+@pytest.mark.parametrize("rotation", [None, "0", "90", "180", "-180", "-90"])
 def test_a_turned_pictures_fields_are_left(order: str, rotation: str | None) -> None:
     held = replace(video(field_order=order), rotation=rotation)
-    rows = rotation in {None, "0", "180"}
+    rows = rotation in {None, "0", "180", "-180"}
     assert interlaced(held) is (order == "tt" and rows)
     told = {
         True: "interlaced: deinterlaced, a frame a pair of fields",
@@ -273,7 +274,13 @@ def test_a_gif_keeps_a_colour_for_a_transparency_it_has() -> None:
 
 @pytest.mark.parametrize(
     ("num", "den", "rate"),
-    [(25, 1, Fraction(25)), (30000, 1001, Fraction(30000, 1001)), (0, 1, None), (1, 0, None)],
+    [
+        (25, 1, Fraction(25)),
+        (30000, 1001, Fraction(30000, 1001)),
+        (1, 2, Fraction(1, 2)),
+        (0, 1, None),
+        (1, 0, None),
+    ],
 )
 def test_a_base_rate(num: int, den: int, rate: Fraction | None) -> None:
     assert Rational(num, den) == video(r_frame_rate=f"{num}/{den}").r_frame_rate
