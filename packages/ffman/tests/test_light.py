@@ -32,6 +32,7 @@ def rendered(*filters: Filter) -> str:
         ("h264", "arib-std-b67", "arib-std-b67"),
         ("png", None, "iec61966-2-1"),
         ("png", "unknown", "iec61966-2-1"),
+        ("png", "reserved", "iec61966-2-1"),
         ("png", "bt709", "bt709"),  # an image tagged otherwise keeps its tag
         ("mjpeg", None, "iec61966-2-1"),
     ],

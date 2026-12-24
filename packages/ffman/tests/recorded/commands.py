@@ -165,6 +165,14 @@ MEDIA: Final[dict[str, tuple[list[Json], dict[str, str]]]] = {
         {},
     ),
     "a-second.webm": ([V, OPUS | {"index": 2}], {}),
+    "reserved.png": (
+        [
+            V
+            | {"codec_name": "png", "pix_fmt": "rgb24"}
+            | dict.fromkeys(("color_primaries", "color_transfer", "color_space"), "reserved")
+        ],
+        {},
+    ),
     "clear.png": ([V | {"codec_name": "png", "pix_fmt": "rgba"}], {}),
     "p.png": ([V | {"codec_name": "png", "pix_fmt": "rgb24"}], {}),
     "g.gif": ([V | {"codec_name": "gif", "pix_fmt": "bgra"}], {}),
@@ -691,6 +699,7 @@ JOBS: Final[dict[str, _Job]] = {
         "-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv", packets="N/A\n"
     ),
     "camcorder-raw-unrated": _j("-i", "raw-unrated.h264", "--vfx", "camcorder", "-o", "x.mkv"),
+    "blur-reserved": _j("-i", "reserved.png", "--vfx", "blur", "-o", "x.png"),
     "blur-image": _j("-i", "p.png", "--vfx", "blur", "-o", "x.png"),
     "dither-clear": _j("-i", "clear-rgb.mkv", "--vfx", "dither"),
     "mosh-clear-blurred": _j("-i", "clear.mkv", "--vfx", "blur", "--vfx", "datamosh"),
@@ -701,6 +710,7 @@ JOBS: Final[dict[str, _Job]] = {
         *("-i", "clear.mkv", *SMALL, "-a", "9:16", "-b", "--burn-subs", "cues.srt"),
         *("--vfx", "blur"),
     ),
+    "resize-blurred-clear": _j("-i", "clear.png", *SMALL, "-a", "9:16", "-b", "-o", "x.png"),
     "blur-clear-gif": _j("-i", "clear.mkv", "--vfx", "blur", "-o", "x.gif"),
     "blur-clear-jpeg": _j("-i", "clear.png", *SMALL, "-a", "9:16", "-b", "-o", "x.jpg"),
     "blur-one-pixel": _j("-i", "dot.png", "--vfx", "invert", "--vfx", "blur"),

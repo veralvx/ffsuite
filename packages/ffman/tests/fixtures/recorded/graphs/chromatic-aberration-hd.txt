@@ -2,4 +2,4 @@
 [cg]scale=1928:1084:flags=bicubic,crop=1920:1080,setsar=1[cg2]
 [cb]scale=1936:1090:flags=bicubic,crop=1920:1080,setsar=1[cb2]
 [cr]setsar=1[cr2]
-[cg2][cb2][cr2]mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:format=gbrp[v]
+[cg2][cb2][cr2]mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:format=gbrp,format=gbrp[v]

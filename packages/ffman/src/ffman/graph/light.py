@@ -13,7 +13,7 @@ from fractions import Fraction
 from typing import Final
 
 from ffman.graph import Filter
-from ffman.graph.source import packed
+from ffman.graph.source import UNSAID, packed
 from ffman.media.probe import Video
 
 _IMAGE_CODECS: Final = frozenset(
@@ -26,16 +26,16 @@ _DISPLAY: Final = "bt709"
 # the HDR transfers, as ffprobe and zscale both name them: PQ, SMPTE ST 2084; HLG, ARIB STD-B67
 HDR: Final = frozenset({"smpte2084", "arib-std-b67"})
 # the curves of their own, by the same two names: sRGB, H.273's displays of 2.2 and 2.8, no curve,
-# two logarithms. Every other is a camera's (BT.601, BT.2020), shown at 2.4, or unnamed in zscale
+# two logarithms. Every other is a camera's (BT.601, BT.2020), shown at 2.4, or none zscale names
 _OWN: Final = HDR | {_SRGB, "bt470m", "bt470bg", "linear", "log100", "log316"}
 _RGB16: Final = Filter("format", ("gbrp16le",))
 _RGBA16: Final = Filter("format", ("gbrap16le",))
 
 STEPS: Final = 6  # gblur's most, its nearest to a Gaussian (decisions.md: Blurs review)
 _WIDEST: Final = 1024  # gblur's largest sigma (vf_gblur.c, n9.0.2)
-# The largest one filter of STEPS holds: each step multiplies by about sigma^2 / 12, across and
-# down, before one scale at the end (vf_gblur.c): (100^2 / 12)^12 of a PQ's light (100, 10,000 nits)
-# is 1.1e37, a float's most 3.4e38. Past it the picture was white, or black.
+# The largest given to one filter of STEPS, with a margin (a PQ's peak overflows from 114): each
+# step multiplies by about sigma^2 / 12, across and down, before one scale at the end (vf_gblur.c):
+# (100^2 / 12)^12 of a PQ's light (100, 10,000 nits) is 1.1e37, a float's most 3.4e38.
 _WHOLE: Final = 100
 _VECTOR: Final = 16  # an AVX-512 register's floats: the columns gblur blurs at once
 _HALVES: Final = 2  # filters of half the steps past it: the same kernel, scaled between
@@ -72,7 +72,7 @@ def _gblur(across: float, down: float, steps: int) -> Filter:
 def curve(video: Video) -> str:
     """The transfer to undo, as zscale names it: the stream's, or an untagged image's sRGB."""
     tag = video.color_transfer
-    if tag in (None, "unknown") and video.codec in _IMAGE_CODECS:
+    if (tag is None or tag in UNSAID) and video.codec in _IMAGE_CODECS:
         return _SRGB
     return tag if tag in _OWN else _DISPLAY
 
@@ -92,7 +92,8 @@ def to_light(video: Video, *, clear: bool) -> tuple[Filter, ...]:
 def from_light(video: Video, *, clear: bool) -> tuple[Filter, ...]:
     """``to_light`` undone, in RGB of 16 bits, its transfer named as the source names it."""
     redone = Filter("zscale", (("transferin", "linear"), ("transfer", curve(video))))
-    said = video.color_transfer or "unknown"
+    tag = video.color_transfer
+    said = "unknown" if tag is None or tag in UNSAID else tag
     named = () if said == curve(video) else (Filter("setparams", (("color_trc", said),)),)
     if clear:
         return (Filter("unpremultiply", (("inplace", "1"),)), redone, _RGBA16, *named)

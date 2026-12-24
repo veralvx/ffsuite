@@ -236,13 +236,17 @@ def test_a_clear_parts_colours_never_show(
 
 @pytest.mark.ffmpeg
 @pytest.mark.usefixtures("here")
-@pytest.mark.parametrize(("source", "after"), [("rgb24", "rgb24"), ("rgb48be", "rgb48be")])
-def test_a_blurred_image_keeps_its_depth(
-    ffprobe: str, capsys: pytest.CaptureFixture[str], source: str, after: str
+@pytest.mark.parametrize("depth", ["rgb24", "rgb48be"])
+@pytest.mark.parametrize(
+    "effects", [("blur",), ("blur", "pixelate"), ("camcorder", "blur"), ("crt",)]
+)
+def test_an_image_keeps_its_depth(
+    ffprobe: str, capsys: pytest.CaptureFixture[str], depth: str, effects: tuple[str, ...]
 ) -> None:
-    held = drawn("i.png", "testsrc2=s=64x48", "-pix_fmt", source)
-    assert ff(capsys, "-i", held, "--vfx", "blur:2", "-o", "o.png", "-y")[0] == 0
-    assert probe(ffprobe, "o.png", "stream=pix_fmt") == after
+    held = drawn("i.png", "testsrc2=s=64x48", "-pix_fmt", depth)
+    asked = [arg for name in effects for arg in ("--vfx", name)]
+    assert ff(capsys, "-i", held, *asked, "-o", "o.png", "-y")[0] == 0
+    assert probe(ffprobe, "o.png", "stream=pix_fmt") == depth
 
 
 @pytest.mark.ffmpeg

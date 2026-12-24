@@ -1,3 +1,3 @@
 [0:v:0]format=yuv444p,noise=c0s=15:c0f=t+u:c1s=93:c1f=t+u:c2s=93:c2f=t+u:all_seed=1,noise=c0s=0:c0f=t+u:c1s=93:c1f=t+u:c2s=93:c2f=t+u:all_seed=2,gblur=sigma=1.19205:sigmaV=0.596356:steps=3:planes=1,gblur=sigma=9.54064:sigmaV=2.38516:steps=3:planes=6,chromashift=cbh=8:crh=8:cbv=2:crv=2,split[va][vb]
 [vb]crop=iw:16:0:ih-16,pad=iw+38:16:38:0,crop=iw-38:16:0:0[vc]
-[va][vc]overlay=0:main_h-overlay_h[v]
+[va][vc]overlay=0:main_h-overlay_h,format=gbrp[v]

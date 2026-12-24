@@ -62,7 +62,8 @@ exponential, its cost the same at any sigma.
   steps, each of sigma / sqrt(2), are the same kernel (worst difference 4e-7) and hold any sigma it
   takes, 1024 each.
 - **Its edges** go on as if mirrored: exactly at the right and bottom, nearly at the left and top. A
-  plain picture stays plain to its border.
+  plain picture stays plain to its border. Past about half a side they are neither: the light leans to
+  the left and top (a line half white, sigma its width: 0.60 of its light, or 0.40, not 0.5).
 - **One sigma for every plane**: on 4:2:0 the colours blur twice as far. Convert first.
 - **sigmaV** is `sigma` unless given.
 - **On x86 its vector code breaks on small pictures** (`x86/vf_gblur.asm`): 16 columns or fewer (8 on

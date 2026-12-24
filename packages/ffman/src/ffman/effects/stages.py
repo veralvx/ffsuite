@@ -124,13 +124,12 @@ def chain(
 
 
 def _given_back(
-    graph: Open, asked: Sequence[Request], video: Video, *, restore: bool, merged: bool
+    graph: Open, asked: tuple[Request, ...], video: Video, *, restore: bool, merged: bool
 ) -> Open:
     """The source's format again: a video's whole (``restore``), an image's depth."""
     if not restore:
-        # the blur alone ends in 16 bits: every other effect rounds to the source's depth itself
-        alone = [r.effect for r in asked] == [blur.EFFECT]
-        return graph.then(Filter("format", (planar(video),))) if alone else graph
+        kept = not asked or dither.dithered(asked) is not None  # a palette's picture is its own
+        return graph if kept else graph.then(Filter("format", (planar(video),)))
     if not (asked or merged):  # subtitles on an opaque one keep the format
         return graph
     if video.pix_fmt is None:

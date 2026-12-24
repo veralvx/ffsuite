@@ -5,6 +5,7 @@ Each measured on the output file, against what the source was made with.
 
 import json
 import math
+import zlib
 from itertools import pairwise
 from pathlib import Path
 from typing import cast
@@ -679,3 +680,18 @@ def test_what_a_gif_and_a_mosh_leave_of_a_transparency(
         told = converted(capsys, "-i", "in.mkv", *mosh, codec, "-o", "m.mkv", "-y")
         assert told.count("transparency") == 1  # the mosh's
         assert probe(ffprobe, "m.mkv", "stream=pix_fmt") == "yuv444p"
+
+
+@pytest.mark.parametrize("asked", [("-w", "32"), ("--vfx", "blur"), ("--vfx", "invert")])
+def test_a_reserved_colour_tag_is_none(
+    ffprobe: str, capsys: pytest.CaptureFixture[str], asked: tuple[str, ...]
+) -> None:
+    """ffmpeg's filters refuse a frame whose transfer, or primaries, are H.273's value 3."""
+    _ = tool(*GEN, "-f", "lavfi", "-i", "testsrc2=s=64x48", "-frames:v", "1", "in.png")
+    whole = Path("in.png").read_bytes()
+    chunk = b"cICP" + bytes((3, 3, 0, 1))  # after the header, 33 bytes
+    said = (4).to_bytes(4) + chunk + zlib.crc32(chunk).to_bytes(4)
+    _ = Path("said.png").write_bytes(whole[:33] + said + whole[33:])
+    assert probe(ffprobe, "said.png", "stream=color_transfer") == "reserved"
+    _ = converted(capsys, "-i", "said.png", *asked, "-o", "o.png")
+    assert probe(ffprobe, "o.png", "stream=color_transfer") == "unknown"

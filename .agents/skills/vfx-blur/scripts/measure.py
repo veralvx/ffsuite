@@ -120,6 +120,12 @@ def the_edges() -> None:
     whole = through("gblur=sigma=5:steps=6", around, "grayf32le")[60:120, 60:260]
     error = np.abs(alone - whole)
     check("mirrored at the right and bottom", float(max(error[20:40, -1].max(), error[-1, 60:140].max())), 0, 1e-4)
+    half = np.zeros((8, 320), "<f4")
+    half[:, :160] = 1
+    for sigma, seen in ((80, 0.5), (160, 0.53), (320, 0.6)):
+        one = f"gblur=sigma={sigma / math.sqrt(2)}:sigmaV=0:steps=3"
+        leaned = through(f"{one},{one}", half, "grayf32le")[4].mean()
+        check(f"a line of 320, half white, at sigma {sigma}: its mean", float(leaned), seen, 0.005)
     check("nearly at the left and top", float(max(error[20:40, 0].max(), error[0, 60:140].max())), 0.02, 0.02)
 
 

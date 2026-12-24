@@ -16,7 +16,7 @@ from ffman.graph import Open
 from ffman.graph.light import HDR, outpaced
 from ffman.graph.resize import blurred_fit
 from ffman.graph.sizes import Displayed, Target
-from ffman.graph.source import DEINTERLACE, fields_note, interlaced
+from ffman.graph.source import DEINTERLACE, fields_note, interlaced, reserved
 from ffman.jobs.convert import render
 from ffman.jobs.convert.fonts import fonts_dir
 from ffman.media.paths import file_url
@@ -32,7 +32,7 @@ _BLURRING: Final = frozenset({"blur", "halation", "vhs"})
 
 def source(video: Video) -> Open:
     """The source's picture, its interlaced fields made frames, said."""
-    graph = Open(("0:V:0",))
+    graph = Open(("0:V:0",)).then(*reserved(video))
     if (said := fields_note(video)) is not None:
         note(said)
     return graph.then(DEINTERLACE) if interlaced(video) else graph

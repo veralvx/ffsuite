@@ -27,7 +27,7 @@ _PER_PIXEL: Final = {
 }
 # a chroma sample for two or four pixels
 _HALVED: Final = re.compile(r"(?:yuv[aj]?4(?!44)|nv(?!24|42)|p[02]|y21|yuyv|uyvy|uyyv|yvyu|v210)")
-_UNSAID: Final = frozenset({"unknown", "reserved"})  # ffprobe's names for no tag
+UNSAID: Final = frozenset({"unknown", "reserved"})  # ffprobe's names for no tag
 # swscale loses rows between a deep gbrap and the gbrp of its depth, each slice's last its right
 # half (its ff_copyPlane given pixels for bytes, 9.0.2; measured): packed between, exact
 PACKED: Final = Filter("format", ("rgb48le",))
@@ -204,16 +204,27 @@ def rejoined(graph: Open, alpha: str, held: str, video: Video, labels: Labels) -
     drawn_in = rgb(video) if held == _rgba(video) else held
     colours = (Filter("format", (drawn_in,)), *((_LEVEL,) if yuv else ()))
     joined = Filter("mergeplanes", (*_FOUR, ("format", held)))
-    matrix = video.color_space if video.color_space not in _UNSAID else None
+    matrix = video.color_space if video.color_space not in UNSAID else None
     own = (("range", video.color_range or "unknown"), ("colorspace", matrix or "unknown"))
     chains = graph.then(*colours).end((drawn,))
     return Open((drawn, alpha), (joined, *tagged(video, own if yuv else ())), chains)
 
 
+def reserved(video: Video) -> tuple[Filter, ...]:
+    """A colour tag of a reserved number made none: ffmpeg's filters refuse its frames."""
+    tags = (
+        ("color_primaries", video.color_primaries),
+        ("color_trc", video.color_transfer),
+        ("colorspace", video.color_space),
+    )
+    unnamed = tuple((key, "unknown") for key, value in tags if value == "reserved")
+    return (Filter("setparams", unnamed),) if unnamed else ()
+
+
 def tagged(video: Video, own: tuple[tuple[str, str], ...] = ()) -> tuple[Filter, ...]:
     """The source's primaries and transfer, named again: mergeplanes' frames say none."""
     said = (("color_primaries", video.color_primaries), ("color_trc", video.color_transfer))
-    given = tuple((key, value) for key, value in said if value and value not in _UNSAID)
+    given = tuple((key, value) for key, value in said if value and value not in UNSAID)
     return (Filter("setparams", (*own, *given)),) if own or given else ()
 
 

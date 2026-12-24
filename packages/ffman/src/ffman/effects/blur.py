@@ -34,7 +34,7 @@ def build(graph: Open, request: Request, frame: Frame, _: Labels) -> Open:
 def blurred(graph: Open, request: Request, frame: Frame) -> Open:
     """The picture blurred, and with it the alpha it keeps (``Frame.clear``)."""
     down = Fraction(asked(request, "sigma") or min(frame.width * frame.sar, frame.height) / 100)
-    # round on screen; wider than the frame it is no blurrier, each line its mean
+    # round on screen, but for a line blurred by its width and more, all but flat: no filter past it
     across = min(down / frame.sar, Fraction(max(frame.width, down)))
     there = to_light(frame.video, clear=frame.clear)
     back = from_light(frame.video, clear=frame.clear)
