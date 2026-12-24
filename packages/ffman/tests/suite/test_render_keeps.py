@@ -380,6 +380,14 @@ def test_an_odd_full_colour_video_for_youtube(
     assert probe(ffprobe, "o.mp4", "stream=width,height") == "160x90"
 
 
+@pytest.mark.parametrize("pix_fmt", ["yuv420p", "yuv420p10le", "gray16le", "gbrap16le"])
+def test_halation_leaves_black_black(capsys: pytest.CaptureFixture[str], pix_fmt: str) -> None:
+    black = ("-f", "lavfi", "-i", "color=black:s=64x64:d=0.04", "-pix_fmt", pix_fmt)
+    _ = tool(*GEN, *black, "-c:v", "ffv1", "in.mkv")
+    _ = converted(capsys, "-i", "in.mkv", "--vfx", "halation", "-o", "o.mkv")
+    assert max(raw(*GEN, "-i", "o.mkv", "-f", "rawvideo", "-pix_fmt", "gray", "-")) <= 1
+
+
 @pytest.mark.parametrize("ext", ["avi", "ts", "mkv"])
 def test_a_timecode_track_is_no_other_containers(
     ffprobe: str, capsys: pytest.CaptureFixture[str], ext: str
