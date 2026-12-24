@@ -47,7 +47,10 @@ Moved from that run-book; nixos-config's own couplings stay there.
     ICC profile, as mergeplanes does.
 16. `-noaccurate_seek` still starts at the keyframe before -ss, and a raw stream still yields no
     frames after `-ss 0` (`subs/layout.py` samples it unseeked).
-17. palettegen still reserves a transparency slot by default; negate is still 255-v; gblur still
+17. palettegen still reserves a transparency slot by default; negate is still 255-v whatever the
+    range, lut's `negval` still by the format's name, and both still take the formats
+    `effects/invert.py` names (a test asks):
+    `python3 .agents/skills/vfx-invert/scripts/measure.py` measures them; gblur still
     one sigma for all planes; mergeplanes still needs equal SARs; -enc_time_base demux still
     fails on split-and-merged graphs.
 18. noise's uniform mode still adds RAND_N(s) - s/2 (odd s unbiased), chromashift still reads

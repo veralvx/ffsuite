@@ -28,6 +28,14 @@ _SRGB: Final = "iec61966-2-1"
 _DISPLAY: Final = "bt709"
 # the HDR transfers, as ffprobe and zscale both name them: PQ, SMPTE ST 2084; HLG, ARIB STD-B67
 HDR: Final = frozenset({"smpte2084", "arib-std-b67"})
+# graphics' white on them (BT.2408, table 1: 203 nits), of PQ's 10,000 nits and as HLG's light: 58%
+# of the one's signal and 75% of the other's
+WHITE: Final = 203 / 10_000
+HLG_WHITE: Final = 0.2649616
+# their curves' constants (BT.2100): PQ's m1, m2, c1, c2 and c3 (table 4); HLG's a, b and c (5)
+PQ: Final = (2610 / 16384, 2523 / 4096 * 128, 3424 / 4096, 2413 / 4096 * 32, 2392 / 4096 * 32)
+_A: Final = 0.17883277
+HLG: Final = (_A, 1 - 4 * _A, 0.5 - _A * math.log(4 * _A))
 # the curves of their own, by the same two names: sRGB, H.273's displays of 2.2 and 2.8, no curve,
 # two logarithms. Every other is a camera's (BT.601, BT.2020), shown at 2.4, or none zscale names
 _OWN: Final = HDR | {_SRGB, "bt470m", "bt470bg", "linear", "log100", "log316"}

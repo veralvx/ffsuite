@@ -87,6 +87,7 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
     "v601.mp4": (*_PICTURE, *_H264, *_colour(6, 6, 6)),  # BT.601 (smpte170m) throughout
     "v2020.mp4": (*_PICTURE, *_H264, *_colour(9, 1, 9)),  # BT.2020 primaries and matrix, SDR
     "hdr.mp4": (*_PICTURE, *_H264, *_colour(9, 16, 9)),  # BT.2020, PQ (smpte2084)
+    "hlg.mp4": (*_PICTURE, *_H264, *_colour(9, 18, 9)),  # BT.2020, HLG (arib-std-b67)
     "rgb.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "gbrp"),
     "v60.mp4": (*_LAVFI, "testsrc2=s=320x180:r=60:d=0.4", *_H264),
     "ntsc.mp4": (*_LAVFI, "testsrc2=s=320x180:r=30000/1001:d=0.4", *_H264),
@@ -713,6 +714,10 @@ def _effects() -> list[Case]:
         _conv("vfx/blur-narrow", "-i", "v.mp4", "-w", "16", "--vfx", "blur"),
         _conv("vfx/blur-large", "-i", "v.mp4", "--vfx", "blur:400"),
         _conv("vfx/blur-clear-invert", "-i", "clear.mkv", "--vfx", "blur", "--vfx", "invert"),
+        _conv("vfx/invert-deep", "-i", "deep.mkv", "--vfx", "invert"),
+        _conv("vfx/invert-grey", "-i", "grey.mkv", "--vfx", "invert"),
+        _conv("vfx/invert-hdr", "-i", "hdr.mp4", "--vfx", "invert"),
+        _conv("vfx/invert-hlg", "-i", "hlg.mp4", "--vfx", "invert"),
         _conv("vfx/blur-clear-lost", "-i", "clear.mkv", "--vfx", "blur", "--video-codec", "h264"),
         _conv("vfx/blur-clear-dither", "-i", "clear.mkv", "--vfx", "blur", "--vfx", "dither"),
         _conv("vfx/twice", "-i", "v.mp4", "--vfx", "blur", "--vfx", "blur"),

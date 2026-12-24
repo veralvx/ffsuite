@@ -210,11 +210,11 @@ def test_an_alpha_is_put_back_after_the_effects() -> None:
         "[ac]format=rgb48le,format=gbrp16le,negate,format=gbrp16le[ad];"
         f"[ad][aa]mergeplanes={whole}:format=gbrap16le,format=yuva444p10le[v]"
     )
-    assert f"mergeplanes={whole}:format=gbrap,format=rgba[v]" in built("rgba")
+    assert f"mergeplanes={whole}:format=gbrap,format=ya8[v]" in built("ya8")
 
 
 def test_an_aspect_not_said_is_square_before_the_alpha_is_apart() -> None:
-    assert built("rgba", None) == built("rgba").replace("[0:V:0]", "[0:V:0]setsar=1,")
+    assert built("ya8", None) == built("ya8").replace("[0:V:0]", "[0:V:0]setsar=1,")
     assert "setsar" not in built("rgb24", None)
 
 

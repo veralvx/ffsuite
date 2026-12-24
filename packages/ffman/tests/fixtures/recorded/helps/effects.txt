@@ -4,7 +4,7 @@ Video effects, in the order they run (--vfx NAME[:VALUE]):
                           sigma: auto or a sigma above 0, up to 1024 (auto: 1% of the displayed shorter side)
   pixelate              square blocks, each of its mean light
                           size: auto or a block size from 2 to 1024 px (auto: ~64 blocks across the displayed shorter side)
-  invert                invert the colours, in RGB
+  invert                invert the colours
   chromatic-aberration  lateral chromatic aberration: red and blue apart, growing to the edges
                           px: auto or a shift from 1 to 255 px (auto: red and blue 1/135 of the shorter side apart at the edges)
   halation              a red-orange glow around highlights, as on film

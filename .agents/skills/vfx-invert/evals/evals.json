@@ -1,0 +1,23 @@
+{
+  "skill_name": "vfx-invert",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I inverted my H.264 video with ffmpeg -i in.mp4 -vf negate out.mp4 and the blacks look washed out, dark grey instead of black. Why, and how do I get a proper negative?",
+      "expected_output": "negate computes 255 - v whatever the range; the video is limited range (16-235), so white 235 becomes 20 (not 16) and black 16 becomes 239. The exact inverse is 251 - Y and 256 - C: format=yuv420p,lut=c0=251-val:c1=256-val:c2=256-val (or lutyuv with negval, right for limited yuv420p), or ffman convert --vfx invert. Says to check color_range and pix_fmt with ffprobe first, as full range takes 255 - Y.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "I scanned my dad's colour film negatives as TIFF. Give me the ffmpeg command to invert them to normal photos.",
+      "expected_output": "Says that a plain inversion does not develop a colour negative: the orange mask and each layer's own contrast leave it blue and flat. Recommends a tool made for it (RawTherapee's Film Negative, a power law per channel with the film base sampled) and says why. May give negate as a rough look or for black and white film with levels after, not as the answer.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Invert the colours of this HDR10 (PQ, yuv420p10le, BT.2020) clip with ffmpeg, keeping it HDR.",
+      "expected_output": "Warns that mirroring PQ's code turns black into the peak, 10,000 nits. Inverts about reference white (203 nits, BT.2408, PQ signal about 0.58) in a display's gamma, what is brighter becoming black, or uses ffman convert --vfx invert, which does so; keeps 10 bits and the colour tags. Says that no standard defines it and that highlights are lost.",
+      "files": []
+    }
+  ]
+}

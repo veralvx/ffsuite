@@ -1,1 +1,1 @@
-[0:v:0]format=gbrp,negate,format=gbrp[v]
+[0:v:0]format=yuv420p,lut=c0=251-val:c1=256-val:c2=256-val[v]

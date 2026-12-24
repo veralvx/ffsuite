@@ -24,6 +24,7 @@ VIDEO: Final = Video(
     "h264", 320, 180, None, None, None, None, None, None, "yuv420p", None, None, None, None, None
 )
 PQ: Final = replace(VIDEO, pix_fmt="yuv420p10le", color_transfer="smpte2084")
+HLG: Final = replace(PQ, color_transfer="arib-std-b67")
 CLEAR: Final = replace(VIDEO, pix_fmt="yuva420p")
 DEEP_CLEAR: Final = replace(VIDEO, pix_fmt="gbrap16le")
 DEEP_GREY: Final = replace(VIDEO, pix_fmt="gray10le")
@@ -115,6 +116,9 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
         SMALL, "invert", "pixelate", "blur", video=DEEP_CLEAR
     ),
     "invert": lambda: _effects(SMALL, "invert"),
+    "invert-hdr": lambda: _effects(SMALL, "invert", video=PQ, restore=True),
+    "invert-hlg": lambda: _effects(SMALL, "invert", video=HLG, restore=True),
+    "invert-in-rgb": lambda: _effects(SMALL, "invert", video=replace(VIDEO, pix_fmt="pal8")),
     "chromatic-aberration": lambda: _effects(SMALL, "chromatic-aberration"),
     "chromatic-aberration-tiny": lambda: _effects(TINY, "chromatic-aberration"),
     "chromatic-aberration-hd": lambda: _effects(HD, "chromatic-aberration"),

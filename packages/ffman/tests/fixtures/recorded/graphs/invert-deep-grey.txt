@@ -1,1 +1,1 @@
-[0:v:0]format=gbrp16le,negate,colorchannelmixer=gr=0.299:gg=0.587:gb=0.114,zscale,format=gbrp10le,extractplanes=g,setparams=colorspace=unknown,format=gray10le[v]
+[0:v:0]format=gray10le,negate[v]
