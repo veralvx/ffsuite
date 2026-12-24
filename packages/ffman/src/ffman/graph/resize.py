@@ -14,7 +14,7 @@ from typing import Final, Literal
 from ffman.graph import Filter, Labels, Open
 from ffman.graph.light import coded_in, from_light, gaussian, profiled, to_light, with_profile
 from ffman.graph.sizes import Displayed, Target
-from ffman.graph.source import grey, halved, packed, planar
+from ffman.graph.source import grey, packed, planar, rounded
 from ffman.media.probe import Video
 from ffman.values import decimal
 
@@ -100,8 +100,7 @@ def head(  # noqa: PLR0913 -- the resize, the picture, its labels, where from; t
     source, target = picture.source, picture.target
     size = (str(target.width), str(target.height))
     graph = Open(("0:V:0",)) if start is None else start  # Open(()): unlabelled, for -vf
-    if not picture.moving and (target.width % 2 or target.height % 2) and halved(picture.video):
-        # else pad and crop, on colours halved, round an image's odd side to an even one
+    if not picture.moving and rounded(picture.video, target.width, target.height):
         graph = graph.then(Filter("format", (planar(picture.video),)))
     if source.sar != 1:
         graph = graph.then(Filter("scale", ("iw*sar", "ih", ("flags", SCALER))), _SQUARE)

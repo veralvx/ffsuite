@@ -138,6 +138,5 @@ def test_the_catalogue() -> None:
         _ = format_catalogue("glow")
 
 
-def test_invert_is_in_rgb_as_bash() -> None:
-    # bash: format=gbrp,negate (encoded RGB), unlike blur, which works in light
-    assert "invert the colours, in RGB" in format_catalogue("invert")
+def test_the_catalogue_says_what_invert_does() -> None:
+    assert "invert the colours" in format_catalogue("invert")

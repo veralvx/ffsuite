@@ -83,10 +83,16 @@ def apply(
 
 def before_dither(fx: Effects, graph: Open, stages: frozenset[Stage] = ALL) -> Open:
     """The effects up to the display's, then the subtitles (bash's DITHER_PRE); ``null`` if none."""
+    graph, fx = _as_it_is(graph, fx, stages)
     if fx.frame.clear and any(r.effect.name in AVERAGING for r in fx.requests):
         graph, fx = _averaged(graph, fx)
         # packed between: swscale loses rows from one planar form to the other (``PACKED``)
         graph = graph.then(PACKED, Filter("format", (rgb(fx.frame.video),)))
+    return _drawn(fx, graph, stages)
+
+
+def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage]) -> Open:
+    """The effects of ``PRE`` left to draw, then the subtitles; ``null`` where there is nothing."""
     graph = apply(PRE, fx, graph, stages)
     if fx.subtitles is not None and stages >= STAGE_B:  # drawn after the tape's: never in the mosh
         graph = graph.then(fx.subtitles)
@@ -109,6 +115,7 @@ def chain(
     """
     if not fx.requests and fx.subtitles is None:
         return graph
+    graph, fx = _as_it_is(graph, fx, stages)
     asked, alpha, own = fx.requests, None, None
     clear = keeps_alpha(fx, stages)
     if clear and fx.frame.clear:
@@ -119,7 +126,7 @@ def chain(
             own, bare = fx.labels.new("ap"), fx.labels.new("ab")
             graph = Open((bare,), (), graph.then(Filter("split")).end((own, bare)))
         graph, alpha = aside(graph, held, fx.frame.video, fx.labels, _scripts(fx))
-    graph = before_dither(fx, graph, stages)
+    graph = _drawn(fx, graph, stages)
     if dither.dithered(fx.requests) is not None:
         if palette is None:
             msg = "a dither needs its palette's stream"
@@ -153,6 +160,22 @@ def _given_back(
         msg = "an unknown pixel format to give back: check_restorable refuses it first"
         raise ValueError(msg)
     return graph.then(*grey(video), Filter("format", (video.pix_fmt,)))
+
+
+def _as_it_is(graph: Open, fx: Effects, stages: frozenset[Stage]) -> tuple[Open, Effects]:
+    """The source's own picture inverted, where nothing averages it first; and what is left.
+
+    Asked of all the effects, once: after an average the picture is RGB, and stays it.
+    """
+    names = {r.effect.name for r in fx.requests}
+    first = invert.EFFECT.name in names and names.isdisjoint(AVERAGING)
+    if not first or invert.EFFECT.stage not in stages:
+        return graph, fx
+    turned = invert.first(graph, fx.frame, fx.labels)
+    if turned is None:
+        return graph, fx
+    rest = tuple(r for r in fx.requests if r.effect.name != invert.EFFECT.name)
+    return turned, replace(fx, requests=rest)
 
 
 def _averaged(graph: Open, fx: Effects) -> tuple[Open, Effects]:

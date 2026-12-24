@@ -4602,7 +4602,15 @@ tests with 6.8.3's converters.*
   - [x] an odd block a pixel too small on 4:2:0 and 4:2:2: `pixelate:3` drew 2;
   - [x] the colour hidden under a clear part averaged in: premultiplied, as the blur is;
   - [x] a transparent image's ICC profile dropped by every effect but the blur.
-- [ ] `invert`
+- [x] `invert`. *Done: `.agents/skills/vfx-invert`, measured by its script; its sources `negate`'s and
+      `lut`'s code, Filter Effects 1, H.273, GEGL's and KWin's code, BT.2408. Its code boxes, each
+      with a test that fails on the code before it:*
+  - [x] a Y'CbCr picture taken to RGB and back: up to 208 of 1023 codes off at 4:2:0 of 10 bits;
+        now inverted in its own format, exactly;
+  - [x] an HDR picture's black given the curve's peak, 10,000 nits: now white, 203;
+  - [x] a grey, or RGB, said limited taken for full: a grey's white came out 20, not 16, and its range
+        changed;
+  - [x] a matrix swscale has not (YCgCo) refused by ffmpeg.
 - [ ] `chromatic-aberration`
 - [ ] `halation`
 - [ ] `datamosh`
