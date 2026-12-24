@@ -20,6 +20,7 @@ from ffman.plan.encode import (
     gif_args,
     image_args,
     lossless_args,
+    lost_notes,
 )
 from ffman.plan.outputs import Output, image_encoder
 from ffman.plan.request import ConvertOptions
@@ -86,7 +87,7 @@ def encoding(
     held = (  # the encoder into the container: asked of ffmpeg before any pass (spec 3.11)
         output.Held(
             "video",
-            output.lossless_picture(runner, media, codec),
+            output.lossless_picture(runner, media, codec, out_ext),
             codec,
             o.video_codec is not None,
         ),
@@ -128,6 +129,8 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
             constant = r.passes.output if rate is None or rate <= FASTEST else []
             args = [*_filtered(inputs, frames), *gif_args(o.loop), *constant]
         case ImageEncoding(encoder):
+            for line in lost_notes(r.video, encoder, ext_of(str(r.target))):
+                note(line)
             one = [*ONE_FRAME, *image_args(encoder)]
             args = [*_filtered(inputs, r.passes.graph), *one]
         case _:  # the union's last, a VideoEncoding: the checker narrows it, nothing falls through
@@ -145,6 +148,7 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
             cover = covers.kept(runner, r.media, ext_of(str(r.target)), job)
             for line in (
                 *r.applied.notes,
+                *lost_notes(r.video, codec, ext_of(str(r.target))),
                 *output.unrendered(r.media),
                 *told.notes,
                 *cover.notes,
@@ -154,8 +158,9 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
                 note(line)
             # the effects' frame: bash's ${TW:-$FW}
             slices = ffv1_slices(runner.cores, r.fx.frame.width, r.fx.frame.height)
+            bared = output.opaque(r.video, codec, ext_of(str(r.target)))
             args = [
-                *_filtered([*inputs, *extra], r.passes.graph),
+                *_filtered([*inputs, *extra], r.passes.graph.then(*bared)),
                 *_own(r.video),
                 *["-map", "0:a?"],
                 *told.args,

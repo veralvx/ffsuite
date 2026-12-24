@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Final
 
 from ffman.errors import refuse
+from ffman.graph import Filter, Open
+from ffman.graph.source import transparent, without_alpha
 from ffman.media.paths import ext_of, partial_output
 from ffman.media.probe import Audio, Data, Media, Video, stream_tags, tag_names
 from ffman.media.run import Runner, first_line, missing, note, put
@@ -17,6 +19,7 @@ from ffman.plan.encode import (
     container_flags,
     family,
     ffv1_slices,
+    holds_alpha,
     lossless_args,
     optimizer,
     parse_encoders,
@@ -165,13 +168,22 @@ def source_slices(runner: Runner, media: Media) -> int | None:
     return ffv1_slices(runner.cores, video.width, video.height)
 
 
-def lossless_picture(runner: Runner, media: Media, codec: str) -> list[str]:
+def opaque(video: Video | None, codec: str, ext: str) -> tuple[Filter, ...]:
+    """What leaves out an alpha the output's ``codec`` cannot hold; none where it can."""
+    if video is None or not transparent(video) or holds_alpha(codec, ext, video.pix_fmt or ""):
+        return ()
+    return without_alpha(video)
+
+
+def lossless_picture(runner: Runner, media: Media, codec: str, ext: str) -> list[str]:
     """The source's picture (an attached one left: ``0:V``), encoded losslessly in ``codec``."""
+    bared = opaque(media.video, codec, ext)
+    shown = ["-filter:v:0", Open(()).then(*bared).close().render()] if bared else []
     time_base = media.video.time_base if media.video else None
     slices = source_slices(runner, media)
     full = media.video is not None and media.video.color_range == "pc"
     encoder = lossless_args(codec, time_base=time_base, slices=slices, full=full)
-    return ["-map", "0:V?", *encoder]
+    return ["-map", "0:V?", *shown, *encoder]
 
 
 @dataclass(frozen=True, slots=True)

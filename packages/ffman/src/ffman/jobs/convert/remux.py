@@ -12,7 +12,7 @@ from ffman.jobs.convert import covers, cuesheet, output, subtitles, tagging
 from ffman.media.paths import ext_of, file_url, resolve_output
 from ffman.media.probe import Media, read
 from ffman.media.run import Runner, note
-from ffman.plan.encode import attachment_args, audio_args, container_flags
+from ffman.plan.encode import attachment_args, audio_args, container_flags, lost_notes
 from ffman.plan.outputs import Output, is_image, output_kind
 from ffman.plan.request import ConvertOptions
 from ffman.plan.streams import attachments, kept_metadata, lossless, sound
@@ -38,12 +38,10 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     if ext == "flac" and media.video is not None and o.video_codec is not None:  # a picture asked
         refuse(f"--video-codec {o.video_codec}: a .flac holds pictures as covers alone")
     if ext == "flac" and media.video is not None:  # flacenc.c: "not an attached picture. Ignoring"
-        picture, dropped = (
-            [],
-            f"the picture ({media.video.codec}): a .flac holds covers alone: left out",
-        )
+        dropped = f"the picture ({media.video.codec}): a .flac holds covers alone: left out"
+        picture, lost = [], (dropped,)
     else:
-        picture, dropped = _picture(o, runner, media, found), None
+        picture, lost = _picture(o, runner, media, found, ext)
     heard = sound(o, media, found)
     sounds = ["-map", "0:a?", *audio_args(heard.codec, heard.encoder, heard.channels)]
     held = (
@@ -83,7 +81,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     tagged = tagging.tagging(runner, given, whole, ext)
     for line in (
         *metadata.notes,
-        *([dropped] if dropped else []),
+        *lost,
         *told.notes,
         *data.notes,
         *cover.notes,
@@ -99,8 +97,12 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     output.write(runner, target, args, finish)
 
 
-def _picture(o: ConvertOptions, runner: Runner, media: Media, found: frozenset[str]) -> list[str]:
-    """The picture copied, or encoded as 3.3's when asked: ``0:V``, a cover not among them."""
+def _picture(
+    o: ConvertOptions, runner: Runner, media: Media, found: frozenset[str], ext: str
+) -> tuple[list[str], tuple[str, ...]]:
+    """The picture copied, or encoded as 3.3's when asked (``0:V``, no cover); what it loses."""
     if o.video_codec is None and not o.lossless:  # nothing asked of the picture
-        return ["-map", "0:V?", "-c:v", "copy"]
-    return output.lossless_picture(runner, media, lossless(o, media, found))
+        return ["-map", "0:V?", "-c:v", "copy"], ()
+    codec = lossless(o, media, found)
+    told = lost_notes(media.video, codec, ext) if media.video else ()
+    return output.lossless_picture(runner, media, codec, ext), told

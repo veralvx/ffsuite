@@ -10,7 +10,7 @@ from ffman.jobs.convert.carried import own_folder
 from ffman.media.paths import ext_of, file_url, resolve_output
 from ffman.media.probe import Audio, read
 from ffman.media.run import Runner, note
-from ffman.plan.encode import attachment_args, youtube_args
+from ffman.plan.encode import alpha_notes, attachment_args, youtube_args
 from ffman.plan.request import ConvertOptions
 from ffman.plan.streams import attachments, kept_metadata
 from ffman.plan.youtube import (
@@ -64,6 +64,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     cover = covers.kept(runner, media, "mp4", covers.Job(file_url(o.input), tuple(trial), 1))
     for line in (
         *tags.notes,
+        *(alpha_notes(media.video, "h264", "mp4") if media.video else ()),
         *output.unrendered(media),
         *told.notes,
         *cover.notes,

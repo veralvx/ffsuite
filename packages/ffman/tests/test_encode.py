@@ -1,9 +1,12 @@
+import json
+
 import pytest
 
 from ffman.graph.light import DECODE, ENCODE, transfer
-from ffman.media.probe import Rational, Video
+from ffman.media.probe import Rational, Video, parse
 from ffman.plan.encode import (
     VIDEO_ALIASES,
+    alpha_notes,
     audio_args,
     container_flags,
     enc_time_base,
@@ -11,6 +14,7 @@ from ffman.plan.encode import (
     gif_args,
     image_args,
     lossless_args,
+    lost_notes,
     optimizer,
     youtube_args,
 )
@@ -217,3 +221,78 @@ def test_the_curves_are_raw() -> None:
 def test_a_codec_by_each_of_its_names(codec: str, names: tuple[str, ...]) -> None:
     """The standard's names and its encoder's; and no name but these."""
     assert {name for name, meant in VIDEO_ALIASES.items() if meant == codec} == set(names)
+
+
+def _video(codec: str, pix_fmt: str) -> Video:
+    stream = {"codec_type": "video", "codec_name": codec, "pix_fmt": pix_fmt}
+    found = parse(json.dumps({"streams": [stream]})).video
+    assert found is not None
+    return found
+
+
+@pytest.mark.parametrize(
+    ("pix_fmt", "codec", "ext", "told"),
+    [
+        ("yuv420p", "h264", "mp4", None),
+        ("rgba", "h264", "mp4", "the picture's transparency: h264 holds none of rgba: left out"),
+        ("yuva444p", "av1", "mkv", "transparency: av1 holds none of yuva444p: left out"),
+        ("yuva420p", "vp9", "mkv", None),
+        ("yuva420p", "vp9", "webm", None),
+        ("yuva420p", "vp9", "mp4", "transparency: vp9 in a .mp4 holds none of yuva420p: left out"),
+        ("yuva422p", "vp9", "webm", "transparency: vp9 in a .webm holds none of yuva422p"),
+        ("gbrap16le", "ffv1", "mkv", None),
+        ("yuva420p10le", "hevc", "mov", None),
+        ("ya8", "hevc", "mkv", None),
+        ("gbrap", "hevc", "mp4", "hevc holds a transparency at 4:2:0 alone: gbrap halved"),
+        ("pal8", "h264", "mp4", None),
+        ("rgba", "png", "png", None),
+        ("rgba", "libwebp", "webp", None),
+        ("rgba", "tiff", "tif", None),
+        ("rgba", "mjpeg", "jpg", "the picture's transparency: a .jpg holds none of rgba: left out"),
+        ("rgba", "libaom-av1", "avif", "transparency: a .avif holds none of rgba: left out"),
+    ],
+)
+def test_what_a_transparent_picture_loses(
+    pix_fmt: str, codec: str, ext: str, told: str | None
+) -> None:
+    notes = alpha_notes(_video("ffv1", pix_fmt), codec, ext)
+    assert len(notes) == (told is not None)
+    assert told is None or told in notes[0]
+
+
+def test_a_gifs_format_says_nothing_of_its_transparency() -> None:
+    assert alpha_notes(_video("gif", "bgra"), "h264", "mp4") == ()
+
+
+@pytest.mark.parametrize(
+    ("pix_fmt", "codec", "ext", "most"),
+    [
+        ("yuv420p10le", "h264", "mp4", None),
+        ("yuv444p12le", "h264", "mp4", "h264 holds 10 bits of yuv444p12le"),
+        ("yuv444p12le", "hevc", "mp4", None),
+        ("yuv444p16le", "hevc", "mp4", "hevc holds 12 bits of yuv444p16le"),
+        ("yuv420p16le", "vp9", "mkv", "vp9 holds 12 bits of yuv420p16le"),
+        ("yuv420p16le", "av1", "mkv", "av1 holds 12 bits of yuv420p16le"),
+        ("yuva420p10le", "hevc", "mp4", None),
+        ("yuva420p16le", "hevc", "mp4", "hevc holds 10 bits of yuva420p16le"),
+        ("rgb48le", "libwebp", "webp", "a .webp holds 8 bits of rgb48le"),
+        ("rgb48le", "mjpeg", "jpg", "a .jpg holds 8 bits of rgb48le"),
+        ("yuv420p12le", "libaom-av1", "avif", "a .avif holds 10 bits of yuv420p12le"),
+        ("yuv420p10le", "libaom-av1", "avif", None),
+        ("rgb48le", "png", "png", None),
+        ("gbrp16le", "ffv1", "mkv", None),
+    ],
+)
+def test_a_depth_no_codec_holds_is_told(
+    pix_fmt: str, codec: str, ext: str, most: str | None
+) -> None:
+    want = () if most is None else (f"the picture's depth: {most}: rounded",)
+    assert lost_notes(_video("ffv1", pix_fmt), codec, ext) == want
+
+
+def test_a_deep_clear_picture_loses_both() -> None:
+    told = lost_notes(_video("ffv1", "yuva444p12le"), "h264", "mp4")
+    assert [note.split(":")[0] for note in told] == [
+        "the picture's transparency",
+        "the picture's depth",
+    ]

@@ -561,3 +561,59 @@ def test_deep_clear_bars_rows_are_whole(capsys: pytest.CaptureFixture[str]) -> N
     planes = raw(*GEN, "-i", "o.mkv", "-f", "rawvideo", "-pix_fmt", "rgba64le", "-")
     levels = {int.from_bytes(planes[i : i + 2], "little") for i in range(0, len(planes), 8)}
     assert max(levels) - min(levels) <= 0x200, levels
+
+
+@pytest.mark.parametrize("ranged", ["tv", "pc"])
+@pytest.mark.parametrize("pix_fmt", ["yuva420p", "yuva444p10le", "gbrap12le"])
+def test_a_transparent_frame_without_a_caption_is_the_sources(
+    capsys: pytest.CaptureFixture[str], pix_fmt: str, ranged: str
+) -> None:
+    shown = f"testsrc2=s=160x90:r=10:d=0.4,format=gbrap16le,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='X*409',format={pix_fmt}"
+    kept = ("-color_range", ranged, "-c:v", "ffv1", "in.mkv")
+    _ = tool(*GEN, "-f", "lavfi", "-i", shown, *kept)
+    _ = Path("s.srt").write_text("1\n00:00:00,000 --> 00:00:00,100\nWWW\n")
+    _ = converted(capsys, "-i", "in.mkv", "--burn-subs", "s.srt", "-o", "o.mkv")
+    was, now = (
+        raw(*GEN, "-i", f, "-pix_fmt", pix_fmt, "-f", "rawvideo", "-") for f in ("in.mkv", "o.mkv")
+    )
+    size = len(was) // 4
+    assert now[size:] == was[size:]
+    assert now[:size] != was[:size]
+
+
+@pytest.mark.parametrize("pix_fmt", ["gbrp10le", "gbrp12le", "gbrap10le", "gbrp"])
+def test_blurred_bars_are_as_bright_at_every_depth(
+    capsys: pytest.CaptureFixture[str], pix_fmt: str
+) -> None:
+    grey = ("-f", "lavfi", "-i", f"color=gray:s=192x108:d=0.04,format={pix_fmt}")
+    _ = tool(*GEN, *grey, "-c:v", "ffv1", "in.mkv")
+    _ = converted(capsys, "-i", "in.mkv", "-w", "100", "-H", "100", "--bblur", "3", "-o", "o.mkv")
+    bright = raw(*GEN, "-i", "o.mkv", "-f", "rawvideo", "-pix_fmt", "gbrp", "-")
+    assert all(abs(at - 128) <= 1 for at in bright[:10000])  # the green plane, the bars in it
+
+
+@pytest.mark.parametrize("asked", [("--lossless",), ("--vfx", "invert")], ids=["alone", "effect"])
+@pytest.mark.parametrize(
+    ("pix_fmt", "codec", "held"),
+    [
+        ("gbrap10le", "av1", "gbrp10le"),
+        ("yuva444p", "vp9", "yuv444p"),
+        ("yuva422p10le", "h264", "yuv422p10le"),
+        ("yuva420p", "vp9", "yuv420p"),
+    ],
+)
+def test_a_codec_of_no_alpha_keeps_the_colours_whole(
+    ffprobe: str,
+    capsys: pytest.CaptureFixture[str],
+    pix_fmt: str,
+    codec: str,
+    held: str,
+    asked: tuple[str, ...],
+) -> None:
+    grey = f"color=gray:s=640x72:d=0.04,format={pix_fmt},colorchannelmixer=aa=0.5"
+    _ = tool(*GEN, "-f", "lavfi", "-i", grey, "-pix_fmt", pix_fmt, "-c:v", "ffv1", "in.mkv")
+    ran = converted(capsys, "-i", "in.mkv", *asked, "--video-codec", codec, "-o", "o.mkv")
+    assert probe(ffprobe, "o.mkv", "stream=pix_fmt") == held
+    assert ("transparency" in ran) == (pix_fmt != "yuva420p")
+    seen = raw(*GEN, "-i", "o.mkv", "-f", "rawvideo", "-pix_fmt", "gray", "-")
+    assert max(seen) - min(seen) <= 1  # no row lost

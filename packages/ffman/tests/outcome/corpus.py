@@ -621,6 +621,16 @@ def _resize() -> list[Case]:
         _conv("resize/interlaced-dv", "-i", "dv.avi", "-w", "160", "--video-codec", "ffv1"),
         _conv("resize/odd-still", "-i", "p.jpg", "-w", "101", "-o", "o.webp"),
         _conv("resize/deep-clear-bars", "-i", "deepclear.mkv", "-w", "90", "-a", "9:16", "-b"),
+        *(
+            _conv(f"encode/clear-{codec}", "-i", source, "--video-codec", codec)
+            for codec, source in (
+                ("av1", "deepclear.mkv"),
+                ("vp9", "clear.mkv"),
+                ("hevc", "deepclear.mkv"),
+                ("h264", "clear.mkv"),
+            )
+        ),
+        _conv("resize/clear-jpeg", "-i", "clear.png", "-w", "160", "-o", "x.jpg"),
         _conv("resize/odd-clear-still", "-i", "clear.mkv", "-w", "101", "-o", "o.webp"),
         _conv("resize/two-pictures", "-i", "two.mkv", "-w", "160"),
         _conv("remux/timecode", "-i", "coded.mp4", "--audio-codec", "aac"),
