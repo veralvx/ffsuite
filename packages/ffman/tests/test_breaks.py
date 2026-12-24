@@ -170,12 +170,12 @@ def test_libass_skips_nothing_else() -> None:
     ],
 )
 def test_unicode_is_15_1_whatever_the_python(text: str, units: list[str]) -> None:
-    """Python 3.14's unicodedata is Unicode 16.0, 3.13's 15.1: ffman reads its own 15.1 tables,
-    so a subtitle breaks alike under both."""
+    """Python 3.15's unicodedata is Unicode 17.0, 3.14's 16.0: ffman reads its own 15.1 tables,
+    so a subtitle breaks alike under any."""
     assert segments(text)[0] == units
 
 
 def test_a_trigram_is_not_wide_whatever_the_python() -> None:
-    """U+2630, wide in 16.0 (Python 3.14), not in 15.1: no size of its own, no break beside."""
+    """U+2630, wide since 16.0 (Python 3.14), not in 15.1: no size of its own, no break beside."""
     assert not is_wide("\u2630")
     assert not breakable("\u2630", "\u2630")

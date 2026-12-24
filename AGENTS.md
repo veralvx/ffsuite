@@ -61,7 +61,7 @@ and numpy's libraries the dev shell's `LD_LIBRARY_PATH`: run the checks in it. W
 run ffmpeg and metaflac hold them to the pins' 9.0 and 1.5; `-m "not ffmpeg"` leaves each out, the
 conftests marking every test that takes either fixture). `nix fmt` formats the Nix files.
 
-`nix flake check` (`just nix`) runs the same, each on Python 3.13, 3.14 and 3.15 (pytest against the
+`nix flake check` (`just nix`) runs the same, on Python 3.15 (pytest against the
 installed packages): `tests-*`, `matrix-*`, `types-*`, `vulture-*`, and `installed-*` -- the built
 binary through its wrapper alone (`nix/installed.sh`), which nothing else reaches: the suite calls
 `main()` in-process; `lint` once (ruff, nixfmt, shellcheck: no interpreter); `pins`, every pin in
@@ -69,7 +69,7 @@ the dependency groups, and uv's `required-version`, this nixpkgs' version -- Dep
 of them. At a nixpkgs bump,
 the tools' behaviour ffman holds to, re-checked: [`docs/upgrading.md`](docs/upgrading.md).
 
-GitHub runs them too (`.github/workflows/`): `checks.yml`, the dev group's tools on 3.13, 3.14 and 3.15
+GitHub runs them too (`.github/workflows/`): `checks.yml`, the dev group's tools on 3.15
 without ffmpeg (`-m "not ffmpeg and not slow"`) and `uv lock --check`; `nix.yml`, `nix
 flake check` built on x86_64 and aarch64 Linux and Apple silicon and evaluated for all three at
 once, and on a pull request the outcome report against its base; `security.yml`, pip-audit over the

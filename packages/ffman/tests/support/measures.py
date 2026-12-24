@@ -136,28 +136,28 @@ def red(ffmpeg: str, ffprobe: str, path: str) -> tuple[int, int, int]:
     return rgb[at], rgb[at + 1], rgb[at + 2]
 
 
-def _mean(values: "Image") -> float:
+def _mean(values: Image) -> float:
     """All the values' mean (a float64 is a float)."""
     return values.mean()
 
 
-def _std(values: "Image") -> float:
+def _std(values: Image) -> float:
     return values.std()
 
 
-def _sum(values: "Image") -> float:
+def _sum(values: Image) -> float:
     return values.sum()
 
 
-def _max(values: "Image") -> float:
+def _max(values: Image) -> float:
     return values.max()
 
 
-def _min(values: "Image") -> float:
+def _min(values: Image) -> float:
     return values.min()
 
 
-def _rgb_frames(ffmpeg: str, ffprobe: str, path: str, count: int) -> "Image":
+def _rgb_frames(ffmpeg: str, ffprobe: str, path: str, count: int) -> Image:
     video = next(s for s in _streams(ffprobe, path) if s["codec_type"] == "video")
     w, h = cast("int", video["width"]), cast("int", video["height"])
     pixels = raw(
@@ -198,14 +198,14 @@ def effect_property(ffmpeg: str, ffprobe: str, name: str, out: str, ref: str) ->
         return err < 3, f"mean |out - (255 - in)| {err:.2f}"
     row = slice(height // 2 - 20, height // 2 + 20)
 
-    def edge(channel: "Image") -> float:  # the first column past half height, sub-pixel
+    def edge(channel: Image) -> float:  # the first column past half height, sub-pixel
         p = channel[row].mean(0)
         past: NDArray[np.bool_] = p > 128
         i = int(np.argmax(past))
         v = cast("list[float]", p.tolist())  # a float64 profile
         return i - 1 + (128 - v[i - 1]) / (v[i] - v[i - 1])
 
-    def rise(channel: "Image") -> float:  # the edge's 10-90% width, px
+    def rise(channel: Image) -> float:  # the edge's 10-90% width, px
         p = channel[row].mean(0)
         return float(np.argmax(p > 229.5) - np.argmax(p > 25.5))
 
@@ -267,7 +267,7 @@ def gif_palette(path: Path) -> tuple[int, bool]:
 
 def frames_of(
     ffmpeg: str, path: str, pix_fmt: str, shape: tuple[int, ...], count: int | None = None
-) -> "Image":
+) -> Image:
     """Decoded frames as float64, ``shape`` a frame's (rgb24 (h, w, 3), gray16le (h, w), yuv444p (3, h, w))."""
     limit = ["-frames:v", str(count)] if count is not None else []
     data = raw(
@@ -279,7 +279,7 @@ def frames_of(
     return np.frombuffer(data, kind).reshape(-1, *shape).astype(np.float64)
 
 
-def _row(values: "Image", index: int) -> "Image":
+def _row(values: Image, index: int) -> Image:
     """One row along the first axis -- a frame of frames, a line of a frame (numpy 2.5's stubs: Any)."""
     return cast("Image", values[index])
 
@@ -370,7 +370,7 @@ def head_switching(ffmpeg: str, path: str) -> tuple[int, int]:
     return sum(1 for x in edges if x == 938), sum(1 for x in edges if x == 900)
 
 
-def _srgb_to_linear(values: "Image") -> "Image":
+def _srgb_to_linear(values: Image) -> Image:
     """sRGB's transfer, decoded (the PNGs here are sRGB)."""
     return np.where(values <= 0.04045, values / 12.92, ((values + 0.055) / 1.055) ** 2.4)
 
@@ -424,7 +424,7 @@ def border_detail(ffmpeg: str, path: str) -> float:
     return _mean(np.abs(np.diff(a, axis=1)))
 
 
-def _extent(values: "NDArray[np.intp]") -> tuple[int, int]:
+def _extent(values: NDArray[np.intp]) -> tuple[int, int]:
     """The least and the greatest, as Python ints."""
     return int(values.min()), int(values.max())
 
@@ -565,7 +565,7 @@ def text_band(ffmpeg: str, ffprobe: str, path: str, ref: str, t: float, what: st
     w, h = cast("int", video["width"]), cast("int", video["height"])
     i = max(k for k, p in enumerate(_times(ffprobe, path)) if p <= t + 1e-6)
 
-    def rgb(source: str) -> "NDArray[np.int64]":
+    def rgb(source: str) -> NDArray[np.int64]:
         passthrough = [
             "-map",
             "0:v:0",

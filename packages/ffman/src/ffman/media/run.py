@@ -128,7 +128,7 @@ def cores() -> int:
         return int(result.stdout)
     except FileNotFoundError:
         why = missing("nproc")
-    except (OSError, subprocess.CalledProcessError, ValueError):
+    except OSError, subprocess.CalledProcessError, ValueError:
         why = "nproc gave no count"
     count = os.process_cpu_count() or 1
     note(f"{why}: {count} {'processor' if count == 1 else 'processors'}, as Python counts them")

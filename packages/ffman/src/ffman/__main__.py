@@ -39,7 +39,7 @@ def _streams() -> None:
     """Standard output and error there to write to, and a path printed as its own bytes.
 
     A closed one (``>&-``) is None to Python. A name that is not UTF-8 is surrogates, which
-    Python before 3.15 writes to no UTF-8 locale's output.
+    a strict stream refuses: PYTHONIOENCODING's, or, without UTF-8 mode, a UTF-8 locale's.
     """
     if sys.stdout is None:  # typeshed: never None
         sys.stdout = _nowhere()

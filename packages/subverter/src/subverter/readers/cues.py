@@ -433,7 +433,7 @@ class _Part(NamedTuple):
     lead: str
     gaps: tuple[str, ...]
 
-    def continues(self, before: "_Part") -> bool:
+    def continues(self, before: _Part) -> bool:
         """Whether it is ``before``'s sentence, split by WhisperX v3.1.x's gap cue.
 
         One speaker and one text; between them, cues of that text alone, no speaker (``utils.py``

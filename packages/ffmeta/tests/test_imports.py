@@ -2,8 +2,8 @@
 
 uv cannot ensure it -- a workspace member can import what another declares (its docs) -- so this
 does, read from the source's syntax trees: every ``import`` and ``from ... import``, wherever it
-stands, against the running Python's standard library (a name newer than the floor, 3.13, fails
-its run on 3.13 alone). A relative import, ``importlib`` whole, or ``__import__`` is refused too:
+stands, against the running Python's standard library (CI's is the floor, 3.15: a newer name
+fails). A relative import, ``importlib`` whole, or ``__import__`` is refused too:
 this reader would not see where it leads.
 """
 

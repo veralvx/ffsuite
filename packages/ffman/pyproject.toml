@@ -13,7 +13,7 @@ readme = "README.md"
 # parentheses are the meaning: SPDX applies AND before OR (3.0.1, Annex B)
 license = "(MIT OR Apache-2.0) AND OFL-1.1"
 license-files = ["LICENSE-MIT", "LICENSE-APACHE", "src/ffman/fonts/OFL.txt"]
-requires-python = ">=3.13"
+requires-python = ">=3.15"
 authors = [{ name = "VERA LVX", email = "veralvx@veralvx.com" }]
 maintainers = [{ name = "VERA LVX", email = "veralvx@veralvx.com" }]
 keywords = [
@@ -39,8 +39,6 @@ classifiers = [
     "Operating System :: POSIX",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
     "Topic :: Multimedia :: Graphics :: Graphics Conversion",
     "Topic :: Multimedia :: Sound/Audio :: Conversion",

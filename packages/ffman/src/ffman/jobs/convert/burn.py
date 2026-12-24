@@ -189,7 +189,7 @@ def font_metrics(fonts: str, style: Style) -> Metrics | None:
         return None
     try:
         return parse((Path(fonts) / FONT_FILES[bold(style)]).read_bytes())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
 
 

@@ -210,7 +210,7 @@ def _window(value: dict[str, object]) -> tuple[int | None, int | None]:
 
 
 def _tokens(
-    entries: list[dict[str, object]], sentences: list[list["_Token"]], *, no_spaces: bool
+    entries: list[dict[str, object]], sentences: list[list[_Token]], *, no_spaces: bool
 ) -> tuple[tuple[Timing, ...], int, int]:
     """Words from tokens, timed by DTW where its times sit in order inside their sentence.
 

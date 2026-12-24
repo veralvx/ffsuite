@@ -23,7 +23,7 @@ What crosses between them, field by field and with its reasons, is
 pip install ffmeta
 ```
 
-Python 3.13 or later; the standard library alone.
+Python 3.15 or later; the standard library alone.
 
 ## Using it
 

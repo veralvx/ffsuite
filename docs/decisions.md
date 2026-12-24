@@ -3,13 +3,12 @@
 Copied from nixos-config's `.agents/docs/07-tools.md`, its `## ffman` section, at
 `253c5eb`; that file's history stays there, and the section now points here (6.7.8).
 
-ffman, in Python (3.13 or later; 3.15 the default): [`README.md`](../packages/ffman/README.md) for
+ffman, in Python (3.15 or later): [`README.md`](../packages/ffman/README.md) for
 using it, [`AGENTS.md`](../AGENTS.md) for working on it, the plan
 in [`docs/ffman-python.md`](ffman-python.md), the command line's contract
 in [`docs/ffman-spec.md`](ffman-spec.md). Three commands today, `convert`, `effects` and `meta`; `concat` and `transcribe` are planned. Packaged by this repository's flake
 (`nix/packages.nix`), `nix run github:veralvx/ffsuite`; its overlay builds it on another nixpkgs
-(a system's ffmpeg-full, FDK and all). Its checks (`nix/checks.nix`), each on Python 3.13, 3.14 and
-3.15: `tests` (the suite, line and branch: 100% measured, 95% the floor), `matrix` (the
+(a system's ffmpeg-full, FDK and all). Its checks (`nix/checks.nix`), on Python 3.15: `tests` (the suite, line and branch: 100% measured, 95% the floor), `matrix` (the
 combination matrix, `pytest -m slow`), `types` (basedpyright), `vulture`, `installed` (the built
 binary through its wrapper alone); `lint` once (ruff, nixfmt, shellcheck); `pins` once (the
 dependency groups' and uv's versions, this nixpkgs'). It replaced the bash `tools/ffman.sh`

@@ -496,13 +496,13 @@ why = "the curve's two parts meet there, at half the signal"
 in = "ffman.__main__._nowhere"
 from = "return Path(os.devnull).open(\"w\", encoding=\"utf-8\")"
 to = "return Path(os.devnull).open(\"w\", encoding=None)"
-why = "the default is UTF-8 since Python 3.15 (PEP 686), where the mutants run: named for 3.13's and 3.14's"
+why = "the default is UTF-8 (PEP 686), as the mutants run: named for PYTHONUTF8=0"
 
 [[equivalent]]
 in = "ffman.__main__._nowhere"
 from = "return Path(os.devnull).open(\"w\", encoding=\"utf-8\")"
 to = "return Path(os.devnull).open(\"w\", )"
-why = "the default is UTF-8 since Python 3.15 (PEP 686), where the mutants run: named for 3.13's and 3.14's"
+why = "the default is UTF-8 (PEP 686), as the mutants run: named for PYTHONUTF8=0"
 
 [[equivalent]]
 in = "ffman.jobs.convert.tagging.tagging"
