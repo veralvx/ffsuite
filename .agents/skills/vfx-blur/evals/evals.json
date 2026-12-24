@@ -3,8 +3,8 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "ffmpeg -i in.mp4 -vf gblur=sigma=200:steps=6 out.mp4 gives me a completely white video (sigma=400 is black). The input is fine. What is happening and how do I get a really strong blur?",
-      "expected_output": "gblur's running values overflow 32-bit floats: each of its steps multiplies by about sigma^2/(2*steps), across and down, and only one scale at the end undoes it. At 6 steps an 8- or 16-bit picture is lost from about sigma 90. Use two filters of 3 steps, each of sigma/sqrt(2): gblur=sigma=141.42:steps=3,gblur=sigma=141.42:steps=3 - the same kernel as one of 6 steps, for variances add. (Fewer steps in one filter also avoid it, at a worse shape.) Bonus: blur in linear light, in floats.",
+      "prompt": "ffmpeg -i in.mp4 -vf gblur=sigma=200:steps=6 out.mp4 gives me a completely pink video (sigma=400 is all green). The input is fine. What is happening and how do I get a really strong blur?",
+      "expected_output": "gblur's running values overflow 32-bit floats: each of its steps multiplies by about sigma^2/(2*steps), across and down, and only one scale at the end undoes it. Every sample ends at its largest (pink in YUV), at 400 at 0 (green). At 6 steps an 8-bit picture is lost from about sigma 113, a 16-bit one from 90. Use two filters of 3 steps, each of sigma/sqrt(2): gblur=sigma=141.42:steps=3,gblur=sigma=141.42:steps=3 - the same kernel as one of 6 steps, for variances add. (Fewer steps in one filter also avoid it, at a worse shape.) Bonus: blur in linear light, in floats.",
       "files": []
     },
     {
