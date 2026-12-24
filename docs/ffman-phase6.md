@@ -4562,6 +4562,19 @@ tests with 6.8.3's converters.*
       4515 passed, 2 skipped, coverage 100%; mutation: subverter's 8046 and ffman's 12852 each
       killed or equivalent; the outcome report against `9e4b52c` 602 identical, the four new cases
       changed, as meant.*
+- [x] The three packages reviewed whole, end to end (asked for outside the plan). *Done, to
+      convergence: architecture and API, each format against its source or its readers, the
+      command line, the renders on output, the build and CI, by independent reviewers each with
+      one lens and by one over all; then each round of fixes by a reviewer who had not made them,
+      four rounds, the last of one finding, a rare matrix's. Every finding was reproduced before it was fixed,
+      and every fix has a test that fails on the code before it (decisions' rows). What changed is
+      in the commits' subjects, `fix` and `refactor!` alike; the libraries' next releases are
+      breaking (`key` compares alone, `key_in` a format; `Chunk`, `Word` and `Transcript` are
+      ffman's). Found in ffmpeg 9.0.2 on the way and stepped around: `docs/upgrading.md`'s last
+      item. The outcome report's job had stopped before its first case since `d4cdc37`, a test tool
+      imported; it is held by a test. Left, recorded: a half-clear glyph over a clear part takes
+      some of the colour hidden there; a progressive DV in an AVI is taken for interlaced; a
+      picture turned a quarter keeps its fields, noted.*
 
 **6.9 The effects** (§4; each box is research and skill, its code boxes added after)
 
