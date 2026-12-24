@@ -44,6 +44,9 @@ def turned(pix_fmt: str | None, **stream: object) -> str:
         ("gray", "tv", "format=gray,lut=c0=251-val"),
         ("gray10le", "tv", "format=gray10le,lut=c0=1004-val"),
         ("rgba", "pc", "format=rgba,negate"),
+        ("gbrap", "tv", "format=gbrap,lut=c0=251-val:c1=251-val:c2=251-val"),
+        ("gbrap10le", "tv", ""),  # lut would clip its alpha
+        ("gbrap10le", "pc", "format=gbrap10le,negate"),
         ("gbrp10le", "tv", "format=gbrp10le,lut=c0=1004-val:c1=1004-val:c2=1004-val"),
         ("rgb48be", "pc", "format=rgb48le,negate"),  # the same samples, their bytes the other way
         ("gbrp10le", None, "format=gbrp10le,negate"),
@@ -75,6 +78,7 @@ def test_an_hdr_picture_is_not_turned_as_it_is(transfer: str) -> None:
 def test_a_matrix_whose_codes_are_no_weighted_sum_is_not(matrix: str, *, exact: bool) -> None:
     """A constant luminance's colours would be near alone, YCgCo-R's white a grey."""
     assert bool(turned("yuv444p10le", color_space=matrix)) is exact
+    assert turned("gray10le", color_space=matrix, color_range="tv")  # a grey has none
 
 
 @pytest.mark.ffmpeg

@@ -148,6 +148,18 @@ def test_rgb_said_limited_is_inverted_in_its_range(
     assert probe(ffprobe, out, "stream=color_range") == probe(ffprobe, held, "stream=color_range")
 
 
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("pix_fmt", ["gbrap", "gbrap10le", "yuva420p16le"])
+def test_an_opaque_alpha_said_limited_stays_opaque(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], pix_fmt: str
+) -> None:
+    form = f"color=white:s=64x64,format={pix_fmt},setparams=range=tv"
+    held = drawn("a.mkv", form, "-c:v", "ffv1", "-pix_fmt", pix_fmt, "-color_range", "tv")
+    now = codes(ffmpeg, inverted(capsys, held, "o.mkv", *FFV1), pix_fmt)[-4096:]
+    assert np.array_equal(now, codes(ffmpeg, held, pix_fmt)[-4096:])
+
+
 def shown(code: NDArray[np.float64], transfer: str) -> NDArray[np.float64]:
     """A code's light as a display of 2.4 would code it, 203 nits its white: BT.2100's curves."""
     if transfer == "smpte2084":

@@ -33,6 +33,7 @@ _LIMITED, _CHROMA = 16 + 235, 2 * 128
 _OTHERWISE: Final = frozenset(
     {"bt2020c", "chroma-derived-c", "ictcp", "ipt-c2", "smpte2085", "ycgco-re", "ycgco-ro"}
 )
+_CLIPPED: Final = re.compile(r"gbrap\d")  # lut's top there, 1020 of 1023, is its alpha's too
 _GAMMA: Final = 2.4  # a display's (BT.1886)
 
 
@@ -67,12 +68,15 @@ def as_it_is(video: Video) -> tuple[Filter, ...]:
     """
     held, said = _named(video), video.color_range
     known = _RGB.fullmatch(held) or _YUV.fullmatch(held)
-    if known is None or video.color_transfer in HDR or video.color_space in _OTHERWISE:
+    if known is None or video.color_transfer in HDR:
         return ()
     alike = known.re is _RGB or held.startswith("gray")  # each component black to white
     named = Filter("format", (held,))
     if alike and said != "tv":
         return (named, Filter("negate"))
+    unfit = _CLIPPED.match(held) if alike else video.color_space in _OTHERWISE
+    if unfit:
+        return ()
     bits = depth(video)
     full = said == "pc" or held.startswith("yuvj")
     luma = (1 << bits) - 1 if full else _LIMITED << bits - 8
