@@ -10,7 +10,7 @@
     {
       "id": 2,
       "prompt": "Pixelate the licence plate in this dashcam clip with ffmpeg so nobody can read it, I'm publishing it.",
-      "expected_output": "Warns that a mosaic is not a redaction: characters can be matched by brute force, and in video the plate moving under a fixed grid lets several frames be combined to recover it (Cavedon et al., WOOT 2011; Hill et al., PoPETs 2016). Recommends an opaque box instead (drawbox=...:black:fill, positioned or keyframed over the plate in every frame), and gives the command.",
+      "expected_output": "Warns that a mosaic is not a redaction: characters can be recovered (brute force; hidden Markov models, Hill et al., PoPETs 2016), and in video the plate moving under a fixed grid lets several frames be combined to recover it (Cavedon et al., WOOT 2011). Recommends an opaque box instead (drawbox=...:black:fill) covering the plate in every frame, says that drawbox does not follow it (its x and y are read once, its t is the thickness): a box as large as the whole path, or one for each span of time with enable=between(t,A,B). Gives the command and says to check every frame.",
       "files": []
     }
   ]

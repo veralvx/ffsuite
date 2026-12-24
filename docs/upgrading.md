@@ -52,8 +52,8 @@ Moved from that run-book; nixos-config's own couplings stay there.
     fails on split-and-merged graphs.
 18. noise's uniform mode still adds RAND_N(s) - s/2 (odd s unbiased), chromashift still reads
     y - offset (positive: down), and swscale still dithers when it reduces bit depth.
-19. geq's float output is still not clamped (it was, to [0, 1]; 9.0.2's is not: an HDR mosaic's
-    light goes past 1), its `psum` still a sum in doubles that goes on mirrored past the edge, and
+19. geq's float output is still not clamped (an HDR mosaic's light goes past 1; this list said it
+    was, to [0, 1]: no release since 5.1, the first with floats, does), its `psum` still a sum in doubles that goes on mirrored past the edge, and
     pixelize still takes no floats, a block of 1024 at most, `mode=max`:
     `python3 .agents/skills/vfx-pixelate/scripts/measure.py` measures them; a looped generated
     source blended in still keeps frames and timestamps; CRT-Royale's beam defaults still

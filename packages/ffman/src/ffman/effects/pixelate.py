@@ -7,7 +7,7 @@ from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Param, Request, Stage, asked, between
 from ffman.graph import Filter, Labels, Open
 from ffman.graph.light import in_light
-from ffman.graph.source import planar, rgb
+from ffman.graph.source import halved, planar, rgb
 from ffman.values import round_half_up
 
 EFFECT: Final = Effect(
@@ -31,16 +31,19 @@ _WIDEST: Final = 1024  # pixelize's largest block (vf_pixelize.c, n9.0.2)
 def build(graph: Open, request: Request, frame: Frame, labels: Labels) -> Open:
     """Blocks of ``size`` px down the frame, square on screen, and with them the alpha it keeps."""
     down = int(asked(request, "size") or max(frame.shown_shorter // 64, 2))
-    # a block past pixelize's widest is filled in equal parts
+    # a block past pixelize's widest is filled in equal parts, rounded up: none left at the edge
     across = min(round_half_up(down / frame.sar), frame.width) or 1
     parts = -(-across // _WIDEST)
-    part = round_half_up(Fraction(across, parts))
+    part = -(-across // parts)
     means = _means(part * parts, part, down, clear=frame.clear)
     lit = in_light(graph, frame.video, labels, (means,), clear=frame.clear)
     # at its own depth before the fill: dithered to it after, a block was of two codes
     held = Filter("format", (planar(frame.video) if frame.clear else rgb(frame.video),))
     fill = Filter("pixelize", (("w", str(part)), ("h", str(down)), ("mode", "max")))
-    return lit.then(held, fill)
+    # where the source halves its colours, one of two blocks' taken by the conversion that follows,
+    # not the two blended (measured: a tenth of the range off, a block's edge of 10 bits)
+    crisp = (Filter("scale", (("flags", "neighbor"),)),) if halved(frame.video) else ()
+    return lit.then(held, fill, *crisp)
 
 
 def _means(across: int, part: int, down: int, *, clear: bool) -> Filter:

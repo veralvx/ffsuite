@@ -8,7 +8,7 @@ import pytest
 from numpy.typing import NDArray
 
 from tests.support.measures import frames_of, light
-from tests.support.media import drawn, ff
+from tests.support.media import GEN, drawn, ff, tool
 
 type Image = NDArray[np.float64]
 
@@ -59,6 +59,20 @@ def test_a_block_is_the_size_asked_and_one_colour(
     seen = first(ffmpeg, "o.mkv", grey, (90, 180, 1))
     assert spread(seen, size, size) == 0
     assert np.all(np.diff(along(seen, size)) > 0)  # no wider than asked
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("pix_fmt", ["yuv420p", "yuv420p10le"])
+def test_a_blocks_halved_colours_are_its_own(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], pix_fmt: str
+) -> None:
+    """The scaler's own filter blended two blocks' at the edges: by 12 codes of 8 bits, 86 of 10."""
+    held = drawn("a.mkv", "testsrc2=s=128x96", "-c:v", "ffv1", "-pix_fmt", pix_fmt)
+    assert ff(capsys, "-i", held, "--vfx", "pixelate:16", *FFV1, "-o", "o.mkv", "-y")[0] == 0
+    for plane in ("u", "v"):
+        _ = tool(*GEN, "-i", "o.mkv", "-vf", f"extractplanes={plane}", "-c:v", "ffv1", "p.mkv")
+        assert spread(first(ffmpeg, "p.mkv", "gray16le", (48, 64, 1)), 8, 8) == 0
 
 
 @pytest.mark.ffmpeg

@@ -98,6 +98,9 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     "pixelate-wide": lambda: _effects((2100, 1080), "pixelate:1024", sar=Fraction(1, 2)),
     "pixelate-widest": lambda: _effects((3840, 2160), "pixelate:1000", sar=Fraction(1, 3)),
     "pixelate-wider-than-the-frame": lambda: _effects(SMALL, "pixelate:300", sar=Fraction(1, 2)),
+    "pixelate-as-wide-as-the-frame": lambda: _effects(
+        (3073, 1000), "pixelate:1000", sar=Fraction(1, 4)
+    ),
     "pixelate-narrow": lambda: _effects(SMALL, "pixelate:2", sar=Fraction(5)),
     "pixelate-hdr": lambda: _effects(SMALL, "pixelate", video=PQ),
     "pixelate-clear": lambda: _effects(SMALL, "pixelate", video=CLEAR),

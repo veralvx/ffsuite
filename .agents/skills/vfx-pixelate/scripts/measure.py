@@ -75,8 +75,15 @@ def pixelize() -> None:
     check("a mean of 127.996, truncated", read(two, "gray", (16, 16), "pixelize=w=16:h=16")[0, 0], 127)
     chequer = drawn("chequer.png", "color=black:s=64x64,format=gray,geq=lum='255*mod(X+Y\\,2)'")
     code = read(chequer, "gray", (64, 64), "pixelize=w=16:h=16")[0, 0] / 255
-    check("a chequerboard's light kept, sRGB", float(lit(code)) / 0.5, 0.43, 0.006)
+    check("a chequerboard's light kept, sRGB, truncated", float(lit(code)) / 0.5, 0.42, 0.005)
+    check("and exact", float(lit(0.5)) / 0.5, 0.43, 0.005)
     check("and at a display's 2.4", code**2.4 / 0.5, 0.38, 0.006)
+    lone = drawn("lone.png", "color=black:s=16x16,format=gray,geq=lum='if(X+Y\\,0\\,200)'")
+    spread = read(lone, "gray", (16, 16), "pixelize=w=16:h=16:mode=max")
+    check("mode=max: one pixel's sample over its block, at least", float(spread.min()), 200)
+    for size, taken in ((1024, 1), (1025, 0)):
+        argv = [FFMPEG, "-v", "quiet", "-i", chequer, "-vf", f"pixelize=w={size}", "-f", "null", "-"]
+        check(f"a block of {size} taken", float(subprocess.run(argv).returncode == 0), taken)
     log = subprocess.run([FFMPEG, "-hide_banner", "-v", "debug", "-i", chequer, "-vf", "format=gbrpf32le,pixelize", "-f", "null", "-"], capture_output=True, text=True).stderr
     check("floats converted before it", float("gbrpf32le -> " in log or bool(re.search(r"fmt:gbrpf32le.*-> .*fmt:gbrp16le", log))), 1)
 
@@ -97,8 +104,9 @@ def light() -> None:
     steps = drawn("steps.mkv", "color=black:s=640x16,format=gray10le,geq=lum='trunc(X/16)'", "-c:v", "ffv1")
     before, after = (read(name, "gray16le", (16, 640)) for name in (steps, mosaic(steps, "o.mkv", "pixelate:16", *FFV1)))
     check("ffman: the first forty 10-bit codes, any changed", float(np.abs(before - after).max()), 0)
-    codes = np.arange(1024) / 1023
-    check("10-bit codes black in 16 bits of light, but 0", int((np.trunc(codes**2.4 * 65535) == 0).sum()) - 1, 10)
+    dark = drawn("dark.mkv", "color=black:s=64x16,format=gbrp10le,geq=r=X:g=X:b=X", "-c:v", "ffv1")
+    line = read(dark, "gbrp16le", (3, 16, 64), "zscale=transferin=bt709:transfer=linear,format=gbrp16le")[0, 0]
+    check("10-bit codes black in 16 bits of light, but 0", int((line == 0).sum()) - 1, 7)
     stripes = "color=black:s=64x64,format=gbrp10le,geq=r='{0}':g='{0}':b='{0}',setparams=color_trc=smpte2084".format("924*mod(X\\,2)")
     hdr = mosaic(drawn("hdr.mkv", stripes, "-c:v", "ffv1"), "o.mkv", "pixelate:16", *FFV1)
     check("ffman: black and 4,000 nits, PQ's code of 2,000", read(hdr, "gbrp16le", (3, 64, 64))[0, 0, 0] / 65535 * 1023, 847, 1.5)
@@ -106,12 +114,20 @@ def light() -> None:
 
 def shape() -> None:
     """ffman's blocks: one code each, as large as asked, square on screen."""
+    odd = drawn("odd.mkv", "color=black:s=256x64,format=yuv420p,geq=lum=X:cb=128:cr=128", "-c:v", "ffv1")
     for size in (3, 9):
-        out = read(mosaic("ramp.mkv", "o.mkv", f"pixelate:{size}", *FFV1), "gray", (64, 256))
-        check(f"ffman: a block of {size}: its columns", width(out[0]), size)
+        out = read(mosaic(odd, "o.mkv", f"pixelate:{size}", *FFV1), "gray", (64, 256))
+        check(f"ffman, 4:2:0: a block of {size}: its columns", width(out[0]), size)
     held = drawn("sub.mkv", "testsrc2=s=128x96", "-c:v", "ffv1", "-pix_fmt", "yuv420p")
     out = read(mosaic(held, "o.mkv", "pixelate:16", *FFV1), "gray", (96, 128))
     check("ffman, 4:2:0: a block's spread", float(np.ptp(out.reshape(6, 16, 8, 16), axis=(1, 3)).max()), 0)
+    deep = drawn("deep.mkv", "testsrc2=s=128x96", "-c:v", "ffv1", "-pix_fmt", "yuv420p10le")
+    fill = "format=gbrp16le,pixelize=w=16:h=16"
+    for name, graph, seen in (("blended", f"{fill},format=yuv420p10le", 102), ("one block's", f"{fill},scale=flags=neighbor,format=yuv420p10le", 0)):
+        u = read(deep, "gray16le", (48, 64), f"{graph},extractplanes=u,format=gray16le") / 65535 * 1023
+        v = read(deep, "gray16le", (48, 64), f"{graph},extractplanes=v,format=gray16le") / 65535 * 1023
+        worst = max(float(np.ptp(plane.reshape(6, 8, 8, 8), axis=(1, 3)).max()) for plane in (u, v))
+        check(f"to 4:2:0 of 10 bits, the edge colours {name}: a block's spread", worst, seen, 5)
     wide = drawn("wide.mkv", "color=black:s=256x64,format=gray,geq=lum=X,setsar=2/1", "-c:v", "ffv1")
     check("ffman, SAR 2:1: a block of 16, its columns", width(read(mosaic(wide, "o.mkv", "pixelate:16", *FFV1), "gray", (64, 256))[0]), 8)
 
