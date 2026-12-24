@@ -30,17 +30,14 @@ def test_crt_renders_whole_rows_a_line(height: int, rendered: int) -> None:
     assert crt_frame_height(height) == rendered
 
 
-def test_fx_sar_and_the_text_chromatic_aberration_prints() -> None:
-    """The frame's SAR typed; CA prints it as bash's FX_SAR text: 1 squared, else N/M."""
+def test_a_frames_pixels_shape() -> None:
+    """Square after a resize, which says so; else the source's own."""
     square = Displayed(320, 180, 320, 180, Fraction(1))
     resized = frame_for(square, Target(160, 90, None), video(), clear=False)
     kept = frame_for(square, None, video(), clear=False)
     wide = frame_for(Displayed(640, 480, 720, 480, Fraction(32, 27)), None, video(), clear=False)
     assert (resized.sar, resized.squared, kept.sar, kept.squared) == (1, True, 1, False)
     assert (wide.width, wide.height, wide.sar, wide.squared) == (720, 480, Fraction(32, 27), False)
-    for frame, text in ((resized, "setsar=1["), (kept, "setsar=1/1["), (wide, "setsar=32/27[")):
-        fx = Effects(parse_specs(["chromatic-aberration"]), frame, Labels())
-        assert text in chain(fx, Open(("0:v:0",)), restore=False).close("v").render()
 
 
 def test_a_squared_frame_has_sar_1() -> None:
@@ -101,9 +98,6 @@ def test_each_effect_builds() -> None:
     # stage A proved them equal to bash's; these keep every line run here too
     assert "gblur=sigma=1.8:sigmaV=1.8:steps=6" in built(["blur"])  # 1% of 180
     assert "gblur=sigma=4:sigmaV=4:steps=6" in built(["blur:4"])
-    assert "mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:format=gbrp" in built(
-        ["chromatic-aberration"]
-    )
     assert "blend=all_mode=screen:all_opacity=0.6" in built(["halation"])
 
 
@@ -128,8 +122,8 @@ def drawn(spec: str, width: int, height: int) -> str:
     [
         ("pixelate", 191, "2"),  # its shorter side's 64th, whole blocks; at least 2
         ("pixelate", 192, "3"),
-        ("chromatic-aberration", 202, "1"),  # its shorter side / 135, half up; at least 1
-        ("chromatic-aberration", 203, "2"),
+        ("chromatic-aberration", 134, "1"),  # its shorter side's 135th; at least 1
+        ("chromatic-aberration", 270, "2"),
     ],
 )
 def test_an_auto_size_is_the_shorter_side_s_share(name: str, shorter: int, given: str) -> None:

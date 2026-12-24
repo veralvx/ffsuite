@@ -197,8 +197,8 @@ def test_a_script_alone_is_drawn_on_the_sources_own_format() -> None:
     assert held_in(video(pix_fmt=None), own=True) == "gbrap"
 
 
-def built(pix_fmt: str, sar: Rational | None = SQUARE) -> str:
-    frame = Frame.resized(64, 36, replace(video(pix_fmt=pix_fmt), sar=sar))
+def built(pix_fmt: str) -> str:
+    frame = Frame.resized(64, 36, video(pix_fmt=pix_fmt))
     fx = Effects(parse_specs(["invert"]), frame, Labels())
     return chain(fx, Open(("0:V:0",)), restore=True).close("v").render()
 
@@ -211,11 +211,6 @@ def test_an_alpha_is_put_back_after_the_effects() -> None:
         f"[ad][aa]mergeplanes={whole}:format=gbrap16le,format=yuva444p10le[v]"
     )
     assert f"mergeplanes={whole}:format=gbrap,format=ya8[v]" in built("ya8")
-
-
-def test_an_aspect_not_said_is_square_before_the_alpha_is_apart() -> None:
-    assert built("ya8", None) == built("ya8").replace("[0:V:0]", "[0:V:0]setsar=1,")
-    assert "setsar" not in built("rgb24", None)
 
 
 @pytest.mark.parametrize(

@@ -51,7 +51,10 @@ Moved from that run-book; nixos-config's own couplings stay there.
     range, lut's `negval` still by the format's name, and both still take the formats
     `effects/invert.py` names (a test asks):
     `python3 .agents/skills/vfx-invert/scripts/measure.py` measures them; gblur still
-    one sigma for all planes; mergeplanes still needs equal SARs; -enc_time_base demux still
+    one sigma for all planes; zscale still resizes floats, evenly from the centre, its `bicubic` still given `param_a` and
+    `param_b`, and blend still keeps its first input's SAR and frames, and a plane's own opacity and
+    expression: `python3 .agents/skills/vfx-chromatic-aberration/scripts/measure.py` measures it;
+    -enc_time_base demux still
     fails on split-and-merged graphs.
 18. noise's uniform mode still adds RAND_N(s) - s/2 (odd s unbiased), chromashift still reads
     y - offset (positive: down), and swscale still dithers when it reduces bit depth.
@@ -108,7 +111,7 @@ Moved from that run-book; nixos-config's own couplings stay there.
     alignments): `test_subverter_drawn.py` draws both by the pins, and fails where they part.
 33. ffmpeg's image2 demuxer still takes a name's `%d`, or `%` before a glob's mark, for a pattern
     (`img2dec.c`, `is_glob`; `utils.c`, `av_get_frame_filename2`), and `concat:file:NAME|` still
-    opens it by its content (`media/paths.py`); extractplanes' outputs are still in one order.
+    opens it by its content (`media/paths.py`).
 34. what ffman steps around in ffmpeg 9.0.2, dropped once it is mended: swscale still loses rows
     from a deep `gbrap` to the `gbrp` of its depth and back (`ff_copyPlane`: `graph/source.py`'s
     `PACKED`); what codec holds an alpha (`plan/encode.py`, `holds_alpha`); blend's

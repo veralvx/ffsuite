@@ -1,0 +1,23 @@
+{
+  "skill_name": "vfx-chromatic-aberration",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I want realistic chromatic aberration on my 1080p clip with ffmpeg. I'm using rgbashift=rh=6:bh=-6 but it looks like a glitch, even faces in the middle have red and blue edges. How do I get the lens look?",
+      "expected_output": "rgbashift is a uniform shift in whole pixels, so the centre is fringed too; a lens magnifies each colour differently, so the shift is none at the centre and grows with the radius. Gives a graph that scales green and blue about the centre (extractplanes, scale, crop, setsar, mergeplanes) or ffman convert --vfx chromatic-aberration, and says that red and blue 12 px apart is far past a real lens: about 1 px at the edge at 1080 lines is already a poor one, 2 the worst.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "In a real lens it's always blue that's magnified more than red, right? I'm writing a shader and want to be physically correct.",
+      "expected_output": "No: the order depends on the design, for a single lens on where the stop is, and measured ones put red outside more often (Kaufmann and Ladstaedter; lensfun's database); green is often not between the two. Red fixed, green one step, blue two is a convention. Suggests working in linear light, a displacement linear in the radius to first order, and a strength of 0.02-0.25% of the radius for a real lens, mostly under 0.07%.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "My chromatic aberration filter on a transparent PNG logo leaves a green line on one side and the blue fringe is cut off at the logo's edge. What's wrong?",
+      "expected_output": "Two faults: the colours are not weighed by the alpha (premultiplied), so the colour hidden under the clear pixels comes in, and the alpha is left where it was, which cuts the fringes that fall outside it. Premultiply, magnify the alpha with each colour, take the largest of the three as the picture's, then unpremultiply; or ffman --vfx chromatic-aberration, which does it.",
+      "files": []
+    }
+  ]
+}

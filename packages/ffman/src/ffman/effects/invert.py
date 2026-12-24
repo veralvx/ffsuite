@@ -38,8 +38,13 @@ _GAMMA: Final = 2.4  # a display's (BT.1886)
 
 
 def build(graph: Open, _request: Request, frame: Frame, _: Labels) -> Open:
-    """The colours inverted in RGB, at the source's depth: after what leaves it in RGB."""
-    video, held = frame.video, opaque(frame.video)
+    """The colours inverted in RGB, after what leaves it in RGB."""
+    return in_rgb(graph, frame.video)
+
+
+def in_rgb(graph: Open, video: Video) -> Open:
+    """The colours inverted in RGB, at the source's depth, opaque."""
+    held = opaque(video)
     if video.color_transfer not in HDR:
         return graph.then(*held, Filter("negate"))
     curve = _pq() if video.color_transfer == "smpte2084" else _hlg()
@@ -58,7 +63,7 @@ def first(graph: Open, frame: Frame, labels: Labels) -> Open | None:
     named, turned = filters
     if turned.name == "negate":  # keeps an image's profile
         return graph.then(named, turned)
-    return through(graph, filters, video, labels, _named(video))
+    return through(graph, lambda own: own.then(*filters), video, labels, _named(video))
 
 
 def as_it_is(video: Video) -> tuple[Filter, ...]:
