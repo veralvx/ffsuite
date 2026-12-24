@@ -1,6 +1,6 @@
 ? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:clear.mkv
 ffman: the picture's transparency: a .gif holds a pixel clear or opaque: the rest rounded
-$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:clear.mkv -filter_complex '[0:V:0]format=gbrap16le,zscale=transferin=bt709:transfer=linear,format=gbrapf32le,premultiply=inplace=1,gblur=sigma=1.8:sigmaV=1.8:steps=6,unpremultiply=inplace=1,zscale=transferin=linear:transfer=bt709,format=gbrap16le,setparams=color_trc=unknown,format=gbrap16le,split[ga][gb];[ga]palettegen=stats_mode=single:reserve_transparent=1[gp];[gb][gp]paletteuse=new=1[v]' -map '[v]' -c:v gif -loop -1 -an $HERE/.ffman.PARTIAL.gif
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:clear.mkv -filter_complex '[0:V:0]format=gbrap16le,setparams=alpha_mode=premultiplied,zscale=transferin=bt709:transfer=linear,format=gbrapf32le,setparams=alpha_mode=straight,premultiply=inplace=1,gblur=sigma=1.8:sigmaV=1.8:steps=6,unpremultiply=inplace=1,setparams=alpha_mode=premultiplied,zscale=transferin=linear:transfer=bt709,format=gbrap16le,setparams=alpha_mode=straight,setparams=color_trc=unknown,format=gbrap16le,split[ga][gb];[ga]palettegen=stats_mode=single:reserve_transparent=1[gp];[gb][gp]paletteuse=new=1[v]' -map '[v]' -c:v gif -loop -1 -an $HERE/.ffman.PARTIAL.gif
 $ gifsicle -b -O3 -- $HERE/.ffman.PARTIAL.gif
 x.gif
 exit 0

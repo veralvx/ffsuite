@@ -41,8 +41,10 @@ Moved from that run-book; nixos-config's own couplings stay there.
     copies them -- and cropdetect's log line (y1/y2) and options round/reset/skip.
 15. gblur's sigma is still the Gaussian's standard deviation in pixels, to 1024, and steps still
     runs 1-6 (the blur and the bar blur use steps=6, or several of 3; halation and VHS 3;
-    `ffmpeg -h filter=gblur`), and its floats still overflow past sigma 113 at 6 for PQ's peak (`graph/light.py`: 100):
-    `python3 .agents/skills/vfx-blur/scripts/measure.py` measures it.
+    `ffmpeg -h filter=gblur`), and its floats still overflow past sigma 113 at 6 for PQ's peak
+    (`graph/light.py`: 100): `python3 .agents/skills/vfx-blur/scripts/measure.py` measures it.
+    zscale still weighs a frame's colours by its alpha unless its `alpha_mode` says so, and drops an
+    ICC profile.
 16. `-noaccurate_seek` still starts at the keyframe before -ss, and a raw stream still yields no
     frames after `-ss 0` (`subs/layout.py` samples it unseeked).
 17. palettegen still reserves a transparency slot by default; negate is still 255-v; gblur still

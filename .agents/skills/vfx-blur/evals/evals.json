@@ -10,7 +10,7 @@
     {
       "id": 2,
       "prompt": "I blur a transparent PNG logo (white on clear) with ffmpeg gblur and get a dirty grey outline. How do I blur it cleanly?",
-      "expected_output": "The clear pixels hold a colour, usually black, and gblur averages it in. Blur premultiplied: format=gbrap16le, undo the sRGB curve in floats (zscale=transferin=iec61966-2-1:transfer=linear,format=gbrapf32le), premultiply=inplace=1, gblur, unpremultiply=inplace=1, redo the curve, and keep the alpha in the output (PNG). The alpha is blurred with it, so the edge is soft and white. ffman convert --vfx blur does this.",
+      "expected_output": "The clear pixels hold a colour, usually black, and gblur averages it in. Blur premultiplied: format=gbrap16le, undo the sRGB curve in floats (zscale=transferin=iec61966-2-1:transfer=linear,format=gbrapf32le), premultiply=inplace=1, gblur, unpremultiply=inplace=1, redo the curve - the frames tagged setparams=alpha_mode=premultiplied through each zscale and straight after, else zscale weighs them again and a colour other than white gets a bright halo - and keep the alpha in the output (PNG). The alpha is blurred with it, so the edge is soft and white. ffman convert --vfx blur does this.",
       "files": []
     }
   ]

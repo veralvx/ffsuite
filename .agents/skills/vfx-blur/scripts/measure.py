@@ -183,6 +183,11 @@ def the_clear() -> None:
     out = read(blurred(drawn("clear.png", square), "o.png", "--vfx", "blur:4"), "rgba", (96, 96, 4))
     colours, alpha = out[..., :3], out[..., 3]
     check("the darkest colour seen, of a white square", float(colours[alpha > 8].min()), 255, 3)
+    grey = square.replace("white@1", "0x808080@1")
+    seen = read(blurred(drawn("grey.png", grey), "o.png", "--vfx", "blur:4"), "rgba", (96, 96, 4))
+    shown = seen[seen[..., 3] > 8, :3]
+    check("the brightest colour seen, of a grey square of 128", float(shown.max()), 128, 1)
+    check("its darkest", float(shown.min()), 128, 1)
     check("its edge's alpha, half of 255", float(alpha[48, 31:33].mean()), 127.5, 3)
     out = read(blurred("clear.png", "o.jpg", "--vfx", "blur:4"), "gray", (96, 96)) / 255
     check("in a JPEG, which holds no alpha: its edge, half the light", ((out[48, 31:33].mean() + 0.055) / 1.055) ** 2.4, 0.5, 0.03)

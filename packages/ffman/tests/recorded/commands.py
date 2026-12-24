@@ -173,6 +173,7 @@ MEDIA: Final[dict[str, tuple[list[Json], dict[str, str]]]] = {
         ],
         {},
     ),
+    "grey.png": ([V | {"codec_name": "png", "pix_fmt": "gray"}], {}),
     "clear.png": ([V | {"codec_name": "png", "pix_fmt": "rgba"}], {}),
     "p.png": ([V | {"codec_name": "png", "pix_fmt": "rgb24"}], {}),
     "g.gif": ([V | {"codec_name": "gif", "pix_fmt": "bgra"}], {}),
@@ -699,6 +700,10 @@ JOBS: Final[dict[str, _Job]] = {
         "-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv", packets="N/A\n"
     ),
     "camcorder-raw-unrated": _j("-i", "raw-unrated.h264", "--vfx", "camcorder", "-o", "x.mkv"),
+    "blur-grey": _j("-i", "grey.png", "--vfx", "blur:0.001", "-o", "x.png"),
+    "blur-grey-tinted": _j("-i", "grey.png", "--vfx", "blur", "--vfx", "halation", "-o", "x.png"),
+    "invert-grey": _j("-i", "grey.png", "--vfx", "invert", "-o", "x.png"),
+    "resize-blurred-image": _j("-i", "p.png", *SMALL, "-a", "9:16", "-b", "-o", "x.png"),
     "blur-reserved": _j("-i", "reserved.png", "--vfx", "blur", "-o", "x.png"),
     "blur-image": _j("-i", "p.png", "--vfx", "blur", "-o", "x.png"),
     "dither-clear": _j("-i", "clear-rgb.mkv", "--vfx", "dither"),

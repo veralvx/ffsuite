@@ -12,7 +12,7 @@ from fractions import Fraction
 from typing import Final, Literal
 
 from ffman.graph import Filter, Labels, Open
-from ffman.graph.light import from_light, gaussian, to_light
+from ffman.graph.light import from_light, gaussian, profiled, to_light, with_profile
 from ffman.graph.sizes import Displayed, Target
 from ffman.graph.source import halved, packed, planar
 from ffman.media.probe import Video
@@ -142,16 +142,20 @@ def _blurred_bars(
     # chose one with an alpha plane otherwise; a paletted one scale never outputs
     restore = (Filter("format", (video.pix_fmt,)),) if video.pix_fmt not in (None, "pal8") else ()
     back, front, blurred, fitted = (labels.new(n) for n in ("bg", "fg", "bgb", "fgs"))
-    chains = graph.then(Filter("split", ("2",))).end((back, front))
+    own = (labels.new("own"),) if profiled(video) else ()
+    ends = (back, front, *own)
+    chains = graph.then(Filter("split", (str(len(ends)),))).end(ends)
     behind = Open((back,)).then(
         *to_light(video, clear=picture.clear),
         _covering(source, target),
         Filter("crop", (str(target.width), str(target.height))),
         *((_BLACK,) if measure else gaussian(Fraction(sigma), Fraction(sigma))),
         *from_light(video, clear=picture.clear),
-        *(() if picture.clear else packed(video)),
-        *restore,
     )
+    if own:
+        size = Filter("scale", (str(target.width), str(target.height)))
+        behind = with_profile(behind, Open(own).then(size), labels, clear=picture.clear)
+    behind = behind.then(*(() if picture.clear else packed(video)), *restore)
     fitted_scale = _scaled(target, ("force_original_aspect_ratio", "decrease"), *picture.even)
     ahead = Open((front,)).then(fitted_scale)
     overlay = Filter("overlay", ("(W-w)/2", "(H-h)/2", ("format", "auto")))

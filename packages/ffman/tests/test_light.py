@@ -61,10 +61,13 @@ def test_light_is_in_floats_and_its_curve_named_as_the_source_does(
 
 def test_a_transparent_pictures_light_is_weighed_by_the_alpha_it_keeps() -> None:
     held = video(pix_fmt="gbrap16le", color_transfer="bt709")
-    there = "format=gbrap16le,zscale=transferin=bt709:transfer=linear,format=gbrapf32le"
-    assert rendered(*to_light(held, clear=True)) == f"[a]{there},premultiply=inplace=1[b]"
-    back = "unpremultiply=inplace=1,zscale=transferin=linear:transfer=bt709,format=gbrap16le"
-    assert rendered(*from_light(held, clear=True)) == f"[a]{back}[b]"
+    # the tag around each curve: zscale weighs colours it is told are straight
+    left, straight = (f"setparams=alpha_mode={mode}" for mode in ("premultiplied", "straight"))
+    undone = f"{left},zscale=transferin=bt709:transfer=linear,format=gbrapf32le,{straight}"
+    there = f"format=gbrap16le,{undone},premultiply=inplace=1"
+    assert rendered(*to_light(held, clear=True)) == f"[a]{there}[b]"
+    redone = f"{left},zscale=transferin=linear:transfer=bt709,format=gbrap16le,{straight}"
+    assert rendered(*from_light(held, clear=True)) == f"[a]unpremultiply=inplace=1,{redone}[b]"
     lost = "zscale=transferin=bt709:transfer=linear,format=gbrpf32le"
     # packed between: swscale loses rows from one planar form to the other
     bare = f"[a]format=rgb48le,format=gbrp16le,{lost}[b]"
@@ -105,6 +108,7 @@ def test_a_sigma_s_digits() -> None:
     assert rendered(*gaussian(Fraction("10.8"), Fraction("12.50"))) == (
         "[a]gblur=sigma=10.8:sigmaV=12.5:steps=6[b]"
     )
+    assert "sigma=0.01:sigmaV=0.011:" in rendered(*gaussian(Fraction(1, 101), Fraction(11, 1000)))
     assert "sigma=0.333333333:" in rendered(*gaussian(Fraction(1, 3), Fraction(1, 3)))
 
 

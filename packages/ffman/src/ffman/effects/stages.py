@@ -129,7 +129,11 @@ def _given_back(
     """The source's format again: a video's whole (``restore``), an image's depth."""
     if not restore:
         kept = not asked or dither.dithered(asked) is not None  # a palette's picture is its own
-        return graph if kept else graph.then(Filter("format", (planar(video),)))
+        if kept:
+            return graph
+        # a grey one blurred is grey: each of three planes rounded its own way, it was tinted
+        grey = video.pixels.startswith("gray") and [r.effect for r in asked] == [blur.EFFECT]
+        return graph.then(Filter("format", (video.pixels if grey else planar(video),)))
     if not (asked or merged):  # subtitles on an opaque one keep the format
         return graph
     if video.pix_fmt is None:
@@ -144,7 +148,7 @@ def _blurred(graph: Open, fx: Effects) -> tuple[Open, Effects]:
     if asked is None:
         return graph, fx
     rest = tuple(r for r in fx.requests if r is not asked)
-    return blur.blurred(graph, asked, fx.frame), replace(fx, requests=rest)
+    return blur.blurred(graph, asked, fx.frame, fx.labels), replace(fx, requests=rest)
 
 
 def _scripts(fx: Effects) -> list[Filter]:

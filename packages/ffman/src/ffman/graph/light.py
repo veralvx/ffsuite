@@ -12,7 +12,7 @@ import math
 from fractions import Fraction
 from typing import Final
 
-from ffman.graph import Filter
+from ffman.graph import Filter, Labels, Open
 from ffman.graph.source import UNSAID, packed
 from ffman.media.probe import Video
 
@@ -30,8 +30,15 @@ HDR: Final = frozenset({"smpte2084", "arib-std-b67"})
 _OWN: Final = HDR | {_SRGB, "bt470m", "bt470bg", "linear", "log100", "log316"}
 _RGB16: Final = Filter("format", ("gbrp16le",))
 _RGBA16: Final = Filter("format", ("gbrap16le",))
+# zscale weighs straight colours by their alpha before its curve, and unweighs them after
+# (vf_zscale.c, n9.0.2; measured: a grey's edge came out white): said to be weighed, they are left
+_LEFT: Final = Filter("setparams", (("alpha_mode", "premultiplied"),))
+_STRAIGHT: Final = Filter("setparams", (("alpha_mode", "straight"),))
 
 STEPS: Final = 6  # gblur's most, its nearest to a Gaussian (decisions.md: Blurs review)
+_LEAST: Final = (
+    0.01  # under it gblur's floats lose the light (0.001: a tenth; measured), nothing blurred
+)
 _WIDEST: Final = 1024  # gblur's largest sigma (vf_gblur.c, n9.0.2)
 # The largest given to one filter of STEPS, with a margin (a PQ's peak overflows from 114): each
 # step multiplies by about sigma^2 / 12, across and down, before one scale at the end (vf_gblur.c):
@@ -65,8 +72,25 @@ def gaussian(across: Fraction, down: Fraction) -> tuple[Filter, ...]:
 
 def _gblur(across: float, down: float, steps: int) -> Filter:
     """One gblur, its sigmas to the nine digits that tell any two C floats apart (its options')."""
-    sigmas = (("sigma", f"{across:.9g}"), ("sigmaV", f"{down:.9g}"))
+    sigmas = ((k, f"{max(v, _LEAST):.9g}") for k, v in (("sigma", across), ("sigmaV", down)))
     return Filter("gblur", (*sigmas, ("steps", str(steps))))
+
+
+def profiled(video: Video) -> bool:
+    """Whether it may hold an ICC profile: an image."""
+    return video.codec in _IMAGE_CODECS
+
+
+def with_profile(soft: Open, own: Open, labels: Labels, *, clear: bool) -> Open:
+    """``soft``, just from light, with the ICC profile of ``own``, a picture of its size.
+
+    zscale drops one with the curve; blend's frames are its first input's, their pixels here the
+    second's.
+    """
+    held, drawn = labels.new("icc"), labels.new("sft")
+    kept = own.then(_RGBA16 if clear else _RGB16).end((held,))
+    given = Filter("blend", (("all_mode", "normal"), ("all_opacity", "0")))
+    return Open((held, drawn), (given,), (*soft.end((drawn,)), *kept))
 
 
 def curve(video: Video) -> str:
@@ -85,7 +109,7 @@ def to_light(video: Video, *, clear: bool) -> tuple[Filter, ...]:
     undone = Filter("zscale", (("transferin", curve(video)), ("transfer", "linear")))
     if clear:
         weighed = Filter("premultiply", (("inplace", "1"),))
-        return (_RGBA16, undone, Filter("format", ("gbrapf32le",)), weighed)
+        return (_RGBA16, _LEFT, undone, Filter("format", ("gbrapf32le",)), _STRAIGHT, weighed)
     return (*packed(video), _RGB16, undone, Filter("format", ("gbrpf32le",)))
 
 
@@ -96,5 +120,6 @@ def from_light(video: Video, *, clear: bool) -> tuple[Filter, ...]:
     said = "unknown" if tag is None or tag in UNSAID else tag
     named = () if said == curve(video) else (Filter("setparams", (("color_trc", said),)),)
     if clear:
-        return (Filter("unpremultiply", (("inplace", "1"),)), redone, _RGBA16, *named)
+        unweighed = Filter("unpremultiply", (("inplace", "1"),))
+        return (unweighed, _LEFT, redone, _RGBA16, _STRAIGHT, *named)
     return (redone, _RGB16, *named)

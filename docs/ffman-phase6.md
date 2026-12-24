@@ -298,18 +298,18 @@ Ten effects (`ffman effects`): `blur`, `pixelate`, `invert`,
 
 Already flagged, to fold into each effect's research:
 
-| Effect                 | Flagged                                                                                                                                                        |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| all                    | resizing in gamma, not linear light (every resize, effects or none)                                                                                            |
-| `blur`                 | its SAR and sigma through `calc` (F1)                                                                                                                          |
-| `pixelate`             | ignores SAR (a review finding); averages codes, not light, and the colours hidden under clear parts (`blur`'s box)                                             |
-| `chromatic-aberration` | its scale `k = px / w` and sizes through `calc`; `px`'s auto `(shorter + 67) // 135`; prints `setsar=1` resized, `1/1` not (bash's text: `Frame.squared`, 6.0) |
-| `halation`             | ignores SAR; its sigma through `calc`; the colours hidden under clear parts glow too (`blur`'s box: to measure)                                                |
-| `datamosh`             | the half-frame tolerance and time-text keyframes (F2)                                                                                                          |
-| `camcorder`            | its width rounded twice; gawk's `strftime` (F3)                                                                                                                |
-| `vhs`                  | four sigmas and three sizes through `calc`; constants inline, against their source                                                                             |
-| `dither`               | auto 16 colours: the reason, against the source                                                                                                                |
-| `crt`                  | decodes images with 2.4, not sRGB (a review finding); the gain's undocumented 1.01 (F2); its light in 16 bits, the darkest codes black (`blur`'s box)          |
+| Effect                 | Flagged                                                                                                                                                                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| all                    | resizing in gamma, not linear light (every resize, effects or none)                                                                                                               |
+| `blur`                 | its SAR and sigma through `calc` (F1)                                                                                                                                             |
+| `pixelate`             | ignores SAR (a review finding); averages codes, not light, and the colours hidden under clear parts (`blur`'s box)                                                                |
+| `chromatic-aberration` | its scale `k = px / w` and sizes through `calc`; `px`'s auto `(shorter + 67) // 135`; prints `setsar=1` resized, `1/1` not (bash's text: `Frame.squared`, 6.0)                    |
+| `halation`             | ignores SAR; its sigma through `calc`; the colours hidden under clear parts glow too (`blur`'s box: to measure)                                                                   |
+| `datamosh`             | the half-frame tolerance and time-text keyframes (F2)                                                                                                                             |
+| `camcorder`            | its width rounded twice; gawk's `strftime` (F3)                                                                                                                                   |
+| `vhs`                  | four sigmas and three sizes through `calc`; constants inline, against their source                                                                                                |
+| `dither`               | auto 16 colours: the reason, against the source                                                                                                                                   |
+| `crt`                  | decodes images with 2.4, not sRGB (a review finding); the gain's undocumented 1.01 (F2); its light in 16 bits, the darkest codes black, and an ICC profile dropped (`blur`'s box) |
 
 ## 5. Skills
 
@@ -4589,6 +4589,8 @@ tests with 6.8.3's converters.*
   - [x] the colour hidden under a clear part shown, the outline left sharp: premultiplied, the
         alpha blurred, where the output keeps one;
   - [x] an 8-bit image blurred alone written in 16;
+  - [x] an ICC profile dropped; a grey image tinted; a sigma under 0.01 darkening; a reserved colour
+        tag refused by every filter;
   - [x] garbage, or a crash, on a picture of 16 columns or fewer, or fewer rows than threads: gblur's
         vector code, so ffmpeg's C there, and one pixel blurred, no longer refused;
   - [x] a picture under half opaque dithered to one colour (the dither's fault, not the blur's).
