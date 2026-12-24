@@ -102,7 +102,7 @@ size `format=yuv444p,pixelize=w=9:h=9,scale=flags=neighbor,format=yuv420p`.
 columns are `SIZE` / SAR rounded, 1 at least. It is the graph above by the source's own curve, with
 the blur's steps around it (`graph/light.py`: the alpha weighed, an image's ICC profile kept). It
 follows the blur and precedes every other effect. A block past 1024 across is filled in equal parts.
-Timed once by hand (1080p, 4 cores, encoded): 11 frames a second, the blur 19.
+Timed once by hand (1080p, 4 cores, encoded): 11 frames a second at the auto size, half that at 2 px, the blur 19.
 
 ## To check a mosaic
 

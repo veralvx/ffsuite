@@ -331,6 +331,7 @@ def test_a_blur_too_small_to_see_changes_nothing(
 @pytest.mark.ffmpeg
 @pytest.mark.usefixtures("here")
 @pytest.mark.parametrize("pix_fmt", ["rgb24", "rgba"])
+@pytest.mark.parametrize("kind", ["png", "apng"])
 @pytest.mark.parametrize(
     "asked",
     [
@@ -339,11 +340,50 @@ def test_a_blur_too_small_to_see_changes_nothing(
     ],
 )
 def test_an_effect_keeps_an_icc_profile(
-    ffprobe: str, capsys: pytest.CaptureFixture[str], pix_fmt: str, asked: tuple[str, ...]
+    ffprobe: str,
+    capsys: pytest.CaptureFixture[str],
+    pix_fmt: str,
+    kind: str,
+    asked: tuple[str, ...],
 ) -> None:
+    """An animated PNG's too, which ffprobe names apart: no image to ffman, it lost it."""
+    many = ("-frames:v", "2", "-f", "apng") if kind == "apng" else ()
     wide = "iccgen=color_primaries=smpte432:color_trc=iec61966-2-1"
-    held = drawn("p3.png", f"testsrc2=s=64x48,format={pix_fmt},{wide}")
+    held = drawn("p3.png", f"testsrc2=s=64x48,format={pix_fmt},{wide}", *many)
     for name in (held, "o.png"):
         if name != held:
             assert ff(capsys, "-i", held, *asked, "-o", name, "-y")[0] == 0
         assert "ICC profile" in probe(ffprobe, name, "frame_side_data=side_data_type")
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize(
+    "asked", [("--vfx", "pixelate:16"), ("--vfx", "blur:1"), ("--vfx", "invert")]
+)
+@pytest.mark.parametrize("bits", [10, 16])
+def test_a_deep_grey_is_no_lighter(
+    ffmpeg: str, ffprobe: str, capsys: pytest.CaptureFixture[str], bits: int, asked: tuple[str, ...]
+) -> None:
+    """Flat bars come back as they were: swscale's deep grey was a 256th lighter, white clipped."""
+    pix_fmt = f"gray{bits}le"
+    bars = f"nullsrc=s=256x32,format={pix_fmt},geq=lum='floor(X/16)*{2**bits - 1}/15'"
+    bars += ",setparams=colorspace=bt709:range=pc"
+    held = drawn("bars.mkv", bars, "-c:v", "ffv1", "-pix_fmt", pix_fmt)
+    assert ff(capsys, "-i", held, *asked, "--video-codec", "ffv1", "-o", "o.mkv", "-y")[0] == 0
+    was, now = (
+        frames_of(ffmpeg, name, "gray16le", (32, 256))[:, 16, 8::16] for name in (held, "o.mkv")
+    )
+    wanted = 65535 - was if "invert" in asked else was
+    assert np.allclose(now, wanted, rtol=0, atol=65535 / 1023)  # a code of 10 bits
+    assert probe(ffprobe, "o.mkv", "stream=color_space") == "bt709"  # its own, not RGB's
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+def test_an_effect_draws_on_a_transparent_image_of_no_aspect_said(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The colours said one, their alpha none, and ffmpeg joins no two unlike."""
+    held = drawn("bare.png", "testsrc2=s=64x48,format=rgba,setsar=0")
+    assert ff(capsys, "-i", held, "--vfx", "chromatic-aberration", "-o", "o.png", "-y")[0] == 0

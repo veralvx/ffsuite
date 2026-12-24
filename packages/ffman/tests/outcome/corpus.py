@@ -104,6 +104,7 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
         "-vf",
         "format=yuva420p,setparams=color_trc=bt709:color_primaries=bt709",
     ),
+    "grey.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "gray10le"),
     "deepclear.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "gbrap16le"),
     "v.h264": (
         "-i",
@@ -705,6 +706,8 @@ def _effects() -> list[Case]:
         _conv("vfx/pixelate-1", "-i", "v.mp4", "--vfx", "pixelate:1"),
         _conv("vfx/pixelate-clear-kept", "-i", "clear.mkv", "--vfx", "pixelate"),
         _conv("vfx/pixelate-clear-lost", "-i", "clear.mkv", *_PIXELATE, "--video-codec", "h264"),
+        _conv("vfx/pixelate-grey", "-i", "grey.mkv", *_PIXELATE, "--video-codec", "ffv1"),
+        _conv("resize/bblur-grey", "-i", "grey.mkv", "-w", "108", "-a", "9:16", "-b"),
         _conv("vfx/pixelate-clear-dither", "-i", "clear.mkv", *_PIXELATE, "--vfx", "dither"),
         _conv("vfx/dither-300", "-i", "v.mp4", "--vfx", "dither:300"),
         _conv("vfx/blur-narrow", "-i", "v.mp4", "-w", "16", "--vfx", "blur"),

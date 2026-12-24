@@ -110,4 +110,5 @@ Moved from that run-book; nixos-config's own couplings stay there.
     from a deep `gbrap` to the `gbrp` of its depth and back (`ff_copyPlane`: `graph/source.py`'s
     `PACKED`); what codec holds an alpha (`plan/encode.py`, `holds_alpha`); blend's
     16-bit screen still overflows (`effects/halation.py`); mergeplanes still drops the primaries'
-    and transfer's names (`tagged`); the `ass` filter's `alpha` still thins an opaque picture's.
+    and transfer's names (`tagged`); the `ass` filter's `alpha` still thins an opaque picture's; swscale's
+    RGB to a deep grey is still a 256th too light, and dithers (`grey`).

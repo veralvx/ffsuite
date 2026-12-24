@@ -27,7 +27,7 @@ from ffman.effects.spec import Request, Stage
 from ffman.errors import refuse
 from ffman.graph import NULL, Filter, Labels, Open
 from ffman.graph.light import profiled, with_profile
-from ffman.graph.source import PACKED, aside, held_in, planar, rejoined, rgb, transparent
+from ffman.graph.source import PACKED, aside, grey, held_in, planar, rejoined, rgb, transparent
 from ffman.media.probe import Video
 
 STAGE_A: Final = frozenset({Stage.PICTURE, Stage.LENS})  # baked into the datamosh pass
@@ -118,7 +118,7 @@ def chain(
         if profiled(fx.frame.video):
             own, bare = fx.labels.new("ap"), fx.labels.new("ab")
             graph = Open((bare,), (), graph.then(Filter("split")).end((own, bare)))
-        graph, alpha = aside(graph, held, fx.labels, _scripts(fx))
+        graph, alpha = aside(graph, held, fx.frame.video, fx.labels, _scripts(fx))
     graph = before_dither(fx, graph, stages)
     if dither.dithered(fx.requests) is not None:
         if palette is None:
@@ -144,14 +144,15 @@ def _given_back(
         if kept:
             return graph
         # a grey one averaged is grey: each of three planes rounded its own way, it was tinted
-        grey = video.pixels.startswith("gray") and {r.effect.name for r in asked} <= {*AVERAGING}
-        return graph.then(Filter("format", (video.pixels if grey else planar(video),)))
+        if video.pixels.startswith("gray") and {r.effect.name for r in asked} <= {*AVERAGING}:
+            return graph.then(*grey(video), Filter("format", (video.pixels,)))
+        return graph.then(Filter("format", (planar(video),)))
     if not (asked or merged):  # subtitles on an opaque one keep the format
         return graph
     if video.pix_fmt is None:
         msg = "an unknown pixel format to give back: check_restorable refuses it first"
         raise ValueError(msg)
-    return graph.then(Filter("format", (video.pix_fmt,)))
+    return graph.then(*grey(video), Filter("format", (video.pix_fmt,)))
 
 
 def _averaged(graph: Open, fx: Effects) -> tuple[Open, Effects]:

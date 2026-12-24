@@ -17,7 +17,10 @@ from ffman.graph.source import UNSAID, packed
 from ffman.media.probe import Video
 
 _IMAGE_CODECS: Final = frozenset(
-    {"png", "mjpeg", "webp", "gif", "bmp", "tiff", "jpeg2000", "jpegxl"}
+    {
+        *("png", "apng", "mjpeg", "webp", "webp_anim", "gif", "bmp", "tiff", "jpeg2000"),
+        *("jpegxl", "jpegxl_anim"),
+    }
 )
 _SRGB: Final = "iec61966-2-1"
 # BT.1886, a display's 2.4: zimg's for BT.709 (gamma.cpp: rec_1886_eotf), whose own curve is a

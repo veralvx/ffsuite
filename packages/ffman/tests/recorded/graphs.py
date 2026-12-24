@@ -26,6 +26,7 @@ VIDEO: Final = Video(
 PQ: Final = replace(VIDEO, pix_fmt="yuv420p10le", color_transfer="smpte2084")
 CLEAR: Final = replace(VIDEO, pix_fmt="yuva420p")
 DEEP_CLEAR: Final = replace(VIDEO, pix_fmt="gbrap16le")
+DEEP_GREY: Final = replace(VIDEO, pix_fmt="gray10le")
 SMALL: Final = (320, 180)
 TINY: Final = (40, 30)  # every auto size at its least
 HD: Final = (1920, 1080)
@@ -37,12 +38,16 @@ START: Final = Open(("0:v:0",))
 
 
 def _effects(
-    size: tuple[int, int], *specs: str, sar: Fraction | None = None, video: Video = VIDEO
+    size: tuple[int, int],
+    *specs: str,
+    sar: Fraction | None = None,
+    video: Video = VIDEO,
+    restore: bool = False,
 ) -> Graph:
     """The effects over a frame: after a resize, or the source's own of pixels ``sar``."""
     clear = transparent(video)
     frame = Frame(*size, sar or Fraction(1), video, clear=clear, squared=sar is None)
-    return chain(Effects(parse_specs(list(specs)), frame, Labels()), START, restore=False).close(
+    return chain(Effects(parse_specs(list(specs)), frame, Labels()), START, restore=restore).close(
         "v"
     )
 
@@ -103,6 +108,8 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     ),
     "pixelate-narrow": lambda: _effects(SMALL, "pixelate:2", sar=Fraction(5)),
     "pixelate-hdr": lambda: _effects(SMALL, "pixelate", video=PQ),
+    "pixelate-deep-grey": lambda: _effects(SMALL, "pixelate", video=DEEP_GREY),
+    "invert-deep-grey": lambda: _effects(SMALL, "invert", video=DEEP_GREY, restore=True),
     "pixelate-clear": lambda: _effects(SMALL, "pixelate", video=CLEAR),
     "pixelate-clear-blurred-inverted": lambda: _effects(
         SMALL, "invert", "pixelate", "blur", video=DEEP_CLEAR
@@ -133,6 +140,7 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     "gif-once": lambda: gif_tail(START, "once", Labels()).close("v"),
     "gif-loop": lambda: gif_tail(START, "loop", Labels()).close("v"),
     "gif-reverse": lambda: gif_tail(START, "reverse", Labels()).close("v"),
+    "bars-deep-grey": lambda: _resized("fit", Fraction(4), video=DEEP_GREY),
     "stretch": lambda: _resized("stretch"),
     "cover": lambda: _resized("cover"),
     "fit": lambda: _resized("fit"),
