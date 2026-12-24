@@ -7,6 +7,7 @@ from ffman.errors import FfmanError, shown
 from ffman.options import (
     COMMON,
     CONVERT,
+    META,
     MIGRATED,
     Parsed,
     effect_migration,
@@ -87,6 +88,12 @@ def test_every_migrated_spelling_names_its_replacement(old: str) -> None:
     with pytest.raises(FfmanError) as error:
         _ = p(old, "x")
     assert str(error.value) == MIGRATED[old]
+
+
+def test_meta_has_no_old_spelling() -> None:
+    with pytest.raises(FfmanError) as error:
+        _ = parse("meta", META, ["--blur"])  # it told of --vfx, which meta has not
+    assert str(error.value) == "meta: unknown option: --blur (see ffman meta --help)"
 
 
 def test_migrated_with_equals() -> None:

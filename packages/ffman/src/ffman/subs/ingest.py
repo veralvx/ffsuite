@@ -18,12 +18,13 @@ from subverter import readers
 from subverter import script as libass
 from subverter.markup import Markup, unclosed
 from subverter.readers.utf8 import Nuls, nul_notes, utf16
-from subverter.transcript import Chunk, Cue, Transcript, Word
+from subverter.transcript import Cue
 
 from ffman.errors import refuse, shown
 from ffman.media.paths import ext_of
 from ffman.subs import normalize, script
 from ffman.subs.markup import hidden
+from ffman.subs.transcript import Chunk, Transcript, Word
 
 # the formats kept as scripts, no cue of ffman's: burned and attached from its copy (``passed``)
 PASSED_THROUGH: Final = ("ass", "ssa")
@@ -82,7 +83,7 @@ def _utf8(data: bytes, name: str) -> bytes:
     from the attached track, and its reader takes a lone surrogate for a NUL
     (``ff_text_r8``) -- each measured.
     """
-    text = utf16(data, name, _lines)
+    text = utf16(data, name)
     if text is not None:
         return text.encode()
     try:
@@ -90,12 +91,6 @@ def _utf8(data: bytes, name: str) -> bytes:
     except UnicodeDecodeError as e:  # its start a character's: what is before it is whole
         refuse(f"not UTF-8: {name} (line {_line(data, e.start)})")
     return data  # UTF-8 already: no second copy
-
-
-def _lines(text: str) -> int:
-    """How many lines ``text`` holds, as an editor counts them (``_line``)."""
-    data = text.encode()
-    return _line(data, len(data))
 
 
 def _line(data: bytes, at: int) -> int:

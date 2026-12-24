@@ -17,7 +17,7 @@ import subverter
 from hypothesis import assume, given
 from hypothesis import strategies as st
 from subverter import Cue, Markup
-from subverter.readers import subrip, webvtt
+from subverter.readers import subrip, utf8
 
 # --- the dispatcher: a .txt and an unknown format refused, in the words ffman's tests record
 
@@ -147,7 +147,7 @@ def test_subrips_lines_holding_text_are_ffmpegs(text: str) -> None:
 @given(st.lists(st.sampled_from(("\r", "\n", "a")), max_size=12).map("".join))
 def test_webvtts_line_ends_are_the_w3cs(text: str) -> None:
     # "WebVTT parser algorithm": each CRLF an LF, then each CR an LF
-    assert webvtt.split_lines(text) == text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    assert utf8.split_lines(text) == text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
 
 
 def test_a_run_of_crs_is_read_into_lines_in_linear_time() -> None:

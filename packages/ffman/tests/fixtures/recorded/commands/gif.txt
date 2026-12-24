@@ -1,5 +1,5 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
-$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -filter_complex '[0:v:0]scale=160:90:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=160:90:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,split[ga][gb];[ga]palettegen=stats_mode=single:reserve_transparent=0[gp];[gb][gp]paletteuse=new=1[v]' -map '[v]' -c:v gif -loop -1 -an $HERE/.ffman.PARTIAL.gif
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.mp4
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -filter_complex '[0:V:0]scale=160:90:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=160:90:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,split[ga][gb];[ga]palettegen=stats_mode=single:reserve_transparent=0[gp];[gb][gp]paletteuse=new=1[v]' -map '[v]' -c:v gif -loop -1 -an $HERE/.ffman.PARTIAL.gif
 $ gifsicle -b -O3 -- $HERE/.ffman.PARTIAL.gif
 x.gif
 exit 0

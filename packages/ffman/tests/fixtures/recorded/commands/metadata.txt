@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.mp4
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 1 -map_chapters 1 -t 0 -y $TRIAL/trial.mkv
 | ;FFMETADATA1

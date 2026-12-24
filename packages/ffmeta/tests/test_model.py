@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable
 from fractions import Fraction
 
@@ -102,6 +103,18 @@ ONE = (Index(1, 0, 0),)
 def test_a_track_out_of_shape_is_a_bug(track: Callable[[], Track], message: str) -> None:
     with pytest.raises(ValueError, match=message):
         _ = track()
+
+
+@pytest.mark.parametrize("word", ["", "a b", " a", "a\n"])
+def test_a_mode_and_a_type_are_one_word_each(word: str) -> None:
+    with pytest.raises(
+        ValueError, match=f"^a file's type is not one word: {re.escape(repr(word))}$"
+    ):
+        _ = File("a", word)
+    with pytest.raises(
+        ValueError, match=f"^a track's mode is not one word: {re.escape(repr(word))}$"
+    ):
+        _ = Track(1, word, (Index(1, 0, 0),))
 
 
 def test_a_track_finds_its_indexes() -> None:

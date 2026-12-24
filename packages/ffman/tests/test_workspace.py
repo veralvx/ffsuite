@@ -1,12 +1,15 @@
 """The workspace's three projects held together: what one decides, the others repeat."""
 
 import ast
+import re
 import tomllib
 from pathlib import Path
 from typing import Final, cast
 
 import pytest
 from packaging.requirements import Requirement  # the dev group's; in the Nix checks, pytest's
+
+from ffman.options import CONVERT, META
 
 ROOT: Final = Path(__file__).resolve().parents[3]  # packages/ffman/tests/ -> the workspace
 PACKAGES: Final = ("ffman", "ffmeta", "subverter")
@@ -166,3 +169,9 @@ def test_the_libraries_shared_tests_differ_by_their_name_alone(name: str) -> Non
     )
     for other in others:
         assert other == first  # pytest prints the lines that differ
+
+
+def test_each_option_is_in_the_spec() -> None:
+    spec = (ROOT / "docs/ffman-spec.md").read_text(encoding="utf-8")
+    named = {name for option in (*CONVERT, *META) for name in option.names if name[:2] == "--"}
+    assert {name for name in named if not re.search(rf"[`/ ,]{name}\b", spec)} == set()

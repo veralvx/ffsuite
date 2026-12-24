@@ -25,11 +25,12 @@ from bisect import bisect_right
 from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
+from itertools import pairwise
 from typing import Final, cast
 
 from subverter._errors import refuse
 from subverter.markup import Markup
-from subverter.readers.fields import json_number, ms, number, time_ms
+from subverter.readers.fields import json_int, json_number, ms, number, time_ms
 from subverter.readers.utf8 import Errors, Nuls, Source, apart, joined, label, nul_notes
 from subverter.transcript import Cue, Reading, Timing
 
@@ -77,10 +78,14 @@ def _loads(data: bytes) -> tuple[object, Errors]:
     U+DC80-DCFF.
     """
     try:
-        return json.loads(data, parse_float=json_number, strict=False), "strict"
+        return _parsed(data), "strict"
     except UnicodeDecodeError:  # -ojf's tokens, a character split across them
         text = data.decode("utf-8", "surrogateescape").removeprefix("\ufeff")
-        return json.loads(text, parse_float=json_number, strict=False), "surrogateescape"
+        return _parsed(text), "surrogateescape"
+
+
+def _parsed(s: bytes | str) -> object:
+    return cast("object", json.loads(s, parse_float=json_number, parse_int=json_int, strict=False))
 
 
 def _deeper_than(root: object, limit: int) -> bool:
@@ -209,6 +214,12 @@ def _tokens(
 ) -> tuple[tuple[Timing, ...], int, int]:
     """Words from tokens, timed by DTW where its times sit in order inside their sentence.
 
+    ``t_dtw`` is a token's end, the next one's start (whisper.cpp's
+    ``whisper_exp_compute_token_level_timestamps_dtw``, after OpenAI whisper's ``timing.py``): a
+    word is from the last one's end -- a sentence's first, from its sentence's start, if that is
+    later -- to its own last token's, or its sentence's end: the last word's may be past it, its
+    middle not.
+
     The sentences counted, and those fallen back on token offsets: of a window a player shows
     alone, read, its end past its start and past 0 -- one of none has no time to check DTW's
     against, and a cue its consumer drops (no time, ending before it begins, no length, before 0).
@@ -216,25 +227,27 @@ def _tokens(
     words: list[Timing] = []
     fallback: set[int] = set()
     timed: set[int] = set()
+    before: int | None = None  # the last token's DTW end, in the sentences before
     for key, (e, tokens) in enumerate(zip(entries, sentences, strict=True)):
         a, z = _window(e)
         ws = _token_words(tokens, no_spaces=no_spaces)
         # t_dtw: in 10 ms units
         dtws = [ms(w.dtw, 10) if w.dtw is not None and w.dtw >= 0 else None for w in ws]
-        times = [t for t in dtws if t is not None]
-        has = bool(times) and len(times) == len(ws)
-        inside = has and a is not None and z is not None and all(a <= t < z for t in times)
-        dtw_ok = inside and all(times[i] > times[i - 1] for i in range(1, len(times)))
-        for k, w in enumerate(ws):
-            if dtw_ok:
-                words.append(
-                    Timing(str(key), times[k], times[k + 1] if k + 1 < len(ws) else z, w.text)
-                )
-            else:
-                words.append(Timing(str(key), w.start, w.end, w.text))
+        ends = [t for t in dtws if t is not None]
+        has = bool(ends) and len(ends) == len(ws)
+        bounds: list[int] = []  # each word's start, and the last one's end
+        if has and a is not None and z is not None:
+            first = a if before is None or before >= ends[0] else max(a, before)
+            found = [first, *ends]
+            is_inside = found[-2] + found[-1] <= 2 * z  # the last word, by its middle
+            if is_inside and all(one < after for one, after in pairwise(found)):
+                bounds = [*found[:-1], min(found[-1], z)]
+        times = list(pairwise(bounds)) or [(w.start, w.end) for w in ws]
+        words += [Timing(str(key), *t, w.text) for w, t in zip(ws, times, strict=True)]
+        before = ends[-1] if has else before
         if has and a is not None and z is not None and max(a, 0) < z:
             timed.add(key)
-            if not dtw_ok:
+            if not bounds:
                 fallback.add(key)
     return tuple(words), len(fallback), len(timed)
 
@@ -284,7 +297,7 @@ def _sentences(entries: list[dict[str, object]], source: Source) -> tuple[list[l
 
 @dataclass(slots=True)
 class _Word:
-    """A word gathered from its tokens: its text, its token offsets, its first token's DTW time."""
+    """A word gathered from its tokens: its text, its token offsets, its last token's DTW time."""
 
     text: str
     start: int | None
@@ -302,12 +315,12 @@ def _token_words(tokens: list[_Token], *, no_spaces: bool) -> list[_Word]:
     for t in tokens:
         if t.continues:
             if ws:
-                ws[-1].end = t.end
+                ws[-1].end, ws[-1].dtw = t.end, t.dtw
         elif not ws or t.text.startswith(" ") or no_spaces:
             ws.append(_Word(t.text, t.start, t.end, t.dtw))
         else:
             ws[-1].text += t.text
-            ws[-1].end = t.end
+            ws[-1].end, ws[-1].dtw = t.end, t.dtw
     return ws
 
 
@@ -368,8 +381,9 @@ def _segments(doc: dict[str, object], source: Source) -> Reading:
             notes=notes,
             language=language,
         )
-    words, word_nuls = _top_words(cues, _list(doc["words"]), source)
-    notes = nul_notes(texts.nuls, said, word_nuls)
+    words, left, word_nuls = _top_words(cues, _list(doc["words"]), source)
+    what = f"{left} words left out: no segment has a time to place them by"
+    notes = ((what,) if left else ()) + nul_notes(texts.nuls, said, word_nuls)
     return Reading(
         "OpenAI API verbose_json",
         has_words=bool(words),
@@ -420,8 +434,11 @@ def _words_only(raw: list[object], source: Source, language: str) -> Reading:
 
 def _top_words(
     cues: tuple[Cue, ...], raw: list[object], source: Source
-) -> tuple[tuple[Timing, ...], Nuls]:
-    """Assign top-level ``.words[]`` to timed ``cues`` by midpoint, grouped by segment."""
+) -> tuple[tuple[Timing, ...], int, Nuls]:
+    """Top-level ``.words[]`` in the timed ``cues``, by midpoint, grouped by segment.
+
+    Those no cue, none timed, takes: their count.
+    """
     items, nuls = _read_top_words(raw, source, len(cues))
     by_start: dict[int, tuple[int, int, int]] = {}
     for k, c in enumerate(cues):
@@ -432,7 +449,7 @@ def _top_words(
             by_start[start] = (start, c.end, k)
     timed = [by_start[start] for start in sorted(by_start)]
     if not timed:
-        return (), nuls
+        return (), len(items), nuls
     starts2 = [2 * a for a, _, _ in timed]
     ends2 = [2 * z for _, z, _ in timed]
     buckets: list[list[Timing]] = [[] for _ in cues]
@@ -450,7 +467,7 @@ def _top_words(
         key = last if mid2 is None else _segment_for(mid2, starts2, ends2, timed)
         last = key
         buckets[key].append(Timing(str(key), a, z, text))
-    return tuple(w for bucket in buckets for w in bucket), nuls
+    return tuple(w for bucket in buckets for w in bucket), 0, nuls
 
 
 def _segment_for(

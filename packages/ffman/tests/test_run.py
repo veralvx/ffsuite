@@ -221,6 +221,15 @@ def gone_within(marker: str, seconds: float) -> bool:
     return not marked(marker, program="sleep ")
 
 
+@pytest.fixture
+def hangup() -> Generator[None]:
+    """SIGHUP as a terminal gives it: a suite run by ``nohup`` ignores it, and its jobs with it."""
+    held = signal.signal(signal.SIGHUP, signal.SIG_DFL)
+    yield
+    _ = signal.signal(signal.SIGHUP, held)
+
+
+@pytest.mark.usefixtures("hangup")
 @pytest.mark.parametrize(
     ("sig", "status", "tree", "honours_term"),
     [
@@ -234,7 +243,7 @@ def gone_within(marker: str, seconds: float) -> bool:
 def test_a_signal_stops_the_tree_and_cleans_up(
     tmp_path: Path, sig: int, status: int, tree: str, honours_term: bool
 ) -> None:
-    marker = f"{600 + os.getpid() % 100}.{sig}{len(tree)}"
+    marker = f"{600 + os.getpid()}.{sig}{len(tree)}"
     with subprocess.Popen(  # noqa: S603 -- the test's own interpreter and script
         [sys.executable, "-c", JOB, str(tmp_path / "out.mkv"), tree.format(m=marker)],
         stdout=subprocess.PIPE,
@@ -287,6 +296,8 @@ def test_a_stop_survives_macos_refusing_a_group_of_zombies(monkeypatch: pytest.M
     previous = {sig: signal.getsignal(sig) for sig in SIGNALS}
     try:
         install_signal_handlers()
+        # its own: a default one would end the tests, not fail one
+        assert signal.getsignal(signal.SIGTERM) != previous[signal.SIGTERM]
         with Runner(dry_run=False, cores=1) as runner, pytest.raises(Interrupted) as stop:
             _ = runner.run(["sh", "-c", "sleep 0.2; kill -TERM $PPID"])
         assert stop.value.status == 143
@@ -297,16 +308,33 @@ def test_a_stop_survives_macos_refusing_a_group_of_zombies(monkeypatch: pytest.M
 
 
 def test_the_first_signal_resets_the_handlers() -> None:
-    previous = {sig: signal.signal(sig, signal.SIG_IGN) for sig in SIGNALS}
+    previous = {sig: signal.signal(sig, signal.SIG_DFL) for sig in SIGNALS}
     try:
         install_signal_handlers()
         # its own, seen before one is raised: a default SIGHUP would end the tests, not fail one
-        assert all(signal.getsignal(sig) != signal.SIG_IGN for sig in SIGNALS)
+        assert all(signal.getsignal(sig) != signal.SIG_DFL for sig in SIGNALS)
         with pytest.raises(Interrupted) as stop:
             _ = signal.raise_signal(signal.SIGHUP)
         assert stop.value.status == 129
         # a second signal now acts at once, as after bash's `trap -`
         assert all(signal.getsignal(sig) == signal.SIG_DFL for sig in SIGNALS)
+    finally:
+        for sig, handler in previous.items():
+            if handler is not None:
+                _ = signal.signal(sig, handler)
+
+
+def test_a_signal_ignored_stays_ignored() -> None:
+    """``nohup``'s SIGHUP: ffman ended by one, its job lost."""
+    previous = {sig: signal.signal(sig, signal.SIG_DFL) for sig in SIGNALS}
+    try:
+        _ = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        install_signal_handlers()
+        _ = signal.raise_signal(signal.SIGHUP)  # nothing
+        with pytest.raises(Interrupted):
+            _ = signal.raise_signal(signal.SIGTERM)
+        assert signal.getsignal(signal.SIGHUP) == signal.SIG_IGN  # past another's too
+        assert signal.getsignal(signal.SIGINT) == signal.SIG_DFL
     finally:
         for sig, handler in previous.items():
             if handler is not None:
@@ -346,6 +374,7 @@ def test_a_signal_while_a_tool_starts_stops_it(monkeypatch: pytest.MonkeyPatch) 
 
 
 @pytest.mark.usefixtures("handled")
+@pytest.mark.usefixtures("hangup")
 def test_a_signal_while_a_tool_fails_to_start_is_the_end(monkeypatch: pytest.MonkeyPatch) -> None:
     def absent(*_args: object, **_kwargs: object) -> None:
         _ = signal.raise_signal(signal.SIGHUP)

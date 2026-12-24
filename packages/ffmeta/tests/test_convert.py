@@ -1,10 +1,11 @@
 from fractions import Fraction
+from typing import Final
 
 import ffmeta
 import pytest
 from ffmeta import cue, ffmetadata, vorbis
 from ffmeta.convert import Converted, convert
-from ffmeta.fields import DISC_BY_CUE, RENAMED, Format, rem_field, rem_text
+from ffmeta.fields import DISC_BY_CUE, RENAMED, Format, rem_field, rem_text, spelled
 from ffmeta.model import Chapter, Disc, File, Index, Metadata, Tag, Track, folded
 from ffmeta_support.metadata import (
     cue_models,
@@ -230,6 +231,20 @@ def test_an_ffmetadata_chapters_name_is_no_vorbis_title() -> None:
     assert converted.notes == ("chapter 1's tag 'Name': Vorbis' NAME is a title: left out",)
 
 
+@pytest.mark.parametrize(("length", "said"), [("0.99", "99/100"), ("-1", "-1")])
+def test_a_files_duration_short_of_its_tracks_is_refused(length: str, said: str) -> None:
+    sheet = cue.read(
+        'FILE "1.wav" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:01:00\n'
+        + 'FILE "2.wav" WAVE\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n',
+        "a.cue",
+    )
+    message = f"the FILE '1.wav' ends at {said} s, before its last INDEX: another's length"
+    with pytest.raises(ffmeta.Error, match=f"^{message}$"):
+        _ = convert(sheet, "cue", "ffmetadata", durations=(Fraction(length),))
+    held = convert(sheet, "cue", "ffmetadata", durations=(Fraction(1),)).meta
+    assert [c.start for c in held.chapters] == [1, 1]
+
+
 def test_a_multi_file_sheet_is_placed_by_its_files_durations() -> None:
     sheet = cue.read(
         'FILE "1.wav" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    INDEX 00 02:47:74\n'
@@ -242,6 +257,10 @@ def test_a_multi_file_sheet_is_placed_by_its_files_durations() -> None:
         (Fraction(170), Fraction(230)),
         (Fraction(230), None),
     ]
+    longer = (Fraction(170), Fraction(1, 75), Fraction(1))  # the last file's, and one more: unread
+    assert [
+        c.start for c in convert(sheet, "cue", "ffmetadata", durations=longer).meta.chapters
+    ] == [0, 170, 230]
     assert converted.notes[-1] == "the 2 FILEs' bounds: chapters are of one stream: left out"
     with pytest.raises(
         ffmeta.Error,
@@ -601,3 +620,52 @@ def test_a_rem_lines_field(rem: str, field: tuple[str, str]) -> None:
 
 def test_a_rem_line_of_no_value_ends_at_its_word() -> None:
     assert rem_text(DISC_BY_CUE["REM DATE"], Tag("date", ""), []) == "DATE"
+
+
+# avformat.h (n9.0.2), "a list of generic tag names", and what each is in a Vorbis comment:
+# vorbiscomment.c's table and oggenc.c's (flacenc.c's) own, any other in capitals
+_VORBIS_OWN: Final = {
+    "album_artist": "ALBUMARTIST",
+    "comment": "DESCRIPTION",
+    "disc": "DISCNUMBER",
+    "disc_subtitle": "DISCSUBTITLE",
+    "track": "TRACKNUMBER",
+}
+
+
+@pytest.mark.parametrize(
+    "generic",
+    [
+        "album",
+        "album_artist",
+        "artist",
+        "comment",
+        "composer",
+        "copyright",
+        "creation_time",
+        "date",
+        "disc",
+        "disc_subtitle",
+        "encoder",
+        "encoded_by",
+        "filename",
+        "genre",
+        "language",
+        "performer",
+        "publisher",
+        "service_name",
+        "service_provider",
+        "title",
+        "track",
+        "variant_bitrate",
+    ],
+)
+def test_each_generic_key_is_spelled_as_vorbis_has_it(generic: str) -> None:
+    vorbis = _VORBIS_OWN.get(generic, generic.upper())
+    assert spelled(generic.title(), "vorbis") == vorbis
+    if generic != "comment":  # ffmetadata's own `description` stands beside its `comment`
+        assert spelled(vorbis, "ffmetadata") == generic
+
+
+def test_a_key_not_generic_is_spelled_as_given() -> None:
+    assert (spelled("Mood", "vorbis"), spelled("Mood", "ffmetadata")) == ("Mood", "Mood")

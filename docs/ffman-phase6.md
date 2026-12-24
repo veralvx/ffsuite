@@ -2559,8 +2559,8 @@ Converted into one another, every direction: SubRip (`.srt`), WebVTT (`.vtt`),
 ASS (`.ass`), whisper-cli's and WhisperX's JSON (`.json`: `-oj`'s
 `transcription[]`, WhisperX's `segments[]`) and whisper-cli's full JSON
 (`-ojf`: tokens and their DTW times) -- by chunk or, where the source times
-them, by word. Today ffman reads all but ASS (`subs/readers`: chunks and
-words, integer ms) and writes SRT (`subs/srt.py`) and its burn's styled ASS.
+them, by word. Before it ffman read all but ASS (chunks and words, integer ms) and
+wrote SRT (`subs/srt.py`) and its burn's styled ASS.
 
 Decided too (the owner's, 2026-10-09; each tool's writer its source: whisper.cpp's
 `examples/cli/cli.cpp`, WhisperX's and OpenAI whisper's `utils.py`):
@@ -4541,7 +4541,40 @@ tests with 6.8.3's converters.*
 
 *6.8.5 Review*
 
-- [ ] The section reviewed whole.
+- [x] The section reviewed whole. *Done, to convergence (decisions' rows say 6.8.5). Swept across
+      the boxes: what several modules said twice, said once (an ASS's tags and drawn text had three
+      readings, their grammars apart: now `script.tags` and `script.shown`); a converted file burned
+      against its source's own burn; each format rewritten into itself; time on hostile input. Three
+      independent reviewers (the code; the players, by libass's source, ffmpeg and Chromium; the
+      documents), then a fourth of the fixes alone, each finding proven before it was fixed, and
+      each fix's test shown to fail on the code before it. Found by them, and fixed. In ffman: a
+      SubRip or WebVTT whose last cue ends before it begins gave no MP4, and a WebM of 1193 hours;
+      a tag valued in parentheses, or a style named as `Default` in another case, misread into MP4
+      and WebM; a directory given as the output. In subverter: an ASS written without
+      `YCbCr Matrix`, its red orange on HD video; a style's transparency lost unsaid; a stray line
+      under `[Events]` restyling a script rewritten; a WebVTT's speaker written twice, its
+      `align:start` left in Hebrew and Arabic, a reference made by a timestamp's loss, its settings
+      and header lost by word; a SubRip's drawing written as text. In the documents: eleven claims
+      the code or ffmpeg 9 had made false. The fourth reviewer's: the reversed cue sought among
+      highlighted sentences, not the file's cues (`as_cues`), an SSA's `AlphaLevel` unread, nested
+      isolates, no corpus case for the new paths (four added: 606). Left, recorded: an LRC line of
+      many stamps writes its text once each ("LRC repeated lines"). Gates: suite
+      4515 passed, 2 skipped, coverage 100%; mutation: subverter's 8046 and ffman's 12852 each
+      killed or equivalent; the outcome report against `9e4b52c` 602 identical, the four new cases
+      changed, as meant.*
+- [x] The three packages reviewed whole, end to end (asked for outside the plan). *Done, to
+      convergence: architecture and API, each format against its source or its readers, the
+      command line, the renders on output, the build and CI, by independent reviewers each with
+      one lens and by one over all; then each round of fixes by a reviewer who had not made them,
+      four rounds, the last of one finding, a rare matrix's. Every finding was reproduced before it was fixed,
+      and every fix has a test that fails on the code before it (decisions' rows). What changed is
+      in the commits' subjects, `fix` and `refactor!` alike; the libraries' next releases are
+      breaking (`key` compares alone, `key_in` a format; `Chunk`, `Word` and `Transcript` are
+      ffman's). Found in ffmpeg 9.0.2 on the way and stepped around: `docs/upgrading.md`'s last
+      item. The outcome report's job had stopped before its first case since `d4cdc37`, a test tool
+      imported; it is held by a test. Left, recorded: a half-clear glyph over a clear part takes
+      some of the colour hidden there; a progressive DV in an AVI is taken for interlaced; a
+      picture turned a quarter keeps its fields, noted.*
 
 **6.9 The effects** (§4; each box is research and skill, its code boxes added after)
 

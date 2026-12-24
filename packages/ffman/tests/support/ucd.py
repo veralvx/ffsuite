@@ -10,9 +10,9 @@ from collections.abc import Iterator
 from pathlib import Path
 
 # UAX #14: never before WJ (LB11), GL (LB12a -- even after BA or HY, stricter; never asked after
-# a space), CL, CP, EX, IS (LB13), BA, HY, NS (LB21), IN (LB22), a postfix (PO: LB25's, wherever
+# a space), CL, CP, EX, IS, SY (LB13), BA, HY, NS (LB21), IN (LB22), a postfix (PO: LB25's, wherever
 # it is); CJ as NS (strict). Never after WJ (LB11), GL (LB12), OP (LB14), BB (LB21), PR (a prefix)
-NO_START_CLASSES = ("WJ", "GL", "CL", "CP", "EX", "IS", "BA", "HY", "NS", "CJ", "IN", "PO")
+NO_START_CLASSES = ("WJ", "GL", "CL", "CP", "EX", "IS", "SY", "BA", "HY", "NS", "CJ", "IN", "PO")
 NO_END_CLASSES = ("WJ", "GL", "OP", "BB", "PR")
 # the scripts a font for subtitles carries -- what the estimate takes for its own glyphs
 NARROW_SCRIPTS = ("Latin", "Greek", "Cyrillic", "Common", "Inherited")
@@ -34,8 +34,8 @@ def points(*spans: tuple[int, int]) -> frozenset[str]:
 
 '''
 NOTES = {
-    "NO_START": "UAX #14's classes no line opens on, and a closing quote (breaks.py)",
-    "NO_END": "UAX #14's classes no line ends on, and an opening quote (breaks.py)",
+    "NO_START": "UAX #14's classes no line opens on, and a quote but an opening one (breaks.py)",
+    "NO_END": "UAX #14's classes no line ends on, and a quote but a closing one (breaks.py)",
     "SA": "UAX #14's complex context: Thai, Lao, Khmer, Burmese... (breaks.py)",
     "PREPOSED": "PropList's Logical_Order_Exception: a vowel written before its consonant",
     "ATTACHED": "LB9's X (CM | ZWJ)*, held by the character before: CM, ZWJ, SA's marks (LB1)",
@@ -90,9 +90,9 @@ def sets(ucd: Path) -> dict[str, list[int]]:
     classes = _property(ucd / "LineBreak.txt")
     quote = [c for c, v in classes.items() if v == "QU"]
     no_start = [c for c, v in classes.items() if v in NO_START_CLASSES]
-    no_start += [c for c in quote if category.get(c) == "Pf"]  # a closing quote
+    no_start += [c for c in quote if category.get(c) != "Pi"]  # a closing quote, or either
     no_end = [c for c, v in classes.items() if v in NO_END_CLASSES]
-    no_end += [c for c in quote if category.get(c) == "Pi"]  # an opening quote
+    no_end += [c for c in quote if category.get(c) != "Pf"]  # an opening quote, or either
     complex_context = [c for c, v in classes.items() if v == "SA"]
     preposed = [c for c, v in _values(ucd / "PropList.txt") if v == "Logical_Order_Exception"]
     attached = [

@@ -41,7 +41,7 @@ def clean(text: str, markup: Markup) -> str:
             text = drawn(text).text.translate(_SUBRIP)
         case Markup.LRC:  # a line break: lines sharing a stamp, one cue (``readers.lrc``)
             text = unstamped(text).translate(_PLAIN)
-        case _:  # Markup.PLAIN: a case of its own left a branch no member takes
+        case _:  # Markup.PLAIN; an ASS's texts are not cleaned (``ingest.PASSED_THROUGH``)
             text = text.translate(_PLAIN)
     text = _LINE.sub(lambda m: "" if joined(m.string, m.start(), m.end()) else " ", text)
     return _BLANKS.sub(" ", text).removeprefix(" ").removesuffix(" ")

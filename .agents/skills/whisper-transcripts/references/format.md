@@ -1,16 +1,16 @@
 # The whisper tools' outputs: whisper.cpp, ffmpeg's filter, OpenAI whisper, WhisperX
 
-Each output is defined by its writer alone. Researched at nixpkgs' pins: whisper.cpp v1.8.4
+Each output is defined by its writer alone. Researched at nixpkgs' pins: whisper.cpp v1.9.5
 (`examples/cli/cli.cpp`, `examples/common-whisper.cpp`, `src/whisper.cpp`,
-`models/convert-pt-to-ggml.py`), FFmpeg n8.1.2 (`libavfilter/af_whisper.c`), openai-whisper
+`models/convert-pt-to-ggml.py`), FFmpeg n9.0.2 (`libavfilter/af_whisper.c`), openai-whisper
 v20250625 (`whisper/utils.py`, `transcribe.py`, `timing.py`, `assets/multilingual.tiktoken`),
-WhisperX v3.8.5 (`whisperx/utils.py`, `transcribe.py`, `asr.py`, `alignment.py`, `diarize.py`,
+WhisperX v3.8.6 (`whisperx/utils.py`, `transcribe.py`, `asr.py`, `alignment.py`, `diarize.py`,
 `schema.py`, `__main__.py`). Measured by `../scripts/measure.py`: whisper.cpp's writers cut from
 `cli.cpp` verbatim and compiled against stubs serving their segments and tokens, and
 `whisper_wrap_segment` from `src/whisper.cpp`, fed tokens by openai-whisper's
 `multilingual.tiktoken`; the `whisper` filter's writer cut from `af_whisper.c`, against libavutil;
 OpenAI's and WhisperX's writers imported and called; then each file read by Python's json and csv,
-pandas 3.0.5, jq 1.7, ffmpeg 8.1.2 and ffman (its output is the tables marked *measured*). SubRip,
+pandas 3.0.4, jq 1.8.2, ffmpeg 9.0.2 and ffman (its output is the tables marked *measured*). SubRip,
 WebVTT and LRC as formats: the `subrip`, `webvtt` and `lrc` skills.
 
 ## whisper.cpp (`whisper-cli`)
@@ -40,22 +40,21 @@ whole; at `-ml 16`, one segment. No writer escapes anything but what its row say
 `transcription[]`, each: `timestamps: {from, to}` (`HH:MM:SS,mmm` strings), `offsets: {from,
 to}` (integer ms), `text`; with `-di`, `speaker`; with `-ojf`, `tokens[]`, each `text` (special
 tokens included, by name: `[_BEG_]`, `[_TT_76]`, ...), `timestamps` and `offsets` (only when the
-token has times), `id`, `p` (probability), `t_dtw` (the DTW time, centiseconds, `-1` without
-`-dtw`).
+token has times), `id`, `p` (probability), `t_dtw` (the DTW time, centiseconds, `-1` without `-dtw`): where the token ends and the next one starts (`whisper_exp_compute_token_level_timestamps_dtw`); whisper.cpp's master (2026-12) adds `t_dtw_start`.
 
-*Measured* (segments 0-152 cs, 152-361999 cs, 361999-362005 cs; text with quotes, a backslash,
-markup, `-->`, a tab and a newline; a token holding half an `é`):
+*Measured*, v1.9.5 and v1.8.4 (segments 0-152 cs, 152-361999 cs, 361999-362005 cs; text with quotes,
+a backslash, markup, `-->`, a tab and a newline; a token holding half an `é`):
 
-| Output                             | What the writer made of it                                                                                                           |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| times                              | `00:00:01,520` (SRT, JSON), `00:00:01.520` (VTT), `1520` (CSV, JSON offsets), `[00:01.52]` and `[60:19.99]` (LRC)                    |
-| `-otxt`, `-osrt`, `-ovtt`, `-olrc` | the text as is: leading space kept, `<b>` and `-->` unescaped, the tab and the newline raw (a newline breaks SRT, VTT and LRC lines) |
-| `-ocsv`                            | `" Hello ""world"" \ <b>bold</b> --> arrow"`; the newline inside the quotes                                                          |
-| `-oj`                              | `"` and `\` escaped, nothing else: the tab and newline written raw -- not JSON to a strict reader                                    |
-| `-ojf`                             | the half `é` written as its single byte: not UTF-8                                                                                   |
-| `p`                                | 6 significant digits: `0.987654`, `1.234e-05`, `1`                                                                                   |
-| `t_dtw`                            | a float of 6 significant digits: `31`, `-1`, and `1234567` as `1.23457e+06` -- past 999999 cs (2 h 46 min) the time is rounded       |
-| `-di`                              | `(speaker 0)` before the text (TXT, SRT, LRC), `<v Speaker0>` (VTT, never closed), a `speaker` column (CSV), `"speaker": "0"` (JSON) |
+| Output                             | What the writer made of it                                                                                                                                                        |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| times                              | `00:00:01,520` (SRT, JSON), `00:00:01.520` (VTT), `1520` (CSV, JSON offsets), `[00:01.52]` and `[60:19.99]` (LRC)                                                                 |
+| `-otxt`, `-osrt`, `-ovtt`, `-olrc` | the text as is: leading space kept (`-otxt` drops one in v1.9.5, not in v1.8.4), `<b>` and `-->` unescaped, the tab and the newline raw (a newline breaks SRT, VTT and LRC lines) |
+| `-ocsv`                            | `" Hello ""world"" \ <b>bold</b> --> arrow"`; the newline inside the quotes                                                                                                       |
+| `-oj`                              | `"` and `\` escaped, nothing else: the tab and newline written raw -- not JSON to a strict reader                                                                                 |
+| `-ojf`                             | v1.8.4: the half `é` written as its single byte, not UTF-8; since v1.8.5 its tokens written as one: `é`, the first's `id`, `p`, `t_dtw`, from its start to the last's end         |
+| `p`                                | 6 significant digits: `0.987654`, `1.234e-05`, `1`                                                                                                                                |
+| `t_dtw`                            | a float of 6 significant digits: `31`, `-1`, and `1234567` as `1.23457e+06` -- past 999999 cs (2 h 46 min) the time is rounded                                                    |
+| `-di`                              | `(speaker 0)` before the text (TXT, SRT, LRC), `<v Speaker0>` (VTT, never closed), a `speaker` column (CSV), `"speaker": "0"` (JSON)                                              |
 
 ## ffmpeg's `whisper` filter (FFmpeg 8)
 
@@ -68,11 +67,11 @@ off). Each text has its first character off when whitespace (`av_isspace`), ever
 removed (`av_strireplace`, any case); one left empty is skipped (with `max_len`, a lone `[`, `]`,
 `BLANK`, `_` or `AUDIO` too). Nothing is escaped.
 
-| `format` | Content                                                                             |
-| -------- | ----------------------------------------------------------------------------------- |
-| `text`   | each text and a newline (the default)                                               |
-| `srt`    | `N`, `HH:MM:SS,mmm --> HH:MM:SS,mmm`, the text, a blank line -- numbered from 0     |
-| `json`   | one object a line: `{"start":S,"end":E,"text":"T"}` -- `T` as is: no JSON's escapes |
+| `format` | Content                                                                                                                                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`   | each text and a newline (the default)                                                                                                                                                                       |
+| `srt`    | `N`, `HH:MM:SS,mmm --> HH:MM:SS,mmm`, the text, a blank line -- numbered from 0                                                                                                                             |
+| `json`   | one object a line: `{"start":S,"end":E,"text":"T"}` -- `T` as is: no JSON's escapes. From 9.1 `,"language":"en"` after the text (`unknown`: none detected); FFmpeg's master (2026-12) escapes `T` as JSON's |
 
 *Measured* (windows at 0 and 5000 ms, the same segments in each): `Hello "world" \ <b>bold</b>`
 written into `json` as is -- a `"` that ends the string early; `[blank_audio] tab` kept as
@@ -156,8 +155,8 @@ unaligned word's span lost; a `ja` segment `日本語です` whose words cover `
 
 *Measured*: each file above as Python's `json.loads` (strict, given the bytes, then its text decoded
 as UTF-8) and `csv` (on the text decoded as UTF-8; a TSV also with `quoting=csv.QUOTE_NONE`), pandas
-3.0.5's `read_csv` (also with `keep_default_na=False`, a TSV's with `quoting=csv.QUOTE_NONE` too),
-jq 1.7 (`jq -c`), ffmpeg 8.1.2 (`-i FILE -f srt -`) and ffman (`ingest`) read it; then a CSV, a TSV
+3.0.4's `read_csv` (also with `keep_default_na=False`, a TSV's with `quoting=csv.QUOTE_NONE` too),
+jq 1.8.2 (`jq -c`), ffmpeg 9.0.2 (`-i FILE -f srt -`) and ffman (`ingest`) read it; then a CSV, a TSV
 and a JSON with a UTF-8 BOM, and in UTF-16 (LE, its BOM). ffmpeg opened none of the JSON, CSV, TSV
 and `.aud` files, nor whisper-cli's and OpenAI's `.txt` ("Invalid data found when processing
 input"); WhisperX's diarized `.txt`, its first line `[SPEAKER_00]: ...`, it opened as `lrc`, 0 cues.
@@ -165,7 +164,7 @@ input"); WhisperX's diarized `.txt`, its first line `[SPEAKER_00]: ...`, it open
 | File                                                            | Python                                                                                                                                         | pandas                                                                              | jq                                                              | ffman                                                                                                                                |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | whisper-cli `-oj` (a raw tab, a newline)                        | `JSONDecodeError`: "Invalid control character"                                                                                                 | -                                                                                   | "control characters from U+0000 through U+001F must be escaped" | read: `tab here newline`                                                                                                             |
-| `-ojf` (an `é` over two tokens)                                 | `UnicodeDecodeError`                                                                                                                           | -                                                                                   | with its raw tab escaped: each token's lone byte U+FFFD         | read: `café`, the `é` in the word where it starts                                                                                    |
+| v1.8.4's `-ojf` (an `é` over two tokens)                        | `UnicodeDecodeError`                                                                                                                           | -                                                                                   | with its raw tab escaped: each token's lone byte U+FFFD         | read: `café`, the `é` in the word where it starts                                                                                    |
 | whisper-cli `-ocsv` (a quoted newline)                          | 4 rows of 3 fields                                                                                                                             | 3 rows, the newline in the text                                                     | -                                                               | read: `tab here newline`                                                                                                             |
 | the filter's `json`                                             | `JSONDecodeError`: "Expecting ',' delimiter" (its `"`)                                                                                         | -                                                                                   | "Invalid numeric literal"                                       | read: `Hello "world" \ <b>bold</b>`, `tab here newline`, each text as written                                                        |
 | the filter's `json`, no `"` nor break                           | `JSONDecodeError`: "Extra data"                                                                                                                | -                                                                                   | 2 values, one a line                                            | read: `Hello`, `again`                                                                                                               |

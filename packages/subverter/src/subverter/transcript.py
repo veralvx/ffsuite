@@ -1,43 +1,10 @@
-"""A transcript, as ffman reads one: its chunks and words, and what its readers found."""
+"""What a file's reader found: its cues, its words, its notes."""
 
 from dataclasses import dataclass
 
 from subverter.markup import Markup
 
-__all__ = ["Chunk", "Comment", "Cue", "Event", "Reading", "Timing", "Transcript", "Word"]
-
-
-@dataclass(frozen=True, slots=True)
-class Chunk:
-    """A timed piece of text, its times in milliseconds (bash's chunks.tsv)."""
-
-    start: int
-    end: int
-    text: str
-    segment: str
-    lead: str = ""  # its text's start no word holds, drawn before its words (``Cue.lead``)
-
-
-@dataclass(frozen=True, slots=True)
-class Word:
-    """A timed word of a chunk, its times in milliseconds (bash's words.tsv)."""
-
-    segment: str
-    start: int
-    end: int
-    text: str
-
-
-@dataclass(frozen=True, slots=True)
-class Transcript:
-    """What ingesting found: the format, its source's name, the chunks, the words, the notes."""
-
-    fmt: str  # bash's SUBFMT: the extension
-    source: str  # bash's SUBSRC: the source's name, in messages
-    has_words: bool  # bash's HAS_WORDS: the source times words
-    chunks: tuple[Chunk, ...]
-    words: tuple[Word, ...]
-    notes: tuple[str, ...]
+__all__ = ["Comment", "Cue", "Event", "Reading", "Timing"]
 
 
 @dataclass(frozen=True, slots=True)

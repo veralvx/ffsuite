@@ -11,15 +11,14 @@ import re
 from collections.abc import Callable
 from typing import Final
 
-from subverter.markup import WJ, Markup
+from subverter.markup import REFERENCES, WJ, Markup
 from subverter.styled import Look, Run
 from subverter.transcript import Reading
-from subverter.writers.parts import Form, Holds, Part, decimal, remarks, stamp
+from subverter.writers.parts import Form, Holds, Part, decimal, noted, remarks, stamp
 from subverter.writers.words import Timed, losses, timed, units
 
 __all__ = ["FORM", "WORDS"]
 
-_REFERENCES: Final = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;"})
 _ROWS: Final = ("", "line:50%", "line:0")  # the bottom's, the default
 _COLUMNS: Final = ("align:left", "", "align:right")
 _ARROW: Final = re.compile("--(?=>)")
@@ -30,7 +29,10 @@ def _write(reading: Reading, parts: list[Part], *, by_word: bool = False) -> str
     words = timed(reading, parts) if by_word and not own else None
     title = reading.title.replace("\n", " ")
     signature = f"WEBVTT - {title}" if title else "WEBVTT"
-    under, *header = reading.header if own and reading.header else ("",)
+    shares = FORM.shares(reading)
+    under, *header = reading.header if shares and reading.header else ("",)
+    # else its looks are written, which its rules would draw twice
+    header = header if own else [block for block in header if not _is_styles(block)]
     if under:
         signature += f"\n{under}"
     classes: dict[str, str] = {}
@@ -47,9 +49,10 @@ def _write(reading: Reading, parts: list[Part], *, by_word: bool = False) -> str
         text = _worded(words[k], drawn) if words else ""
         text = text or drawn(part.styled.runs)
         if text and part.speaker:
-            text = f"<v {part.speaker.translate(_REFERENCES)}>{text}</v>"
+            text = f"<v {part.speaker.translate(REFERENCES)}>{text}</v>"
         row, column = divmod(part.styled.place - 1, 3)
-        cues.append((part.at, _cue(part, text, f"{_ROWS[row]} {_COLUMNS[column]}".strip())))
+        place = f"{_ROWS[row]} {_COLUMNS[column]}".strip()
+        cues.append((part.at, _cue(part, text, part.cue.settings if shares else place)))
     if classes:
         rules = "\n".join(f"::cue(.{name}) {{ {rule} }}" for name, rule in classes.items())
         # a colour of ours would else hide the browser's own grey: a rule of a file's wins
@@ -59,6 +62,20 @@ def _write(reading: Reading, parts: list[Part], *, by_word: bool = False) -> str
     # a comment first, before the cue it stands before
     blocks = [text for _, text in sorted([*notes, *cues], key=lambda block: block[0])]
     return "\n\n".join([signature, *header, *blocks]) + "\n"
+
+
+def _is_styles(block: str) -> bool:
+    return block.startswith("STYLE")
+
+
+def _losses(reading: Reading, parts: list[Part]) -> list[str]:
+    """What writing by word a text not timed so loses."""
+    if WORDS.owns(reading):
+        return []
+    blocks = [block for block in reading.header if _is_styles(block)]
+    blocks = blocks if FORM.shares(reading) else []
+    what = "STYLE blocks not copied, their texts' looks written as classes"
+    return [*noted(blocks, what), *losses(timed(reading, parts))]
 
 
 def _worded(found: Timed, drawn: Callable[[tuple[Run, ...]], str]) -> str:
@@ -102,7 +119,7 @@ def _marked(text: str, look: Look, classes: dict[str, str], fonts: dict[str, str
     if (size := decimal(look.size * 100)) != "100":
         needed[f"size{size.replace('.', '-')}"] = f"font-size: {size}%"
     classes |= needed
-    text = text.translate(_REFERENCES)
+    text = text.translate(REFERENCES)
     if needed:
         text = f"<c.{'.'.join(needed)}>{text}</c>"
     for tag, on in (("u", look.underline), ("i", look.italic), ("b", look.bold)):
@@ -134,5 +151,5 @@ WORDS: Final = Form(
     Markup.WEBVTT,
     words=True,
     by_word=True,
-    losses=lambda reading, parts: [] if WORDS.owns(reading) else losses(timed(reading, parts)),
+    losses=_losses,
 )

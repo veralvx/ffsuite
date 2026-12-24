@@ -1,5 +1,5 @@
 // imi's, with what this repository's files keep. Its plugins the latest (the owner's: 2026-10-07;
-// `just dprint-update`), clean on dprint 0.54.0 (nixpkgs') and 0.60.1 (the action's). The markdown
+// `just dprint-update`), clean on nixpkgs' dprint and the action's. The markdown
 // plugin joins a line opening with `--` or a list marker (`500)`) to the one before: break earlier.
 {
   "markdown": {

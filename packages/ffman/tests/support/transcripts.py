@@ -387,6 +387,20 @@ HOSTILE: Final = {
     "newline.tsv": "start\tend\ttext\n0\t200\tpast an hour\nnewline\n200\t400\tnext\n",
     # ffmpeg's whisper filter's JSON, one object a line, its text unescaped (`af_whisper.c`; the
     # `whisper-transcripts` box's found box): read as written. Before: refused, `not valid JSON`
+    # FFmpeg 9.1's, its window's language after a text not escaped (af_whisper.c)
+    "filter-9.1.json": (
+        '{"start":0,"end":1000,"text":"say "hi"","language":"en"}\n'
+        '{"start":1000,"end":2000,"text":"C:\\new","language":"en"}\n'
+    ),
+    # whisper-cli 1.8.4's, `-ojf -dtw tiny.en` on its own jfk.wav (its second sentence's head):
+    # each `t_dtw` its token's end, the first sentence's last past its own
+    "dtw-jfk.json": (
+        '{"transcription": [{"offsets": {"from": 0, "to": 796}, "text": " you", "tokens": ['
+        '{"text": " you", "offsets": {"from": 701, "to": 755}, "t_dtw": 80.2}]}, '
+        '{"offsets": {"from": 796, "to": 1076}, "text": " ask what", "tokens": ['
+        '{"text": " ask", "offsets": {"from": 824, "to": 824}, "t_dtw": 86.6}, '
+        '{"text": " what", "offsets": {"from": 829, "to": 849}, "t_dtw": 89.4}]}]}'
+    ),
     "filter.json": (
         '{"start":0,"end":200,"text":"Hello "world" \\ C:\\new"}\n'
         '{"start":200,"end":400,"text":" tab\there\nnewline"}\n'

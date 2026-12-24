@@ -23,6 +23,7 @@ from subverter.colours import rgb
         ("#ff80001", ""),
         ("#ff", ""),
         ("rgb(1,2)", ""),
+        ("rgb(1,2000,3)", ""),
         ("nope", ""),
         ("", ""),
     ],

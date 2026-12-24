@@ -103,12 +103,6 @@ to = "tags = self._hl_tags(end - s, 1)"
 why = "no letters count as one (max)"
 
 [[equivalent]]
-in = "ffman.subs.colorize._linear"
-from = "return channel / 12.92 if channel <= _SRGB_KNEE else ((channel + 0.055) / 1.055) ** 2.4"
-to = "return channel / 12.92 if channel < _SRGB_KNEE else ((channel + 0.055) / 1.055) ** 2.4"
-why = "no 8-bit channel is the knee itself, 0.04045: it is no n / 255"
-
-[[equivalent]]
 in = "ffman.subs.layout._last_row"
 from = "y1, y2 = frame.get(_Y1, \"\"), frame.get(_Y2, \"\")"
 to = "y1, y2 = frame.get(_Y1, \"XXXX\"), frame.get(_Y2, \"\")"
@@ -176,8 +170,8 @@ why = "the sum is squared: its sign is lost"
 
 [[equivalent]]
 in = "ffman.jobs.convert.remux.run"
-from = "if output_kind(o, burn=False, moving=True, out_ext=ext) is not Output.VIDEO:"
-to = "if output_kind(o, burn=None, moving=True, out_ext=ext) is not Output.VIDEO:"
+from = "if output_kind(o, burn=False, moving=moving, out_ext=ext) is not Output.VIDEO:"
+to = "if output_kind(o, burn=None, moving=moving, out_ext=ext) is not Output.VIDEO:"
 why = "burn is asked for its truth alone"
 
 [[equivalent]]
@@ -272,20 +266,14 @@ why = "the source is for a cover Matroska attaches: an mp4's is copied"
 
 [[equivalent]]
 in = "ffman.jobs.convert.tagging.tagging"
-from = "meta = read_input(str(given.applied), runner)[0] if given.applied is not None else None"
-to = "meta = read_input(str(given.applied), None)[0] if given.applied is not None else None"
+from = "meta = read_input(str(given.applied), runner).meta if given.applied is not None else None"
+to = "meta = read_input(str(given.applied), None).meta if given.applied is not None else None"
 why = "a metadata file, read without a tool"
 
 [[equivalent]]
 in = "ffman.jobs.convert.tagging.tagging"
-from = "(meta.chapters, \"ffmetadata\", ()) if meta else _media_chapters(runner, given.source)"
-to = "(meta.chapters, \"XXffmetadataXX\", ()) if meta else _media_chapters(runner, given.source)"
-why = "convert asks whether the source is a cue or the target's own format: neither"
-
-[[equivalent]]
-in = "ffman.jobs.convert.tagging.tagging"
-from = "(meta.chapters, \"ffmetadata\", ()) if meta else _media_chapters(runner, given.source)"
-to = "(meta.chapters, \"FFMETADATA\", ()) if meta else _media_chapters(runner, given.source)"
+from = "fmt: Format = \"vorbis\" if own else \"ffmetadata\""
+to = "fmt: Format = \"vorbis\" if own else \"FFMETADATA\""
 why = "convert asks whether the source is a cue or the target's own format: neither"
 
 [[equivalent]]
@@ -392,9 +380,9 @@ why = "read as conditions alone"
 
 [[equivalent]]
 in = "ffman.subs.script._whole_script"
-from = "kind, wrap = \"V4+ Styles\", \"\""
-to = "kind, wrap = \"V4+ Styles\", \"XXXX\""
-why = "the wrap style is compared with \"2\" alone"
+from = "kind, wrap = \"V4+ Styles\", 0"
+to = "kind, wrap = \"V4+ Styles\", 1"
+why = "the wrap style is compared with 2 alone"
 
 [[equivalent]]
 in = "ffman.subs.script._together"
@@ -415,16 +403,22 @@ to = "return {tag: libass.whole(fields.get(name, \"XXXX\")) != 0 for tag, name i
 why = "no number in either: 0"
 
 [[equivalent]]
-in = "ffman.subs.script._Look._set"
-from = "name, value = tag[1], int(tag[2]) if tag[2] else -1"
-to = "name, value = tag[1], int(tag[2]) if tag[2] else -2"
-why = "below any value a tag has: which is not read"
+in = "ffman.subs.script._Look.tags"
+from = "last = 0"
+to = "last = None"
+why = "a slice's start: none is its first"
+
+[[equivalent]]
+in = "ffman.jobs.convert.subtitles.forwards"
+from = "reading = subverter.read(fmt, read_file(name), name, as_cues=True)"
+to = "reading = subverter.read(fmt, read_file(name), None, as_cues=True)"
+why = "named in a refusal alone, which is not told"
 
 [[equivalent]]
 in = "ffman.subs.script._text"
-from = "drawing = shown = False"
-to = "drawing = shown = None"
-why = "read as conditions alone"
+from = "drawn = False"
+to = "drawn = None"
+why = "read as a condition alone"
 
 [[equivalent]]
 in = "ffman.jobs.convert.subtitles._written"
@@ -449,3 +443,75 @@ in = "ffman.subs.ass._gaps"
 from = "is_held = False  # the word before, at ``at``"
 to = "is_held = True  # the word before, at ``at``"
 why = "it decides the first word's gap alone, which is dropped"
+
+[[equivalent]]
+in = "ffman.jobs.convert.youtube.run"
+from = "*(alpha_notes(media.video, \"h264\", \"mp4\") if media.video else ()),"
+to = "*(alpha_notes(media.video, \"h264\", \"mp4\") if (media.video) or True else ()),"
+why = "the picture is there: check_youtube_source refused a source without"
+
+[[equivalent]]
+in = "ffman.jobs.convert.youtube.run"
+from = "*(alpha_notes(media.video, \"h264\", \"mp4\") if media.video else ()),"
+to = "*(alpha_notes(media.video, \"h264\", None) if media.video else ()),"
+why = "H.264 holds none in any container: its extension is said of VP9 alone"
+
+[[equivalent]]
+in = "ffman.jobs.convert.youtube.run"
+from = "*(alpha_notes(media.video, \"h264\", \"mp4\") if media.video else ()),"
+to = "*(alpha_notes(media.video, \"h264\", \"XXmp4XX\") if media.video else ()),"
+why = "H.264 holds none in any container: its extension is said of VP9 alone"
+
+[[equivalent]]
+in = "ffman.jobs.convert.youtube.run"
+from = "*(alpha_notes(media.video, \"h264\", \"mp4\") if media.video else ()),"
+to = "*(alpha_notes(media.video, \"h264\", \"MP4\") if media.video else ()),"
+why = "H.264 holds none in any container: its extension is said of VP9 alone"
+
+[[equivalent]]
+in = "ffman.jobs.meta.io.read_input"
+from = "keys = \"vorbis\" if media.commented else \"ffmetadata\""
+to = "keys = \"XXvorbisXX\" if media.commented else \"ffmetadata\""
+why = "asked alone whether it is ffmetadata: it is not"
+
+[[equivalent]]
+in = "ffman.jobs.meta.io.read_input"
+from = "keys = \"vorbis\" if media.commented else \"ffmetadata\""
+to = "keys = \"VORBIS\" if media.commented else \"ffmetadata\""
+why = "asked alone whether it is ffmetadata: it is not"
+
+[[equivalent]]
+in = "ffman.subs.colorize.linear"
+from = "return channel / 12.92 if channel <= _SRGB_KNEE else ((channel + 0.055) / 1.055) ** 2.4"
+to = "return channel / 12.92 if channel < _SRGB_KNEE else ((channel + 0.055) / 1.055) ** 2.4"
+why = "no 8-bit channel is the knee itself, 0.04045: it is no n / 255"
+
+[[equivalent]]
+in = "ffman.subs.hdr._hlg"
+from = "if light <= _TWELFTH:"
+to = "if light < _TWELFTH:"
+why = "the curve's two parts meet there, at half the signal"
+
+[[equivalent]]
+in = "ffman.__main__._nowhere"
+from = "return Path(os.devnull).open(\"w\", encoding=\"utf-8\")"
+to = "return Path(os.devnull).open(\"w\", encoding=None)"
+why = "the default is UTF-8 since Python 3.15 (PEP 686), where the mutants run: named for 3.13's and 3.14's"
+
+[[equivalent]]
+in = "ffman.__main__._nowhere"
+from = "return Path(os.devnull).open(\"w\", encoding=\"utf-8\")"
+to = "return Path(os.devnull).open(\"w\", )"
+why = "the default is UTF-8 since Python 3.15 (PEP 686), where the mutants run: named for 3.13's and 3.14's"
+
+[[equivalent]]
+in = "ffman.jobs.convert.tagging.tagging"
+from = "fmt: Format = \"vorbis\" if own else \"ffmetadata\""
+to = "fmt: Format = \"vorbis\" if own else \"XXffmetadataXX\""
+why = "convert asks whether the source is a cue or the target's own format: neither"
+
+[[equivalent]]
+in = "ffman.jobs.meta.run._read"
+from = "return Input(Metadata(), empty, empty) if o.input is None else read_input(o.input, runner)"
+to = "return Input(Metadata(), empty, None) if o.input is None else read_input(o.input, runner)"
+why = "it names the keys to unset: of no input, none is there"

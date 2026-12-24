@@ -99,7 +99,7 @@ def _named(cue: Cue, runs: Sequence[Run]) -> tuple[Run, ...]:
         if voice:
             lead = "[{}]: "
             if cue.lead.startswith("("):
-                gap = " " if cue.text[len(cue.lead) :][:1].isspace() else ""
+                gap = " " if cue.text[len(cue.lead) :].startswith(tuple(" \t\f\r\n")) else ""
                 lead = "(speaker {})" + gap
             found.append(Run(lead.format(voice).replace(_WJ, "")))
         found += said

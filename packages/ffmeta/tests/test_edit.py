@@ -4,7 +4,7 @@ from fractions import Fraction
 import ffmeta
 import pytest
 from ffmeta.chapters import ChapterEdits, NewChapter
-from ffmeta.edit import Edits, apply, in_output, in_source, parse
+from ffmeta.edit import Edits, apply, check, in_output, in_source, parse
 from ffmeta.fields import key, spelled
 from ffmeta.model import Chapter, Disc, File, Index, Metadata, Tag, Track
 from ffmeta_support.metadata import vorbis_models
@@ -13,13 +13,52 @@ from hypothesis import strategies as st
 
 
 def test_a_key_compares_without_case_vorbis_names_as_generic() -> None:
-    assert [key(n) for n in ("Title", "ALBUMARTIST", "tracknumber", "DESCRIPTION", "My Key")] == [
+    names = ("Title", "ALBUMARTIST", "tracknumber", "DESCRIPTION", "My Key")
+    assert [key(name) for name in names] == [
         "title",
         "album_artist",
         "track",
         "comment",
         "my key",
     ]
+
+
+def test_ffmetadatas_description_is_no_comment() -> None:
+    held = Metadata((Tag("comment", "C"), Tag("description", "D")))  # an MP4's two
+    done, _ = apply(held, parse(["comment=X"], [], [], clear=False), "ffmetadata")
+    assert done.tags == (Tag("comment", "X"), Tag("description", "D"))
+    done, _ = apply(held, parse(["Description=X"], [], [], clear=False), "ffmetadata")
+    assert done.tags == (Tag("comment", "C"), Tag("description", "X"))
+    done, notes = apply(held, parse([], ["Description=X"], [], clear=False), "ffmetadata")
+    assert done.tags == (Tag("comment", "C"), Tag("description", "D;X"))
+    first = Metadata(held.tags[::-1])  # the comment after it: no last value of its key
+    done, _ = apply(first, parse([], ["Description=X"], [], clear=False), "ffmetadata")
+    assert done.tags == (Tag("description", "D;X"), Tag("comment", "C"))
+    assert notes == ("a tag 'description': 2 values joined with ';', one a key",)
+    done, _ = apply(held, parse([], [], ["Description"], clear=False), "ffmetadata")
+    assert done.tags == (Tag("comment", "C"),)
+    both = parse(["comment=a", "description=b"], [], [], clear=False)
+    assert apply(held, both, "ffmetadata")[0].tags == (Tag("comment", "a"), Tag("description", "b"))
+    for fmt in ("vorbis", "cue"):  # one key there
+        with pytest.raises(ffmeta.Error, match=r"^--set description twice: --add gives another"):
+            _ = apply(held, both, fmt)
+
+
+@pytest.mark.parametrize(
+    ("value", "rem", "read"),
+    [
+        ('"a', 'GENRE "a', None),
+        ('a"b"', 'GENRE a"b"', None),
+        ("a ", 'GENRE "a "', None),
+        ('"a"', 'GENRE "a"', "a"),
+    ],
+)
+def test_a_rem_value_read_otherwise_is_noted(value: str, rem: str, read: str | None) -> None:
+    done, notes = apply(disc(), parse([f"genre={value}"], [], [], clear=False), "cue")
+    assert done.disc is not None
+    assert done.disc.rems == (rem,)
+    said = f"the tag 'genre': its REM line is read as '{read}'"
+    assert notes == (() if read is None else (said,))
 
 
 def test_a_generic_key_in_each_formats_spelling_another_as_given() -> None:
@@ -29,6 +68,10 @@ def test_a_generic_key_in_each_formats_spelling_another_as_given() -> None:
     ]
     assert [spelled("title", f) for f in ("ffmetadata", "vorbis")] == ["title", "TITLE"]
     assert spelled("My Key", "vorbis") == "My Key"
+    assert [spelled("Description", f) for f in ("ffmetadata", "vorbis")] == [
+        "Description",
+        "DESCRIPTION",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -53,6 +96,21 @@ def test_what_parse_refuses(
 ) -> None:
     with pytest.raises(ffmeta.Error, match=rf"^{message}$"):
         _ = parse(sets, adds, unsets, clear=False)
+
+
+def test_what_contradicts_by_the_outputs_keys_alone() -> None:
+    message = "--set comment and --unset description contradict"
+    edits = parse(["comment=1"], [], ["description"], clear=False)
+    check(edits, "ffmetadata")  # two keys there
+    with pytest.raises(
+        ffmeta.Error, match=r"^--set Description and --unset description contradict$"
+    ):
+        check(Edits(set=(Tag("Description", "1"),), unset=("description",)), "ffmetadata")
+    for fmt in ("vorbis", "cue"):
+        with pytest.raises(ffmeta.Error, match=rf"^{message}$"):
+            check(edits, fmt)
+    with pytest.raises(ffmeta.Error, match=r"^--add DESCRIPTION and --unset comment contradict$"):
+        check(parse([], ["DESCRIPTION=1"], ["comment"], clear=False), "vorbis")
 
 
 def test_a_set_and_an_add_of_one_key_mean_two_values() -> None:

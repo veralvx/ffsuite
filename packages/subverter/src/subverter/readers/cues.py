@@ -22,7 +22,9 @@ _LIT: Final = r"(?:[^<]|<(?!/?u>))"  # a character of a lit word: a < but its ta
 _UNDERLINE: Final = re.compile(rf"<u>({_LIT}*)</u>")  # --highlight_words: the word
 _UNDERLINES: Final = re.compile(r"</?u>")  # its tags (``_plain``)
 _SPEAKER: Final = re.compile(r"\[[^\]\n]*\]: ")  # WhisperX's diarized cue opens f"[{speaker}]: "
-_LIT_WORD: Final = re.compile(rf"<u>{_LIT}+</u>")  # a cue wholly underlined: a word, its writer's
+_BLANKS: Final = re.compile(r"[^\S\u00a0\u2007\u202f]")  # but the no-break ones
+_LIT_WORD: Final = re.compile(rf"<u>({_LIT}+)</u>")  # a cue wholly underlined
+_SPOKEN: Final = re.compile(r"\w")
 _RUN: Final = re.compile(r"\S+")  # a highlighted cue's word, between its spaces (``_words``)
 
 
@@ -102,10 +104,13 @@ class Dialect:
     is_timed: Callable[[Cue], bool] = lambda _cue: False
 
 
-def read(lines: list[str], name: str, dialect: Dialect) -> Reading:
-    """The cues, or highlighted sentences and words (``_is_highlighted``); notes (``_rows``)."""
+def read(lines: list[str], name: str, dialect: Dialect, *, as_cues: bool) -> Reading:
+    """The cues, or highlighted sentences and words (``_is_highlighted``); notes (``_rows``).
+
+    ``as_cues``: highlighted ones as they stand.
+    """
     cues, notes, outside = _rows(lines, name, dialect)
-    if not _is_highlighted(cues) or any(map(dialect.is_timed, cues)):
+    if as_cues or not _is_highlighted(cues) or any(map(dialect.is_timed, cues)):
         return Reading(
             dialect.source,
             has_words=False,
@@ -306,25 +311,35 @@ def _key(text: str) -> str:
     return _sentence(text, unspaced=True)
 
 
+def _is_lit_word(text: str) -> bool:
+    """Whether a cue is one word, wholly underlined -- not a sentence, underlined by hand.
+
+    One run between spaces (a no-break one is a word's own: ``10 000``) holds a letter or a digit
+    at most: a writer's word is what stands between two spaces, and the punctuation
+    ``merge_punctuations`` joins to it (``- I``).
+    """
+    lit = _LIT_WORD.fullmatch(_unspeakered(text))
+    return lit is not None and sum(map(bool, map(_SPOKEN.search, _BLANKS.split(lit[1])))) <= 1
+
+
 def _is_highlighted(cues: list[Cue]) -> bool:
     """--highlight_words, by structure: <u> somewhere, most neighbours one text -- or a cue a word.
 
-    A cue a word, each wholly underlined: OpenAI whisper's ``--max_words_per_line 1`` (no gap's
-    cue; ``merge_punctuations``' ``- I`` one word), WhisperX's from 3.7.7 (its cue times its
-    words'). A cue of no underline among them -- a word WhisperX left untimed, at its segment's
-    times -- leaves the file cues. Two neighbours alike, underline and all, tell nothing but where
-    wholly underlined, a word said twice: in one sentence it moves, or goes. A file of one cue has
-    no neighbour to compare and stays cues: ``<u>`` alone cannot tell
-    ``--highlight_words`` from underline markup.
+    A cue a word (``_is_lit_word``): OpenAI whisper's ``--max_words_per_line 1`` (no gap's cue),
+    WhisperX's from 3.7.7 (its cue times its words'). A cue of no underline among them -- a word
+    WhisperX left untimed, at its segment's times -- leaves the file cues. Two neighbours alike,
+    underline and all, tell nothing but where wholly underlined, a word said twice: in one sentence
+    it moves, or goes. A file of one cue has no neighbour to compare and stays cues: ``<u>`` alone
+    cannot tell ``--highlight_words`` from underline markup.
     """
     if len(cues) <= 1 or not any("<u>" in c.text for c in cues):
         return False
-    if all(_LIT_WORD.fullmatch(_unspeakered(c.text)) for c in cues):
+    if all(_is_lit_word(c.text) for c in cues):
         return True
     same = [
         _key(a.text) == _key(b.text)
         for a, b in pairwise(cues)
-        if a.text != b.text or _LIT_WORD.fullmatch(_unspeakered(a.text))
+        if a.text != b.text or _is_lit_word(a.text)
     ]
     return any(same) and sum(same) / len(same) >= 0.5  # noqa: PLR2004 -- most
 
@@ -349,7 +364,10 @@ def _is_unspaced(cues: list[Cue]) -> bool:
 
 
 def _highlighted(cues: list[Cue], *, unspaced: bool) -> tuple[list[Cue], list[Timing], list[int]]:
-    """One sentence a run of one text (new when the underline moves back); each <u> a word.
+    """One sentence a run of one text; each <u> a word.
+
+    New when the underline moves back, or a cue of no word more starts apart from the one before:
+    a writer's cues of one sentence follow one another, one filling each gap (``utils.py``).
 
     And each sentence's first cue: its settings, its place.
 
@@ -361,7 +379,7 @@ def _highlighted(cues: list[Cue], *, unspaced: bool) -> tuple[list[Cue], list[Ti
     parts: list[_Part] = []
     gaps: list[str] = []  # the sentences of no underline since the last part: their keys
     firsts: list[int] = []
-    current, text, lead, ce, last, sid = "", "", "", None, -1, -1
+    current, text, lead, ce, sid = "", "", "", None, -1
     lit: list[tuple[int, Timing]] = []  # the sentence's words, each at its underline's offset
     shown = ""  # a highlighted cue's text without its underline: its words, each where it stands
 
@@ -383,17 +401,18 @@ def _highlighted(cues: list[Cue], *, unspaced: bool) -> tuple[list[Cue], list[Ti
         key = _key(cue.text)
         underline = _UNDERLINE.search(cue.text)
         offset = len(_plain(cue.text[: underline.start()])) if underline else -1
-        if key != current or (underline and offset <= last):
+        moves = underline and lit  # on in its sentence, or back in another
+        if key != current or (offset <= lit[-1][0] if moves else current and cue.start != ce):
             if current:
                 close()
-            sid, current, last, lit, shown = sid + 1, key, -1, [], ""
+            sid, current, lit, shown = sid + 1, key, [], ""
             firsts.append(k)
             text = _sentence(cue.text, unspaced=unspaced)
             lead = text[: _spoken(text)]
         ce = cue.end
         if underline:
             lit.append((offset, Timing(str(sid), cue.start, cue.end, underline[1])))
-            shown, last = shown or _plain(cue.text), offset
+            shown = shown or _plain(cue.text)
             if offset < len(lead):  # a word, not a speaker: OpenAI whisper's `[Music]:` underlined
                 lead = ""
     if current:

@@ -1,3 +1,3 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:unrated.mkv
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:unrated.mkv
 ffman: error: cannot determine the frame rate of: unrated.mkv
 exit 1

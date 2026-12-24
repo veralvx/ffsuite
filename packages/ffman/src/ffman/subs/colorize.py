@@ -178,7 +178,7 @@ def _hue(turns: Fraction, saturation: Fraction) -> Colour:
 
 def luminance(colour: Colour) -> float:
     """WCAG 2.2's relative luminance: sRGB linearised, weighted 0.2126, 0.7152, 0.0722."""
-    red, green, blue = (_linear((colour.rgb >> shift & 0xFF) / 255) for shift in (16, 8, 0))
+    red, green, blue = (linear((colour.rgb >> shift & 0xFF) / 255) for shift in (16, 8, 0))
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
 
@@ -202,5 +202,6 @@ def outline_for(paint: Colorize) -> Colour:
 _SRGB_KNEE: Final = 0.04045  # WCAG 2.2's (0.03928 before May 2021)
 
 
-def _linear(channel: float) -> float:
+def linear(channel: float) -> float:
+    """A channel of sRGB, 0 to 1, as light: its curve undone (IEC 61966-2-1)."""
     return channel / 12.92 if channel <= _SRGB_KNEE else ((channel + 0.055) / 1.055) ** 2.4

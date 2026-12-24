@@ -1,0 +1,1 @@
+[0:V:0]scale=159:87:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=159:87:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]

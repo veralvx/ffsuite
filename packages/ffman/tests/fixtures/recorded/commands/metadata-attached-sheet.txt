@@ -1,5 +1,5 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:sheet.mkv
-? ffmpeg -v error -nostdin -y -dump_attachment:t:0 $WORK/attached0.cue -i sheet.mkv
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:sheet.mkv
+? ffmpeg -v error -nostdin -y -dump_attachment:t:0 $WORK/attached0.cue -i file:sheet.mkv
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:sheet.mkv -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -movflags +faststart -t 0 -y $TRIAL/trial.mp4
 ? ffmpeg -hide_banner -nostdin -v error -i file:sheet.mkv -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -map_metadata 1 -map_chapters 1 -movflags +faststart -t 0 -y $TRIAL/trial.mp4
@@ -14,6 +14,6 @@
 ffman: the attached album.cue: its tags and chapters applied, in place of the media's
 ffman: attachments are not carried into .mp4 (another container family)
 ffman: the tags album: a .mp4 holds them not: left out
-$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:sheet.mkv -f ffmetadata -i $WORK/applied.ffmeta -filter_complex '[0:v:0]scale=160:90:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=160:90:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]' -map '[v]' -map '0:a?' -map_metadata 1 -map_chapters 1 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -movflags +faststart $HERE/.ffman.PARTIAL.mp4
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:sheet.mkv -f ffmetadata -i $WORK/applied.ffmeta -filter_complex '[0:V:0]scale=160:90:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=160:90:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]' -map '[v]' -map '0:a?' -map_metadata 1 -map_chapters 1 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -movflags +faststart $HERE/.ffman.PARTIAL.mp4
 x.mp4
 exit 0

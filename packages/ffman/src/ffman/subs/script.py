@@ -22,30 +22,20 @@ from fractions import Fraction
 from typing import Final, NamedTuple
 
 from subverter import script as libass
+from subverter.markup import REFERENCES, WJ
 
 from ffman.errors import shown as quoted
 
-_WJ: Final = "\u2060"  # a word joiner, as srt.py's: a "{" no reader opens a block at
 # a line both read alike: ffmpeg's ``sscanf``, and its layer at the tenth character
 _ALIKE: Final = re.compile(
     r"Dialogue: +[^, ][^,]*(?:,\d{1,9}:\d{1,9}:\d{1,9}\.\d{1,9}){2},", re.ASCII
 )
-# a switch, its value and what follows to the next tag -- ffmpeg cuts a text at a value it reads
-# in part (``\b100``, ``\i1 x``) -- or a return to a style
-_LOOK: Final = re.compile(r"\\([bius])[ \t]*(?:(\d{1,9})[^\\]*|(?=\\|$))|\\r([^\\]*)")
 _SWITCHES: Final = {"b": "bold", "i": "italic", "u": "underline", "s": "strikeout"}
 _BLOCK: Final = re.compile(r"\{\\[^}]*\}")  # in a text converted: no other "{" has a "\" after it
 _MOST: Final = 65535  # the bytes of an MP4's text: its length's 16 bits (movtextenc.c)
-_DRAWING: Final = re.compile(r"\\p(?!os|bo)[ \t]*(\d{0,9})")  # none, or below 0: 0
-_WRAP: Final = re.compile(r"\\q[ \t]*(\d{0,9})")
-_WRAP_STYLE: Final = re.compile(rf"WrapStyle:{libass.NUMBER}")
-_BREAKS: Final = "2"  # the wrap style that ends a line at \n: another draws a space
-_LEAST_WEIGHT: Final = 100  # libass's least of \b but 0 and 1: any other is the style's
 # the tags timed by their event's length where they give no times
 _TIMED: Final = re.compile(r"\\(fade?|move|t)\(([^\\()]*)(\)?)")
 _PAIR, _MOVE, _FADE = 2, 4, 7  # their arguments: \fad's, \move's without times, \fade's
-_BOLD: Final = 600  # a weight's least that is bold, as a switch
-_REFERENCES: Final = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;"})  # the W3C's
 
 
 class Script(NamedTuple):
@@ -218,7 +208,7 @@ def converted(data: bytes, until: Fraction | None, codec: str, *, muxed: bool) -
     left: list[str] = []
     for fields in events:
         span = _clipped(fields, clip)
-        style = _style(fields.get("style", ""), styles)
+        style = libass.sought(fields.get("style", ""), styles)
         text = _text(fields["text"], codec, _Look(codec, style, styles), wrap)
         if span is not None and text:
             shown.append(_Shown(*span, style, text, fields))
@@ -232,13 +222,13 @@ class _Parsed(NamedTuple):
 
     kind: str  # its styles' section
     info: list[str]  # its PlayRes lines
-    wrap: str  # its WrapStyle
+    wrap: int  # its WrapStyle
     styles: dict[str, dict[str, str]]
     events: list[dict[str, str]]
 
 
 def _whole_script(text: str, *, muxed: bool) -> _Parsed:
-    kind, wrap = "V4+ Styles", ""
+    kind, wrap = "V4+ Styles", 0
     info: list[str] = []
     styles = {"Default": libass.DEFAULT}
     events: list[dict[str, str]] = []
@@ -247,12 +237,13 @@ def _whole_script(text: str, *, muxed: bool) -> _Parsed:
             said = libass.header(line.text)
             if said.startswith("PlayRes"):
                 info.append(said)
-            elif found := _WRAP_STYLE.match(said):
-                wrap = found[1]
+            elif found := libass.WRAP_STYLE.match(said):
+                wrap = int(found[1])
         elif line.word == "[" and line.section == "v4 styles":
             kind = "V4 Styles"
-        elif line.word == "Style" and line.fields is not None and "name" in line.fields:
-            styles[line.fields["name"].lstrip("*")] = libass.declared(line.fields)
+        elif line.word == "Style" and line.fields is not None:
+            fields = libass.declared(line.fields)
+            styles[libass.style_name(fields["name"])] = fields
         elif line.word == "Dialogue" and line.section == "events" and line.fields is not None:
             events.append(line.fields)
     return _Parsed(kind, info, wrap, styles, events)
@@ -307,12 +298,6 @@ def _together(
         start = end
 
 
-def _style(name: str, styles: dict[str, dict[str, str]]) -> str:
-    """The style libass finds by ``name`` (``ass_lookup_style``)."""
-    name = name.lstrip("*")
-    return name if name in styles else "Default"
-
-
 def _shown(text: str) -> str:
     """An event's text for a note: without its blocks."""
     return "".join(
@@ -336,19 +321,24 @@ class _Look:
         return {tag: libass.whole(fields.get(name, "")) != 0 for tag, name in _SWITCHES.items()}
 
     def tags(self, tags: str) -> str:
-        """A block's tags: each switch that changes one, by 0 or 1; the rest as written."""
-        return _LOOK.sub(self._read, tags)
+        r"""A block's tags: each switch that changes one, by 0 or 1; the rest as written.
 
-    def _read(self, tag: re.Match[str]) -> str:
-        return self._returned(tag[3]) if tag[1] is None else self._set(tag)
+        A switch, or a return, to the next tag: ffmpeg cuts a text at a value it reads in part
+        (``\b100``, ``\i1 x``).
+        """
+        out: list[str] = []
+        last = 0
+        for tag in libass.tags(tags):
+            if tag.name in _SWITCHES or tag.name == "r":
+                out.append(tags[last : tag.start])
+                out.append(self._returned(tag.value) if tag.name == "r" else self._set(tag))
+                last = tag.end
+        return "".join(out) + tags[last:]
 
-    def _set(self, tag: re.Match[str]) -> str:
-        name, value = tag[1], int(tag[2]) if tag[2] else -1
-        if value in {0, 1}:
-            on = value == 1
-        elif name == "b" and value >= _LEAST_WEIGHT:
-            on = value >= _BOLD
-        else:  # none libass takes: the style's own
+    def _set(self, tag: libass.Tag) -> str:
+        name = tag.name
+        on = libass.switched(name, tag.value)
+        if on is None:
             on = self._switches(self._style)[name]
         if on is self._now[name]:
             return ""
@@ -372,7 +362,7 @@ class _Look:
         return "".join(f"\\{tag}{int(self._now[tag])}" for tag in "biu")
 
 
-def _text(text: str, codec: str, look: _Look, wrap: str) -> str:
+def _text(text: str, codec: str, look: _Look, wrap: int) -> str:
     r"""An event's text for a ``codec`` track as libass draws it; empty where it draws none.
 
     ffmpeg's encoders write a block they do not open (``{note}``), ``\h``, ``\{`` and ``\}`` and a
@@ -380,26 +370,15 @@ def _text(text: str, codec: str, look: _Look, wrap: str) -> str:
     ``\n``, which libass draws as a space but in the ``wrap`` style 2.
     """
     out: list[str] = []
-    drawing = shown = False
-    style = wrap
-    for kind, piece in libass.pieces(text):
-        if kind == "{":
+    drawn = False
+    for kind, piece in libass.shown(text, wrap):
+        if kind:
             tags = piece[piece.find("\\") :] if "\\" in piece else ""
-            for found in _DRAWING.finditer(tags):
-                drawing = int(found[1] or 0) > 0
-            for found in _WRAP.finditer(tags):
-                style = found[1] if found[1] in {"0", "1", "2", "3"} else wrap
             if tags := look.tags(tags):
                 out.append(f"{{{tags}}}")
             continue
-        if drawing:
-            continue
-        if kind and (piece == "N" or (piece == "n" and style == _BREAKS)):
-            out.append("\\N")
-            continue
-        plain = {"h": "\u00a0", "n": " "}.get(piece, piece) if kind else piece
-        shown = shown or bool(plain.strip())
+        drawn = drawn or bool(piece.strip())
         if codec == "webvtt":  # ffmpeg's encoder escapes nothing
-            plain = plain.translate(_REFERENCES)
-        out.append(plain.replace("{", "{" + _WJ))
-    return "".join(out) if shown else ""
+            piece = piece.translate(REFERENCES)  # noqa: PLW2901
+        out.append(piece.replace("{", "{" + WJ).replace("\n", "\\N"))
+    return "".join(out) if drawn else ""

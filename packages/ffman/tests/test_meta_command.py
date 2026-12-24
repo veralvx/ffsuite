@@ -3,17 +3,12 @@
 import io
 import sys
 from pathlib import Path
-from subprocess import CompletedProcess
-from unittest.mock import Mock
 
-import ffmeta
 import pytest
 
 from ffman.cli import main
 from ffman.errors import shown
-from ffman.jobs.meta.io import read_input
-from ffman.media.probe import Media
-from ffman.media.run import Runner
+from tests.support.media import tool
 from tests.support.terminal import Terminal
 
 SHEET = 'REM GENRE Ska\nTITLE "Old"\nFILE "album.flac" WAVE\n  TRACK 01 AUDIO\n    TITLE "One"\n    INDEX 01 00:00:00\n'
@@ -39,18 +34,6 @@ def test_a_new_vorbis_file(capsys: pytest.CaptureFixture[str], tmp_path: Path) -
     )
     assert meta(capsys, "-o", str(out), "-p", "vorbiscomment", *edits) == (0, f"{out}\n", "")
     assert out.read_text() == "TITLE=Song\nALBUMARTIST=Band\nARTIST=A\nARTIST=B\n"
-
-
-def test_a_malformed_export_names_the_media_and_whose_text_it_is(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    media = Media(None, None, (), (), None, None)
-    monkeypatch.setattr("ffman.jobs.meta.io.probe", Mock(return_value=media))
-    exported = CompletedProcess((), 0, stdout=";FFMETADATA1\na=b\\", stderr="")
-    with pytest.raises(ffmeta.Error) as refused:
-        _ = read_input("a.mka", Mock(spec=Runner, capture=Mock(return_value=exported)))
-    where = "a.mka (ffmpeg's ffmetadata of it):2"
-    assert str(refused.value) == f"{where}: a '\\' ending the file: it escapes nothing"
 
 
 def test_an_edit_in_place_keeps_what_it_does_not_touch(
@@ -237,13 +220,37 @@ def test_file_names_the_media_no_guess(capsys: pytest.CaptureFixture[str], tmp_p
     assert "the cue's FILE" not in err
 
 
-@pytest.mark.parametrize("name", [" album.flac", '"album.flac', "a\nb", "a\x00b"])
+@pytest.mark.parametrize("name", [' a"b.flac', '"album.flac', "a\nb", "a\x00b"])
 def test_a_file_name_no_cue_holds_is_refused(
     capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str
 ) -> None:
     status, _, err = meta(capsys, "-o", str(tmp_path / "x.cue"), "--chapter", "0", "--file", name)
-    rule = "a cue's FILE name has no line break or NUL, no space at either end, no quote first"
+    rule = (
+        "a cue's FILE name has no line break, NUL or byte not UTF-8, nor -- a quote in it, or a"
+        + " final '\\' -- a quote first or a space at either end"
+    )
     assert (status, err) == (1, f"ffman: error: --file: {rule}: {shown(name)}\n")  # not a traceback
+
+
+_NO_FILE = "ffman: error: the cue's FILE: no cue sheet holds '{}': name it, ffman meta --file\n"
+
+
+@pytest.mark.parametrize("name", ['"q', "\udcff"])
+def test_an_outputs_name_no_cue_holds_is_no_guess(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str
+) -> None:
+    argv = ("--chapter", "0", "-o", str(tmp_path / f"{name}.cue"))
+    assert meta(capsys, *argv) == (1, "", _NO_FILE.format(shown(name)))
+
+
+def test_an_inputs_name_no_cue_holds_is_no_guess(  # one macOS's file system takes: UTF-8
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    source = tmp_path / '"q.ffmeta'
+    _ = source.write_text(";FFMETADATA1\n[CHAPTER]\nSTART=0\nEND=1\n")
+    argv = ("-i", str(source), "-o", str(tmp_path / "x.cue"))
+    assert meta(capsys, *argv) == (1, "", _NO_FILE.format('"q'))
+    assert meta(capsys, *argv, "--file", "a.flac")[0] == 0
 
 
 @pytest.mark.parametrize(
@@ -357,3 +364,56 @@ def test_the_metadata_follows_what_was_printed(
     _ = sys.stdout.write("before\n")
     assert main(["meta", "-o", "-", "--set", "title=T"]) == 0
     assert raw.getvalue() == b"before\n;FFMETADATA1\ntitle=T\n"
+
+
+@pytest.mark.parametrize(
+    ("ext", "output", "left"),
+    [
+        ("flac", ("o.txt", "-p", "vorbiscomment"), "title=T\n"),
+        ("ogg", ("o.txt", "-p", "vorbiscomment"), "title=T\n"),
+        ("flac", ("o.ffmeta",), ";FFMETADATA1\ntitle=T\n"),
+        ("mp3", ("o.ffmeta",), ";FFMETADATA1\ncomment=C\ntitle=T\n"),  # its keys ffmpeg's
+    ],
+)
+def test_a_vorbis_medias_description_is_its_comment(
+    capsys: pytest.CaptureFixture[str],
+    ffmpeg: str,
+    tmp_path: Path,
+    ext: str,
+    output: tuple[str, ...],
+    left: str,
+) -> None:
+    source = tmp_path / f"a.{ext}"
+    given = ("-metadata", "comment=C", "-metadata", "title=T", "-fflags", "+bitexact")
+    _ = tool(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "sine=d=0.1", *given, str(source))
+    target = tmp_path / output[0]
+    argv = ("-i", str(source), "-o", str(target), *output[1:], "--unset", "DESCRIPTION")
+    status, _, err = meta(capsys, *argv)
+    kept = [
+        line
+        for line in target.read_text().splitlines(keepends=True)
+        if "ncoder=" not in line.lower()
+    ]
+    assert (status, "".join(kept)) == (0, left), err
+
+
+def test_a_contradiction_by_the_outputs_keys_is_refused(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    source = tmp_path / "v.txt"
+    _ = source.write_text("COMMENT=C\nDESCRIPTION=D\nTITLE=T\n")
+    argv = ("-i", str(source), "-o", str(tmp_path / "o.txt"), "-p", "vorbiscomment")
+    status, _, err = meta(capsys, *argv, "--set", "comment=1", "--unset", "description")
+    message = "--set comment and --unset description contradict"
+    assert (status, err) == (1, f"ffman: error: {message}\n")
+    assert not (tmp_path / "o.txt").exists()
+
+
+def test_ffmetadata_s_description_is_beside_its_comment(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    source, target = tmp_path / "v.ffmeta", tmp_path / "o.ffmeta"
+    _ = source.write_text(";FFMETADATA1\ncomment=C\ndescription=D\n")
+    argv = ("-i", str(source), "-o", str(target))
+    status, _, err = meta(capsys, *argv, "--set", "comment=1", "--unset", "description")
+    assert (status, err, target.read_text()) == (0, "", ";FFMETADATA1\ncomment=1\n")

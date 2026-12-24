@@ -8,11 +8,11 @@ one model -- its tags, its streams' tags, its chapters, a cue sheet's disc;
 written in another format, what that format cannot hold is told as a note, never
 dropped in silence.
 
-| Format         | What it is                                                           |
-| -------------- | -------------------------------------------------------------------- |
-| ffmetadata     | FFmpeg's `;FFMETADATA1` text: global and stream tags, chapters       |
-| Vorbis comment | `NAME=value` lines, as `vorbiscomment` and `metaflac` read and write |
-| Cue sheet      | the CDRWIN format: an album's tracks, their times and fields         |
+| Format         | What it is                                                                                                                          |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| ffmetadata     | FFmpeg's `;FFMETADATA1` text: global and stream tags, chapters                                                                      |
+| Vorbis comment | `NAME=value` lines, as `vorbiscomment -e` reads and writes them (metaflac's, but for `\` and line breaks, which it does not escape) |
+| Cue sheet      | the CDRWIN format: an album's tracks, their times and fields                                                                        |
 
 What crosses between them, field by field and with its reasons, is
 [ffsuite's mappings skill](https://github.com/veralvx/ffsuite/blob/main/.agents/skills/metadata-mappings/SKILL.md).

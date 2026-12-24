@@ -1,14 +1,14 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.mp4
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -movflags +faststart -t 0 -y $TRIAL/trial.mp4
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 1 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 2 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 3 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 4 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 5 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 6 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 7 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -filter_complex '[0:v:0]ass=filename=$WORK/subs.ass:fontsdir=fonts[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -movflags +faststart $HERE/.ffman.PARTIAL.mp4
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 1 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 2 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 3 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 4 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 5 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 6 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 7 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -filter_complex '[0:V:0]ass=filename=$WORK/subs.ass:fontsdir=fonts[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -movflags +faststart $HERE/.ffman.PARTIAL.mp4
 | [Script Info]
 | ScriptType: v4.00+
 | PlayResX: 1920
@@ -24,197 +24,197 @@ $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -filter_c
 | 
 | [Events]
 | Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-| Dialogue: 0,0:00:00.00,0:00:00.03,Default,,0,0,0,,{\an5\pos(960,661.6)}{\alpha&HFF&}Illicit{\alpha&H00&} willful illiterate fillings Illicit willful illiterate
+| Dialogue: 0,0:00:00.00,0:00:00.03,Default,,0,0,0,,{\an5\pos(960,661.6)}{\alpha&HFF&}Illicit{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.00,0:00:00.03,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.00,0:00:00.03,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.00,0:00:00.03,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.00,0:00:00.03,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.00,0:00:00.03,Default,,0,0,0,,{\an5\pos(960,661.6)\alpha&HFF&}{\alpha&H00&\1c&H0000D7FF&}Illicit{\r\alpha&HFF&} willful illiterate fillings Illicit willful illiterate
-| Dialogue: 0,0:00:00.03,0:00:00.06,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit {\alpha&HFF&}willful{\alpha&H00&} illiterate fillings Illicit willful illiterate
+| Dialogue: 1,0:00:00.00,0:00:00.03,Default,,0,0,0,,{\an5\pos(960,661.6)\alpha&HFF&}{\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}Illicit{\r\alpha&HFF&} willful illiterate fillings Illicit willful illiterate
+| Dialogue: 0,0:00:00.03,0:00:00.06,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit {\alpha&HFF&}willful{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.03,0:00:00.06,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.03,0:00:00.06,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.03,0:00:00.06,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.03,0:00:00.06,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.03,0:00:00.06,Default,,0,0,0,,{\an5\pos(960,661.6)\alpha&HFF&}Illicit {\alpha&H00&\1c&H0000D7FF&}willful{\r\alpha&HFF&} illiterate fillings Illicit willful illiterate
-| Dialogue: 0,0:00:00.06,0:00:00.09,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful {\alpha&HFF&}illiterate{\alpha&H00&} fillings Illicit willful illiterate
+| Dialogue: 1,0:00:00.03,0:00:00.06,Default,,0,0,0,,{\an5\pos(960,661.6)\alpha&HFF&}Illicit {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}willful{\r\alpha&HFF&} illiterate fillings Illicit willful illiterate
+| Dialogue: 0,0:00:00.06,0:00:00.09,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful {\alpha&HFF&}illiterate{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.06,0:00:00.09,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.06,0:00:00.09,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.06,0:00:00.09,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.06,0:00:00.09,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.06,0:00:00.09,Default,,0,0,0,,{\an5\pos(960,661.6)\alpha&HFF&}Illicit willful {\alpha&H00&\1c&H0000D7FF&}illiterate{\r\alpha&HFF&} fillings Illicit willful illiterate
-| Dialogue: 0,0:00:00.09,0:00:00.13,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate {\alpha&HFF&}fillings{\alpha&H00&} Illicit willful illiterate
+| Dialogue: 1,0:00:00.06,0:00:00.09,Default,,0,0,0,,{\an5\pos(960,661.6)\alpha&HFF&}Illicit willful {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}illiterate{\r\alpha&HFF&} fillings Illicit willful illiterate
+| Dialogue: 0,0:00:00.09,0:00:00.13,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate {\alpha&HFF&}fillings{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} Illicit willful illiterate
 | Dialogue: 0,0:00:00.09,0:00:00.13,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.09,0:00:00.13,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.09,0:00:00.13,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.09,0:00:00.13,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.09,0:00:00.13,Default,,0,0,0,,{\an5\pos(960,661.6)\alpha&HFF&}Illicit willful illiterate {\alpha&H00&\1c&H0000D7FF&}fillings{\r\alpha&HFF&} Illicit willful illiterate
-| Dialogue: 0,0:00:00.13,0:00:00.16,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings {\alpha&HFF&}Illicit{\alpha&H00&} willful illiterate
+| Dialogue: 1,0:00:00.09,0:00:00.13,Default,,0,0,0,,{\an5\pos(960,661.6)\alpha&HFF&}Illicit willful illiterate {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}fillings{\r\alpha&HFF&} Illicit willful illiterate
+| Dialogue: 0,0:00:00.13,0:00:00.16,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings {\alpha&HFF&}Illicit{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} willful illiterate
 | Dialogue: 0,0:00:00.13,0:00:00.16,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.13,0:00:00.16,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.13,0:00:00.16,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.13,0:00:00.16,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.13,0:00:00.16,Default,,0,0,0,,{\an5\pos(960,661.6)\alpha&HFF&}Illicit willful illiterate fillings {\alpha&H00&\1c&H0000D7FF&}Illicit{\r\alpha&HFF&} willful illiterate
-| Dialogue: 0,0:00:00.16,0:00:00.19,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit {\alpha&HFF&}willful{\alpha&H00&} illiterate
+| Dialogue: 1,0:00:00.13,0:00:00.16,Default,,0,0,0,,{\an5\pos(960,661.6)\alpha&HFF&}Illicit willful illiterate fillings {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}Illicit{\r\alpha&HFF&} willful illiterate
+| Dialogue: 0,0:00:00.16,0:00:00.19,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit {\alpha&HFF&}willful{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} illiterate
 | Dialogue: 0,0:00:00.16,0:00:00.19,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.16,0:00:00.19,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.16,0:00:00.19,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.16,0:00:00.19,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.16,0:00:00.19,Default,,0,0,0,,{\an5\pos(960,661.6)\alpha&HFF&}Illicit willful illiterate fillings Illicit {\alpha&H00&\1c&H0000D7FF&}willful{\r\alpha&HFF&} illiterate
-| Dialogue: 0,0:00:00.19,0:00:00.22,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful {\alpha&HFF&}illiterate{\alpha&H00&}
+| Dialogue: 1,0:00:00.16,0:00:00.19,Default,,0,0,0,,{\an5\pos(960,661.6)\alpha&HFF&}Illicit willful illiterate fillings Illicit {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}willful{\r\alpha&HFF&} illiterate
+| Dialogue: 0,0:00:00.19,0:00:00.22,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful {\alpha&HFF&}illiterate{\1a&H00&\2a&H00&\3a&H00&\4a&H80&}
 | Dialogue: 0,0:00:00.19,0:00:00.22,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.19,0:00:00.22,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.19,0:00:00.22,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.19,0:00:00.22,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.19,0:00:00.22,Default,,0,0,0,,{\an5\pos(960,661.6)\alpha&HFF&}Illicit willful illiterate fillings Illicit willful {\alpha&H00&\1c&H0000D7FF&}illiterate{\r\alpha&HFF&}
+| Dialogue: 1,0:00:00.19,0:00:00.22,Default,,0,0,0,,{\an5\pos(960,661.6)\alpha&HFF&}Illicit willful illiterate fillings Illicit willful {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}illiterate{\r\alpha&HFF&}
 | Dialogue: 0,0:00:00.22,0:00:00.25,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
-| Dialogue: 0,0:00:00.22,0:00:00.25,Default,,0,0,0,,{\an5\pos(960,741.6)}{\alpha&HFF&}fillings{\alpha&H00&} Illicit willful illiterate fillings Illicit willful
+| Dialogue: 0,0:00:00.22,0:00:00.25,Default,,0,0,0,,{\an5\pos(960,741.6)}{\alpha&HFF&}fillings{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.22,0:00:00.25,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.22,0:00:00.25,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.22,0:00:00.25,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.22,0:00:00.25,Default,,0,0,0,,{\an5\pos(960,741.6)\alpha&HFF&}{\alpha&H00&\1c&H0000D7FF&}fillings{\r\alpha&HFF&} Illicit willful illiterate fillings Illicit willful
+| Dialogue: 1,0:00:00.22,0:00:00.25,Default,,0,0,0,,{\an5\pos(960,741.6)\alpha&HFF&}{\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}fillings{\r\alpha&HFF&} Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.25,0:00:00.28,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
-| Dialogue: 0,0:00:00.25,0:00:00.28,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings {\alpha&HFF&}Illicit{\alpha&H00&} willful illiterate fillings Illicit willful
+| Dialogue: 0,0:00:00.25,0:00:00.28,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings {\alpha&HFF&}Illicit{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.25,0:00:00.28,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.25,0:00:00.28,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.25,0:00:00.28,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.25,0:00:00.28,Default,,0,0,0,,{\an5\pos(960,741.6)\alpha&HFF&}fillings {\alpha&H00&\1c&H0000D7FF&}Illicit{\r\alpha&HFF&} willful illiterate fillings Illicit willful
+| Dialogue: 1,0:00:00.25,0:00:00.28,Default,,0,0,0,,{\an5\pos(960,741.6)\alpha&HFF&}fillings {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}Illicit{\r\alpha&HFF&} willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.28,0:00:00.31,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
-| Dialogue: 0,0:00:00.28,0:00:00.31,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit {\alpha&HFF&}willful{\alpha&H00&} illiterate fillings Illicit willful
+| Dialogue: 0,0:00:00.28,0:00:00.31,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit {\alpha&HFF&}willful{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.28,0:00:00.31,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.28,0:00:00.31,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.28,0:00:00.31,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.28,0:00:00.31,Default,,0,0,0,,{\an5\pos(960,741.6)\alpha&HFF&}fillings Illicit {\alpha&H00&\1c&H0000D7FF&}willful{\r\alpha&HFF&} illiterate fillings Illicit willful
+| Dialogue: 1,0:00:00.28,0:00:00.31,Default,,0,0,0,,{\an5\pos(960,741.6)\alpha&HFF&}fillings Illicit {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}willful{\r\alpha&HFF&} illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.31,0:00:00.34,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
-| Dialogue: 0,0:00:00.31,0:00:00.34,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful {\alpha&HFF&}illiterate{\alpha&H00&} fillings Illicit willful
+| Dialogue: 0,0:00:00.31,0:00:00.34,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful {\alpha&HFF&}illiterate{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} fillings Illicit willful
 | Dialogue: 0,0:00:00.31,0:00:00.34,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.31,0:00:00.34,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.31,0:00:00.34,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.31,0:00:00.34,Default,,0,0,0,,{\an5\pos(960,741.6)\alpha&HFF&}fillings Illicit willful {\alpha&H00&\1c&H0000D7FF&}illiterate{\r\alpha&HFF&} fillings Illicit willful
+| Dialogue: 1,0:00:00.31,0:00:00.34,Default,,0,0,0,,{\an5\pos(960,741.6)\alpha&HFF&}fillings Illicit willful {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}illiterate{\r\alpha&HFF&} fillings Illicit willful
 | Dialogue: 0,0:00:00.34,0:00:00.38,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
-| Dialogue: 0,0:00:00.34,0:00:00.38,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate {\alpha&HFF&}fillings{\alpha&H00&} Illicit willful
+| Dialogue: 0,0:00:00.34,0:00:00.38,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate {\alpha&HFF&}fillings{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} Illicit willful
 | Dialogue: 0,0:00:00.34,0:00:00.38,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.34,0:00:00.38,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.34,0:00:00.38,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.34,0:00:00.38,Default,,0,0,0,,{\an5\pos(960,741.6)\alpha&HFF&}fillings Illicit willful illiterate {\alpha&H00&\1c&H0000D7FF&}fillings{\r\alpha&HFF&} Illicit willful
+| Dialogue: 1,0:00:00.34,0:00:00.38,Default,,0,0,0,,{\an5\pos(960,741.6)\alpha&HFF&}fillings Illicit willful illiterate {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}fillings{\r\alpha&HFF&} Illicit willful
 | Dialogue: 0,0:00:00.38,0:00:00.41,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
-| Dialogue: 0,0:00:00.38,0:00:00.41,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings {\alpha&HFF&}Illicit{\alpha&H00&} willful
+| Dialogue: 0,0:00:00.38,0:00:00.41,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings {\alpha&HFF&}Illicit{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} willful
 | Dialogue: 0,0:00:00.38,0:00:00.41,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.38,0:00:00.41,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.38,0:00:00.41,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.38,0:00:00.41,Default,,0,0,0,,{\an5\pos(960,741.6)\alpha&HFF&}fillings Illicit willful illiterate fillings {\alpha&H00&\1c&H0000D7FF&}Illicit{\r\alpha&HFF&} willful
+| Dialogue: 1,0:00:00.38,0:00:00.41,Default,,0,0,0,,{\an5\pos(960,741.6)\alpha&HFF&}fillings Illicit willful illiterate fillings {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}Illicit{\r\alpha&HFF&} willful
 | Dialogue: 0,0:00:00.41,0:00:00.44,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
-| Dialogue: 0,0:00:00.41,0:00:00.44,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit {\alpha&HFF&}willful{\alpha&H00&}
+| Dialogue: 0,0:00:00.41,0:00:00.44,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit {\alpha&HFF&}willful{\1a&H00&\2a&H00&\3a&H00&\4a&H80&}
 | Dialogue: 0,0:00:00.41,0:00:00.44,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.41,0:00:00.44,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.41,0:00:00.44,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.41,0:00:00.44,Default,,0,0,0,,{\an5\pos(960,741.6)\alpha&HFF&}fillings Illicit willful illiterate fillings Illicit {\alpha&H00&\1c&H0000D7FF&}willful{\r\alpha&HFF&}
+| Dialogue: 1,0:00:00.41,0:00:00.44,Default,,0,0,0,,{\an5\pos(960,741.6)\alpha&HFF&}fillings Illicit willful illiterate fillings Illicit {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}willful{\r\alpha&HFF&}
 | Dialogue: 0,0:00:00.44,0:00:00.47,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.44,0:00:00.47,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
-| Dialogue: 0,0:00:00.44,0:00:00.47,Default,,0,0,0,,{\an5\pos(960,821.6)}{\alpha&HFF&}illiterate{\alpha&H00&} fillings Illicit willful illiterate fillings Illicit
+| Dialogue: 0,0:00:00.44,0:00:00.47,Default,,0,0,0,,{\an5\pos(960,821.6)}{\alpha&HFF&}illiterate{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.44,0:00:00.47,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.44,0:00:00.47,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.44,0:00:00.47,Default,,0,0,0,,{\an5\pos(960,821.6)\alpha&HFF&}{\alpha&H00&\1c&H0000D7FF&}illiterate{\r\alpha&HFF&} fillings Illicit willful illiterate fillings Illicit
+| Dialogue: 1,0:00:00.44,0:00:00.47,Default,,0,0,0,,{\an5\pos(960,821.6)\alpha&HFF&}{\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}illiterate{\r\alpha&HFF&} fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.47,0:00:00.50,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.47,0:00:00.50,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
-| Dialogue: 0,0:00:00.47,0:00:00.50,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate {\alpha&HFF&}fillings{\alpha&H00&} Illicit willful illiterate fillings Illicit
+| Dialogue: 0,0:00:00.47,0:00:00.50,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate {\alpha&HFF&}fillings{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.47,0:00:00.50,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.47,0:00:00.50,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.47,0:00:00.50,Default,,0,0,0,,{\an5\pos(960,821.6)\alpha&HFF&}illiterate {\alpha&H00&\1c&H0000D7FF&}fillings{\r\alpha&HFF&} Illicit willful illiterate fillings Illicit
+| Dialogue: 1,0:00:00.47,0:00:00.50,Default,,0,0,0,,{\an5\pos(960,821.6)\alpha&HFF&}illiterate {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}fillings{\r\alpha&HFF&} Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.50,0:00:00.53,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.50,0:00:00.53,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
-| Dialogue: 0,0:00:00.50,0:00:00.53,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings {\alpha&HFF&}Illicit{\alpha&H00&} willful illiterate fillings Illicit
+| Dialogue: 0,0:00:00.50,0:00:00.53,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings {\alpha&HFF&}Illicit{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.50,0:00:00.53,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.50,0:00:00.53,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.50,0:00:00.53,Default,,0,0,0,,{\an5\pos(960,821.6)\alpha&HFF&}illiterate fillings {\alpha&H00&\1c&H0000D7FF&}Illicit{\r\alpha&HFF&} willful illiterate fillings Illicit
+| Dialogue: 1,0:00:00.50,0:00:00.53,Default,,0,0,0,,{\an5\pos(960,821.6)\alpha&HFF&}illiterate fillings {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}Illicit{\r\alpha&HFF&} willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.53,0:00:00.56,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.53,0:00:00.56,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
-| Dialogue: 0,0:00:00.53,0:00:00.56,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit {\alpha&HFF&}willful{\alpha&H00&} illiterate fillings Illicit
+| Dialogue: 0,0:00:00.53,0:00:00.56,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit {\alpha&HFF&}willful{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} illiterate fillings Illicit
 | Dialogue: 0,0:00:00.53,0:00:00.56,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.53,0:00:00.56,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.53,0:00:00.56,Default,,0,0,0,,{\an5\pos(960,821.6)\alpha&HFF&}illiterate fillings Illicit {\alpha&H00&\1c&H0000D7FF&}willful{\r\alpha&HFF&} illiterate fillings Illicit
+| Dialogue: 1,0:00:00.53,0:00:00.56,Default,,0,0,0,,{\an5\pos(960,821.6)\alpha&HFF&}illiterate fillings Illicit {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}willful{\r\alpha&HFF&} illiterate fillings Illicit
 | Dialogue: 0,0:00:00.56,0:00:00.59,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.56,0:00:00.59,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
-| Dialogue: 0,0:00:00.56,0:00:00.59,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful {\alpha&HFF&}illiterate{\alpha&H00&} fillings Illicit
+| Dialogue: 0,0:00:00.56,0:00:00.59,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful {\alpha&HFF&}illiterate{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} fillings Illicit
 | Dialogue: 0,0:00:00.56,0:00:00.59,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.56,0:00:00.59,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.56,0:00:00.59,Default,,0,0,0,,{\an5\pos(960,821.6)\alpha&HFF&}illiterate fillings Illicit willful {\alpha&H00&\1c&H0000D7FF&}illiterate{\r\alpha&HFF&} fillings Illicit
+| Dialogue: 1,0:00:00.56,0:00:00.59,Default,,0,0,0,,{\an5\pos(960,821.6)\alpha&HFF&}illiterate fillings Illicit willful {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}illiterate{\r\alpha&HFF&} fillings Illicit
 | Dialogue: 0,0:00:00.59,0:00:00.63,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.59,0:00:00.63,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
-| Dialogue: 0,0:00:00.59,0:00:00.63,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate {\alpha&HFF&}fillings{\alpha&H00&} Illicit
+| Dialogue: 0,0:00:00.59,0:00:00.63,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate {\alpha&HFF&}fillings{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} Illicit
 | Dialogue: 0,0:00:00.59,0:00:00.63,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.59,0:00:00.63,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.59,0:00:00.63,Default,,0,0,0,,{\an5\pos(960,821.6)\alpha&HFF&}illiterate fillings Illicit willful illiterate {\alpha&H00&\1c&H0000D7FF&}fillings{\r\alpha&HFF&} Illicit
+| Dialogue: 1,0:00:00.59,0:00:00.63,Default,,0,0,0,,{\an5\pos(960,821.6)\alpha&HFF&}illiterate fillings Illicit willful illiterate {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}fillings{\r\alpha&HFF&} Illicit
 | Dialogue: 0,0:00:00.63,0:00:00.66,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.63,0:00:00.66,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
-| Dialogue: 0,0:00:00.63,0:00:00.66,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings {\alpha&HFF&}Illicit{\alpha&H00&}
+| Dialogue: 0,0:00:00.63,0:00:00.66,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings {\alpha&HFF&}Illicit{\1a&H00&\2a&H00&\3a&H00&\4a&H80&}
 | Dialogue: 0,0:00:00.63,0:00:00.66,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.63,0:00:00.66,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.63,0:00:00.66,Default,,0,0,0,,{\an5\pos(960,821.6)\alpha&HFF&}illiterate fillings Illicit willful illiterate fillings {\alpha&H00&\1c&H0000D7FF&}Illicit{\r\alpha&HFF&}
+| Dialogue: 1,0:00:00.63,0:00:00.66,Default,,0,0,0,,{\an5\pos(960,821.6)\alpha&HFF&}illiterate fillings Illicit willful illiterate fillings {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}Illicit{\r\alpha&HFF&}
 | Dialogue: 0,0:00:00.66,0:00:00.69,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.66,0:00:00.69,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.66,0:00:00.69,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
-| Dialogue: 0,0:00:00.66,0:00:00.69,Default,,0,0,0,,{\an5\pos(960,901.6)}{\alpha&HFF&}willful{\alpha&H00&} illiterate fillings Illicit willful illiterate fillings
+| Dialogue: 0,0:00:00.66,0:00:00.69,Default,,0,0,0,,{\an5\pos(960,901.6)}{\alpha&HFF&}willful{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.66,0:00:00.69,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.66,0:00:00.69,Default,,0,0,0,,{\an5\pos(960,901.6)\alpha&HFF&}{\alpha&H00&\1c&H0000D7FF&}willful{\r\alpha&HFF&} illiterate fillings Illicit willful illiterate fillings
+| Dialogue: 1,0:00:00.66,0:00:00.69,Default,,0,0,0,,{\an5\pos(960,901.6)\alpha&HFF&}{\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}willful{\r\alpha&HFF&} illiterate fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.69,0:00:00.72,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.69,0:00:00.72,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.69,0:00:00.72,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
-| Dialogue: 0,0:00:00.69,0:00:00.72,Default,,0,0,0,,{\an5\pos(960,901.6)}willful {\alpha&HFF&}illiterate{\alpha&H00&} fillings Illicit willful illiterate fillings
+| Dialogue: 0,0:00:00.69,0:00:00.72,Default,,0,0,0,,{\an5\pos(960,901.6)}willful {\alpha&HFF&}illiterate{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.69,0:00:00.72,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.69,0:00:00.72,Default,,0,0,0,,{\an5\pos(960,901.6)\alpha&HFF&}willful {\alpha&H00&\1c&H0000D7FF&}illiterate{\r\alpha&HFF&} fillings Illicit willful illiterate fillings
+| Dialogue: 1,0:00:00.69,0:00:00.72,Default,,0,0,0,,{\an5\pos(960,901.6)\alpha&HFF&}willful {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}illiterate{\r\alpha&HFF&} fillings Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.72,0:00:00.75,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.72,0:00:00.75,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.72,0:00:00.75,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
-| Dialogue: 0,0:00:00.72,0:00:00.75,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate {\alpha&HFF&}fillings{\alpha&H00&} Illicit willful illiterate fillings
+| Dialogue: 0,0:00:00.72,0:00:00.75,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate {\alpha&HFF&}fillings{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.72,0:00:00.75,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.72,0:00:00.75,Default,,0,0,0,,{\an5\pos(960,901.6)\alpha&HFF&}willful illiterate {\alpha&H00&\1c&H0000D7FF&}fillings{\r\alpha&HFF&} Illicit willful illiterate fillings
+| Dialogue: 1,0:00:00.72,0:00:00.75,Default,,0,0,0,,{\an5\pos(960,901.6)\alpha&HFF&}willful illiterate {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}fillings{\r\alpha&HFF&} Illicit willful illiterate fillings
 | Dialogue: 0,0:00:00.75,0:00:00.78,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.75,0:00:00.78,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.75,0:00:00.78,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
-| Dialogue: 0,0:00:00.75,0:00:00.78,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings {\alpha&HFF&}Illicit{\alpha&H00&} willful illiterate fillings
+| Dialogue: 0,0:00:00.75,0:00:00.78,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings {\alpha&HFF&}Illicit{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} willful illiterate fillings
 | Dialogue: 0,0:00:00.75,0:00:00.78,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.75,0:00:00.78,Default,,0,0,0,,{\an5\pos(960,901.6)\alpha&HFF&}willful illiterate fillings {\alpha&H00&\1c&H0000D7FF&}Illicit{\r\alpha&HFF&} willful illiterate fillings
+| Dialogue: 1,0:00:00.75,0:00:00.78,Default,,0,0,0,,{\an5\pos(960,901.6)\alpha&HFF&}willful illiterate fillings {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}Illicit{\r\alpha&HFF&} willful illiterate fillings
 | Dialogue: 0,0:00:00.78,0:00:00.81,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.78,0:00:00.81,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.78,0:00:00.81,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
-| Dialogue: 0,0:00:00.78,0:00:00.81,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit {\alpha&HFF&}willful{\alpha&H00&} illiterate fillings
+| Dialogue: 0,0:00:00.78,0:00:00.81,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit {\alpha&HFF&}willful{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} illiterate fillings
 | Dialogue: 0,0:00:00.78,0:00:00.81,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.78,0:00:00.81,Default,,0,0,0,,{\an5\pos(960,901.6)\alpha&HFF&}willful illiterate fillings Illicit {\alpha&H00&\1c&H0000D7FF&}willful{\r\alpha&HFF&} illiterate fillings
+| Dialogue: 1,0:00:00.78,0:00:00.81,Default,,0,0,0,,{\an5\pos(960,901.6)\alpha&HFF&}willful illiterate fillings Illicit {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}willful{\r\alpha&HFF&} illiterate fillings
 | Dialogue: 0,0:00:00.81,0:00:00.84,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.81,0:00:00.84,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.81,0:00:00.84,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
-| Dialogue: 0,0:00:00.81,0:00:00.84,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful {\alpha&HFF&}illiterate{\alpha&H00&} fillings
+| Dialogue: 0,0:00:00.81,0:00:00.84,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful {\alpha&HFF&}illiterate{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} fillings
 | Dialogue: 0,0:00:00.81,0:00:00.84,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.81,0:00:00.84,Default,,0,0,0,,{\an5\pos(960,901.6)\alpha&HFF&}willful illiterate fillings Illicit willful {\alpha&H00&\1c&H0000D7FF&}illiterate{\r\alpha&HFF&} fillings
+| Dialogue: 1,0:00:00.81,0:00:00.84,Default,,0,0,0,,{\an5\pos(960,901.6)\alpha&HFF&}willful illiterate fillings Illicit willful {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}illiterate{\r\alpha&HFF&} fillings
 | Dialogue: 0,0:00:00.84,0:00:00.88,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.84,0:00:00.88,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.84,0:00:00.88,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
-| Dialogue: 0,0:00:00.84,0:00:00.88,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate {\alpha&HFF&}fillings{\alpha&H00&}
+| Dialogue: 0,0:00:00.84,0:00:00.88,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate {\alpha&HFF&}fillings{\1a&H00&\2a&H00&\3a&H00&\4a&H80&}
 | Dialogue: 0,0:00:00.84,0:00:00.88,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate fillings
-| Dialogue: 1,0:00:00.84,0:00:00.88,Default,,0,0,0,,{\an5\pos(960,901.6)\alpha&HFF&}willful illiterate fillings Illicit willful illiterate {\alpha&H00&\1c&H0000D7FF&}fillings{\r\alpha&HFF&}
+| Dialogue: 1,0:00:00.84,0:00:00.88,Default,,0,0,0,,{\an5\pos(960,901.6)\alpha&HFF&}willful illiterate fillings Illicit willful illiterate {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}fillings{\r\alpha&HFF&}
 | Dialogue: 0,0:00:00.88,0:00:00.91,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.88,0:00:00.91,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.88,0:00:00.91,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.88,0:00:00.91,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
-| Dialogue: 0,0:00:00.88,0:00:00.91,Default,,0,0,0,,{\an5\pos(960,981.6)}{\alpha&HFF&}Illicit{\alpha&H00&} willful illiterate fillings
-| Dialogue: 1,0:00:00.88,0:00:00.91,Default,,0,0,0,,{\an5\pos(960,981.6)\alpha&HFF&}{\alpha&H00&\1c&H0000D7FF&}Illicit{\r\alpha&HFF&} willful illiterate fillings
+| Dialogue: 0,0:00:00.88,0:00:00.91,Default,,0,0,0,,{\an5\pos(960,981.6)}{\alpha&HFF&}Illicit{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} willful illiterate fillings
+| Dialogue: 1,0:00:00.88,0:00:00.91,Default,,0,0,0,,{\an5\pos(960,981.6)\alpha&HFF&}{\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}Illicit{\r\alpha&HFF&} willful illiterate fillings
 | Dialogue: 0,0:00:00.91,0:00:00.94,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.91,0:00:00.94,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.91,0:00:00.94,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.91,0:00:00.94,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
-| Dialogue: 0,0:00:00.91,0:00:00.94,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit {\alpha&HFF&}willful{\alpha&H00&} illiterate fillings
-| Dialogue: 1,0:00:00.91,0:00:00.94,Default,,0,0,0,,{\an5\pos(960,981.6)\alpha&HFF&}Illicit {\alpha&H00&\1c&H0000D7FF&}willful{\r\alpha&HFF&} illiterate fillings
+| Dialogue: 0,0:00:00.91,0:00:00.94,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit {\alpha&HFF&}willful{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} illiterate fillings
+| Dialogue: 1,0:00:00.91,0:00:00.94,Default,,0,0,0,,{\an5\pos(960,981.6)\alpha&HFF&}Illicit {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}willful{\r\alpha&HFF&} illiterate fillings
 | Dialogue: 0,0:00:00.94,0:00:00.97,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.94,0:00:00.97,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.94,0:00:00.97,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.94,0:00:00.97,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
-| Dialogue: 0,0:00:00.94,0:00:00.97,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful {\alpha&HFF&}illiterate{\alpha&H00&} fillings
-| Dialogue: 1,0:00:00.94,0:00:00.97,Default,,0,0,0,,{\an5\pos(960,981.6)\alpha&HFF&}Illicit willful {\alpha&H00&\1c&H0000D7FF&}illiterate{\r\alpha&HFF&} fillings
+| Dialogue: 0,0:00:00.94,0:00:00.97,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful {\alpha&HFF&}illiterate{\1a&H00&\2a&H00&\3a&H00&\4a&H80&} fillings
+| Dialogue: 1,0:00:00.94,0:00:00.97,Default,,0,0,0,,{\an5\pos(960,981.6)\alpha&HFF&}Illicit willful {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}illiterate{\r\alpha&HFF&} fillings
 | Dialogue: 0,0:00:00.97,0:00:01.00,Default,,0,0,0,,{\an5\pos(960,661.6)}Illicit willful illiterate fillings Illicit willful illiterate
 | Dialogue: 0,0:00:00.97,0:00:01.00,Default,,0,0,0,,{\an5\pos(960,741.6)}fillings Illicit willful illiterate fillings Illicit willful
 | Dialogue: 0,0:00:00.97,0:00:01.00,Default,,0,0,0,,{\an5\pos(960,821.6)}illiterate fillings Illicit willful illiterate fillings Illicit
 | Dialogue: 0,0:00:00.97,0:00:01.00,Default,,0,0,0,,{\an5\pos(960,901.6)}willful illiterate fillings Illicit willful illiterate fillings
-| Dialogue: 0,0:00:00.97,0:00:01.00,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate {\alpha&HFF&}fillings{\alpha&H00&}
-| Dialogue: 1,0:00:00.97,0:00:01.00,Default,,0,0,0,,{\an5\pos(960,981.6)\alpha&HFF&}Illicit willful illiterate {\alpha&H00&\1c&H0000D7FF&}fillings{\r\alpha&HFF&}
+| Dialogue: 0,0:00:00.97,0:00:01.00,Default,,0,0,0,,{\an5\pos(960,981.6)}Illicit willful illiterate {\alpha&HFF&}fillings{\1a&H00&\2a&H00&\3a&H00&\4a&H80&}
+| Dialogue: 1,0:00:00.97,0:00:01.00,Default,,0,0,0,,{\an5\pos(960,981.6)\alpha&HFF&}Illicit willful illiterate {\1a&H00&\2a&H00&\3a&H00&\4a&H80&\1c&H0000D7FF&}fillings{\r\alpha&HFF&}
 v.ffman.mp4
 exit 0

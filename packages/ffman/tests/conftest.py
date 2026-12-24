@@ -1,4 +1,6 @@
+import re
 import shutil
+import tempfile
 from pathlib import Path
 from typing import Final
 
@@ -17,6 +19,16 @@ settings.load_profile("ffman")
 # however it asks, so ``-m "not ffmpeg"`` leaves no test needing a pin -- CI's checks.yml, where
 # a runner's own ffmpeg would fail the pin's check rather than skip.
 _PINNED: Final = frozenset({"ffmpeg", "metaflac"})
+
+
+def pytest_configure() -> None:
+    """Refuse a temporary folder a filter would split: the job's own is then /tmp, its tests not.
+
+    Its own rule, not ffman's: before a test runs, a mutant's failure would be no test's.
+    """
+    if re.fullmatch(r"[A-Za-z0-9_./+@-]+", folder := tempfile.gettempdir()) is None:
+        message = f"TMPDIR holds a character a filter splits at: {folder}"
+        raise pytest.UsageError(message)
 
 
 @pytest.hookimpl(tryfirst=True)  # before -m deselects

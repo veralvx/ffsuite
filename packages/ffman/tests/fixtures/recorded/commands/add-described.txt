@@ -1,6 +1,6 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:described.mkv
-? ffmpeg -v error -nostdin -y -dump_attachment:t:0 $WORK/attached0.cue -i described.mkv
-? ffmpeg -v error -nostdin -y -dump_attachment:t:1 $WORK/attached1.ffmeta -i described.mkv
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:described.mkv
+? ffmpeg -v error -nostdin -y -dump_attachment:t:0 $WORK/attached0.cue -i file:described.mkv
+? ffmpeg -v error -nostdin -y -dump_attachment:t:1 $WORK/attached1.ffmeta -i file:described.mkv
 ? ffmpeg -hide_banner -nostdin -v error -i file:described.mkv -i file:$WORK/subs.srt -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -map '0:a?' -map 1:s:0 -map_metadata 2 -map_chapters 2 -c copy -c:s mov_text -movflags +faststart -t 0 -y $TRIAL/trial.mp4
 | ;FFMETADATA1
 | title=Applied

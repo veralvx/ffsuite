@@ -44,7 +44,7 @@ def displayed(video: Video | None, path: str) -> Displayed:
     # bash: ${r%%.*} then ${r#-} -- the integer part, one leading minus off
     turned = (video.rotation or "").split(".", 1)[0].removeprefix("-") in ("90", "270")
     if turned:
-        return Displayed(width=h, height=w, frame_width=h, frame_height=w0, sar=sar)
+        return Displayed(width=h, height=w, frame_width=h, frame_height=w0, sar=1 / sar)
     return Displayed(width=w, height=h, frame_width=w0, frame_height=h, sar=sar)
 
 
@@ -102,6 +102,16 @@ def target_size(
     changed = (width is not None and width != tw) or (height is not None and height != th)
     note = f"rounded to {tw}x{th}: video dimensions must be even" if video and changed else None
     return Target(tw, th, note)
+
+
+def check_fit(source: Displayed, target: Target, *, video: bool) -> None:
+    """Refused: a fit so thin that the picture has no row, or no column, left of it."""
+    ratio = min(Fraction(target.width, source.width), Fraction(target.height, source.height))
+    step = 2 if video else 1  # a video's sides are cut to even ones
+    thin = min(round_half_up(source.width * ratio), round_half_up(source.height * ratio))
+    if thin < step:
+        given, asked = (f"{size.width}x{size.height}" for size in (source, target))
+        refuse(f"a fit of {given} into {asked} leaves no picture: --resize-mode cover or stretch")
 
 
 def round_even(x: Fraction) -> int:

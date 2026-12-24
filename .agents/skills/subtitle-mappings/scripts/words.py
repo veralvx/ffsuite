@@ -125,14 +125,13 @@ def table(sep: str) -> str:
 
 
 def ojf(*, dtw: bool) -> str:
-    """whisper-cli's `-ojf`, the fields ffman reads: a segment a sentence, a token a word -- its
-    offsets (ms), and its DTW time (centiseconds; -1 without `-dtw`)."""
+    """whisper-cli's `-ojf`, the fields ffman reads: a segment a sentence, a token a word -- its offsets (ms), and its DTW time, its end (centiseconds; -1 without `-dtw`)."""
     segments = [
         {
             "offsets": {"from": s[0][1], "to": s[-1][2]},
             "text": "".join(f" {t}" for t, _, _ in s),
             "tokens": [
-                {"text": f" {t}", "offsets": {"from": a, "to": z}, "t_dtw": a // 10 if dtw else -1}
+                {"text": f" {t}", "offsets": {"from": a, "to": z}, "t_dtw": z // 10 if dtw else -1}
                 for t, a, z in s
             ],
         }

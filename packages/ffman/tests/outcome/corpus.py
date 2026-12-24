@@ -15,6 +15,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Final
 
+from tests.support.pictures import turned
 from tests.support.transcripts import ASS_HEAD, HOSTILE, encoded
 
 EVERYTHING: Final = "all.mkv"  # every kind of stream (6.6.5, proven): built last, by hand
@@ -79,6 +80,10 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
     ),
     "hd.mp4": (*_LAVFI, "testsrc2=s=1920x1080:r=25:d=0.2", *_H264, "-preset", "ultrafast"),
     "m4v.avi": (*_PICTURE, "-c:v", "mpeg4"),  # a codec with no lossless encoder
+    # a timecode and a chapter, each a track of data; two pictures
+    "coded.mp4": (*_PICTURE, *_H264, "-timecode", "01:00:00:00"),
+    "two.mkv": (*_PICTURE, "-map", "0", "-map", "0", *_H264),
+    "wide.mp4": (*_LAVFI, "testsrc2=s=1000x4:r=25:d=0.2", *_H264),
     "v601.mp4": (*_PICTURE, *_H264, *_colour(6, 6, 6)),  # BT.601 (smpte170m) throughout
     "v2020.mp4": (*_PICTURE, *_H264, *_colour(9, 1, 9)),  # BT.2020 primaries and matrix, SDR
     "hdr.mp4": (*_PICTURE, *_H264, *_colour(9, 16, 9)),  # BT.2020, PQ (smpte2084)
@@ -86,6 +91,20 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
     "v60.mp4": (*_LAVFI, "testsrc2=s=320x180:r=60:d=0.4", *_H264),
     "ntsc.mp4": (*_LAVFI, "testsrc2=s=320x180:r=30000/1001:d=0.4", *_H264),
     "inter.mp4": (*_PICTURE, *_H264, "-vf", "setfield=tff", "-flags", "+ildct+ilme"),
+    "turned.mp4": ("-display_rotation", "90", "-i", "inter.mp4", "-c", "copy"),  # its fields too
+    "dv.avi": (  # fields its stream does not name
+        *(*_LAVFI, "testsrc2=s=720x576:r=25:d=0.2", "-vf", "setfield=bff", "-flags", "+ildct+ilme"),
+        *("-c:v", "dvvideo", "-pix_fmt", "yuv420p"),
+    ),
+    "deep.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "yuv420p10le"),
+    "clear.mkv": (
+        *_PICTURE,
+        "-c:v",
+        "ffv1",
+        "-vf",
+        "format=yuva420p,setparams=color_trc=bt709:color_primaries=bt709",
+    ),
+    "deepclear.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "gbrap16le"),
     "v.h264": (
         "-i",
         "v.mp4",
@@ -98,6 +117,16 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
     ),  # no duration
     "p.png": (*_PICTURE, "-frames:v", "1"),
     "p.jpg": (*_PICTURE, "-frames:v", "1"),
+    "clear.png": (*_PICTURE, "-frames:v", "1", "-vf", "format=rgba,colorchannelmixer=aa=0.5"),
+    # a picture 0.52 s after its sound, of the full range, its own tags and marks; two sounds,
+    # their channels not one number
+    "late.mkv": (
+        *(*_SOUND, "-itsoffset", "0.52", *_LAVFI, "testsrc2=s=160x90:r=25:d=0.4"),
+        *("-map", "1:v", "-map", "0:a", "-map", "0:a", "-c:v", "ffv1", "-c:a", "flac"),
+        *("-pix_fmt", "yuv420p", "-color_range", "pc", "-ac:a:0", "2", "-ac:a:1", "1"),
+        *("-metadata:s:v", "language=jpn", "-metadata:s:v", "title=Main"),
+        *("-disposition:v", "forced"),
+    ),
     "g.gif": _PICTURE,
     "a.m4a": (*_SOUND, *_AAC),
     # 48 240 samples: ffprobe's "1.005000" s -- 1004 ms through a float, 1005 exactly
@@ -105,6 +134,8 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
         *("-f", "lavfi", "-i", "sine=d=1", "-metadata", "title=T", "-metadata", "MOOD=m"),
         *("-c:a", "libopus"),
     ),
+    # a comment ffmetadata would lose: ffmpeg's writer escapes no CR, its reader ends a line there
+    "crlf.flac": ("-f", "lavfi", "-i", "sine=d=1", "-metadata", "comment=one\r\n[STREAM]\\"),
     "d1005.mka": (
         "-f",
         "lavfi",
@@ -153,10 +184,24 @@ def build(corpus: Path, ffmpeg: str) -> None:
         + "Style: Default,Arial,20\n[Events]\n"
         + "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,a\n"
     )
+    # tags valued in parentheses, and a style of Default's name in another case (6.8.5)
+    _ = (corpus / "tags.ass").write_text(
+        "[Script Info]\nScriptType: v4.00+\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, Bold\n"
+        + "Style: Default,Arial,20,0\nStyle: default,Arial,20,1\n[Events]\n"
+        + "Dialogue: 0,0:00:01.00,0:00:02.00,default,,0,0,0,,"
+        + r"{\p(1)}m 0 0 l 9 0{\p0}{\q(2)}a\nb{\i(1)}c"
+        + "\n"
+    )
+    backwards = "00:00:05,000 --> 00:00:04,000\nbackwards\n"  # an end before its start (6.8.5)
+    _ = (corpus / "backwards.srt").write_text(f"1\n{backwards}")
+    forwards = "00:00:01,000 --> 00:00:02,000\nforwards\n"
+    _ = (corpus / "reversed.srt").write_text(f"1\n{forwards}\n2\n{backwards}")
+    (corpus / "folder.vtt").mkdir()
     _ = (corpus / "eventless.ass").write_text(f"{head}[Events]\n")
     _ = (corpus / "t.ssa").write_text(_SSA)
     _ = (corpus / "badtoken.json").write_text(_UNREADABLE_OJF)
     _ = (corpus / "bad.mp4").write_text("not media\n")
+    _ = (corpus / "turned.jpg").write_bytes(turned((corpus / "p.jpg").read_bytes()))
     _ = shutil.copy(corpus / "v.mp4", corpus / "exists.mp4")
     for name, text in METADATA.items():  # spec 3.9's files: each format, and what each refuses
         _ = (corpus / name).write_bytes(text)
@@ -290,6 +335,8 @@ def _cli() -> list[Case]:
         _conv("meta/txt-ffmetadata-to-cue", "-i", "ffm.txt", "-o", "o.cue"),
         _conv("meta/txt-vorbis-to-ffmeta", "-i", "comments.txt", "-o", "o.ffmeta"),
         _conv("meta/media-to-cue", "-i", "v.mp4", "-o", "o.cue"),
+        _conv("meta/media-crlf", "-i", "crlf.flac", "-o", "o.txt", "-p", "vorbiscomment"),
+        _conv("meta/media-crlf-kept", "-i", "crlf.flac", "-o", "o.opus"),
         _conv("meta/default-rewritten", "-i", "album.cue"),
         _conv("meta/refused-media-out", "-i", "album.cue", "-o", "o.mp4"),
         _conv("meta/refused-picture", "-i", "album.cue", "-o", "o.txt", "-w", "100"),
@@ -564,6 +611,36 @@ def _resize() -> list[Case]:
         ),
         _conv("encode/no-lossless", "-i", "m4v.avi", "-w", "160"),
         _conv("encode/rgb", "-i", "rgb.mkv", "-w", "160"),
+        _conv("encode/full-range", "-i", "late.mkv", "-w", "80"),
+        _conv("encode/sounds-opus", "-i", "late.mkv", "-w", "80", "--audio-codec", "opus"),
+        _conv("resize/turned-photo", "-i", "turned.jpg", "-w", "90"),
+        _conv("resize/clear-gif", "-i", "clear.png", "-w", "160", "-o", "x.gif"),
+        _conv("resize/fast-gif", "-i", "v60.mp4", "-w", "160", "-o", "x.gif"),
+        _conv("resize/interlaced", "-i", "inter.mp4", "-w", "160"),
+        _conv("resize/interlaced-turned", "-i", "turned.mp4", "-w", "160"),
+        _conv("resize/interlaced-dv", "-i", "dv.avi", "-w", "160", "--video-codec", "ffv1"),
+        _conv("resize/odd-still", "-i", "p.jpg", "-w", "101", "-o", "o.webp"),
+        _conv("resize/deep-clear-bars", "-i", "deepclear.mkv", "-w", "90", "-a", "9:16", "-b"),
+        *(
+            _conv(f"encode/clear-{codec}", "-i", source, "--video-codec", codec)
+            for codec, source in (
+                ("av1", "deepclear.mkv"),
+                ("vp9", "clear.mkv"),
+                ("hevc", "deepclear.mkv"),
+                ("h264", "clear.mkv"),
+            )
+        ),
+        _conv("resize/clear-jpeg", "-i", "clear.png", "-w", "160", "-o", "x.jpg"),
+        _conv("resize/odd-clear-still", "-i", "clear.mkv", "-w", "101", "-o", "o.webp"),
+        _conv("resize/two-pictures", "-i", "two.mkv", "-w", "160"),
+        _conv("remux/timecode", "-i", "coded.mp4", "--audio-codec", "aac"),
+        _conv("remux/timecode-mkv", "-i", "coded.mp4", "-o", "x.mkv"),
+        _conv("attach/timecode", "-i", "coded.mp4", "--add-subs", "regular.srt", "-o", "x.mp4"),
+        _conv("remux/still", "-i", "p.png", "-o", "x.mp4"),
+        _conv("remux/still-to-still", "-i", "p.png", "-o", "x.jpg"),
+        _conv("resize/thin-fit", "-i", "wide.mp4", "-w", "100", "-H", "100"),
+        _conv("resize/one-pixel-bars", "-i", "p.png", "-w", "1", "-H", "1", "-b"),
+        _conv("resize/hdr-bars", "-i", "hdr.mp4", "-w", "90", "-a", "9:16", "-b"),
     ]
     cases += [_conv(f"encode/v-{c}", *w, "--video-codec", c, "-o", f"x-{c}.mkv") for c in _VCODECS]
     cases += [_conv(f"encode/a-{c}", *w, "--audio-codec", c, "-o", f"x-{c}.mkv") for c in _ACODECS]
@@ -573,17 +650,35 @@ def _resize() -> list[Case]:
 def _effects() -> list[Case]:
     cases = [_conv(f"vfx/{e}", "-i", "v.mp4", "--vfx", e) for e in _EFFECTS]
     cases += [_conv(f"vfx/{e}-png", "-i", "p.png", "--vfx", e) for e in _EFFECTS]
+    cases += [_conv(f"vfx/{e}-clear", "-i", "clear.png", "--vfx", e) for e in _EFFECTS]
     cases += [_conv(f"vfx/{e}-sar", "-i", "sar.mp4", "--vfx", e) for e in _EFFECTS]
     cases += [_conv(f"vfx/{e}-{v}", "-i", "v.mp4", "--vfx", f"{e}:{v}") for e, v in _VALUED]
+    cases += [
+        _conv(
+            "vfx/no-duration",
+            "-i",
+            "v.h264",
+            "--vfx",
+            "camcorder:date=2001-02-03,time=04:05:06",
+            "-o",
+            "x.mp4",
+        ),
+        _conv("vfx/deep", "-i", "deep.mkv", "--vfx", "halation"),
+        _conv("vfx/deep-clear", "-i", "deepclear.mkv", "--vfx", "invert"),
+        _conv("vfx/clear-drawn", "-i", "clear.mkv", "--vfx", "camcorder"),
+        _conv("vfx/hdr", "-i", "hdr.mp4", "--vfx", "blur", "--vfx", "halation"),
+    ]
     return [
         *cases,
         _conv("vfx/vhs-hd", "-i", "hd.mp4", "--vfx", "vhs"),
         _conv("vfx/crt-hd", "-i", "hd.mp4", "--vfx", "crt"),
         _conv("vfx/datamosh", "-i", "cuts.mp4", "--vfx", "datamosh"),
         _conv("vfx/datamosh-heal", "-i", "cuts.mp4", "--vfx", "datamosh:0.5"),
+        _conv("vfx/datamosh-late", "-i", "late.mkv", "--vfx", "datamosh"),
         _conv("vfx/datamosh-png", "-i", "p.png", "--vfx", "datamosh"),
         _conv("vfx/datamosh-zero", "-i", "cuts.mp4", "--vfx", "datamosh:0"),
         _conv("vfx/camcorder", *_CAM, "camcorder"),
+        _conv("vfx/camcorder-sar", "-i", "sar.mp4", "--vfx", "camcorder"),
         _conv("vfx/camcorder-date", *_CAM, "camcorder:date=2020-01-02"),
         _conv(
             "vfx/camcorder-png", "-i", "p.png", "--vfx", "camcorder:date=2020-01-02,time=13:14:15"
@@ -670,6 +765,11 @@ def _burn() -> list[Case]:
         _conv("burn/odd-width", *_SRT, "-w", "161"),
         _conv("burn/bblur", *_SRT, "-w", "108", "-a", "9:16", "-b"),
         _conv("burn/no-duration", "-i", "v.h264", "--burn-subs", "regular.srt", "-o", "x.mp4"),
+        _conv("burn/clear", "-i", "clear.mkv", "--burn-subs", "regular.srt"),
+        _conv(
+            "burn/clear-effect", "-i", "clear.mkv", "--burn-subs", "regular.srt", "--vfx", "blur"
+        ),
+        _conv("burn/hdr", "-i", "hdr.mp4", "--burn-subs", "regular.srt"),
         _conv("burn/to-png", *_SRT, "--vfx", "datamosh", "-o", "x.png"),
         _conv("burn/on-png", "-i", "p.png", "--burn-subs", "regular.srt"),
         _conv("burn/pop-plain-mode", *burn, "words.srt", "--highlight-mode", "pop"),
@@ -865,6 +965,10 @@ def _subtitles() -> list[Case]:
         ("default", ("-i", "regular.srt")),
         ("tags", ("-i", "regular.srt", "-o", "o.txt", "-p", "ffmetadata")),
         ("into-mkv", ("-i", "regular.srt", "-o", "o.mkv")),
+        ("tags-into-mp4", ("-i", "tags.ass", "-o", "o.mp4")),
+        ("reversed-into-mp4", ("-i", "reversed.srt", "-o", "o.mp4")),
+        ("refused-reversed", ("-i", "backwards.srt", "-o", "o.mp4")),
+        ("refused-folder", ("-i", "regular.srt", "-o", "folder.vtt", "-y")),
         ("refused-by", ("-i", "wx.json", "-o", "o.srt", "--subs-by", "line")),
         ("refused-by-media", ("-i", "v.mp4", "-w", "160", "--subs-by", "word")),
         ("refused-untimed", ("-i", "regular.srt", "-o", "o.vtt", "--subs-by", "word")),

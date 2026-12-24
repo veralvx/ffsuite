@@ -22,17 +22,18 @@ from collections.abc import Callable
 from fractions import Fraction
 from typing import Final
 
-from subverter.transcript import Chunk
+from subverter.markup import REFERENCES, WJ
 
-_WJ: Final = "\u2060"  # a word joiner
-_JOINED: Final = {"\\": "\\" + _WJ, "{": "{" + _WJ, "<": "<" + _WJ}
+from ffman.subs.transcript import Chunk
+
+_JOINED: Final = {"\\": "\\" + WJ, "{": "{" + WJ, "<": "<" + WJ}
 # MP4's mov_text, stored as written (no escape in it); SubRip's text past its last "}"
 _JOINS: Final = str.maketrans(_JOINED)
 # Matroska's SubRip, read again by ffmpeg and libass: a "{" with a "}" after it a block to
 # libass, so its \{ (``drawn``); VLC shows that backslash
-_BRACED: Final = str.maketrans({**_JOINED, "{": "\\{" + _WJ})
+_BRACED: Final = str.maketrans({**_JOINED, "{": "\\{" + WJ})
 # WebM's WebVTT: the W3C's references for & < > (ffmpeg's webvtt encoder escapes nothing)
-_WEBVTT: Final = str.maketrans({**_JOINED, "&": "&amp;", "<": "&lt;", ">": "&gt;"})
+_WEBVTT: Final = {**_JOINS, **REFERENCES}
 
 
 def _subrip(text: str) -> str:
@@ -57,7 +58,7 @@ def srt(chunks: tuple[Chunk, ...], until: Fraction | None, *, codec: str) -> str
             continue
         end = clip if clip > 0 and chunk.end > clip else chunk.end
         text = written(chunk.text)
-        text = _WJ + text if "-->" in text else text
+        text = WJ + text if "-->" in text else text
         cues.append(f"{len(cues) + 1}\n{_time(chunk.start)} --> {_time(end)}\n{text}\n\n")
     return "".join(cues)
 

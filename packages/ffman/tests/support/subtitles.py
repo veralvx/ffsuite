@@ -5,10 +5,10 @@ from fractions import Fraction
 from typing import Final
 
 from hypothesis import strategies as st
-from subverter.transcript import Chunk, Transcript, Word
 
 from ffman.plan.request import HIGHLIGHT_MODES, OVERLAY_MODES
 from ffman.subs.ass import Style
+from ffman.subs.transcript import Chunk, Transcript, Word
 
 # \pos(x,y): exact since phase 6.4, so an integer or a decimal (libass reads doubles)
 _NUMBER: Final = r"-?[0-9]+(?:\.[0-9]+)?(?:e[-+]?[0-9]+)?"  # as _number writes one (repr: 1e+16)

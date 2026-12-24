@@ -4,7 +4,9 @@ from dataclasses import dataclass
 from fractions import Fraction
 from typing import Self
 
+from ffman.graph import Filter
 from ffman.media.probe import Video
+from ffman.values import round_half_up
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +43,16 @@ class Frame:
     def resized(cls, width: int, height: int, video: Video) -> Self:
         """The frame after a resize: its size, its pixels squared."""
         return cls(width, height, Fraction(1), video, squared=True)
+
+    def ass(self, script: str, fonts: str) -> Filter:
+        """An ASS script burned onto the frame, its glyphs drawn for the pixels' shape."""
+        shaped = () if self.sar == 1 else (("original_size", self._shown),)
+        return Filter("ass", (("filename", script), ("fontsdir", fonts), *shaped))
+
+    @property
+    def _shown(self) -> str:
+        """The size it is shown at, whose ratio to the frame's own libass draws by."""
+        return f"{round_half_up(self.width * self.sar)}x{self.height}"
 
     @property
     def shorter(self) -> int:

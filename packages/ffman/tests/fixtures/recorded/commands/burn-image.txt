@@ -1,3 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:p.png
-ffman: error: overlay needs a video, not an image: p.png
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:p.png
+? ffprobe -v error -select_streams V:0 -read_intervals '%+#1' -show_entries frame=interlaced_frame,top_field_first:frame_side_data=rotation -of json -- file:p.png
+ffman: error: --burn-subs needs a video, not an image: p.png
 exit 1

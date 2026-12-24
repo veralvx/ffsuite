@@ -501,10 +501,11 @@ def test_a_drifting_dtw(tmp_path: Path) -> None:
     for token in good["transcription"][1]["tokens"]:  # run.sh's jq: DTW that holds, in sentence 1
         offsets = cast("dict[str, int]", token["offsets"])
         if not cast("str", token["text"]).startswith("[_"):
-            token["t_dtw"] = offsets["from"] // 10 + 5
+            token["t_dtw"] = offsets["to"] // 10 - 5
     held = tmp_path / "good.json"
     _ = held.write_text(json.dumps(good))
-    assert ingested(str(held)).words[0].start == 72280  # S131: DTW used where it holds
+    # S131: DTW used where it holds, each token's end
+    assert ingested(str(held)).words[1].start == 73520
 
 
 def summary(path: str) -> str:
@@ -598,7 +599,15 @@ def test_chunk_word_from_whisperx(name: str) -> None:
 
 def test_the_unalignable_sentence_in_word_mode() -> None:  # S153
     text = rendered(fixture("wx-gaps.json"), "word", "plain")
-    assert len(re.findall(r"New episodes drop regularly, so .* on YouTube", text)) == 1
+    # whole, its lines broken at the frame's width as a sentence's (one ran off both sides)
+    drawn = [
+        re.sub(r"\{[^}]*\}", "", line.split(",", 9)[9])
+        for line in text.splitlines()
+        if "Dialogue" in line
+    ]
+    whole = [line for line in drawn if " " in line]
+    assert len(whole) > 1
+    assert re.fullmatch(r"New episodes drop regularly, so .* on YouTube.*", " ".join(whole))
 
 
 @pytest.mark.ffmpeg

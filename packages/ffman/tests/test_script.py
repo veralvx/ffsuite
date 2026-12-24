@@ -401,6 +401,10 @@ def into(text: str, codec: str) -> list[str]:
         (r"{note\i1}b{}", r"{\i1}b", r"{\i1}b"),
         (r"a {\b1 b", "a {\u2060\\b1 b", "a {\u2060\\b1 b"),  # no "}": no block
         (r"\{a\}\hb\x", "{\u2060a}\u00a0b\\x", "{\u2060a}\u00a0b\\x"),
+        (r"{\p(1)}m 0 0 l 9 0{\p0}hey", r"{\p(1)}{\p0}hey", r"{\p(1)}{\p0}hey"),
+        (r"{\p+1}m 0 0{\p0}hey", r"{\p+1}{\p0}hey", r"{\p+1}{\p0}hey"),
+        (r"{\q(2)}a\nb", r"{\q(2)}a\Nb", r"{\q(2)}a\Nb"),
+        (r"{\b(1) x\i+1}a", r"{\b1\i1}a", r"{\b1\i1}a"),
         (r"\{a\hb", "{\u2060a\u00a0b", "{\u2060a\u00a0b"),
         ("1 < 2 & 3 > 2", "1 < 2 & 3 > 2", "1 &lt; 2 &amp; 3 &gt; 2"),
         (r"{\p1}m 0 0\Nl 9 9{\p0}t", r"{\p1}{\p0}t", r"{\p1}{\p0}t"),
@@ -436,13 +440,27 @@ def test_each_style_is_one_ffmpeg_finds() -> None:
     )
     assert made(data.encode(), None, "webvtt").decode() == (
         "[Script Info]\nPlayResY: 360\n\n"  # libass's by its case
-        f"[V4+ Styles]\nFormat: {STYLE_ORDER}\n{OWN}"
-        # what its line does not say none, as libass has it, not libass's own style's (0.17.5)
+        f"[V4+ Styles]\nFormat: {STYLE_ORDER}\n"
+        # a line of no name Default's; what a line does not say none, as libass has it, not its own
+        # style's (0.17.5)
+        "Style: Default,Arial,0,0,0,0,0,0,0,0,0,100,100,0,0,0,0,0,1,0,0,0,0\n"
         "Style: Sign,Noto Sans,30.5,0,0,0,0,-1,0,0,0,100,100,0,0,0,0,0,1,0,0,0,0\n\n"
         f"[Events]\n{FORMAT}"
         "Dialogue: 2,0:00:01.00,0:00:02.00,Sign,Bob,1,2,3,Fx,a\n"
         "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,b\n"
     )
+
+
+def test_a_style_is_the_one_libass_finds() -> None:
+    """``ass_lookup_style``: ``default``, in any case, is Default; so is a style of no name."""
+    head = f"{HEAD}[V4+ Styles]\nFormat: Name, Bold\nStyle: Default,0\n"
+    told = "Dialogue: 0,0:00:01.00,0:00:02.00,default,,0,0,0,,x"
+    for style, bold in (("default", "0"), ("", "-1"), ("*Default", "-1")):
+        data = f"{head}Style: {style},-1\n[Events]\n{FORMAT}{told}\n".encode()
+        text = made(data, None, "mov_text").decode()
+        assert lines_of(text.encode()) == [told.replace("default", "Default")]
+        (one,) = (line for line in text.split("\n") if line.startswith("Style: Default,"))
+        assert one.split(",")[STYLE_ORDER.split(", ").index("Bold")] == bold
 
 
 def test_an_ssas_styles_are_its_own() -> None:

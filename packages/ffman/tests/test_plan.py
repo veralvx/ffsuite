@@ -12,17 +12,15 @@ from ffman.options import CONVERT, parse
 from ffman.plan.encode import audio_args
 from ffman.plan.flows import Flow, select_flow
 from ffman.plan.outputs import (
-    ImageFrame,
     Output,
     check_burn_source,
     check_moving,
-    image_frame,
+    image_encoder,
     output_kind,
 )
 from ffman.plan.request import ConvertOptions
 from ffman.plan.streams import (
     Attachments,
-    Lossless,
     Sound,
     attach_streams,
     attachments,
@@ -59,7 +57,7 @@ def media(
     )
     tracks = (Subtitle("subrip", None, None),) * subs
     attached = (Attachment("font.ttf"),) * attachments
-    return Media(video, Audio("aac", "LC", channels, 48000), tracks, attached, Fraction(1), None)
+    return Media(video, (Audio("aac", "LC", channels, 48000),), tracks, attached, Fraction(1), None)
 
 
 @pytest.mark.parametrize(
@@ -158,6 +156,10 @@ def test_what_a_subtitle_file_s_job_refuses(argv: list[str], message: str) -> No
         ),
         (
             ["--loop"],
+            "--loop and --loop-reverse need a .gif output",
+        ),
+        (
+            ["-i", "a.gif", "--loop"],
             "convert: nothing to do: give a size (-w, -H, -a), an effect (--vfx), subtitles (--burn-subs, --add-subs), another container, a codec or --preset",
         ),  # bash's resize: "give --width ..."
         (
@@ -218,7 +220,7 @@ def test_what_no_bash_command_did_is_refused(argv: list[str], message: str) -> N
         ([], False, False, "gif", Output.GIF),
         ([], False, True, "png", "a video cannot be resized into an image (.png)"),
         ([], False, False, "mp4", "an image cannot be resized into a video (.mp4)"),
-        ([], True, True, "jpg", "overlay output must be a video"),
+        ([], True, True, "jpg", "the output must be a video to burn subtitles into"),
         (["--loop"], False, True, "mp4", "--loop and --loop-reverse need a .gif output"),
         (
             ["--loop-reverse"],
@@ -242,7 +244,7 @@ def test_output_kind(
 
 
 def test_burning_and_moshing_need_a_video() -> None:
-    with pytest.raises(FfmanError, match=r"^overlay needs a video, not an image: a\.png$"):
+    with pytest.raises(FfmanError, match=r"^--burn-subs needs a video, not an image: a\.png$"):
         check_burn_source("png", "a.png")
     check_burn_source("mp4", "a.mp4")
     with pytest.raises(
@@ -253,12 +255,10 @@ def test_burning_and_moshing_need_a_video() -> None:
     check_moving(o("--vfx", "crt"), moving=False)
 
 
-def test_lossless_and_image_frame() -> None:
-    assert image_frame("jpeg") == ImageFrame("jpeg", "mjpeg")
-    kept = lossless(o(), media("hevc"), ALL)
-    assert kept == Lossless("hevc", "libx265", "re-rendered: the source's codec (hevc), losslessly")
-    asked = lossless(o("--video-codec", "AOM"), media(), ALL)
-    assert (asked.codec, asked.why) == ("av1", "re-rendered: --video-codec, losslessly")
+def test_lossless_and_image_encoder() -> None:
+    assert image_encoder("jpeg") == "mjpeg"
+    assert lossless(o(), media("hevc"), ALL) == "hevc"  # the source's
+    assert lossless(o("--video-codec", "AOM"), media(), ALL) == "av1"  # the one asked, its name
 
 
 @pytest.mark.parametrize(
@@ -295,7 +295,7 @@ def test_lossless_refusals(
 
 def test_an_image_format_nothing_writes() -> None:
     with pytest.raises(FfmanError) as error:
-        _ = image_frame("bmp")
+        _ = image_encoder("bmp")
     assert str(error.value) == "unsupported image output '.bmp' (png, jpg, webp, avif, tiff)"
 
 
@@ -304,24 +304,24 @@ def test_an_image_format_nothing_writes() -> None:
     [
         ([], 2, ALL, Sound("copy")),
         (["--audio-codec", "none"], 2, ALL, Sound("none")),
-        (["--audio-codec", "aac"], 6, ALL, Sound("aac", "libfdk_aac", 6)),
+        (["--audio-codec", "aac"], 6, ALL, Sound("aac", "libfdk_aac", (6,))),
         (
             ["--audio-codec", "aac"],
             2,
             frozenset[str](),
-            Sound("aac", "aac", 2),
+            Sound("aac", "aac", (2,)),
         ),  # no FDK: native
         (
             ["--audio-codec", "opus"],
             None,
             ALL,
-            Sound("opus", "libopus", 2),
+            Sound("opus", "libopus", (2,)),
         ),  # bash: ${1:-2}
         (
             ["--audio-codec", "flac"],
             0,
             ALL,
-            Sound("flac", "flac", 2),
+            Sound("flac", "flac", (2,)),
         ),  # bash: ch > 0 || 2
     ],
 )
@@ -359,7 +359,7 @@ def test_matroska_keeps_ass_and_ssa_styled(fmt: str, codec: str) -> None:
             "ass",
             "ass",
             (
-                ["-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?", "-map", "0:d?"],
+                ["-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?"],
                 ["-c:s:1", "ass"],
             ),
         ),
@@ -369,7 +369,7 @@ def test_matroska_keeps_ass_and_ssa_styled(fmt: str, codec: str) -> None:
             "srt",
             "srt",
             (
-                ["-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?", "-map", "0:d?"],
+                ["-map", "0:V?", "-map", "0:a?", "-map", "0:s?", "-map", "0:t?"],
                 ["-c:s:1", "srt"],
             ),
         ),
@@ -434,14 +434,19 @@ def yt(
         rng,
         matrix,
     )
-    return Media(video, audio, (), (), None, None)
+    return Media(video, () if audio is None else (audio,), (), (), None, None)
+
+
+def test_youtubes_note_names_the_size_written() -> None:
+    video = youtube_video(yt(size=(191, 107)), "a.mp4")
+    assert video.note.startswith("H.264 High 190x106 @ ")
 
 
 def test_youtube_refusals() -> None:
     with pytest.raises(FfmanError, match=r"^convert needs a video, not an image: a\.png$"):
         check_youtube_source(yt(), "png", "a.png")
     with pytest.raises(FfmanError, match=r"^no video stream in: a\.m4a$"):
-        check_youtube_source(Media(None, None, (), (), None, None), "m4a", "a.m4a")
+        check_youtube_source(Media(None, (), (), (), None, None), "m4a", "a.m4a")
     for transfer in ("smpte2084", "arib-std-b67"):
         with pytest.raises(
             FfmanError,
@@ -464,7 +469,7 @@ def test_youtube_refusals() -> None:
     ):
         _ = youtube_video(yt(matrix="bt2020nc"), "a.mp4")
     with pytest.raises(FfmanError, match=r"^no video stream in: a\.m4a$"):
-        _ = youtube_video(Media(None, None, (), (), None, None), "a.m4a")
+        _ = youtube_video(Media(None, (), (), (), None, None), "a.m4a")
 
 
 @pytest.mark.parametrize(
@@ -547,6 +552,28 @@ def test_youtube_gop_and_bitrate(rate: str, size: tuple[int, int], gop: int, kbp
     assert (video.gop, video.kbps) == (gop, kbps)
 
 
+@pytest.mark.parametrize(
+    ("long", "short", "low", "high"),  # YouTube's recommended upload settings, SDR: a range's top
+    [
+        (7680, 4320, 160000, 240000),
+        (3840, 2160, 45000, 68000),
+        (2560, 1440, 16000, 24000),
+        (1920, 1080, 8000, 12000),
+        (1280, 720, 5000, 7500),
+        (854, 480, 2500, 4000),
+    ],
+)
+def test_each_youtube_class_begins_at_either_side(
+    long: int, short: int, low: int, high: int
+) -> None:
+    for size in ((long, 16), (16, short), (short, 16)):
+        in_class = max(size) >= long or min(size) >= short
+        rates = [youtube_video(yt(rate=r, size=size), "a").kbps for r in ("30/1", "60/1")]
+        assert (rates == [low, high]) is in_class
+    under = youtube_video(yt(rate="30/1", size=(long - 2, short - 2)), "a")
+    assert under.kbps < low
+
+
 def test_youtube_note() -> None:
     video = youtube_video(yt(rate="30000/1001"), "a")
     assert video.note == "H.264 High 1920x1080 @ 29.970030 fps, GOP 15, 8000 kbps two-pass"
@@ -596,7 +623,7 @@ def test_youtube_note() -> None:
 def test_youtube_sound(
     audio: Audio | None, normalize: bool, encoders: frozenset[str], expected: YouTubeSound
 ) -> None:
-    media = Media(None, audio, (), (), None, None)
+    media = Media(None, () if audio is None else (audio,), (), (), None, None)
     assert youtube_sound(media, normalize=normalize, encoders=encoders) == expected
 
 

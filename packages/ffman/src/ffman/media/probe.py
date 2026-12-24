@@ -21,19 +21,36 @@ import json
 import re
 import subprocess
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from pathlib import Path
 from typing import Final, Literal, Protocol, Self, cast
 
+from ffmeta import Chapter, Tag
+
 from ffman.errors import refuse
 from ffman.media.paths import file_url
+from ffman.values import round_half_up
 
 _SECONDS: Final = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")  # %f, or any decimal (as awk read them)
 _COUNT: Final = re.compile(r"0|[1-9][0-9]*")  # %d, unsigned: no leading zero
 _NAMED: Final = frozenset(
     {"language", "title", "encoder", "duration"}
 )  # a track's tags read apart, or its tool's
+_MEASURED: Final = re.compile(  # of the stream as it was coded: a render's is another
+    # its tool, its length, how it is turned; mkvmerge's statistics (BPS-eng, an old one's)
+    r"encoder|duration|rotate|(?:BPS|NUMBER_OF_FRAMES|NUMBER_OF_BYTES|_STATISTICS_.*)(?:-\w+)?",
+    re.IGNORECASE,
+)
+_ORIENTED: Final = frozenset({"mjpeg", "png", "tiff", "webp"})  # the decoders that read an EXIF
+# the decoders that mark a frame's fields, their stream saying none (AV_FRAME_FLAG_INTERLACED in
+# libavcodec, 9.0.2): not PNG, whose mark is of its own passes
+_FRAMED: Final = frozenset(
+    {
+        *("cfhd", "dnxhd", "dvvideo", "ffv1", "mjpeg", "mpeg4"),
+        *("prores", "utvideo", "v210", "vc1", "wmv3"),
+    }
+)
 _STATISTIC: Final = re.compile(r"[0-9]+:[0-9]{2}:[0-9]{2}\.[0-9]{9}")  # matroskaenc.c's, a track's
 _INTEGER: Final = re.compile(r"0|-?[1-9][0-9]*")  # %d: no leading zero, no "-0"
 
@@ -88,6 +105,14 @@ class Video:
     color_transfer: str | None
     color_range: str | None
     color_space: str | None
+    begins: Fraction = Fraction(0)  # s after the file does: its sound, or another, came first
+    tags: tuple[tuple[str, str], ...] = ()  # its own: none that measures it as coded
+    marks: tuple[str, ...] = ()  # its dispositions set
+
+    @property
+    def pixels(self) -> str:
+        """Its pixel format's name, empty where unknown."""
+        return self.pix_fmt or ""
 
     def frame_rate(self) -> Rational | None:
         """The rate its frames come at: the average, else (ffprobe's 0/0) the base rate.
@@ -96,6 +121,13 @@ class Video:
         """
         average = self.avg_frame_rate
         return average if average is not None and average != _UNSET else self.r_frame_rate
+
+    def base_rate(self) -> Fraction | None:
+        """Frames a second at its shortest frame's (``r_frame_rate``); None if unknown."""
+        rate = self.r_frame_rate
+        if rate is None or rate.num <= 0 or rate.den <= 0:
+            return None
+        return Fraction(rate.num, rate.den)
 
     def frame_time(self) -> Fraction | None:
         """A frame's duration in seconds, at ``frame_rate``; None if unknown.
@@ -116,6 +148,7 @@ class Audio:
     profile: str | None
     channels: int | None
     sample_rate: int | None
+    index: int | None = None  # among the file's streams
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,46 +180,101 @@ class Cover:
 
 
 @dataclass(frozen=True, slots=True)
+class Data:
+    """A data stream: no picture, sound, text or file -- a timecode, a camera's telemetry."""
+
+    codec: str | None
+    tag: str | None  # its container's code: "tmcd", an MP4's timecode; "text", its chapters
+
+
+@dataclass(frozen=True, slots=True)
 class Media:
-    """A probed file: its picture and audio (None without one), counts, duration, creation, tags."""
+    """A probed file: its picture (None without one), its other streams, its length, its tags."""
 
     video: Video | None
-    audio: Audio | None
+    sounds: tuple[Audio, ...]  # each audio stream, in order
     subtitles: tuple[Subtitle, ...]  # each subtitle stream, in order
     attachments: tuple[Attachment, ...]  # each attachment stream, in order
     duration: Fraction | None
     creation_time: str | None
     tags: tuple[tuple[str, str], ...] = ()  # the file's, as ffprobe reads them, in order
+    commented: bool = False  # Vorbis comments: ffmpeg reads their DESCRIPTION as comment
     tags_on_stream: bool = False  # an Ogg's: ffmpeg reads its comments as a stream's tags
     covers: tuple[Cover, ...] = ()  # pictures marked attached_pic (a Matroska cover.* too)
-    pictures: int = 0  # the video streams not covers: a cover's place in an output comes after
+    others: tuple[Video, ...] = ()  # the pictures after the first
+    chapters: tuple[Chapter, ...] = ()  # from the file's first moment, as ffmpeg copies them
+    data: tuple[Data, ...] = ()  # each data stream, in order
+
+    @property
+    def pictures(self) -> tuple[Video, ...]:
+        """The video streams not covers (``0:V``): a cover's place in an output comes after."""
+        return () if self.video is None else (self.video, *self.others)
+
+    @property
+    def audio(self) -> Audio | None:
+        """The first audio stream."""
+        return next(iter(self.sounds), None)
 
 
 type _Json = dict[str, object]
 
 
 def parse(text: str) -> Media:
-    """Media from ffprobe's ``-show_streams -show_format -of json`` output."""
+    """Media from ffprobe's ``-show_streams -show_format -show_chapters -of json`` output."""
     root = _object(cast("object", json.loads(text)))
     streams = [_object(s) for s in _list(root.get("streams"))]
-    video = next((s for s in streams if _kind(s) == "video" and _attached_pic(s) == 0), None)
-    audio = next((s for s in streams if _kind(s) == "audio"), None)
+    sounds = tuple(_audio(s) for s in streams if _kind(s) == "audio")
     videos = [s for s in streams if _kind(s) == "video"]
     shape = _object(root.get("format"))
     ogg = shape.get("format_name") == "ogg"
+    begins = _seconds(shape.get("start_time")) or Fraction(0)
+    pictures = [_video(s, begins) for s in videos if _attached_pic(s) == 0]
     tags = _comments(streams) if ogg else _object(shape.get("tags"))
     return Media(
-        video=_video(video) if video is not None else None,
-        audio=_audio(audio) if audio is not None else None,
+        video=pictures[0] if pictures else None,
+        sounds=sounds,
         subtitles=tuple(_subtitle(s) for s in streams if _kind(s) == "subtitle"),
         attachments=tuple(_attachment(s) for s in streams if _kind(s) == "attachment"),
         duration=_seconds(shape.get("duration")),
         creation_time=_text(tags.get("creation_time")),
-        tags=tuple((name, value) for name, value in tags.items() if isinstance(value, str)),
+        tags=_pairs(tags),
+        commented=ogg or shape.get("format_name") == "flac",
         tags_on_stream=ogg,
         covers=tuple(_cover(i, s) for i, s in enumerate(videos) if _attached_pic(s) != 0),
-        pictures=sum(1 for s in videos if _attached_pic(s) == 0),
+        others=tuple(pictures[1:]),
+        chapters=_chapters(root, begins),
+        data=tuple(
+            Data(_text(s.get("codec_name")), _text(s.get("codec_tag_string")))
+            for s in streams
+            if _kind(s) == "data"
+        ),
     )
+
+
+def _chapters(root: _Json, begins: Fraction) -> tuple[Chapter, ...]:
+    """The chapters, exactly, counted from ``begins``, the file's start time.
+
+    As ffmpeg copies them (``copy_chapters``, fftools/ffmpeg_mux_init.c, n9.0.2): the start time in
+    the chapter's own time base, to the nearest; one begun before it, at 0; one over by it, none.
+    """
+    found: list[Chapter] = []
+    for held in map(_object, _list(root.get("chapters"))):
+        unit = _rational(held.get("time_base"), "/")
+        start, end = _int(held.get("start")), _int(held.get("end"))
+        if unit is None or unit.num <= 0 or unit.den <= 0 or start is None or end is None:
+            continue
+        second = Fraction(unit.den, unit.num)
+        shift = round_half_up(begins * second)
+        if end >= shift:
+            first = max(start - shift, 0)
+            tags = tuple(Tag(name, value) for name, value in _pairs(held.get("tags")))
+            found.append(Chapter(first / second, max(end - shift, first) / second, tags))
+    return tuple(found)
+
+
+def _pairs(tags: object) -> tuple[tuple[str, str], ...]:
+    """Tags in their order: each a name and its text."""
+    return tuple((name, value) for name, value in _object(tags).items() if isinstance(value, str))
 
 
 def _comments(streams: list[_Json]) -> _Json:
@@ -231,17 +319,49 @@ def read(path: str, runner: Capturing) -> Media:
     """Probe ``path`` (read-only: it runs under --dry-run too), with bash's refusals."""
     if not Path(path).is_file():
         refuse(f"no such file: {path}")
-    argv = ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", "--"]
-    result = runner.capture([*argv, file_url(path)])
+    shown = ("-show_streams", "-show_format", "-show_chapters")
+    result = runner.capture(["ffprobe", "-v", "error", *shown, "-of", "json", "--", file_url(path)])
     if result.returncode != 0:
         refuse(f"ffprobe cannot read: {path}")
     try:
-        return parse(result.stdout)
+        media = parse(result.stdout)
     except ValueError:  # not JSON: bash's jq read nothing from it
         refuse(f"ffprobe cannot read: {path}")
+    video = media.video
+    if video is None:
+        return media
+    turned = video.codec in _ORIENTED and video.rotation is None
+    fielded = video.codec in _FRAMED and video.field_order in {None, "unknown"}
+    if not (turned or fielded):
+        return media
+    frame = _first_frame(path, runner)
+    if turned:
+        video = replace(video, rotation=_turn(frame))
+    if fielded and _int(frame.get("interlaced_frame")) == 1:
+        video = replace(video, field_order="tt" if frame.get("top_field_first") == 1 else "bb")
+    return replace(media, video=video)
 
 
-def _video(s: _Json) -> Video:
+def _first_frame(path: str, runner: Capturing) -> _Json:
+    """The picture's first frame: a photo's rotation, its EXIF orientation's; its fields."""
+    first = ("-select_streams", "V:0", "-read_intervals", "%+#1")
+    shown = (
+        *first,
+        "-show_entries",
+        "frame=interlaced_frame,top_field_first:frame_side_data=rotation",
+        "-of",
+        "json",
+    )
+    result = runner.capture(["ffprobe", "-v", "error", *shown, "--", file_url(path)])
+    try:
+        root = _object(cast("object", json.loads(result.stdout)))
+    except ValueError:
+        return {}
+    frames = _list(root.get("frames"))
+    return _object(frames[0]) if frames else {}
+
+
+def _video(s: _Json, begins: Fraction) -> Video:
     return Video(
         codec=_text(s.get("codec_name")),
         width=_int(s.get("width")),
@@ -258,6 +378,9 @@ def _video(s: _Json) -> Video:
         color_transfer=_text(s.get("color_transfer")),
         color_range=_text(s.get("color_range")),
         color_space=_text(s.get("color_space")),
+        begins=max((_seconds(s.get("start_time")) or begins) - begins, Fraction(0)),
+        tags=tuple(tag for tag in _pairs(s.get("tags")) if not _MEASURED.fullmatch(tag[0])),
+        marks=_marks(s),
     )
 
 
@@ -267,33 +390,43 @@ def _audio(s: _Json) -> Audio:
         profile=_text(s.get("profile")),
         channels=_int(s.get("channels")),
         sample_rate=_count(s.get("sample_rate")),
+        index=_int(s.get("index")),
     )
 
 
 def _rotation(s: _Json) -> str | None:
     """bash: ``[.side_data_list[]? | .rotation | numbers][0] // .tags.rotate``."""
+    return _turn(s) or _text(_object(s.get("tags")).get("rotate"))
+
+
+def _turn(s: _Json) -> str | None:
+    """A stream's or a frame's display matrix's rotation."""
     for entry in _list(s.get("side_data_list")):
         rotation = _object(entry).get("rotation")
         if _is_number(rotation):
             return _number_text(rotation)
-    return _text(_object(s.get("tags")).get("rotate"))
+    return None
 
 
 def _subtitle(s: _Json) -> Subtitle:
     tags = _object(s.get("tags"))
     named = {name.lower(): value for name, value in tags.items()}  # a Matroska tag's in capitals
-    marks = _object(s.get("disposition"))
     return Subtitle(
         _text(s.get("codec_name")),
         _text(named.get("language")),
         _text(named.get("title")),
-        tuple(name for name, value in marks.items() if value == 1),
+        _marks(s),
         tuple(
             (name, value)
             for name, value in tags.items()
             if isinstance(value, str) and name.lower() not in _NAMED
         ),
     )
+
+
+def _marks(s: _Json) -> tuple[str, ...]:
+    """A stream's dispositions set."""
+    return tuple(name for name, value in _object(s.get("disposition")).items() if value == 1)
 
 
 def _attachment(s: _Json) -> Attachment:

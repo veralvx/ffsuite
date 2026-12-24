@@ -8,7 +8,8 @@ let
 
   # What the Python checks read: the workspace's configuration, its three packages -- their
   # trees and the sources they read themselves (test_architecture, test_imports, test_outcome),
-  # their files (test_workspace, against the root's licences) -- and the skills (test_skills).
+  # their files (test_workspace, against the root's licences) -- the skills (test_skills) and the
+  # spec (test_options).
   # Lint reads the Nix files and the workflows' script too; the Python checks do not, so an edit
   # there reruns lint, not them.
   pythonFiles = [
@@ -17,6 +18,7 @@ let
     ../LICENSE-APACHE
     ../packages
     ../.agents/skills
+    ../docs/ffman-spec.md
   ];
   sourceOf =
     files:
@@ -54,6 +56,28 @@ let
       ] (name: previous.${name}.overridePythonAttrs { doCheck = false; });
   };
 
+  # Unicode 15.1's files, which test_ucd holds ffman's tables (subs/ucd.py) to
+  ucd = pkgs.linkFarm "ucd-15.1.0" (
+    lib.mapAttrs
+      (
+        name: hash:
+        pkgs.fetchurl {
+          url = "https://www.unicode.org/Public/15.1.0/ucd/${
+            lib.optionalString (name == "emoji-data.txt") "emoji/"
+          }${name}";
+          inherit hash;
+        }
+      )
+      {
+        "EastAsianWidth.txt" = "sha256-sIGRQB3BJfToTvJiqVdU+q5rc3x5U44X6pZkpjQ06U4=";
+        "LineBreak.txt" = "sha256-pVzcEYSTSR4KnIhbSO2pU6Ylih4hj2BQoRiRIxx5aD8=";
+        "PropList.txt" = "sha256-BWcpVjF7Ypa8LsPWzvH2RStX/08u/G3FWwoZJ31fz9E=";
+        "Scripts.txt" = "sha256-Dqy2UWmubrHTmc1wgms9oV//Gfb1hu7PgZtwyDsdmzI=";
+        "UnicodeData.txt" = "sha256-L8cT5qMah8SFCjf+LK/6QhgYD6213oa0OhQ920WB+4Y=";
+        "emoji-data.txt" = "sha256-1670icj+TBTwnqVpUgAnfGuTrIKsYIRc3SFhsNaDXME=";
+      }
+  );
+
   onPython =
     suffix: python3Packages:
     let
@@ -66,6 +90,7 @@ let
         ffman.overridePythonAttrs (
           {
             pname = "ffman-${kind}";
+            env.FFMAN_UCD = ucd;
             doCheck = true;
             preCheck = ''
               cp -r ${source} "$NIX_BUILD_TOP/workspace"

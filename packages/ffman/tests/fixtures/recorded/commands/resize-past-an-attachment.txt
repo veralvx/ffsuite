@@ -1,7 +1,7 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:bound.mkv
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:bound.mkv
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:bound.mkv -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.mkv
 ? ffmpeg -v error -nostdin -y -i file:bound.mkv -map 0:v:1 -c copy -frames:v 1 -f image2 $WORK/cover_land.png
-$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:bound.mkv -filter_complex '[0:v:0]scale=160:90:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=160:90:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]' -map '[v]' -map '0:a?' -map '0:t?' -c:t copy -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -attach $WORK/cover_land.png -metadata:s:t:1 mimetype=image/png -metadata:s:t:1 filename=cover_land.png $HERE/.ffman.PARTIAL.mkv
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:bound.mkv -filter_complex '[0:V:0]scale=160:90:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=160:90:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]' -map '[v]' -map '0:a?' -map '0:t?' -c:t copy -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -attach $WORK/cover_land.png -metadata:s:t:1 mimetype=image/png -metadata:s:t:1 filename=cover_land.png $HERE/.ffman.PARTIAL.mkv
 bound.ffman.mkv
 exit 0

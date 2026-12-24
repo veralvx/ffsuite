@@ -1,15 +1,16 @@
 import re
 import unicodedata
 from fractions import Fraction
+from typing import Final
 
 import pytest
-from subverter.transcript import Chunk, Transcript, Word
 
 from ffman.jobs.convert.options import validate
 from ffman.options import CONVERT, parse
 from ffman.subs.ass import Style, script
 from ffman.subs.colorize import GOLD, MOTIONS, RECTANGLE, WHITE, Colour, colour_at
 from ffman.subs.metrics import Metrics
+from ffman.subs.transcript import Chunk, Transcript, Word
 from tests.support.subtitles import libass_reads
 
 ONE = Transcript(
@@ -60,6 +61,10 @@ def test_the_highlighting_header() -> None:
     )
 
 
+# a word's reset: each colour's alpha as the style has it, its shadow's half (&H80)
+SHOWN: Final = "{\\1a&H00&\\2a&H00&\\3a&H00&\\4a&H80&}"
+
+
 def test_a_popped_word() -> None:
     text, _ = script(WORDED, 1920, 1080, Style("word-highlight", "pop"))
     first = events(text)[0]
@@ -76,7 +81,8 @@ def test_chunk_word_draws_the_word_on_its_own_layer() -> None:
     lines = events(script(WORDED, 1920, 1080, Style("chunk-word"))[0])
     assert (
         # the same 981.6 as a wrapped line's y: rounded, 982
-        "Dialogue: 0,0:00:00.10,0:00:01.00,Default,,0,0,0,,{\\an5\\pos(960,981.6)}hi {\\alpha&HFF&}you{\\alpha&H00&}"
+        "Dialogue: 0,0:00:00.10,0:00:01.00,Default,,0,0,0,,{\\an5\\pos(960,981.6)}hi {\\alpha&HFF&}you"
+        + SHOWN
         in lines
     )
     assert any(
@@ -99,7 +105,7 @@ def test_in_a_bar_and_without_spaces() -> None:
         words=ja_words,
         notes=(),
     )
-    assert "}日本{\\alpha&HFF&}語{\\alpha&H00&}" in "\n".join(
+    assert "}日本{\\alpha&HFF&}語" + SHOWN in "\n".join(
         events(script(ja, 1920, 1080, Style("chunk-word"))[0])
     )
 
@@ -125,7 +131,7 @@ def test_words_stand_as_their_text_has_them(text: str, words: list[str], drawn: 
         "vtt", "x", has_words=True, chunks=(Chunk(0, 900, text, "0"),), words=timed, notes=()
     )
     first = events(script(t, 1920, 1080, Style("chunk-word"))[0])[0]
-    assert first.endswith("}" + drawn.replace("{A}", "{\\alpha&H00&}"))
+    assert first.endswith("}" + drawn.replace("{A}", SHOWN))
 
 
 def test_text_past_the_top_is_noted() -> None:

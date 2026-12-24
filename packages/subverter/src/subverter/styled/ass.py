@@ -18,27 +18,25 @@ from subverter.markup import overridden
 from subverter.script import (
     BLANKS,
     DEFAULT,
-    NUMBER,
+    WRAP_STYLE,
     declared,
     lines,
     number,
     pieces,
+    shown,
     sought,
+    ssa_colour,
     style_name,
+    switched,
+    tags,
     whole,
 )
 from subverter.script import header as matched
 from subverter.styled.form import BOTTOM, COMMENT, PLAIN, Look, Run, Styled, face, sized
 from subverter.transcript import Cue, Reading
 
-__all__ = ["reader", "ssa_place", "subrip", "sung", "unsung"]
+__all__ = ["SUBRIP_SIZE", "reader", "ssa_place", "subrip", "sung", "unsung"]
 
-# libass's names, in the order it tries them: the first a tag opens with
-_NAMES: Final = (
-    "xbord|ybord|xshad|yshad|fax|fay|iclip|blur|fscx|fscy|fsc|fsp|fs|bord|move|frx|fry|frz|fr|fn"
-    "|alpha|an|a|pos|fade|fad|org|t|clip|c|1c|2c|3c|4c|1a|2a|3a|4a|r|be|b|i|kt|kf|K|ko|k|shad|s|u"
-    "|pbo|p|q|fe"
-)
 _EFFECTS: Final = {"k": "k", "kf": "kf", "K": "kf", "ko": "ko"}
 _SUNG: Final = re.compile(r"\\[ \t]*[kK][^\\()]*(?:\([^)]*\)?)?")  # a karaoke tag: no other's a k
 _MOVELESS: Final = re.compile(r"\\[ \t]*t[ \t]*\([^\\()]*\)")  # a \t of no tag
@@ -46,24 +44,15 @@ _MOVELESS: Final = re.compile(r"\\[ \t]*t[ \t]*\([^\\()]*\)")  # a \t of no tag
 _AT_ONCE: Final = frozenset(("b", "i", "u", "s", "fn", "an", "a", "r", "p", "q"))
 _KARAOKE: Final = frozenset((*_EFFECTS, "kt"))
 _SYLLABLE: Final = "100"  # a tag's cs of no number
-_MOVE: Final = r"(?P<move>\\[ \t]*t[^\\(]*\([^\\)]*(?=\\))"  # a \t, to the first tag in it
-# a tag: its name, or one of none's first character; its value to the next, or in parentheses --
-# any tag within them their own
-_TAG: Final = re.compile(rf"{_MOVE}|\\[ \t]*(?:({_NAMES})|[^\\(])([^\\(]*)(?:\(([^)]*)\)?)?")
 _DECIMAL: Final = re.compile(
     r"[ \t]*([+-]?)([0-9]{0,9})(?:\.([0-9]{0,9}))?(?:(?<=[0-9.])[Ee]([+-]?[0-9]{1,3}))?"
 )
 _HEX: Final = re.compile(r"[&H]*[ \t]*(-?)(?:0[Xx])?([0-9A-Fa-f]+)")  # ``parse_color_tag``
-_WRAP: Final = re.compile(rf"WrapStyle:{NUMBER}")
-_BREAKS: Final = 2  # the wrap style that ends a line at \n: another draws a space
-_WRAPS: Final = range(4)
-_BOLD: Final = 600  # a weight's least that is bold (CSS's), libass taking one from 100
-_LEAST_WEIGHT: Final = 100
-_ESCAPES: Final = {"n": " ", "h": "\u00a0"}  # but \N, a break; \{ and \} themselves
 _INT32: Final = 0x7FFFFFFF  # past it libass's number stops: \c&H80FF00FF&, white
 _COLOUR: Final = 0xFFFFFF
+_ALPHA: Final = 0xFF000000  # a style's colour's: none, opaque
 _STEP: Final = 10  # \fs+1: a tenth larger
-_SUBRIP_SIZE: Final = 16  # ffmpeg's own style's (``ASS_DEFAULT_FONT_SIZE``), a <font size>'s scale
+SUBRIP_SIZE: Final = 16  # ffmpeg's own style's (``ASS_DEFAULT_FONT_SIZE``), a <font size>'s scale
 _SWITCHES: Final = {"b": "bold", "i": "italic", "u": "underline", "s": "strike"}
 # \a's places: 1 to 3 the bottom, 5 to 7 the top, 9 to 11 the middle; a 4 or an 8 a 5
 _KEYPAD: Final = {place: place for place in range(1, 10)}
@@ -79,6 +68,7 @@ class _Style:
 
     look: Look = PLAIN
     place: int = BOTTOM
+    left: tuple[str, ...] = ()  # its transparency, by its tag
 
 
 class _Sheet(NamedTuple):
@@ -90,7 +80,7 @@ class _Sheet(NamedTuple):
     wrap: int = 0
 
 
-_SUBRIP: Final = _Sheet({"": _Style()}, "", Fraction(_SUBRIP_SIZE))
+_SUBRIP: Final = _Sheet({"": _Style()}, "", Fraction(SUBRIP_SIZE))
 
 
 def subrip(cue: Cue) -> Styled:
@@ -187,25 +177,9 @@ class _Karaoke:
 
 def _set(block: str) -> Iterator[tuple[str, str]]:
     r"""A block's karaoke tags and ``\p``, each its value: a ``\t``'s too, for libass reads both."""
-    for name, value, _ in _tags(block):
-        if name == "p" or name in _KARAOKE:
-            yield name, value
-
-
-def _tags(block: str) -> Iterator[tuple[str, str, bool]]:
-    r"""A block's tags, each its value, whether in a ``\t``, to the first ``)`` after it."""
-    moved = False
-    for tag in _TAG.finditer(block):
-        if tag["move"]:
-            yield "t", "", moved
-            moved = True
-            continue
-        _, name, bare, inside = cast("tuple[None, str | None, str, str | None]", tag.groups())
-        if name:  # its first argument, a parenthesis' before its own: its end's blanks off
-            first = (inside or "").partition(",")[0].strip(BLANKS)
-            value = first or (bare.partition(")")[0] if moved else bare).rstrip(BLANKS)
-            yield name, value, moved
-        moved = moved and ")" not in tag[0]
+    for tag in tags(block):
+        if tag.name == "p" or tag.name in _KARAOKE:
+            yield tag.name, tag.value
 
 
 def _ms(value: str) -> int:
@@ -236,9 +210,13 @@ def _header(header: tuple[str, ...]) -> tuple[dict[str, dict[str, str]], int]:
         if line.fields is not None:
             fields = declared(line.fields)
             place = number(fields["alignment"])
-            place = ssa_place(place) if line.section == "v4 styles" else _numpad(place)
+            if line.section == "v4 styles":
+                place = ssa_place(place)
+                fields["primarycolour"] = str(ssa_colour(fields, "primarycolour"))
+            else:
+                place = _numpad(place)
             styles[style_name(fields["name"])] = fields | {"alignment": str(place)}
-        elif line.section == "script info" and (found := _WRAP.match(matched(line.text))):
+        elif line.section == "script info" and (found := WRAP_STYLE.match(matched(line.text))):
             wrap = int(found[1])
     return styles, wrap
 
@@ -274,7 +252,8 @@ def _style(fields: dict[str, str], font: str, main: Fraction) -> _Style:
         font=_font(fields["fontname"], font),
         size=sized(size / main),
     )
-    return _Style(look, int(fields["alignment"]))
+    is_clear = number(fields["primarycolour"]) & _ALPHA
+    return _Style(look, int(fields["alignment"]), ("\\1a",) if is_clear else ())
 
 
 def _font(name: str, own: str) -> str:
@@ -298,13 +277,11 @@ def _read(text: str, own: str, sheet: _Sheet) -> Styled:
     """An event's text, its style ``own``."""
     state = _State(sheet.styles[own], sheet)
     runs: list[Run] = []
-    for kind, piece in pieces(text):
-        if kind == "{":
+    for kind, piece in shown(text, sheet.wrap):
+        if kind:
             state.block(piece)
-        elif not state.drawing:
-            breaks = kind and (piece == "N" or (piece == "n" and state.wrap == _BREAKS))
-            shown = "\n" if breaks else _ESCAPES.get(piece, piece) if kind else piece
-            runs.append(Run(shown, state.look))
+        else:
+            runs.append(Run(piece, state.look))
     return Styled(tuple(runs), state.place, tuple(dict.fromkeys(state.left)))
 
 
@@ -316,26 +293,24 @@ class _State:
         self._own: _Style = own
         self._style: _Style = own  # the one \r returned to last
         self._placed: bool = False
-        self.wrap: int = sheet.wrap
         self.look: Look = own.look
         self.place: int = own.place
-        self.drawing: bool = False
-        self.left: list[str] = []
+        self.left: list[str] = list(own.left)
 
-    def block(self, tags: str) -> None:
+    def block(self, block: str) -> None:
         """A block's tags; what is before them, a comment, named ``COMMENT``."""
-        if tags.partition("\\")[0].strip():
+        if block.partition("\\")[0].strip():
             self.left.append(COMMENT)
-        for name, value, moved in _tags(tags):
-            if not moved or name in _AT_ONCE:
-                self._tag(name, value)
+        for tag in tags(block):
+            if not tag.moved or tag.name in _AT_ONCE:
+                self._tag(tag.name, tag.value)
 
     def _tag(self, name: str, value: str) -> None:
         count = whole(value)
         style = self._style
         match name:
             case "b" | "i" | "u" | "s":
-                self._switch(name, value, count)
+                self._switch(name, value)
             case "c" | "1c":
                 self.look = replace(self.look, colour=self._colour(value))
             case "fn":
@@ -353,21 +328,18 @@ class _State:
             case "r":
                 self._style = self._sheet.styles.get(value, self._own)
                 self.look = self._style.look
-            case "p":
-                self.drawing = count > 0
-                self.left += ["\\p"] if self.drawing else []
-            case "q":
-                self.wrap = count if value and count in _WRAPS else self._sheet.wrap
+                self.left += self._style.left
+            case "p":  # what it draws, no text (``shown``)
+                self.left += ["\\p"] if count > 0 else []
+            case "q":  # how its lines break (``shown``)
+                pass
             case _:
                 self.left.append(f"\\{name}")
 
-    def _switch(self, name: str, value: str, count: int) -> None:
+    def _switch(self, name: str, value: str) -> None:
         field = _SWITCHES[name]
-        if value and count in {0, 1}:
-            on = count == 1
-        elif name == "b" and count >= _LEAST_WEIGHT:
-            on = count >= _BOLD
-        else:  # none libass takes: the style's own
+        on = switched(name, value)
+        if on is None:
             on = cast("bool", getattr(self._style.look, field))
         self.look = replace(self.look, **{field: on})
 

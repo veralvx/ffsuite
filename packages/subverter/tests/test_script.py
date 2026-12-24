@@ -5,6 +5,7 @@ from subverter.script import (
     EVENT_NAMES,
     Line,
     centiseconds,
+    declared,
     header,
     lines,
     names,
@@ -13,6 +14,7 @@ from subverter.script import (
     sought,
     stamp,
     style_name,
+    tags,
     typed,
     whole,
 )
@@ -244,7 +246,14 @@ def test_blanks_are_a_space_and_a_tab_alone() -> None:
     [
         *(("", 0), ("x", 0), ("12x", 12), (" -5", -5), ("+5", 5), ("&HFF&", 255), ("0x1f", 31)),
         *(("&h 0x10", 16), ("&H-1", -1), ("4294967295", -1), ("4294902015", -65281)),
-        *(("2147483647", 2**31 - 1), ("2147483648", -(2**31)), ("&HF00000001", 1), ("&Hx", 0)),
+        *(
+            ("\t7", 7),
+            ("&h\t7", 7),
+            ("2147483647", 2**31 - 1),
+            ("2147483648", -(2**31)),
+            ("&HF00000001", 1),
+            ("&Hx", 0),
+        ),
     ],
 )
 def test_a_styles_number_is_of_32_bits(value: str, said: int) -> None:
@@ -274,3 +283,19 @@ def test_a_style_kept_by_its_name() -> None:
         "Default",
         "default",
     ]
+
+
+def test_a_tags_span_is_to_the_next_or_the_blocks_end() -> None:
+    block = r"x\b1 \i0"
+    assert [(tag.name, tag.start, tag.end) for tag in tags(block)] == [("b", 1, 5), ("i", 5, 8)]
+
+
+def test_a_styles_fields_unsaid_are_libasss() -> None:
+    """``process_style`` (ass.c): a name and a face of its own, a scale whole; any other, 0."""
+    said = declared({})
+    told = {k: v for k, v in said.items() if v != "0"}
+    assert told == {
+        "name": "Default", "fontname": "Arial", "scalex": "100", "scaley": "100", "alignment": "1",
+    }  # fmt: skip
+    assert said["fontsize"] == said["outline"] == "0"
+    assert declared({"fontname": "B"})["fontname"] == "B"

@@ -128,6 +128,8 @@ def select_flow(o: ConvertOptions) -> Flow:
     if not (sized or o.effects or o.burn_subs is not None):
         if output_ext != ext_of(o.input) or _codec_options(o) or o.metadata is not None:
             return Flow.REMUX
+        if o.loop != "once" and output_ext != "gif":
+            refuse("--loop and --loop-reverse need a .gif output")
         asks = "a size (-w, -H, -a), an effect (--vfx), subtitles (--burn-subs, --add-subs)"
         refuse(f"convert: nothing to do: give {asks}, another container, a codec or --preset")
     return Flow.PICTURE

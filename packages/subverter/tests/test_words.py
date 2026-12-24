@@ -645,6 +645,11 @@ def test_by_chunk_a_marks_text_stays_its_cues() -> None:
         ("a <00:01.500><<00:02.000>b> c", "a <<00:02.000>b> c", "a b> c"),
         # an arrow made by its loss would end the cue
         ("a --<00:02.000>> b", "a --&gt; b", "a --> b"),
+        # no reference made of two texts', but one that was; a tag between keeps them apart
+        ("a &am<00:02.000>p;lt; b", "a &amp;amp;lt; b", "a &amp;lt; b"),
+        ("a &amp<00:02.000>x &lt;b", "a &ampx &lt;b", "a &x <b"),
+        ("a &amp;<00:02.000>b", "a &amp;b", "a &b"),
+        ("a &am<b><00:02.000>p;</b>", "a &am<b>p;</b>", "a &am<b>p;</b>"),
         ("a -<00:02.000>-> b<00:02.500", "a --&gt; b", "a --> b"),
     ],
 )
@@ -1004,3 +1009,11 @@ def test_a_syllable_is_a_token_and_a_time_of_its_own() -> None:
     again = subverter.read("json", subverter.write("json", found, "word").text.encode(), "t.json")
     assert again.cues[0].text == "pepper"
     assert _words(again) == [(1000, 2000, " pep"), (2000, 3000, " per")]
+
+
+@pytest.mark.parametrize("blank", [" ", "\t", "\f"])
+def test_a_marks_text_of_two_words_is_two(blank: str) -> None:
+    # W3C's ASCII whitespace; a line break is the cue's own (test_a_words_line_break...)
+    data = f"WEBVTT\n\n00:00.000 --> 00:03.000\none <00:01.000>two{blank}three\n"
+    found = subverter.read("vtt", data.encode(), "a.vtt")
+    assert [word.text.strip() for word in found.words] == ["one", "two", "three"]

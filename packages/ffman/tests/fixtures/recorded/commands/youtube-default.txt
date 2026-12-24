@@ -1,9 +1,9 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:v.webm
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.webm
 ? ffmpeg -hide_banner -encoders
 ffman: normalising audio (opus 48000 Hz 2 ch) with preset youtube-aac
 $ env XDG_CONFIG_HOME=$FFMAN/normalize ffmpeg-normalize $WORK/source.webm -vn -sn --preset youtube-aac -o $WORK/audio.m4a -f -q
 ffman: H.264 High 320x180 @ 25.000000 fps, GOP 12, 1000 kbps two-pass
-$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.webm -map 0:v:0 -filter:v:0 format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv -c:v:0 libx264 -preset:v:0 veryslow -profile:v:0 high -pix_fmt:v:0 yuv420p -bf:v:0 2 -g:v:0 12 -flags:v:0 +cgop -coder:v:0 1 -b:v:0 1000k -enc_time_base:v:0 1/12800 -pass 1 -passlogfile $WORK/x264 -an -f null /dev/null
-$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.webm -i $WORK/audio.m4a -map 0:v:0 -map 1:a:0 -filter:v:0 format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv -c:v:0 libx264 -preset:v:0 veryslow -profile:v:0 high -pix_fmt:v:0 yuv420p -bf:v:0 2 -g:v:0 12 -flags:v:0 +cgop -coder:v:0 1 -b:v:0 1000k -enc_time_base:v:0 1/12800 -pass 2 -passlogfile $WORK/x264 -c:a copy -map_metadata 0 -map_chapters 0 -use_editlist 0 -movflags +faststart+negative_cts_offsets $HERE/.ffman.PARTIAL.mp4
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.webm -map 0:V:0 -filter:v:0 format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv -c:v:0 libx264 -preset:v:0 veryslow -profile:v:0 high -pix_fmt:v:0 yuv420p -bf:v:0 2 -g:v:0 12 -flags:v:0 +cgop -coder:v:0 1 -b:v:0 1000k -enc_time_base:v:0 1/12800 -pass 1 -passlogfile $WORK/x264 -an -f null /dev/null
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.webm -i $WORK/audio.m4a -map 0:V:0 -map 1:a:0 -filter:v:0 format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv -c:v:0 libx264 -preset:v:0 veryslow -profile:v:0 high -pix_fmt:v:0 yuv420p -bf:v:0 2 -g:v:0 12 -flags:v:0 +cgop -coder:v:0 1 -b:v:0 1000k -enc_time_base:v:0 1/12800 -pass 2 -passlogfile $WORK/x264 -c:a copy -map_metadata 0 -map_chapters 0 -use_editlist 0 -movflags +faststart+negative_cts_offsets $HERE/.ffman.PARTIAL.mp4
 v.ffman.mp4
 exit 0

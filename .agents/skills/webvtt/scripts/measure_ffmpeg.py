@@ -5,7 +5,7 @@ readings and the prose stating them, its time rule, its commands -- exiting 1 on
 
 Usage: python3 measure_ffmpeg.py [FFMPEG [PYTHON]]  (default: ffmpeg on PATH; ffprobe beside it;
 PYTHON an interpreter that imports subverter and ffman). Prints what it found;
-references/format.md's "ffmpeg" tables are this output, at ffmpeg n8.1.2.
+references/format.md's "ffmpeg" tables are this output, at ffmpeg n9.0.2.
 """
 
 import json

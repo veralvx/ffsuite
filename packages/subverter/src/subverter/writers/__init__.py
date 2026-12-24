@@ -45,6 +45,7 @@ _BY_WORD: Final[dict[str, Form]] = {
     "whisperx": replace(whisper.WHISPERX, words=True),
 }
 _BY_CHUNK: Final[dict[str, Form]] = _FORMS | {"json-full": whisper.CLI}
+_BY: Final[dict[object, dict[str, Form]]] = {None: _FORMS, "word": _BY_WORD, "chunk": _BY_CHUNK}
 
 
 def write(fmt: str, reading: Reading, by: By | None = None) -> Written:
@@ -60,12 +61,12 @@ def write(fmt: str, reading: Reading, by: By | None = None) -> Written:
     form = _FORMS.get(fmt)
     if form is None:
         refuse(f"unsupported subtitle format to write '{fmt}' ({', '.join(WRITTEN)})")
-    if by == "word":
-        if fmt not in _BY_WORD:
-            refuse(f"no word timings to write as {form.name}: it holds no time")
-        form = _BY_WORD[fmt]
-    elif by == "chunk":
-        form = _BY_CHUNK[fmt]
+    forms = _BY.get(by)
+    if forms is None:
+        refuse(f"timings by '{by}': by word or by chunk")
+    if fmt not in forms:
+        refuse(f"no word timings to write as {form.name}: it holds no time")
+    form = forms[fmt]
     count = timings(reading)
     if form.words and not count:
         refuse(f"no word timings to write as {form.name}: {reading.source} times none")

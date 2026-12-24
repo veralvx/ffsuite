@@ -6,16 +6,16 @@ description: Speech-to-text transcripts as the whisper tools write them - whispe
 # whisper transcripts
 
 What the whisper tools write besides subtitles: JSON, CSV, TSV and plain text, each defined by its
-writer alone. Everything here is read in the sources and measured -- whisper.cpp v1.8.4, FFmpeg
-n8.1.2's `whisper` filter, openai-whisper v20250625 and WhisperX v3.8.5, each writer run on the same
-transcript; Python 3's json and csv, pandas 3.0.5, jq 1.7, ffmpeg 8.1.2 and ffman reading each file.
-The full tables are in [references/format.md](references/format.md);
-[scripts/measure.py](scripts/measure.py) re-measures them and checks this file's example and time
-rule, failing on a difference (`python3 scripts/measure.py WHISPER_CPP OPENAI_WHISPER WHISPERX
-FFMPEG [PYTHON]`: the four source trees, `PYTHON` an interpreter that imports ffman). Their SubRip,
-WebVTT and LRC: the `subrip`, `webvtt` and `lrc` skills. Not here: the OpenAI API's `verbose_json`
-(ffman reads its top-level `words` into `.segments`, or alone as word cues) and faster-whisper's
-objects.
+writer alone. Everything here is read in the sources and measured -- whisper.cpp v1.9.5 (and v1.8.4,
+where the two differ), FFmpeg n9.0.2's `whisper` filter, openai-whisper v20250625 and WhisperX
+v3.8.6, each writer run on the same transcript; Python 3's json and csv, pandas 3.0.4, jq 1.8.2,
+ffmpeg 9.0.2 and ffman reading each file. The full tables are in
+[references/format.md](references/format.md); [scripts/measure.py](scripts/measure.py) re-measures
+them and checks this file's example and time rule, failing on a difference (`python3
+scripts/measure.py WHISPER_CPP OPENAI_WHISPER WHISPERX FFMPEG [PYTHON]`: the four source trees,
+`PYTHON` an interpreter that imports ffman). Their SubRip, WebVTT and LRC: the `subrip`, `webvtt`
+and `lrc` skills. Not here: the OpenAI API's `verbose_json` (ffman reads its top-level `words` into
+`.segments`, or alone as word cues) and faster-whisper's objects.
 
 ## The formats
 
@@ -23,19 +23,21 @@ objects.
 its milliseconds end in 0. A segment's text is its tokens' bytes joined, a leading space usually
 first (`" Hello"`); a token is raw bytes, so one can hold part of a UTF-8 character, and `-ml N`
 splits a segment between tokens -- at times inside a character (`-sow` splits only before a space).
-`-oj` writes `{"systeminfo", "model", "params", "result": {"language"}, "transcription": [...]}`,
-each entry `timestamps` (`"00:00:01,520"`), `offsets` (integer ms) and `text`; `-ojf` adds each
-entry's `tokens`, each `text`, `timestamps`, `offsets`, `id`, `p` and `t_dtw` (the DTW time in cs,
-`-1` without `-dtw`), special tokens by name (`[_BEG_]`, `[_TT_76]`); `-tdrz` adds each entry's
-`speaker_turn_next`. Its JSON escapes `"` and `\` alone: a tab or a newline in a text is written
-raw. `-ocsv` writes `start,end,text`, integer ms, the text always quoted, `"` doubled; `-di`
-(stereo) adds a `speaker` column (`0`, `1`, `?`). `-otxt` writes the texts alone, no time.
+`-ojf` joins a character's tokens within a segment since v1.8.5 (the first's `id`, `p` and `t_dtw`,
+the last's end); before, each is written alone. `-oj` writes `{"systeminfo", "model", "params",
+"result": {"language"}, "transcription": [...]}`, each entry `timestamps` (`"00:00:01,520"`),
+`offsets` (integer ms) and `text`; `-ojf` adds each entry's `tokens`, each `text`, `timestamps`,
+`offsets`, `id`, `p` and `t_dtw` (the DTW time, the token's end, in cs, `-1` without `-dtw`),
+special tokens by name (`[_BEG_]`, `[_TT_76]`); `-tdrz` adds each entry's `speaker_turn_next`. Its
+JSON escapes `"` and `\` alone: a tab or a newline in a text is written raw. `-ocsv` writes
+`start,end,text`, integer ms, the text always quoted, `"` doubled; `-di` (stereo) adds a `speaker`
+column (`0`, `1`, `?`). `-otxt` writes the texts alone, no time.
 
 **ffmpeg's `whisper` filter** (FFmpeg 8, built with whisper.cpp;
 `-af whisper=model=M:destination=out.json:format=json`) writes as it goes, a window at a time:
 `text`, the texts; `srt`, numbered from 0; `json`, one object a line,
 `{"start":0,"end":1520,"text":"..."}`, integer ms -- its window's start plus whisper's -- the text
-not escaped at all: a `"`, a `\` or a newline in it breaks the line's JSON. Each text loses its
+not escaped at all: a `"`, a `\` or a newline in it breaks the line's JSON. FFmpeg 9.1 adds `"language":"en"`; its master escapes the text. Each text loses its
 first character when that is whitespace, and every `[BLANK_AUDIO]`, in any case; a segment left
 empty is skipped.
 
@@ -66,21 +68,21 @@ or `.txt` ("Invalid data found when processing input") -- but a `.txt` whose fir
 `[` (WhisperX's `[SPEAKER_00]: `, a `[Music]`), which opens as an LRC (`lrc_probe`), no line timed:
 no cue. A `-` below: not that reader's format.
 
-| Where                                               | Python (`json`, `csv`)                                                                                                                    | pandas                                         | jq                                                | ffman                                             |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------- | ------------------------------------------------- |
-| whisper-cli `-oj`, a tab or newline in a text (raw) | refused: "Invalid control character"                                                                                                      | -                                              | refused: "control characters ... must be escaped" | read, a space                                     |
-| `-ojf`, a character split across tokens             | refused: not UTF-8                                                                                                                        | -                                              | each lone byte U+FFFD: the character lost         | joined into the token where it starts             |
-| WhisperX's `NaN`                                    | `nan`                                                                                                                                     | -                                              | `null`                                            | no time: that segment dropped, noted              |
-| the filter's `json`, one object a line              | refused whole ("Extra data"); a `"` in a text breaks its line                                                                             | -                                              | one value a line; a `"` breaks it                 | read by its form: each text as written            |
-| whisper-cli's CSV, a newline in a quoted text       | one record                                                                                                                                | one row                                        | -                                                 | one cue, a space                                  |
-| OpenAI's and WhisperX's TSV, a newline in a text    | the rest a row of one field                                                                                                               | a row more: its `start` the rest, NaN after it | -                                                 | read back into its record, a space, noted         |
-| Their TSV, a text or a line of it opening with `"`  | read as quoted: its `"` dropped, one left open taking the rows after it into its text; `quoting=csv.QUOTE_NONE` reads it as written       | as Python's `csv`                              | -                                                 | read as written                                   |
-| A text `NA`, `None`, `null`, `nan` or empty         | as written                                                                                                                                | NaN (`keep_default_na=False` keeps it)         | -                                                 | as written (empty: no cue)                        |
-| A UTF-8 BOM                                         | `json.loads(bytes)` skips it; text decoded `utf-8` refused ("Unexpected UTF-8 BOM": decode `utf-8-sig`); `csv` keeps it in the first name | skipped                                        | skipped                                           | skipped                                           |
-| UTF-16, its BOM                                     | `json.loads(bytes)` reads it; `csv` needs its encoding named                                                                              | needs `encoding=`                              | refused                                           | read: CSV, TSV, JSON                              |
-| Times                                               | as written: floats                                                                                                                        | integers; floats or text where a row breaks    | as written                                        | whole ms, half up, from the decimal written       |
-| A text's `<`, `{`, `\`                              | as written                                                                                                                                | as written                                     | as written                                        | as written: none of these writers marks a text up |
-| `.txt`; `.aud`                                      | -                                                                                                                                         | -                                              | -                                                 | refused: no times; not a format it reads          |
+| Where                                                 | Python (`json`, `csv`)                                                                                                                    | pandas                                         | jq                                                | ffman                                             |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------- | ------------------------------------------------- |
+| whisper-cli `-oj`, a tab or newline in a text (raw)   | refused: "Invalid control character"                                                                                                      | -                                              | refused: "control characters ... must be escaped" | read, a space                                     |
+| `-ojf` before v1.8.5, a character split across tokens | refused: not UTF-8                                                                                                                        | -                                              | each lone byte U+FFFD: the character lost         | joined into the token where it starts             |
+| WhisperX's `NaN`                                      | `nan`                                                                                                                                     | -                                              | `null`                                            | no time: that segment dropped, noted              |
+| the filter's `json`, one object a line                | refused whole ("Extra data"); a `"` in a text breaks its line                                                                             | -                                              | one value a line; a `"` breaks it                 | read by its form: each text as written            |
+| whisper-cli's CSV, a newline in a quoted text         | one record                                                                                                                                | one row                                        | -                                                 | one cue, a space                                  |
+| OpenAI's and WhisperX's TSV, a newline in a text      | the rest a row of one field                                                                                                               | a row more: its `start` the rest, NaN after it | -                                                 | read back into its record, a space, noted         |
+| Their TSV, a text or a line of it opening with `"`    | read as quoted: its `"` dropped, one left open taking the rows after it into its text; `quoting=csv.QUOTE_NONE` reads it as written       | as Python's `csv`                              | -                                                 | read as written                                   |
+| A text `NA`, `None`, `null`, `nan` or empty           | as written                                                                                                                                | NaN (`keep_default_na=False` keeps it)         | -                                                 | as written (empty: no cue)                        |
+| A UTF-8 BOM                                           | `json.loads(bytes)` skips it; text decoded `utf-8` refused ("Unexpected UTF-8 BOM": decode `utf-8-sig`); `csv` keeps it in the first name | skipped                                        | skipped                                           | skipped                                           |
+| UTF-16, its BOM                                       | `json.loads(bytes)` reads it; `csv` needs its encoding named                                                                              | needs `encoding=`                              | refused                                           | read: CSV, TSV, JSON                              |
+| Times                                                 | as written: floats                                                                                                                        | integers; floats or text where a row breaks    | as written                                        | whole ms, half up, from the decimal written       |
+| A text's `<`, `{`, `\`                                | as written                                                                                                                                | as written                                     | as written                                        | as written: none of these writers marks a text up |
+| `.txt`; `.aud`                                        | -                                                                                                                                         | -                                              | -                                                 | refused: no times; not a format it reads          |
 
 ## What each holds
 
@@ -198,10 +200,10 @@ read it as written. ffman reads two sentences, `Good morning, everyone.` from 0.
 
 ## Sources
 
-whisper.cpp v1.8.4 (`examples/cli/cli.cpp`, `examples/common-whisper.cpp`, `src/whisper.cpp`);
-FFmpeg n8.1.2 (`libavfilter/af_whisper.c`); openai-whisper v20250625 (`whisper/utils.py`,
-`transcribe.py`, `timing.py`); WhisperX v3.8.5 (`whisperx/utils.py`, `alignment.py`, `asr.py`);
-RFC 8259 (JSON), RFC 4180 (CSV); pandas 3.0.5, jq 1.7, ffmpeg 8.1.2 (`libavformat/lrcdec.c`);
+whisper.cpp v1.9.5 (`examples/cli/cli.cpp`, `examples/common-whisper.cpp`, `src/whisper.cpp`);
+FFmpeg n9.0.2 (`libavfilter/af_whisper.c`); openai-whisper v20250625 (`whisper/utils.py`,
+`transcribe.py`, `timing.py`); WhisperX v3.8.6 (`whisperx/utils.py`, `alignment.py`, `asr.py`);
+RFC 8259 (JSON), RFC 4180 (CSV); pandas 3.0.4, jq 1.8.2, ffmpeg 9.0.2 (`libavformat/lrcdec.c`);
 subverter's `readers/whisper.py`, `readers/whisper_filter.py`, `readers/table.py`,
 `readers/utf8.py`, ffman's `subs/markup.py`; WhisperX's `alignment.py` at each tag from 3.0.0 to
 3.8.6. Measurements: `scripts/measure.py`.

@@ -30,7 +30,6 @@ SOURCE = (
 )
 type Streams = tuple[frozenset[tuple[str, str]], ...]
 BARE: Final = frozenset[tuple[str, str]]()  # a stream of no tags
-NOTHING: Final = (Metadata(), "ffmetadata")
 CHAPTERS = [(Fraction(0), "One"), (Fraction(17, 10), "Two"), (Fraction(5, 2), "Three")]
 
 
@@ -190,7 +189,7 @@ def test_a_tag_is_missing_unless_read_back_by_its_name_or_ffmpegs_for_it(
 
     trial = Mock(return_value=Trial(None, tags))
     monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
-    media = Media(None, None, (), (), None, None)
+    media = Media(None, (), (), (), None, None)
     notes = tagging(Runner(dry_run=True), Given(media, "s.mka", given), [], ext).notes
     line = f"the tags {missing}: a .{ext} holds them not: left out"
     assert notes == ((line,) if missing else ())
@@ -216,13 +215,12 @@ def test_the_medias_tags_asked_of_a_trial(
     chapter = "CHAPTER001" if ext == "flac" else "EMPTY"
     trial = Mock(return_value=Trial(None, frozenset({"title"})))
     monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
-    monkeypatch.setattr("ffman.jobs.convert.tagging.read_input", Mock(return_value=NOTHING))
     # EMPTY: a tag of no text, no loss
     named = {"title": "T", "MOOD": "m", "EMPTY": "", "language": "eng", "ENCODER": "e"}
     named[chapter] = "x" if ext == "flac" else ""
     video = Mock(spec=Video) if picture else None
     tags = tuple(named.items())
-    media = Media(video, None, (), (), None, None, tags=tags, tags_on_stream=on_stream)
+    media = Media(video, (), (), (), None, None, tags=tags, tags_on_stream=on_stream)
     runner = Runner(dry_run=True)
     notes = tagging(runner, Given(media, "s.mka"), ["-i", "s"], ext).notes
     assert notes == (f"the tags {missing}: a .{ext} holds them not: left out",)
@@ -247,7 +245,7 @@ def test_an_oggs_language_is_its_streams(
     trial = Mock(return_value=Trial(None, frozenset(), streams))
     monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
     tags = (("Language", "deu"),)
-    media = Media(Mock(spec=Video), None, (), (), None, None, tags, tags_on_stream=True)
+    media = Media(Mock(spec=Video), (), (), (), None, None, tags, tags_on_stream=True)
     told = tagging(Runner(dry_run=True), Given(media, "s.opus"), [], ext)
     line = f"the tags Language: a .{ext} holds them not: left out"
     assert told == Tagging((), (line,) if noted else ())
@@ -258,7 +256,7 @@ def test_a_lost_language_adds_to_the_tags_lost(monkeypatch: pytest.MonkeyPatch) 
     trial = Mock(return_value=Trial(None, frozenset(), (BARE,)))
     monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
     tags = (("MOOD", "m"), ("language", "deu"))
-    media = Media(None, None, (), (), None, None, tags, tags_on_stream=True)
+    media = Media(None, (), (), (), None, None, tags, tags_on_stream=True)
     told = tagging(Runner(dry_run=True), Given(media, "s.opus"), [], "mov")
     assert told.notes == ("the tags MOOD, language: a .mov holds them not: left out",)
 
@@ -268,12 +266,54 @@ def test_a_tag_past_an_argument_is_not_given(monkeypatch: pytest.MonkeyPatch) ->
     longest, past = ("l", "é" * 65534 + "x"), ("p", "é" * 65535)
     trial = Mock(return_value=Trial(None, frozenset({"l", "t"})))
     monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
-    media = Media(
-        None, None, (), (), None, None, (longest, past, ("t", "a=b")), tags_on_stream=True
-    )
+    media = Media(None, (), (), (), None, None, (longest, past, ("t", "a=b")), tags_on_stream=True)
     told = tagging(Runner(dry_run=True), Given(media, "s.opus"), [], "m4a")
     assert told.args == ("-metadata", "=".join(longest), "-metadata", "t=a=b")
     assert told.notes == ("the tags p: a .m4a holds them not: left out",)
+
+
+def test_a_chapter_past_an_argument_is_told(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("ffman.jobs.convert.output.trial", Mock(return_value=Trial(None)))
+    chapters = (Chapter(Fraction(0), None, (Tag("title", "x" * 131072),)),)
+    media = Media(None, (), (), (), None, None, chapters=chapters)
+    told = tagging(Runner(dry_run=True), Given(media, "s.opus"), [], "ogg")
+    assert told.args[-2:] == ("-metadata", "CHAPTER000=00:00:00.000")
+    assert told.notes == ("the tags CHAPTER000NAME: 128 KiB or longer: left out",)
+
+
+def test_a_chapter_of_an_argument_s_bytes_is_told(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The longest tag given is a byte under them, its NUL among them; each past it is named."""
+    monkeypatch.setattr("ffman.jobs.convert.output.trial", Mock(return_value=Trial(None)))
+    at, under = 131072 - len("CHAPTER000NAME="), 131071 - len("CHAPTER000NAME=")
+    chapters = tuple(
+        Chapter(Fraction(k), None, (Tag("title", "x" * size),))
+        for k, size in enumerate((at, under, at))
+    )
+    media = Media(None, (), (), (), None, None, chapters=chapters)
+    told = tagging(Runner(dry_run=True), Given(media, "s.opus"), [], "ogg")
+    assert told.args[-2:] == ("-metadata", "CHAPTER002=00:00:02.000")
+    assert f"CHAPTER001NAME={'x' * under}" in told.args
+    left = "the tags CHAPTER000NAME, CHAPTER002NAME: 128 KiB or longer: left out"
+    assert told.notes == (left,)
+
+
+def test_a_flac_s_chapters_are_its_comments_whatever_its_name(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    held = Mock(return_value=(("CHAPTER000", "00:00:01.000"), ("CHAPTER000NAME", "One")))
+    monkeypatch.setattr(flac, "comments", held)
+    monkeypatch.setattr("ffman.jobs.convert.output.trial", Mock(return_value=Trial(None)))
+    source = str(tmp_path / "misnamed.oga")
+    told = tagging(
+        Runner(dry_run=True), Given(Media(None, (), (), (), None, None), source), [], "ogg"
+    )
+    held.assert_called_once_with(source)
+    assert told.args[-4:] == (
+        "-metadata",
+        "CHAPTER000=00:00:01.000",
+        "-metadata",
+        "CHAPTER000NAME=One",
+    )
 
 
 OGGS: Final = ("ogg", "oga", "ogv", "spx", "opus")
@@ -283,9 +323,6 @@ def ogg(
     monkeypatch: pytest.MonkeyPatch, given: Given, *trials: Streams, ext: str = "ogg"
 ) -> tuple[Tagging, Mock]:
     """An Ogg's tagging, its trials' streams ``trials``."""
-    monkeypatch.setattr(
-        "ffman.jobs.convert.tagging._media_chapters", Mock(return_value=((), "", ()))
-    )
     trial = Mock(side_effect=[Trial(None, frozenset(), streams) for streams in trials])
     monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
     return tagging(Runner(dry_run=True), given, ["-i", "s"], ext), trial
@@ -296,7 +333,7 @@ def test_an_oggs_lone_stream_takes_the_medias_tags(
     monkeypatch: pytest.MonkeyPatch, ext: str
 ) -> None:
     tags = (("title", "Song"), ("ALBUMARTIST", "A"), ("EMPTY", ""), ("encoder", "e"))
-    media = Media(None, None, (), (), None, None, tags)
+    media = Media(None, (), (), (), None, None, tags)
     own = frozenset({("title", "Stereo"), ("album_artist", "A")})
     fixed = frozenset({("title", "Song"), ("album_artist", "A")})
     told, trial = ogg(monkeypatch, Given(media, "s.mka"), (own,), (fixed,), ext=ext)
@@ -317,14 +354,14 @@ def test_an_oggs_lone_stream_takes_the_medias_tags(
 def test_an_ogg_of_streams_keeps_their_own(
     monkeypatch: pytest.MonkeyPatch, streams: Streams, notes: bool
 ) -> None:
-    media = Media(None, None, (), (), None, None, (("title", "Song"),))
+    media = Media(None, (), (), (), None, None, (("title", "Song"),))
     told, _ = ogg(monkeypatch, Given(media, "s.mka"), streams)
     line = "the tags title: the .ogg's streams have their own: left out"
     assert told == Tagging((), (line,) if notes else ())
 
 
 def test_a_tags_name_is_matched_by_its_lower_case(monkeypatch: pytest.MonkeyPatch) -> None:
-    media = Media(None, None, (), (), None, None, (("ß", "1"), ("SS", "2")))  # one, upper-cased
+    media = Media(None, (), (), (), None, None, (("ß", "1"), ("SS", "2")))  # one, upper-cased
     told, trial = ogg(monkeypatch, Given(media, "s.mka"), (BARE,), (BARE,))
     assert told.notes == ("the tags ß, SS: the .ogg's streams have their own: left out",)
     runner = cast("Runner", trial.mock_calls[1].args[0])
@@ -359,7 +396,7 @@ def test_the_values_of_one_name_are_read_joined(
     monkeypatch: pytest.MonkeyPatch, comment: str, streams: Streams, lost: str
 ) -> None:
     tags = (("description", "d;1"), ("COMMENT", comment))
-    media = Media(None, None, (), (), None, None, tags)
+    media = Media(None, (), (), (), None, None, tags)
     told, _ = ogg(monkeypatch, Given(media, "s.mka"), streams, streams)
     line = f"the tags {lost}: the .ogg's streams have their own: left out"
     assert told.notes == ((line,) if lost else ())
@@ -371,7 +408,7 @@ def test_the_values_of_one_name_are_read_joined(
 def test_a_streams_language_is_the_true_one(
     monkeypatch: pytest.MonkeyPatch, own: str, given: tuple[str, ...]
 ) -> None:
-    media = Media(None, None, (), (), None, None, (("LANGUAGE", "eng"),))
+    media = Media(None, (), (), (), None, None, (("LANGUAGE", "eng"),))
     told, _ = ogg(
         monkeypatch,
         Given(media, "s.mka"),
@@ -385,7 +422,7 @@ def test_a_file_replaces_an_oggs_tags(monkeypatch: pytest.MonkeyPatch, tmp_path:
     given = tmp_path / "m.ffmeta"
     _ = given.write_text(";FFMETADATA1\ntitle=New\nMOOD=m\nCHAPTER009URL=u\n")
     tags = (("title", "Old"), ("artist", "A"), ("Language", "eng"), ("ENCODER", "e"))
-    media = Media(None, None, (), (), None, None, tags, tags_on_stream=True)
+    media = Media(None, (), (), (), None, None, tags, tags_on_stream=True)
     lost = (frozenset({("title", "New")}),)
     told, trial = ogg(monkeypatch, Given(media, "s.ogg", given), lost)
     cleared = ("-metadata:s", "title=", "-metadata:s", "artist=")
@@ -406,15 +443,13 @@ def test_a_tag_of_a_chapters_name_gives_way_noted(
         Chapter(Fraction(0), None, (Tag("title", "One"),)),
         Chapter(Fraction(1), None, (Tag("title", "Two"),)),
     )
-    held = Mock(return_value=(chapters, "ffmetadata", ()))
-    monkeypatch.setattr("ffman.jobs.convert.tagging._media_chapters", held)
     trial = Mock(return_value=Trial(None, frozenset({"title"}), (frozenset({("title", "T")}),)))
     monkeypatch.setattr("ffman.jobs.convert.output.trial", trial)
     pairs, _ = vorbis.comments(between(Metadata(chapters=chapters), "ffmetadata", "vorbis").meta)
     (first, at), (name, _title), (second, _at), *_ = pairs
     mine = ((name.lower(), "Mine"), (second, "Mine"))
     tags = (("title", "T"), (first, at), *mine, ("CHAPTER077URL", "u"))
-    media = Media(None, None, (), (), None, None, tags)
+    media = Media(None, (), (), (), None, None, tags, chapters=chapters)
     told = tagging(Runner(dry_run=True), Given(media, "s.mka"), [], ext)
     why = f"the tags {name.lower()}, {second}: the chapters are written by these names: left out"
     cleared = [

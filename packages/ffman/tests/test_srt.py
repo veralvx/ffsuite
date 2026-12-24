@@ -10,10 +10,10 @@ import pytest
 import subverter
 from hypothesis import given
 from hypothesis import strategies as st
-from subverter.transcript import Chunk
 
 from ffman.cli import main
 from ffman.subs.srt import srt
+from ffman.subs.transcript import Chunk
 from tests.support.ingesting import ingested
 from tests.support.media import tool
 from tests.support.transcripts import ATTACHED, HOSTILE, encoded

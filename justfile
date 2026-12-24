@@ -141,7 +141,7 @@ release package semver:
         echo "error: main is not origin/main: push (and let CI pass) or pull first" >&2; exit 1
     fi
     # cog counts from the package's latest tag (0.0.0 before its first), so the version the
-    # package carries is tagged on origin -- each 0.1.0, published by hand, too (CONTRIBUTING.md)
+    # package carries is tagged on origin
     current=$(uv version --package "$package" --short)
     if ! git ls-remote --exit-code --tags origin "refs/tags/$package-v$current" >/dev/null; then
         echo "error: $package-v$current is not on origin: tag it and push it first" >&2; exit 1
@@ -150,6 +150,16 @@ release package semver:
     next=${tag#"$package-v"}
     if [ "$next" = "$current" ] || ! printf '%s\n' "$current" "$next" | sort -C -V; then
         echo "error: $tag is not above $package $current" >&2; exit 1
+    fi
+    # cog takes the bump asked, its commits' breaking change or not (measured): below 1.0 one takes a
+    # minor at least, as the ranges of ffman's requirements (`<0.2`) have it; from 1.0, a major
+    if git log "$package-v$current..HEAD" --format='%s%n%b' -- "packages/$package" |
+        grep -E '^[a-z]+(\([^)]*\))?!: |^BREAKING[ -]CHANGE: ' >&2; then
+        IFS=. read -r major minor _ <<<"$current"
+        if [ "$major" = 0 ]; then least="0.$((minor + 1)).0"; else least="$((major + 1)).0.0"; fi
+        if ! printf '%s\n' "$least" "$next" | sort -C -V; then
+            echo "error: $package has breaking changes since $current: $least at least" >&2; exit 1
+        fi
     fi
     # ffman's requirements, which uv's lock ignores for a workspace member (measured): a library's
     # next version within ffman's range; for ffman, each library released as the workspace holds

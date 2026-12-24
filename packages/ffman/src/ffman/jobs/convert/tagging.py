@@ -23,7 +23,7 @@ from ffman.errors import FfmanError, refuse
 from ffman.jobs.convert import output
 from ffman.jobs.meta.io import applied, read_input
 from ffman.media import flac
-from ffman.media.paths import ext_of
+from ffman.media.paths import ext_of, file_url
 from ffman.media.probe import Media
 from ffman.media.run import Runner
 from ffman.plan.encode import family
@@ -65,7 +65,7 @@ def tagging(runner: Runner, given: Given, held: list[str], ext: str) -> Tagging:
 
     ``held``: the job's trial, its metadata mapped, already known held (3.11).
     """
-    meta = read_input(str(given.applied), runner)[0] if given.applied is not None else None
+    meta = read_input(str(given.applied), runner).meta if given.applied is not None else None
     tags = [(tag.name, tag.value) for tag in meta.tags] if meta else list(given.media.tags)
     # an empty tag says nothing: no loss
     asked = [(name, value) for name, value in tags if value and name.lower() not in _MUXERS]
@@ -73,9 +73,9 @@ def tagging(runner: Runner, given: Given, held: list[str], ext: str) -> Tagging:
     args, notes = write(runner, given, asked, held, ext)
     if ext not in COMMENTED:
         return Tagging(tuple(args), tuple(notes))
-    chapters, fmt, read = (
-        (meta.chapters, "ffmetadata", ()) if meta else _media_chapters(runner, given.source)
-    )
+    own, read = _own_chapters(given.source) if meta is None else ((), ())
+    chapters = own or (meta or given.media).chapters
+    fmt: Format = "vorbis" if own else "ffmetadata"
     notes.extend(read)  # told with the job's others (F6)
     if not chapters:
         return Tagging(tuple(args), tuple(notes))
@@ -83,19 +83,26 @@ def tagging(runner: Runner, given: Given, held: list[str], ext: str) -> Tagging:
     converted = convert(Metadata(chapters=chapters), fmt, "vorbis")
     pairs, written = vorbis.comments(converted.meta)
     cleared, lost = _clashing(tags, pairs)
-    notes += [*lost, *converted.notes, *written]
+    long = too_long(pairs)
+    notes += [*lost, *converted.notes, *written, *([long] if long else [])]
     # encoder= first: ffmpeg's dictionary moves its last entry into the slot of one replaced
     # (dict.c), and the muxer replaces encoder -- else the last title would precede its time
-    args += ["-map_chapters", "-1", *_metadata([("encoder", "")]), *cleared, *_metadata(pairs)]
+    args += ["-map_chapters", "-1", *metadata([("encoder", "")]), *cleared, *metadata(pairs)]
     return Tagging(tuple(args), tuple(notes))
 
 
-def _metadata(tags: Iterable[tuple[str, str]], where: str = "") -> list[str]:
+def metadata(tags: Iterable[tuple[str, str]], where: str = "") -> list[str]:
     """Each tag as ffmpeg takes it: its value raw, an empty one removing the name."""
     given = (f"{name}={value}" for name, value in tags)
     return [
         arg for tag in given if len(tag.encode()) < _ARGUMENT for arg in (f"-metadata{where}", tag)
     ]
+
+
+def too_long(tags: Iterable[tuple[str, str]]) -> str | None:
+    """The note of the tags ``metadata`` leaves out: past the bytes the system gives an argument."""
+    names = [name for name, value in tags if len(f"{name}={value}".encode()) >= _ARGUMENT]
+    return f"the tags {', '.join(names)}: 128 KiB or longer: left out" if names else None
 
 
 def _clashing(
@@ -107,7 +114,7 @@ def _clashing(
     lost = [name for name, value in tags if chapters.get(name.upper(), value) != value]
     cleared = [(name, "") for name in names]
     why = f"the tags {', '.join(lost)}: the chapters are written by these names: left out"
-    return [*_metadata(cleared), *_metadata(cleared, ":s")], (why,) if lost else ()
+    return [*metadata(cleared), *metadata(cleared, ":s")], (why,) if lost else ()
 
 
 def _into_file(
@@ -125,7 +132,7 @@ def _into_file(
         if family(ext) in _TRACKED:  # its language is its stream's, copied: no word on the file
             language = next((tag for tag in asked if tag[0].lower() == "language"), None)
             asked = [tag for tag in asked if tag != language]
-        args = _metadata(asked)
+        args = metadata(asked)
     # an MP4 of no packet has no track read, and of sound alone few of its tags (measured)
     seconds = _HEARD if mp4 and (language or given.media.video is None) else "0"
     if not asked and language is None:
@@ -150,12 +157,12 @@ def _into_ogg(
         own = given.media.tags if given.media.tags_on_stream else ()
         stays = _MUXERS | {"language"}
         old = [(name, "") for name, _ in own if name.lower() not in stays]
-        args = _metadata([*old, *asked], ":s")
+        args = metadata([*old, *asked], ":s")
     if not asked:
         return args, []
     streams, lost = _unheld(runner, asked, [*held, *args], ext)
     if lost and streams == 1 and given.applied is None:
-        args = _metadata(lost, ":s")
+        args = metadata(lost, ":s")
         _, lost = _unheld(runner, asked, [*held, *args], ext)
     names = ", ".join(name for name, _ in lost)
     why = f"the tags {names}: the .{ext}'s streams have their own: left out"
@@ -191,29 +198,20 @@ def _unheld(
     return len(streams), lost if streams else []  # none read: no loss known
 
 
-def _media_chapters(
-    runner: Runner, source: str
-) -> tuple[tuple[Chapter, ...], Format, tuple[str, ...]]:
-    """The media's chapters, and the format they are in -- only here is reading them worth a run.
+def _own_chapters(source: str) -> tuple[tuple[Chapter, ...], tuple[str, ...]]:
+    """A FLAC's chapters from its own comment block, byte-exact (``media.flac``); none, the probe's.
 
-    A FLAC's from its own comment block, byte-exact (``media.flac``): ffmpeg reads a FLAC with
-    a CUESHEET block with the block's tracks overwriting the comments' chapters of the same id
-    (flacdec.c, avpriv_new_chapter: measured), and a text export cannot tell a value's line
-    break from two comments. Malformed comments are read as ffmpeg reads them, noted.
+    ffmpeg reads a FLAC with a CUESHEET block with the block's tracks overwriting the comments'
+    chapters of the same id (flacdec.c, avpriv_new_chapter: measured), and a text export cannot
+    tell a value's line break from two comments. Malformed comments are read as ffmpeg reads
+    them, noted.
     """
-    noted: tuple[str, ...] = ()
-    if ext_of(source) == "flac":
-        held = [
-            (name, value) for name, value in flac.comments(source) or () if _CHAPTER.fullmatch(name)
-        ]
-        if held:
-            try:
-                return vorbis.read(vorbis.text(held), source).chapters, "vorbis", ()
-            except ffmeta.Error as malformed:  # ffmpeg skips what it cannot read: so do we, said
-                why = f"the source's chapter comments: {malformed}: read as ffmpeg reads them"
-                noted = (why,)
-    meta, fmt = read_input(source, runner)
-    return meta.chapters, fmt, noted
+    comments = flac.comments(source) or ()
+    held = [(name, value) for name, value in comments if _CHAPTER.fullmatch(name)]
+    try:
+        return vorbis.read(vorbis.text(held), source).chapters, ()
+    except ffmeta.Error as malformed:  # ffmpeg skips what it cannot read: so do we, said
+        return (), (f"the source's chapter comments: {malformed}: read as ffmpeg reads them",)
 
 
 def _dropped(
@@ -303,7 +301,7 @@ def _attached(runner: Runner, source: str, media: Media) -> Applied:
             f"-dump_attachment:t:{index}",
             str(dumped),
         ]
-        _ = runner.capture([*dump, "-i", source])
+        _ = runner.capture([*dump, "-i", file_url(source)])
         try:
             if not dumped.is_file():
                 refuse("ffmpeg extracted none")  # as the cover's (3.15)

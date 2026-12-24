@@ -143,7 +143,8 @@ def test_a_note_quotes_a_name_or_a_value_shown(
         ),
         pytest.param(
             lambda: _edited(_disc(), ChapterText(sets=(f"1:{_NAME}=x",))),
-            f"--chapter-set 1:{_QUOTED}: a cue's track holds no {_QUOTED}",
+            f"--chapter-set 1:{_QUOTED}: a cue's track holds no {_QUOTED}"
+            + " (it holds: title, performer, ISRC, REPLAYGAIN_TRACK_GAIN, REPLAYGAIN_TRACK_PEAK)",
             id="track-holds-no",
         ),
     ],

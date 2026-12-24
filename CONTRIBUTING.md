@@ -73,7 +73,7 @@ just build    # each package's sdist and wheel, into dist/ (the root itself is n
 
 Each package is released on its own: `just release <ffman|ffmeta|subverter> <major|minor|patch>`,
 from a clean `main` equal to `origin/main`. It runs no tests: push first and release once CI is
-green on that commit. It refuses a version not above the package's own, or a package whose current
+green on that commit. It refuses a version not above the package's own, one too low for a breaking change since its last (`!`, or `BREAKING CHANGE:`), or a package whose current
 version's tag is not on `origin`, and lets cocogitto set the version (`uv version`, the lock), write
 the package's `CHANGELOG.md` (git-cliff, `cliff.toml`) and commit both. It then tags
 `<package>-v<version>` and pushes the commit and that tag together. The tag runs `publish.yml`: the
@@ -82,14 +82,6 @@ changelog's new section; ffman's tag runs `image.yml` too, its image (`.#image-f
 `ghcr.io/veralvx/ffman`. `just changelog <package> --unreleased` shows that section before the
 release.
 
-- Each package's 0.1.0 was published by hand (from 89d5487). Before the first `just release`, tag it
-  `<package>-v0.1.0`, annotated, at the last commit touching its folder before 89d5487, which builds
-  the same files byte for byte -- ffman 33b6f55, ffmeta 71688f8, subverter 6827d02 -- and push the
-  three tags with the workflows `Publish` and `Release` disabled (`gh workflow disable`, then
-  `enable`): PyPI holds their files, and a tag runs the workflows of its own commit, where
-  `release.yml` still stands (gone from `main`, gh may not find it to disable: left on, it fails
-  there, releasing nothing -- no changelog yet). cocogitto counts from a package's latest tag, and
-  git-cliff's `--include-path` sees only commits touching the package: a tag elsewhere is lost.
 - Release a library before an ffman that needs it: ffman's wheel requires both libraries. For ffman,
   the release refuses a library whose source is not its latest release's, a release not on PyPI (its
   Publish run failed, or every file yanked; PyPI's Simple API, `RELEASE_INDEX_URL` naming another

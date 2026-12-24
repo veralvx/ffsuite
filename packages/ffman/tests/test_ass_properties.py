@@ -3,9 +3,9 @@ from itertools import groupby
 
 import pytest
 from hypothesis import given, settings
-from subverter.transcript import Transcript
 
 from ffman.subs.ass import Style, script
+from ffman.subs.transcript import Transcript
 from tests.support.subtitles import FRAMES, POS, STYLES, libass_reads, transcripts
 
 EVENT = re.compile(
@@ -65,7 +65,7 @@ def test_libass_draws_each_text_as_written(
     assert shown == texts
 
 
-_LIT = re.compile(r"\{\\alpha&H00&[^}]*\}(.*)\{\\r\\alpha&HFF&\}")  # layer 1's lit word
+_LIT = re.compile(r"\{\\1a&H00&[^}]*\}(.*)\{\\r\\alpha&HFF&\}")  # layer 1's lit word
 
 
 @settings(max_examples=300, deadline=None)

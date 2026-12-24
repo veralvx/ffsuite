@@ -1,3 +1,3 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.mp4
 ffman: error: this WhisperX JSON is word-level (e.g. whisper-cli -sow/-ml 1): --overlay-mode chunk-word needs sentences with their words
 exit 1

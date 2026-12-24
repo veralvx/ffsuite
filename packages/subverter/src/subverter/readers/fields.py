@@ -12,7 +12,7 @@ from typing import Final
 
 from subverter._values import round_half_up
 
-__all__ = ["exact", "json_number", "ms", "number", "time_ms"]
+__all__ = ["exact", "json_int", "json_number", "ms", "number", "time_ms"]
 
 # a decimal, as jq's tonumber and awk read one: ASCII digits, a sign, a fraction, an exponent
 # (Python's float() also takes "1_000", other scripts' digits, "nan" and "inf"); its groups:
@@ -73,6 +73,15 @@ def json_number(text: str) -> Fraction | float:
     """``json.loads``'s ``parse_float``: the number exactly; past a double, the float JSON gave."""
     found = exact(text)
     return found if found is not None else float(text)
+
+
+def json_int(text: str) -> int | Fraction | float:
+    """``json.loads``'s ``parse_int``: past a double, as ``json_number`` reads it.
+
+    CPython's ``int`` refuses a text of 4300 digits (``sys.set_int_max_str_digits``), as though
+    the JSON were none.
+    """
+    return int(text) if len(text) <= _HIGHEST else json_number(text)
 
 
 def ms(value: Fraction | None, per_unit: int) -> int | None:

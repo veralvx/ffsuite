@@ -8,7 +8,7 @@ from fractions import Fraction
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
-from subverter.readers.fields import exact, json_number, ms, number
+from subverter.readers.fields import exact, json_int, json_number, ms, number
 
 
 @pytest.mark.parametrize(
@@ -23,6 +23,8 @@ from subverter.readers.fields import exact, json_number, ms, number
         ("-1e-500", Fraction(0)),
         ("0e999999999", Fraction(0)),
         ("1e400", None),
+        ("1e", None),
+        ("1e+", None),
         ("x", None),
         # refused in one pass, no split of the digits tried (17 s, a side of a line with -->)
         pytest.param("1" * 20000 + "x", None, id="20000 digits, then no digit"),
@@ -130,3 +132,11 @@ def test_a_time_of_a_doubles_largest_is_read_one_past_it_is_none() -> None:
 
 def test_a_json_number_past_a_double_is_the_float_json_gives() -> None:
     assert json_number("1e400") == math.inf
+
+
+def test_a_json_integer_is_one_to_a_doubles_digits() -> None:
+    longest, past = "9" * 308, "9" * 310
+    assert json_int(longest) == int(longest)
+    assert isinstance(json_int(longest), int)
+    assert json_int(past) == math.inf  # past a double's range
+    assert isinstance(json_int("1" * 309), Fraction)

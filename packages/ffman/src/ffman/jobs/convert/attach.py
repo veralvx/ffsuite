@@ -57,19 +57,21 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     named = ["-f", "ass"] if transcript.fmt in PASSED_THROUGH else []
     inputs = ["-i", file_url(o.input), *named, "-i", file_url(track)]
     extra, kept = kept_metadata(inputs, tags.path)
-    whole = [*maps, "-map", "1:s:0", *kept, "-c", "copy"]
+    data = output.data(runner, media, file_url(o.input), out_ext)
+    whole = [*maps, "-map", "1:s:0", *data.args, *kept, "-c", "copy"]
     args = [*inputs, *extra, *whole, *copied, *tagged, *container_flags(out_ext)]
     labelled = tagging.tagging(runner, tagging.Given(media, o.input, tags.path), args, out_ext)
     attached = attachments(media, ext_of(o.input), out_ext)  # carried by the maps, within a family
     job = covers.Job(
         file_url(o.input),
         tuple(args),
-        media.pictures,
+        len(media.pictures),
         len(media.attachments) if attached.carry else 0,
     )
     cover = covers.kept(runner, media, out_ext, job)  # as every flow (3.15)
     for line in (
         *tags.notes,
+        *data.notes,
         *cover.notes,
         *([attached.note] if attached.note else []),
         *labelled.notes,

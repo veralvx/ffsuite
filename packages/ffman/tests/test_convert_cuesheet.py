@@ -171,15 +171,16 @@ def test_a_block_without_metaflac_noted_the_job_done(
     )
 
 
-def test_metaflac_failing_to_export_is_refused(
-    monkeypatch: pytest.MonkeyPatch, blocked: Path, tmp_path: Path
+def test_metaflac_failing_to_export_is_refused_its_message_told(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    blocked: Path,
+    tmp_path: Path,
 ) -> None:
     imported: list[Sequence[str]] = []
 
     def failing(_self: Runner, argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
-        return subprocess.CompletedProcess(
-            list(argv), 1, "", ""
-        )  # a block is there: its loss no silence
+        return subprocess.CompletedProcess(list(argv), 1, "", "a.flac: ERROR: unread\n")
 
     def run(_self: Runner, argv: Sequence[str]) -> int:
         imported.append(argv)
@@ -192,7 +193,25 @@ def test_metaflac_failing_to_export_is_refused(
         pytest.raises(FfmanError, match=r"^metaflac failed \(its message is above\)$"),
     ):
         cuesheet.finisher(runner, str(blocked), replaced=False)(str(tmp_path / "p.flac"))
-    assert imported == []  # refused at the export: no import of nothing tried
+    assert imported == []  # a block is there: its loss no silence, no import of nothing tried
+    assert capsys.readouterr().err == "a.flac: ERROR: unread\n"  # "above", as the refusal says
+
+
+@pytest.mark.heavy
+def test_paths_led_by_a_dash_are_no_options_of_metaflacs(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    blocked: Path,
+    metaflac: str,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _ = Path("-in.flac").write_bytes(blocked.read_bytes())
+    Path("-out").mkdir()
+    out = "-out/o.flac"  # the partial beside it: -out/.ffman.*
+    assert main(["convert", "-i", "-in.flac", "-o", out, "--audio-codec", "flac"]) == 0
+    _ = capsys.readouterr()
+    assert indexes(metaflac, tmp_path / out) == ["INDEX 01 0", "INDEX 01 81600"]
 
 
 def test_metadata_replacing_it_needs_no_metaflac(

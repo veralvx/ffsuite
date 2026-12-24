@@ -119,7 +119,7 @@ def test_the_notes_of_a_resize(clip: Path, capsys: pytest.CaptureFixture[str]) -
 def test_a_dry_run_writes_nothing(clip: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["convert", "-i", str(clip), "-w", "320", "--dry-run"]) == 0
     out = capsys.readouterr().out
-    assert "-filter_complex '[0:v:0]scale=320:180:" in out
+    assert "-filter_complex '[0:V:0]scale=320:180:" in out
     assert f"{clip.parent}/.ffman.XXXXXX.mkv" in out
     assert not clip.with_name("clip.ffman.mkv").exists()
 
@@ -405,7 +405,7 @@ def test_a_burn_refuses(
     png = tmp_path / "a.png"
     make(ffmpeg, "-f", "lavfi", "-i", "testsrc2=s=64x64", "-frames:v", "1", str(png))
     assert main(["convert", "-i", str(png), "--burn-subs", SRT]) == 1
-    assert f"overlay needs a video, not an image: {png}" in capsys.readouterr().err
+    assert f"--burn-subs needs a video, not an image: {png}" in capsys.readouterr().err
     monkeypatch.setenv("FFMAN_FONTS_DIR", "/fonts/with space")
     assert (
         main(
@@ -941,9 +941,10 @@ def test_youtube_normalises_other_audio(
     monkeypatch.delenv("FFMAN_NORMALIZE_HOME", raising=False)  # ffman's own presets
     assert main(argv) == 0
     own = resources.files("ffman") / "normalize"  # quoted if its path needs it (a space)
-    assert (
-        shlex.join(["env", f"XDG_CONFIG_HOME={own}", "ffmpeg-normalize"]) in capsys.readouterr().out
+    assert shlex.join(["env", f"XDG_CONFIG_HOME={own}", "ffmpeg-normalize"]) in (
+        shown := capsys.readouterr().out
     )
+    assert " --audio-streams 1 " in shown  # by its index in the file: the one uploaded
     home = tmp_path / "home"
     monkeypatch.setenv("FFMAN_NORMALIZE_HOME", str(home))
     assert main(argv) == 1
@@ -1127,7 +1128,7 @@ DECIDING: Final = ("ffprobe ", "ffmpeg -hide_banner -encoders")  # what a decisi
     ("case", "message"),
     [  # what ran first, before: 9 ffmpeg (F6); the bar's detection; the same; the mosh
         # render; the transcript written
-        ("burn-image", "overlay output must be a video"),
+        ("burn-image", "the output must be a video to burn subtitles into"),
         ("burn-exists", "output exists"),
         ("burn-fonts", "FFMAN_FONTS_DIR has characters ffmpeg's filter syntax would split on"),
         ("mosh-no-lossless", "no lossless encoder for video codec 'mpeg4'"),
@@ -1179,7 +1180,7 @@ def test_a_refusal_comes_before_any_work(
     [  # bash: "a . file cannot carry a subtitle track"; then the transcript's, twice
         ("attach-no-extension", "output needs an extension (it selects the container)"),
         ("burn-exists-bad-transcript", "output exists"),
-        ("burn-image-bad-transcript", "overlay output must be a video"),
+        ("burn-image-bad-transcript", "the output must be a video to burn subtitles into"),
     ],
 )
 def test_the_options_refusal_comes_before_the_transcripts(

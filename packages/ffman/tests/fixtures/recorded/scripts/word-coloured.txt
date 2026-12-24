@@ -17,7 +17,8 @@ Dialogue: 0,0:00:01.10,0:00:01.30,Default,,0,0,0,,{\an5\pos(304,981.6)}one
 Dialogue: 0,0:00:01.30,0:00:01.90,Default,,0,0,0,,{\an5\pos(304,981.6)}two
 Dialogue: 0,0:00:01.90,0:00:02.60,Default,,0,0,0,,{\an5\pos(304,981.6)}extraordinarily
 Dialogue: 0,0:00:02.60,0:00:03.90,Default,,0,0,0,,{\an5\pos(304,981.6)}three
-Dialogue: 0,0:00:04.30,0:00:05.00,Default,,0,0,0,,{\an5\pos(304,981.6)}bare \{words\} here
+Dialogue: 0,0:00:04.30,0:00:05.00,Default,,0,0,0,,{\an5\pos(304,901.6)}bare \{words\}
+Dialogue: 0,0:00:04.30,0:00:05.00,Default,,0,0,0,,{\an5\pos(304,981.6)}here
 Dialogue: 0,0:00:05.00,0:00:05.25,Default,,0,0,0,,{\an5\pos(304,981.6)}你
 Dialogue: 0,0:00:05.25,0:00:05.60,Default,,0,0,0,,{\an5\pos(304,981.6)}好
 Dialogue: 0,0:00:05.60,0:00:06.00,Default,,0,0,0,,{\an5\pos(304,981.6)}世

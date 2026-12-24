@@ -9,14 +9,18 @@ replace the input.
 """
 
 import os
+import re
 import stat
 import tempfile
 from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
+from typing import Final
 
 from ffman.errors import refuse
 from ffman.media.run import held
+
+_PATTERN: Final = re.compile(r"%(?:[0-9]*d|[*?\[\]{}])")  # av_get_frame_filename's, is_glob's
 
 
 def file_url(path: str | os.PathLike[str]) -> str:
@@ -27,8 +31,14 @@ def file_url(path: str | os.PathLike[str]) -> str:
     takes one ``file:`` off (libavformat/avio.c url_find_protocol, file.c; n8.1.2).
     For every path a user names; the paths ffman makes are absolute (mkstemp,
     mkdtemp), which no protocol can claim.
+
+    An image's name holding ``%d`` or ``%*`` is a pattern to ffmpeg, another file read (img2dec.c
+    image2_probe, told by the name's end; n9.0.2): as the one part of a ``concat:``, it is not.
     """
-    return f"file:{os.fspath(path)}"
+    url = f"file:{os.fspath(path)}"
+    if _PATTERN.search(url) and "|" not in url:  # ``concat:``'s separator: no way to write one
+        return f"concat:{url}|"
+    return url
 
 
 def read_file(path: str) -> bytes:
@@ -63,6 +73,7 @@ def resolve_output(
         target = Path(os.path.realpath(input_path))
         if not ext_of(str(target)):  # as for any output: the extension picks the container
             refuse(f"output needs an extension (it selects the container): {input_path}")
+        _writable(target.parent)
         return target
     if output is None:
         folder, slash, name = input_path.rpartition("/")  # "/x.mp4" keeps its "/"
@@ -89,8 +100,18 @@ def _extension(output: str) -> None:
 
 
 def _absent(output: str, *, overwrite: bool) -> None:
-    if Path(output).exists() and not overwrite:
+    if Path(output).is_dir():
+        refuse(f"the output is a directory: {output}")
+    if os.path.lexists(output) and not overwrite:  # a link to nothing is there too
         refuse(f"output exists: {output} (use --overwrite to replace it)")
+    _writable(Path(output).parent)
+
+
+def _writable(folder: Path) -> None:
+    """Refused, before any work, unless the output can be made in ``folder``, or it made first."""
+    made = next(p for p in (folder, *folder.absolute().parents) if p.exists())
+    if not made.is_dir() or not os.access(made, os.W_OK | os.X_OK):
+        refuse(f"the output's folder cannot be written: {made}")
 
 
 @contextmanager

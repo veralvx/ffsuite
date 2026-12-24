@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:coverless.mkv
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:coverless.mkv
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:coverless.mkv -map '0:V?' -c:v copy -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.mka
 ffman: the cover (unknown): Matroska's covers are JPEG or PNG: left out

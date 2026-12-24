@@ -223,4 +223,4 @@ FFmpeg n9.0.2: `doc/metadata.texi`; `libavformat/ffmetadec.c`, `ffmetaenc.c`,
 `ffmeta.h`, `avformat.h` (the generic keys); the muxers' tables -- `movenc.c`,
 `matroska.c`, `vorbiscomment.c`, `id3v2.c`, `riff.c`, `avidec.c`,
 `mpegtsenc.c`; `fftools/ffmpeg_mux_init.c` (`copy_chapters`). Measurements:
-`scripts/measure.py`, run against ffmpeg 8.1.2.
+`scripts/measure.py`, run against ffmpeg 9.0.2.

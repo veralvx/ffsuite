@@ -1,12 +1,13 @@
 r"""An ASS or SSA script's lines as libass reads them (``ass.c``, 0.17.5).
 
 A line by its section, its word and its fields' names (``lines``); an event's times
-(``centiseconds``, ``stamp``) and its text's escapes, blocks and characters (``pieces``).
+(``centiseconds``, ``stamp``); its text's escapes, blocks and characters (``pieces``), its tags
+(``tags``) and what of it is drawn (``shown``).
 """
 
 import re
 from collections.abc import Container, Iterator
-from typing import Final, NamedTuple
+from typing import Final, NamedTuple, cast
 
 __all__ = [
     "BLANKS",
@@ -16,7 +17,9 @@ __all__ = [
     "NUMBER",
     "STYLES",
     "UNTYPED",
+    "WRAP_STYLE",
     "Line",
+    "Tag",
     "centiseconds",
     "declared",
     "header",
@@ -24,9 +27,14 @@ __all__ = [
     "names",
     "number",
     "pieces",
+    "reads",
+    "shown",
     "sought",
+    "ssa_colour",
     "stamp",
     "style_name",
+    "switched",
+    "tags",
     "typed",
     "whole",
 ]
@@ -80,7 +88,10 @@ _UNSAID: Final = dict.fromkeys(DEFAULT, "0") | {
 }
 _SCRIPT_TYPE: Final = re.compile(r"ScriptType:.*4\.00\+?[ \t]*")  # ``parse_script_type``
 UNTYPED: Final = "no [V4+ Styles] or [V4 Styles] section, nor ScriptType v4.00+ or v4.00"
-NUMBER: Final = r"[ \t]*([+-]?\d{1,9})"  # ``%d``: nine digits, an int's
+NUMBER: Final = r"[ \t]*([+-]?[0-9]{1,9})"  # ``%d``: nine digits, an int's
+WRAP_STYLE: Final = re.compile(rf"WrapStyle:{NUMBER}")
+_LEAST_WEIGHT: Final = 100  # libass's least of ``\b`` but 0 and 1
+_BOLD: Final = 600  # a weight's least that is bold (CSS's)
 # ``parse_int_header``: ``&H`` or ``0x`` and hexadecimal, or decimal, modulo 2 ** 32 (its digits
 # to Python's own most)
 _INTEGER: Final = re.compile(
@@ -88,10 +99,37 @@ _INTEGER: Final = re.compile(
 )
 _HALF: Final = 1 << 31  # an int's, of 32 bits
 _TIME: Final = re.compile(rf"{NUMBER}:{NUMBER}:{NUMBER}\.{NUMBER}")  # ``string2timecode``
-_CUT_TIME: Final = re.compile(r"[ \t]*\d{1,9}:\d{1,9}:\d{1,9}")  # a comma took its fraction
-_FRACTION: Final = re.compile(r"\d{1,3}")
+_CUT_TIME: Final = re.compile(r"[ \t]*[0-9]{1,9}(?::[0-9]{1,9}){2}")  # a comma took its fraction
+_FRACTION: Final = re.compile(r"[0-9]{1,3}")
 _PIECE: Final = re.compile(r"\\([Nnh{}])|\{([^}]*)\}|([^\\{]+|.)", re.DOTALL)
 _UNCLOSED: Final = re.compile(r"\\([Nnh{}])|(?!)()|([^\\]+|.)", re.DOTALL)  # no "}": no block
+# libass's names, in the order it tries them: the first a tag opens with
+_NAMES: Final = (
+    "xbord|ybord|xshad|yshad|fax|fay|iclip|blur|fscx|fscy|fsc|fsp|fs|bord|move|frx|fry|frz|fr|fn"
+    "|alpha|an|a|pos|fade|fad|org|t|clip|c|1c|2c|3c|4c|1a|2a|3a|4a|r|be|b|i|kt|kf|K|ko|k|shad|s|u"
+    "|pbo|p|q|fe"
+)
+_MOVE: Final = r"(?P<move>\\[ \t]*t[^\\(]*\([^\\)]*(?=\\))"  # a \t, to the first tag in it
+# a tag: its name, or one of none's first character; its value to the next, or in parentheses --
+# any tag within them their own
+_TAG: Final = re.compile(rf"{_MOVE}|\\[ \t]*(?:({_NAMES})|[^\\(])([^\\(]*)(?:\(([^)]*)\)?)?")
+_WRAPS: Final = range(4)
+_BREAKS: Final = 2  # the wrap style that ends a line at \n: another draws a space
+_ESCAPES: Final = {"n": " ", "h": "\u00a0"}  # but \N, a break; \{ and \} themselves
+# the lines libass reads in [Script Info] (``process_info_line``)
+_INFO: Final = (
+    "PlayResX:",
+    "PlayResY:",
+    "LayoutResX:",
+    "LayoutResY:",
+    "Timer:",
+    "WrapStyle:",
+    "ScaledBorderAndShadow:",
+    "Kerning:",
+    "YCbCr Matrix:",
+    "Language:",
+    "ScriptType:",
+)
 
 
 class Line(NamedTuple):
@@ -146,6 +184,14 @@ def lines(text: str, *, muxed: bool = False) -> Iterator[Line]:
         if values.comma:
             line = f"{word}: {','.join(values.raw)}"
         yield Line(line, end, section, word, values.fields, alike, values.comma)
+
+
+def reads(section: str, line: str) -> bool:
+    """Whether libass, in ``section``, takes anything of a ``line`` no section's nor ``Format:``."""
+    said = header(line)
+    if section == "fonts":  # a font's name, else its data
+        return said != ""
+    return said.startswith(_INFO if section == "script info" else "Style:")
 
 
 def typed(text: str) -> bool:
@@ -226,6 +272,12 @@ def sought(name: str, styles: Container[str]) -> str:
     return name if name in styles and name.lower() != "default" else "Default"
 
 
+def ssa_colour(fields: dict[str, str], name: str) -> int:
+    """An SSA style's colour as an ASS's, its alpha the ``AlphaLevel``'s (``process_style``)."""
+    alpha = min(max(number(fields["alphalevel"]), 0), 0xFF)
+    return alpha << 24 | number(fields[name]) & 0xFFFFFF
+
+
 def number(value: str) -> int:
     """A style's number (``_INTEGER``), of 32 bits and a sign; 0 for none."""
     found = _INTEGER.match(value)
@@ -261,6 +313,17 @@ def whole(value: str) -> int:
     return int(found[1]) if found is not None else 0
 
 
+def switched(name: str, value: str) -> bool | None:
+    r"""Whether a ``\b``, ``\i``, ``\u`` or ``\s`` of ``value`` is on; None: as its style has it.
+
+    A ``\b``'s weight, from 100, a switch: on where it is bold.
+    """
+    count = whole(value)
+    if value and count in {0, 1}:
+        return count == 1
+    return count >= _BOLD if name == "b" and count >= _LEAST_WEIGHT else None
+
+
 def pieces(text: str) -> Iterator[tuple[str, str]]:
     r"""An event's text as libass reads it: ``("\\", "N")``, ``("{", block)`` or ``("", text)``.
 
@@ -271,3 +334,50 @@ def pieces(text: str) -> Iterator[tuple[str, str]]:
         for found in pattern.finditer(part):
             escape, block, plain = found.groups()
             yield ("\\", escape) if escape else ("{", block) if plain is None else ("", plain)
+
+
+class Tag(NamedTuple):
+    r"""An override tag, its value, whether in a ``\t``; its block's characters from and to."""
+
+    name: str
+    value: str
+    moved: bool
+    start: int
+    end: int  # the next tag's
+
+
+def tags(block: str) -> Iterator[Tag]:
+    r"""A block's tags, each its value; one in a ``\t``, to the first ``)`` after it, ``moved``."""
+    moved, closed = False, block + "\\"
+    for tag in _TAG.finditer(block):
+        if tag["move"]:
+            yield Tag("t", "", moved, *tag.span())
+            moved = True
+            continue
+        _, name, bare, inside = cast("tuple[None, str | None, str, str | None]", tag.groups())
+        if name:  # its first argument, a parenthesis' before its own: its end's blanks off
+            first = (inside or "").partition(",")[0].strip(BLANKS)
+            value = first or (bare.partition(")")[0] if moved else bare).rstrip(BLANKS)
+            yield Tag(name, value, moved, tag.start(), closed.index("\\", tag.end()))
+        moved = moved and ")" not in tag[0]
+
+
+def shown(text: str, wrap: int) -> Iterator[tuple[str, str]]:
+    r"""What of an event's text is drawn: ``("{", block)``, or ``("", characters)``.
+
+    Its escapes read, ``\n`` a break in the ``wrap`` style 2 alone, the script's or a ``\q``'s; a
+    drawing (``\p``) no text.
+    """
+    own, is_drawing = wrap, False
+    for kind, piece in pieces(text):
+        if kind == "{":
+            for tag in tags(piece):
+                count = whole(tag.value)
+                if tag.name == "p":
+                    is_drawing = count > 0
+                elif tag.name == "q":
+                    wrap = count if tag.value and count in _WRAPS else own
+            yield kind, piece
+        elif not is_drawing:
+            breaks = kind and (piece == "N" or (piece == "n" and wrap == _BREAKS))
+            yield "", "\n" if breaks else _ESCAPES.get(piece, piece) if kind else piece

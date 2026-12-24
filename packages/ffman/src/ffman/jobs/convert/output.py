@@ -6,15 +6,21 @@ import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 
 from ffman.errors import refuse
+from ffman.graph import Filter, Open
+from ffman.graph.source import transparent, without_alpha
 from ffman.media.paths import ext_of, partial_output
-from ffman.media.probe import Audio, Media, Video, stream_tags, tag_names
+from ffman.media.probe import Audio, Data, Media, Video, stream_tags, tag_names
 from ffman.media.run import Runner, first_line, missing, note, put
 from ffman.plan.encode import (
     FDK_AAC,
     container_flags,
+    enc_time_base,
+    family,
     ffv1_slices,
+    holds_alpha,
     lossless_args,
     optimizer,
     parse_encoders,
@@ -135,7 +141,8 @@ def check_held(
     if error is None:
         return
     for held in kinds:
-        if holds(runner, [*inputs, *held.args, *container_flags(ext)], ext) is None:
+        dropped = held.codec == "none" and held.asked  # nothing to hold
+        if dropped or holds(runner, [*inputs, *held.args, *container_flags(ext)], ext) is None:
             continue
         flag = f"--{held.kind}-codec"
         if held.asked:
@@ -161,11 +168,29 @@ def source_slices(runner: Runner, media: Media) -> int | None:
     return ffv1_slices(runner.cores, video.width, video.height)
 
 
-def lossless_picture(runner: Runner, media: Media, codec: str) -> list[str]:
-    """The source's picture (an attached one left: ``0:V``), encoded losslessly in ``codec``."""
+def opaque(video: Video, codec: str, ext: str) -> tuple[Filter, ...]:
+    """What leaves out an alpha the output's ``codec`` cannot hold; none where it can."""
+    if not transparent(video) or holds_alpha(codec, ext, video.pixels):
+        return ()
+    return without_alpha(video)
+
+
+def lossless_picture(runner: Runner, media: Media, codec: str, ext: str) -> list[str]:
+    """The source's pictures (an attached one left: ``0:V``), encoded losslessly in ``codec``."""
+    own: list[str] = []
+    for n, video in enumerate(media.pictures):
+        if bared := opaque(video, codec, ext):
+            own += [f"-filter:v:{n}", Open(()).then(*bared).close().render()]
+        if n > 0:  # what the encoder is told below is the first's
+            own += [f"-enc_time_base:v:{n}", enc_time_base(video.time_base)]
+            own += (
+                [f"-color_range:v:{n}", video.color_range or "unknown"] if codec == "ffv1" else []
+            )
     time_base = media.video.time_base if media.video else None
     slices = source_slices(runner, media)
-    return ["-map", "0:V?", *lossless_args(codec, time_base=time_base, slices=slices)]
+    full = media.video is not None and media.video.color_range == "pc"
+    encoder = lossless_args(codec, time_base=time_base, slices=slices, full=full)
+    return ["-map", "0:V?", *encoder, *own]
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,3 +199,54 @@ class Kept:
 
     args: tuple[str, ...] = ()
     notes: tuple[str, ...] = ()
+
+
+# what an MP4's or MOV's muxer writes anew by itself: chapters, as a text track
+_CHAPTERS: Final = "text"
+_NAMELESS: Final = frozenset({None, "unknown", "bin_data"})  # a data stream of no codec
+_TS: Final = frozenset({"ts", "m2t", "m2ts", "mts"})  # mpegtsenc.c's
+_TIMECODE: Final = "tmcd"  # and, from the picture's tag, a timecode
+
+
+def data(runner: Runner, media: Media, source: str, ext: str) -> Kept:
+    """Each data stream a .``ext`` holds as it is, copied; one it does not, noted.
+
+    But for a timecode, which the muxer writes from the picture's own tag, or keeps as it, and
+    chapters' text, always written anew. ``source`` is the input as ffmpeg opens it.
+    """
+    args: list[str] = []
+    notes: list[str] = []
+    mp4 = family(ext) == family("mp4")
+    for index, stream in enumerate(media.data):
+        if stream.tag == _CHAPTERS and media.chapters:
+            continue
+        mapped = ["-map", f"0:d:{index}"]
+        copied = ["-i", source, *mapped, "-c:d", "copy", *container_flags(ext)]
+        # one of no codec is known by an MP4's four letters, or in a TS by none: elsewhere, AVI
+        # and TS hold it as nothing named, and movenc.c names it a GoPro's telemetry
+        home = mp4 if (stream.tag or "").isalnum() else ext in _TS
+        named = home or stream.codec not in _NAMELESS
+        if named and holds(runner, copied, ext) is None:
+            args += mapped
+        elif stream.tag != _TIMECODE:
+            notes.append(f"{_data_named(index, stream)}: a .{ext} holds it not: left out")
+    return Kept((*args, *(("-c:d", "copy") if args else ())), tuple(notes))
+
+
+def unrendered(media: Media) -> tuple[str, ...]:
+    """What a picture made anew leaves out, noted: the video streams after it, and the data."""
+    more = len(media.pictures) - 1
+    several = f"the {more} video tracks after the first" if more > 1 else "the second video track"
+    notes = [f"{several}: one picture is rendered: left out"] if more > 0 else []
+    own = {_TIMECODE, _CHAPTERS} if media.chapters else {_TIMECODE}
+    notes += [
+        f"{_data_named(index, stream)}: not carried by a render: left out"
+        for index, stream in enumerate(media.data)
+        if stream.tag not in own
+    ]
+    return tuple(notes)
+
+
+def _data_named(index: int, stream: Data) -> str:
+    known = stream.tag if stream.codec in _NAMELESS else stream.codec
+    return f"data track {index + 1} ({known or 'unknown'})"

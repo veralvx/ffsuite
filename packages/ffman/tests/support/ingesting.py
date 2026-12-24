@@ -2,10 +2,9 @@
 
 from pathlib import Path
 
-from subverter.transcript import Transcript
-
 from ffman.media.paths import read_file
 from ffman.subs.ingest import ingest
+from ffman.subs.transcript import Transcript
 
 
 def ingested(path: str | Path) -> Transcript:

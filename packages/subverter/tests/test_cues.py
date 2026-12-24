@@ -1077,6 +1077,19 @@ def test_a_highlighted_word_may_hold_a_less_than(cues: tuple[str, str], text: li
     assert [(w.start, w.end, w.text) for w in found.words] == [(0, 1000, "x<3"), (1000, 2000, "<y")]
 
 
+@pytest.mark.parametrize("fmt", ["srt", "vtt"])
+def test_highlighted_cues_asked_for_as_cues_are_cues(fmt: str) -> None:
+    times = "00:00:01.000 --> 00:00:02.000", "00:00:02.000 --> 00:00:03.000"
+    texts = "<u>a</u> b", "a <u>b</u>"
+    text = "WEBVTT\n\n" if fmt == "vtt" else ""
+    text += "\n".join(f"{at}\n{said}\n" for at, said in zip(times, texts, strict=True))
+    text = text.replace(".000", ",000") if fmt == "srt" else text
+    data, name = text.encode(), f"a.{fmt}"
+    assert len(subverter.read(fmt, data, name).cues) == 1
+    found = subverter.read(fmt, data, name, as_cues=True)
+    assert (tuple(c.text for c in found.cues), found.has_words) == (texts, False)
+
+
 def test_highlighted_cues_become_sentences_and_words() -> None:
     data = _srt(
         [
@@ -1233,6 +1246,42 @@ def test_a_word_said_twice_is_whispers_highlighting_too() -> None:
     )
     found = subverter.read("srt", _seconds(*texts), "a.srt")
     assert [word.text for word in found.words] == ["No.", "No.", "No.", "Yes.", "Go", "on."]
+
+
+@pytest.mark.parametrize(
+    ("texts", "is_highlighted"),
+    [
+        (("<u>Hello there.</u>", "<u>Hello there.</u>"), False),
+        (("<u>Hello there.</u>", "<u>By now, all</u>"), False),
+        (("<u>- I</u>", "<u>\u00ab Oui \u00bb</u>", "<u>no.</u>"), True),  # merge_punctuations'
+        (("<u>co\u00fbte</u>", "<u>10\u00a0000</u>", "<u>10\u202f000</u>"), True),  # one word each
+        (("<u>Hello</u>", "<u>two\nlines</u>"), False),
+        (("<u>今日は\u3000晴れです</u>", "<u>明日は\u3000雨です</u>"), False),  # a blank, if wide
+        (("<u>a\tb</u>", "<u>c\u2009d</u>"), False),
+        (("<u>a</u>", "<u>1\u20070</u>"), True),
+    ],
+    ids=["alike", "two", "words", "a no-break space", "two lines", "wide", "tab", "figure"],
+)
+def test_sentences_underlined_by_hand_are_no_words(
+    texts: tuple[str, ...], is_highlighted: bool
+) -> None:
+    assert subverter.read("srt", _seconds(*texts), "a.srt").has_words is is_highlighted
+
+
+def test_highlighted_a_text_said_again_later_is_another_cue() -> None:
+    # a segment whose words WhisperX left untimed: one cue, no underline
+    times = ((1, 2, "Hm."), (20, 21, "Hm."), (21, 22, "<u>a</u> b"), (23, 24, "a <u>b</u>"))
+    data = "WEBVTT\n\n" + "".join(
+        f"00:{a}.000 --> 00:{z}.000\n{t}\n\n"
+        for a, z, t in ((f"{a:02}", f"{z:02}", t) for a, z, t in times)
+    )
+    found = subverter.read("vtt", data.encode(), "a.vtt")
+    # an underline that moved on is the sentence's, the gap's cue between left out by hand
+    assert [(c.start, c.end, c.text) for c in found.cues] == [
+        (1000, 2000, "Hm."),
+        (20000, 21000, "Hm."),
+        (21000, 24000, "a b"),
+    ]
 
 
 @pytest.mark.parametrize("alike", ["", "<u>a</u> b"], ids=["no text", "one text"])
@@ -1842,3 +1891,11 @@ def test_a_subrips_settings_are_past_its_blanks() -> None:
     assert subverter.read("srt", srt, "a.srt").cues == (
         Cue(0, 1000, "a", settings="\u00a0X\u00a0"),
     )
+
+
+@pytest.mark.parametrize("index", ["2", "\t2\t", " 2 "])
+def test_an_index_between_blanks_is_the_next_cues(index: str) -> None:
+
+    data = f"1\n00:00:01,000 --> 00:00:02,000\na\n{index}\n00:00:03,000 --> 00:00:04,000\nb\n"
+    found = subverter.read("srt", data.encode(), "a.srt")
+    assert [cue.text for cue in found.cues] == ["a", "b"]

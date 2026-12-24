@@ -18,7 +18,7 @@ from typing import Final
 _NAME: Final = re.compile(r"[a-z0-9_]+")  # a filter's name (all are lowercase)
 # an option's key: is_key_char's alphabet (libavutil/opt.c) -- gblur's sigmaV
 _KEY: Final = re.compile(r"[A-Za-z0-9_./-]+")
-_LABEL: Final = re.compile(r"[A-Za-z0-9_.:]+")  # a link's label, or a stream (0:v:0)
+_LABEL: Final = re.compile(r"[A-Za-z0-9_.:]+")  # a link's label, or a stream (0:V:0)
 _WHITESPACE: Final = " \n\t\r"  # av_get_token's (libavutil/avstring.c)
 _IN_VALUE: Final = "\\':="
 _IN_DESCRIPTION: Final = "\\'[],;"

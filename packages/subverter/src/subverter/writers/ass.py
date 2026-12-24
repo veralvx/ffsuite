@@ -15,8 +15,8 @@ from bisect import bisect_left
 from dataclasses import replace
 from typing import Final, cast
 
-from subverter.markup import WJ, Markup
-from subverter.script import EVENT, STYLES, declared, lines, names, number
+from subverter.markup import WJ, Markup, literal
+from subverter.script import EVENT, STYLES, declared, lines, names, number, ssa_colour
 from subverter.script import stamp as clock
 from subverter.styled import Look, Run
 from subverter.styled.ass import ssa_place
@@ -27,15 +27,16 @@ from subverter.writers.words import Timed, losses, timed, units
 
 __all__ = ["FORM", "WORDS"]
 
-_ESCAPED: Final = re.compile(r"\\(?=[Nnh{}])")
 _SIZE: Final = 60  # 16 * 1080 / 288
 _COLOURS: Final = "&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000"
+# no matrix, a script's own to say: else libass takes its colours for BT.601's, wrong on HD's 709
 _HEADER: Final = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: 1920
 PlayResY: 1080
 WrapStyle: 0
 ScaledBorderAndShadow: yes
+YCbCr Matrix: None
 
 [V4+ Styles]
 Format: {STYLES["V4+ Styles"]}
@@ -125,9 +126,8 @@ def _header(header: tuple[str, ...]) -> str:
 
 def _style(fields: dict[str, str]) -> str:
     """An SSA style as an ASS's (``process_style``): its outline its back's colour, half clear."""
-    alpha = min(max(number(fields["alphalevel"]), 0), 0xFF) << 24
     colours = {
-        name: f"&H{alpha | number(fields[source]) & 0xFFFFFF:08X}"
+        name: f"&H{ssa_colour(fields, source):08X}"
         for name, source in (
             ("primarycolour", "primarycolour"),
             ("secondarycolour", "secondarycolour"),
@@ -193,7 +193,7 @@ def _text(groups: list[_Group], place: int) -> str:
             if tags := first + _tags(look, run.look):
                 found += WJ if found.endswith("\\") else ""
                 found += f"{{{tags}}}"
-            text = _ESCAPED.sub(r"\\" + WJ, run.text)
+            text = literal(run.text)
             found += text.replace("{", r"\{").replace("}", r"\}").replace("\n", r"\N")
             look, first = run.look, ""
     return found

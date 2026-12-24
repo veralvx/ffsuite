@@ -1,17 +1,19 @@
 """The render: the picture's graph, the streams kept, the output's encoding."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final
 
 from ffman.effects.stages import Effects
 from ffman.graph import Open
-from ffman.graph.gif import gif_tail
+from ffman.graph.gif import FASTEST, gif_tail
+from ffman.graph.source import opaque_format, transparent, without_alpha
 from ffman.jobs.convert import covers, output, subtitles, tagging
 from ffman.media.paths import ext_of, file_url
 from ffman.media.probe import Media, Video
 from ffman.media.run import Runner, note
 from ffman.plan.encode import (
+    alpha_notes,
     attachment_args,
     audio_args,
     container_flags,
@@ -19,12 +21,12 @@ from ffman.plan.encode import (
     gif_args,
     image_args,
     lossless_args,
+    lost_notes,
 )
-from ffman.plan.outputs import ImageFrame, Output, image_frame
+from ffman.plan.outputs import Output, image_encoder
 from ffman.plan.request import ConvertOptions
 from ffman.plan.streams import (
     Attachments,
-    Lossless,
     Sound,
     attachments,
     kept_metadata,
@@ -53,14 +55,14 @@ class GifEncoding:
 class ImageEncoding:
     """One picture, by its format's encoder (bash's image_encoder)."""
 
-    image: ImageFrame
+    encoder: str
 
 
 @dataclass(frozen=True, slots=True)
 class VideoEncoding:
     """The picture losslessly, the sound, the subtitles kept, the attachments carried."""
 
-    picture: Lossless
+    codec: str
     audio: Sound
     subtitles: output.Kept
     attached: Attachments
@@ -77,17 +79,17 @@ def encoding(
     if kind is Output.GIF:
         return GifEncoding()
     if kind is Output.IMAGE:
-        return ImageEncoding(image_frame(out_ext))
+        return ImageEncoding(image_encoder(out_ext))
     found = output.encoders(runner)
-    picture = lossless(o, media, found)
+    codec = lossless(o, media, found)
     audio = sound(o, media, found)
     kept_subtitles = subtitles.kept(runner, media, file_url(o.input), out_ext)
     attached = attachments(media, ext_of(o.input), out_ext)
     held = (  # the encoder into the container: asked of ffmpeg before any pass (spec 3.11)
         output.Held(
             "video",
-            output.lossless_picture(runner, media, picture.codec),
-            picture.codec,
+            output.lossless_picture(runner, media, codec, out_ext),
+            codec,
             o.video_codec is not None,
         ),
         output.Held(
@@ -100,7 +102,7 @@ def encoding(
     inputs = ["-i", file_url(o.input)]
     output.check_held(runner, out_ext, inputs, held, container_flags(out_ext))
     streams = tuple(arg for kind in held for arg in kind.args)  # held: the tags' trial's too
-    return VideoEncoding(picture, audio, kept_subtitles, attached, streams)
+    return VideoEncoding(codec, audio, kept_subtitles, attached, streams)
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,13 +124,26 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
     extra, kept = kept_metadata(inputs, r.applied.path)  # a GIF, an image: none (3.10)
     match r.encoding:
         case GifEncoding():
-            frames = gif_tail(r.passes.graph, o.loop, r.fx.labels)
-            args = [*_filtered(inputs, frames), *gif_args(o.loop), *r.passes.output]
-        case ImageEncoding(image):
-            one = [*ONE_FRAME, *image_args(image.encoder)]
+            rate = r.video.base_rate()
+            clear = transparent(r.video)
+            for line in () if _moshed(o) else alpha_notes(r.video, "gif", "gif"):
+                note(line)
+            frames = gif_tail(r.passes.graph, o.loop, r.fx.labels, rate=rate, clear=clear)
+            constant = r.passes.output if rate is None or rate <= FASTEST else []
+            args = [*_filtered(inputs, frames), *gif_args(o.loop), *constant]
+        case ImageEncoding(encoder):
+            for line in lost_notes(r.video, encoder, ext_of(str(r.target))):
+                note(line)
+            one = [*ONE_FRAME, *image_args(encoder)]
             args = [*_filtered(inputs, r.passes.graph), *one]
         case _:  # the union's last, a VideoEncoding: the checker narrows it, nothing falls through
-            picture, audio = r.encoding.picture, r.encoding.audio
+            codec, audio = r.encoding.codec, r.encoding.audio
+            clear = transparent(r.video)
+            seen = (
+                replace(r.video, pix_fmt=opaque_format(r.video))
+                if clear and _moshed(o)
+                else r.video
+            )
             told, attached = r.encoding.subtitles, r.encoding.attached
             source = ["-i", file_url(o.input)]
             flags = container_flags(ext_of(str(r.target)))
@@ -142,6 +157,8 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
             cover = covers.kept(runner, r.media, ext_of(str(r.target)), job)
             for line in (
                 *r.applied.notes,
+                *lost_notes(seen, codec, ext_of(str(r.target))),
+                *output.unrendered(r.media),
                 *told.notes,
                 *cover.notes,
                 *([attached.note] if attached.note else []),
@@ -150,14 +167,23 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
                 note(line)
             # the effects' frame: bash's ${TW:-$FW}
             slices = ffv1_slices(runner.cores, r.fx.frame.width, r.fx.frame.height)
+            bared = output.opaque(r.video, codec, ext_of(str(r.target)))
+            if seen != r.video:  # else an alpha all opaque, for which HEVC halves the colours
+                bared = without_alpha(r.video)
             args = [
-                *_filtered([*inputs, *extra], r.passes.graph),
+                *_filtered([*inputs, *extra], r.passes.graph.then(*bared)),
+                *_own(r.video),
                 *["-map", "0:a?"],
                 *told.args,
                 *attachment_args(carry=attached.carry),
                 *kept,
                 *tagged.args,  # after kept: its chapters, theirs
-                *lossless_args(picture.codec, time_base=r.video.time_base, slices=slices),
+                *lossless_args(
+                    codec,
+                    time_base=r.video.time_base,
+                    slices=slices,
+                    full=r.video.color_range == "pc",
+                ),
                 *audio_args(audio.codec, audio.encoder, audio.channels),
                 *cover.args,  # after the encoder: its -c:v:1 copy the cover's alone
                 *container_flags(ext_of(str(r.target))),
@@ -165,6 +191,17 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
             ]
             args = subtitles.read_first(runner, r.media, file_url(o.input), args)
     output.write(runner, r.target, args)
+
+
+def _moshed(o: ConvertOptions) -> bool:
+    """Whether a mosh ran, whose MPEG-4 holds no transparency: told where it ran."""
+    return any(asked.effect.name == "datamosh" for asked in o.effects)
+
+
+def _own(video: Video) -> list[str]:
+    """The picture's own tags and marks: from a filtergraph ffmpeg knows no stream to copy."""
+    marks = ["-disposition:v:0", "+".join(video.marks)] if video.marks else []
+    return [*tagging.metadata(video.tags, ":s:v:0"), *marks]
 
 
 def _filtered(inputs: list[str], graph: Open) -> list[str]:

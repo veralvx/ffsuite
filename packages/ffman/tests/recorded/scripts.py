@@ -5,11 +5,10 @@ from fractions import Fraction
 from functools import partial
 from typing import Final
 
-from subverter.transcript import Chunk, Transcript, Word
-
 from ffman.effects import camcorder
 from ffman.subs.ass import Style, script
 from ffman.subs.colorize import MOTIONS, RECTANGLE, Colour
+from ffman.subs.transcript import Chunk, Transcript, Word
 
 # a sentence of two lines, its words timed; one untimed; unspaced text; a speaker's lead, its words
 # after a space; one timed word, and a gap under 400 ms before the next, then one over it

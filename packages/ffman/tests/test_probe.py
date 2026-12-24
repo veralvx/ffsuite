@@ -5,8 +5,10 @@ from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 from typing import Literal, final
+from unittest.mock import Mock
 
 import pytest
+from ffmeta import Chapter, Tag
 
 from ffman.errors import FfmanError
 from ffman.media.probe import (
@@ -172,7 +174,7 @@ def test_a_file_without_streams() -> None:
     m = probed(fmt={"tags": {"creation_time": ""}})
     assert (m.video, m.audio, m.subtitles, m.attachments) == (None, None, (), ())
     assert (m.duration, m.creation_time) == (None, None)
-    assert parse("[]") == Media(None, None, (), (), None, None)
+    assert parse("[]") == Media(None, (), (), (), None, None)
 
 
 @final
@@ -195,8 +197,129 @@ def test_read_runs_bashs_ffprobe_command(tmp_path: Path) -> None:
     runner = FakeRunner((FIXTURES / "h264_aac.mp4.json").read_text())
     assert read(str(source), runner).video is not None
     assert runner.argv == [
-        "ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", "--", f"file:{source}",
+        "ffprobe", "-v", "error", "-show_streams", "-show_format", "-show_chapters",
+        "-of", "json", "--", f"file:{source}",
     ]  # fmt: skip
+
+
+def test_a_photos_orientation_is_its_first_frames(tmp_path: Path) -> None:
+    source = tmp_path / "p.jpg"
+    _ = source.write_bytes(b"x")
+
+    def turned(frame: str, **fields: object) -> tuple[str | None, list[str]]:
+        answers, asked = [json.dumps({"streams": [stream(**fields)]}), frame], list[list[str]]()
+
+        def capture(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+            asked.append(list(argv))
+            return subprocess.CompletedProcess(argv, 0, answers.pop(0), "")
+
+        found = read(str(source), Mock(capture=capture)).video
+        assert found is not None
+        return found.rotation, [arg for argv in asked[1:] for arg in argv]
+
+    right = '{"frames": [{"side_data_list": [{}, {"rotation": -90}]}]}'
+    assert turned(right, codec_name="mjpeg") == (
+        "-90",
+        [
+            *("ffprobe", "-v", "error", "-select_streams", "V:0", "-read_intervals", "%+#1"),
+            "-show_entries",
+            "frame=interlaced_frame,top_field_first:frame_side_data=rotation",
+            *("-of", "json", "--", f"file:{source}"),
+        ],
+    )
+    for none in ("", "{}", '{"frames": []}', '{"frames": [{"side_data_list": [{"x": 1}]}]}'):
+        assert turned(none, codec_name="png")[0] is None
+    assert turned(right, codec_name="h264") == (None, [])  # a video's is its stream's
+    told = turned(right, codec_name="png", side_data_list=[{"rotation": 180}])
+    assert told == ("180", [])
+
+
+@pytest.mark.parametrize(
+    ("codec", "order", "frame", "found"),
+    [
+        ("dvvideo", None, {"interlaced_frame": 1, "top_field_first": 0}, "bb"),
+        ("mpeg4", "unknown", {"interlaced_frame": 1, "top_field_first": 1}, "tt"),
+        ("dnxhd", None, {"interlaced_frame": 0, "top_field_first": 0}, None),
+        ("mjpeg", "unknown", {}, "unknown"),
+        ("mpeg4", "progressive", {"interlaced_frame": 1}, "progressive"),  # its stream's word
+        ("vp9", None, {"interlaced_frame": 1}, None),  # never of fields: not asked
+    ],
+)
+def test_the_fields_a_stream_does_not_name_are_its_first_frames(
+    tmp_path: Path, codec: str, order: str | None, frame: dict[str, int], found: str | None
+) -> None:
+    source = tmp_path / "v.avi"
+    _ = source.write_bytes(b"x")
+    named = {"codec_name": codec} | ({} if order is None else {"field_order": order})
+    answers = [json.dumps({"streams": [stream(**named)]}), json.dumps({"frames": [frame]})]
+
+    def capture(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(argv, 0, answers.pop(0), "")
+
+    picture = read(str(source), Mock(capture=capture)).video
+    assert picture is not None
+    assert picture.field_order == found
+
+
+def test_a_pictures_start_tags_and_marks() -> None:
+    held = stream(
+        start_time="0.52",
+        tags={"language": "jpn", "ENCODER": "x", "DURATION": "1", "BPS": "9", "rotate": "0"},
+        disposition={"default": 0, "forced": 1, "attached_pic": 0},
+    )
+    v = probed(held, fmt={"start_time": "0.1"}).video
+    assert v is not None
+    assert (v.begins, v.tags, v.marks) == (Fraction("0.42"), (("language", "jpn"),), ("forced",))
+    for first, file in (("0.1", "0.2"), (None, "0.2"), (None, None), ("0", None)):  # none before 0
+        w = probed(stream(start_time=first), fmt={"start_time": file}).video
+        assert w is not None
+        assert (w.begins, w.tags, w.marks) == (0, (), ())
+
+
+def test_each_sound_at_its_index() -> None:
+    sound = {"codec_type": "audio"}
+    m = probed(stream(index=0), {**sound, "index": 1, "channels": 6}, {**sound, "index": 3})
+    assert [(a.index, a.channels) for a in m.sounds] == [(1, 6), (3, None)]
+    assert m.audio == m.sounds[0]
+
+
+def _chapter(start: object, end: object, base: str = "1/1000", **tags: str) -> dict[str, object]:
+    return {"time_base": base, "start": start, "end": end, "tags": tags}
+
+
+def test_chapters_exact_counted_from_the_files_start() -> None:
+    held = [
+        _chapter(0, 400, title="over before it"),
+        _chapter(0, 500, title="over at it"),
+        _chapter(499, 1500, title="begun before it", X="y"),
+        _chapter(33075, 66151, "1/44100", title="exact"),
+        _chapter(3, 7, "2/1"),
+    ]
+    text = json.dumps({"chapters": held, "format": {"start_time": "0.500000"}})
+    assert parse(text).chapters == (
+        Chapter(Fraction(0), Fraction(0), (Tag("title", "over at it"),)),
+        Chapter(Fraction(0), Fraction(1), (Tag("title", "begun before it"), Tag("X", "y"))),
+        Chapter(Fraction(1, 4), Fraction(66151 - 22050, 44100), (Tag("title", "exact"),)),
+        Chapter(Fraction(6), Fraction(14)),  # half a second: under half of its 2 s
+    )
+    unmoved = parse(json.dumps({"chapters": [_chapter(500, 400)]})).chapters
+    assert unmoved == (Chapter(Fraction(1, 2), Fraction(1, 2)),)  # no start time: 0
+
+
+@pytest.mark.parametrize(
+    "held",
+    [
+        _chapter("0", 1),
+        _chapter(0, None),
+        _chapter(0, 1, "0/1"),
+        _chapter(0, 1, "1/0"),
+        _chapter(0, 1, "x"),
+        "not an object",
+    ],
+)
+def test_a_chapter_of_no_time_is_none(held: object) -> None:
+    text = json.dumps({"chapters": [held, _chapter(0, 1)]})
+    assert parse(text).chapters == (Chapter(Fraction(0), Fraction(1, 1000)),)
 
 
 def test_read_refuses_as_bash(tmp_path: Path) -> None:
@@ -278,7 +401,7 @@ def test_a_frame_time_from_the_rate_its_frames_come_at() -> None:
 
 def test_covers_are_read_apart_from_the_pictures() -> None:
     m = media("cover_art.m4a")
-    assert (len(m.covers), m.pictures) == (1, 0)  # recorded: a cover, no other picture
+    assert (len(m.covers), m.pictures) == (1, ())  # recorded: a cover, no other picture
 
 
 def test_format_tag_names_are_lower_cased_none_where_not_ffprobes_shape() -> None:

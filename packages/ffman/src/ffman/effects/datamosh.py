@@ -40,7 +40,9 @@ EFFECT: Final = Effect(
 SCENE_CUTS: Final = Filter("scdet", (("threshold", "10"),))
 _CUT: Final = re.compile(r"lavfi.scd.time: ([0-9.]+)")  # bash's grep -oE, its awk $2
 _UNKNOWN_RATE: Final = Rational(25, 1)
-MOSH_CODEC: Final = ("-an", "-sn", "-c:v", "mpeg4", "-q:v", "2", "-bf", "0", "-g", "9999")
+# no keyframe but those forced: the encoder's own at a fade was dropped, and melted it
+_NO_CUTS: Final = ("-g", "9999", "-sc_threshold", "1000000000")
+MOSH_CODEC: Final = ("-an", "-sn", "-c:v", "mpeg4", "-q:v", "2", "-bf", "0", *_NO_CUTS)
 
 
 def cuts(log: str) -> list[str]:

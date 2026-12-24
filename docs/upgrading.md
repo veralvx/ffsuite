@@ -13,10 +13,11 @@ Python). nixos-config builds the same checks on its own channel, the system's Py
 Moved from that run-book; nixos-config's own couplings stay there.
 
 1. whisper-cli still prints a leading space and has no option to drop it, `-ojf` still turns on
-   token timestamps, and `t_dtw` is still in 10 ms units (`cli.cpp`, `whisper.cpp`).
+   token timestamps, and `t_dtw` is still a token's end, in 10 ms units (`cli.cpp`, `whisper.cpp`).
 2. the `-ojf` layout (`transcription[].tokens[]` with `offsets` and `t_dtw`, `[_…]` special
    tokens) and the CSV header with an optional `speaker` column.
-3. SVT-AV1 still lacks 4:4:4 (else AVIF could move to it) and libaom `-crf 0` is still lossless.
+3. SVT-AV1 still lacks 4:4:4 (else AVIF could move to it) and libaom `-crf 0 -auto-alt-ref 0`
+   is still lossless, on moving pictures at 10 bits (`tests/suite/test_render_keeps.py`).
 4. `oxipng -o max` exists in the pinned oxipng (10.x).
 5. `yuvj444p` is still accepted by the mjpeg encoder.
 6. libass `fontsdir` still non-recursive, and the pinned IBM Plex Sans still ships `.otf`.
@@ -54,7 +55,8 @@ Moved from that run-book; nixos-config's own couplings stay there.
 20. MAX_AUTO_THREADS still 16 in libavcodec and libavutil (else `media/run.py`'s threshold
     moves); ffv1enc still starts at 2x2 slices; vp9_set_row_mt still needs GOOD in one pass.
 21. gblur's steps still 1-6 (6 the most accurate); lutrgb still takes 16-bit val
-    (`graph/light.py`); color_transfer still 'iec61966-2-1' for sRGB in ffprobe.
+    (`graph/light.py`); gblur still aborts on one pixel (`check_blur`: else drop it); ffmpeg's
+    pixel formats, a test's (`graph/source.py`); color_transfer still 'iec61966-2-1' for sRGB in ffprobe.
 22. the dependency groups' pins and uv's `required-version` (`pyproject.toml`) set to the new
     nixpkgs' versions, then `uv lock`: the `pins` check names each one left behind. A new
     pytest's strictness options are on (`strict = true`): a new failure, even before
@@ -68,7 +70,7 @@ Moved from that run-book; nixos-config's own couplings stay there.
     each (`.agents/skills/*/scripts/`), the old ffmpeg's output beside the new. Its generic keys'
     Vorbis names (`fields.RENAMED`) are held to the pin by `test_metaflac.py`.
 25. ffmpeg's `whisper` filter's `format=json` still one `av_asprintf` a segment,
-    `{"start":S,"end":E,"text":"T"}` and an LF, `S` and `E` by `PRId64`, the text unescaped
+    `{"start":S,"end":E,"text":"T"}` and an LF, `S` and `E` by `PRId64`, the text unescaped -- 9.1's `,"language":"L"` after it, its successor's text escaped too, both read
     (`af_whisper.c`): subverter reads it by that form (`readers/whisper_filter.py`). Since 9,
     `max_len` splits a segment at words alone (`split_on_word`).
 26. OpenAI whisper's JSON still holds the result's top-level `text`, and WhisperX's none: subverter
@@ -83,7 +85,7 @@ Moved from that run-book; nixos-config's own couplings stay there.
     (`readers/whisper.py`, `readers/table.py`).
 29. WhisperX's `utils.py` still writes a word it left untimed (no `start`) in each highlighted cue's
     text, its words joined by spaces, underlined in none: subverter reads it as an untimed word
-    (`readers/cues.py`, `_untimed`).
+    (`readers/cues.py`, `_words`).
 30. ffmpeg's subtitle decoder check (`libavcodec/decode.c`, `utf8_check`) still rejects `U+FFFE`
     (`0xFFFE`), dropping the cue or failing the job: ffman replaces `U+FFFE` with `U+FFFD`, noted
     (`subs/ingest.py`, `_noncharacters` and `passed`).
@@ -94,3 +96,11 @@ Moved from that run-book; nixos-config's own couplings stay there.
     (`htmlsubtitles.c`: a `<font>`'s attributes, its stack), and libass still reads tags and styles
     as `subverter/styled/ass.py` (`ass_parse.c`: the tags' order, `\b`'s weights, `\fs+N`, an SSA's
     alignments): `test_subverter_drawn.py` draws both by the pins, and fails where they part.
+33. ffmpeg's image2 demuxer still takes a name's `%d`, or `%` before a glob's mark, for a pattern
+    (`img2dec.c`, `is_glob`; `utils.c`, `av_get_frame_filename2`), and `concat:file:NAME|` still
+    opens it by its content (`media/paths.py`); extractplanes' outputs are still in one order.
+34. what ffman steps around in ffmpeg 9.0.2, dropped once it is mended: swscale still loses rows
+    from a deep `gbrap` to the `gbrp` of its depth and back (`ff_copyPlane`: `graph/source.py`'s
+    `PACKED`); what codec holds an alpha (`plan/encode.py`, `holds_alpha`); blend's
+    16-bit screen still overflows (`effects/halation.py`); mergeplanes still drops the primaries'
+    and transfer's names (`tagged`); the `ass` filter's `alpha` still thins an opaque picture's.

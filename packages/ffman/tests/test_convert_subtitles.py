@@ -8,6 +8,7 @@ from unittest.mock import Mock, call
 import pytest
 
 from ffman.cli import main
+from ffman.errors import FfmanError
 from ffman.jobs.convert import output, subtitles
 from ffman.media.probe import Media, Subtitle
 from ffman.media.run import Runner
@@ -100,7 +101,7 @@ def test_a_track_left_out_is_named_as_a_reader_knows_it(monkeypatch: pytest.Monk
 
     monkeypatch.setattr(output, "holds", holds)
     tracks = (Subtitle("subrip", "eng", "Commentary"), Subtitle(None, None, None))
-    media = Media(None, None, tracks, (), None, None)
+    media = Media(None, (), tracks, (), None, None)
     with Runner(dry_run=True, cores=1) as runner:
         done = subtitles.kept(runner, media, "in.mkv", "avi")
     why = "a .avi holds it neither as it is nor as text: left out"
@@ -131,7 +132,7 @@ def test_one_answer_a_codec_and_the_kept_numbered_in_turn(monkeypatch: pytest.Mo
         Subtitle(None, None, None),
     )
     with Runner(dry_run=True, cores=1) as runner:
-        done = subtitles.kept(runner, Media(None, None, tracks, (), None, None), "in.mkv", "mp4")
+        done = subtitles.kept(runner, Media(None, (), tracks, (), None, None), "in.mkv", "mp4")
     trials = [index for index, _ in asked]
     assert (
         trials.count("0:s:0"),
@@ -184,7 +185,7 @@ def test_an_ass_track_converted_is_read_first() -> None:
     args += ["mov_text", "-map", "0:s:2", "-c:s:2", "webvtt", "-y"]
     with Runner(dry_run=True) as runner:
         ffmpeg, capture = extracting(runner, TRACK)
-        read = subtitles.read_first(ffmpeg, Media(None, None, tracks, (), None, None), SOURCE, args)
+        read = subtitles.read_first(ffmpeg, Media(None, (), tracks, (), None, None), SOURCE, args)
         one, two = runner.workdir / "track1.ass", runner.workdir / "track2.ass"
         inputs = ["-f", "ass", "-i", f"file:{one}", "-f", "ass", "-i", f"file:{two}"]
         first = ["-map", "1:s:0", "-c:s:1", "mov_text", "-metadata:s:s:1", "language=por"]
@@ -203,7 +204,7 @@ def test_an_ass_track_converted_is_read_first() -> None:
 
 
 def test_a_tracks_texts_past_an_mp4s_most_are_told(capsys: pytest.CaptureFixture[str]) -> None:
-    media = Media(None, None, (Subtitle("ass", None, None),), (), None, None)
+    media = Media(None, (), (Subtitle("ass", None, None),), (), None, None)
     crowd = TRACK.replace(b"a {x}b", b"x" * 65535) + TRACK.splitlines(keepends=True)[-1]
     with Runner(dry_run=True) as runner:
         _ = subtitles.read_first(extracting(runner, crowd)[0], media, SOURCE, ARGS)
@@ -212,11 +213,24 @@ def test_a_tracks_texts_past_an_mp4s_most_are_told(capsys: pytest.CaptureFixture
     assert said.endswith(": the first, a b\n")
 
 
+def test_a_tracks_tag_too_long_for_a_command_is_told(capsys: pytest.CaptureFixture[str]) -> None:
+    """Linux gives an argument 128 KiB: the job failed, "Argument list too long"."""
+    tracks = (Subtitle("ass", "eng", "t" * 131072),)
+    media = Media(None, (), tracks, (), None, None)
+    with Runner(dry_run=True) as runner:
+        read = subtitles.read_first(extracting(runner, TRACK)[0], media, SOURCE, ARGS)
+    assert "language=eng" in read
+    assert not any(arg.startswith("title=") for arg in read)
+    why = "the tags title: 128 KiB or longer: left out"
+    title = "t" * 57 + "..."
+    assert capsys.readouterr().err == f"ffman: subtitle track 1 (eng, {title}): ass: {why}\n"
+
+
 def test_a_track_not_read_ends_no_reading(capsys: pytest.CaptureFixture[str]) -> None:
     """Its events in the standard order, whatever its header says (``assenc.c``)."""
     custom = TRACK.replace(b"[Events]\n", b"[Events]\nFormat: Layer, Start, End, Text\n")
     ass = Subtitle("ass", None, None)
-    media = Media(None, None, (ass, ass, ass), (), None, None)
+    media = Media(None, (), (ass, ass, ass), (), None, None)
     args = ["-i", SOURCE, "-map", "0:s:0", "-c:s:0", "copy", "-map", "0:s:1", "-c:s:1", "mov_text"]
     args += ["-map", "0:s:2", "-c:s:2", "mov_text"]
     with Runner(dry_run=True) as runner:
@@ -255,7 +269,7 @@ def test_every_flow_reads_a_track_it_converts(
 
 
 def test_a_track_of_no_text_is_told(capsys: pytest.CaptureFixture[str]) -> None:
-    media = Media(None, None, (Subtitle("ass", "por", None),), (), None, None)
+    media = Media(None, (), (Subtitle("ass", "por", None),), (), None, None)
     drawing = TRACK.replace(b"a {x}b", rb"{\p1}m 0 0")
     with Runner(dry_run=True) as runner:
         for data in (TRACK, drawing):
@@ -293,7 +307,7 @@ def test_a_source_s_ass_beside_one_added_is_as_drawn(
     ],
 )
 def test_a_track_not_read_is_as_it_was(data: bytes | None, status: int, codec: str) -> None:
-    media = Media(None, None, (Subtitle("ass", None, None),), (), None, None)
+    media = Media(None, (), (Subtitle("ass", None, None),), (), None, None)
     args = [*ARGS[:-1], codec]
     with Runner(dry_run=True) as runner:
         ffmpeg, capture = extracting(runner, data, status)
@@ -324,4 +338,80 @@ def test_a_source_s_ass_into_an_mp4_is_as_drawn(
     shown = ("-show_entries", "stream=codec_name:stream_tags=language,name", "-of", "csv=p=0")
     assert tool(ffprobe, "-v", "error", "-select_streams", "s", *shown, str(out)) == (
         "mov_text,por,Signs\n"
+    )
+
+
+_REVERSED: Final = "1\n00:00:01,000 --> 00:00:02,000\nok\n\n2\n00:00:05,000 --> 00:00:04,000\nrev\n"
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.parametrize("source", ["srt", "vtt"])
+@pytest.mark.parametrize("ext", ["mp4", "webm", "mkv"])
+def test_a_cue_ending_before_it_begins_is_left_out_of_a_container(
+    capsys: pytest.CaptureFixture[str], ffprobe: str, tmp_path: Path, source: str, ext: str
+) -> None:
+    """The last cue so, ffmpeg refused the MP4 and wrote a WebM of 1193 hours."""
+    text = _REVERSED if source == "srt" else "WEBVTT\n\n" + _REVERSED.replace(",", ".")
+    name, out = tmp_path / f"a.{source}", tmp_path / f"o.{ext}"
+    _ = name.write_text(text)
+    assert main(["convert", "-i", str(name), "-o", str(out)]) == 0
+    assert "1 cues left out: ending before they begin, or by 0: the first, rev" in (
+        capsys.readouterr().err
+    )
+    shown = tool(
+        ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(out)
+    )
+    assert float(shown) == pytest.approx(2, abs=0.1)
+
+
+def _forwards(tmp_path: Path, name: str, text: str) -> tuple[Path, str]:
+    """The input a job is given for ``text``, and what it holds."""
+    path = tmp_path / name
+    _ = path.write_text(text)
+    with Runner(dry_run=False, cores=1) as runner:
+        found = Path(subtitles.forwards(str(path), runner))
+        return found, found.read_text()
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("a.srt", "1\n00:00:01,000 --> 00:00:01,000\nof no length\n"),
+        ("a.vtt", "no signature: ffmpeg's to read\n"),
+        ("a.lrc", "[00:01.00]a\n"),
+    ],
+)
+def test_any_other_input_is_as_it_is(tmp_path: Path, name: str, text: str) -> None:
+    assert _forwards(tmp_path, name, text) == (tmp_path / name, text)
+
+
+@pytest.mark.parametrize("reversed_text", ["<u>c</u>", "a <u>b</u>", "rev"])
+def test_a_highlighted_ones_words_stay_cues(tmp_path: Path, reversed_text: str) -> None:
+    """The reversed one another's word, or one of theirs: judged by the file's cues."""
+    lit = (
+        "1\n00:00:01,000 --> 00:00:02,000\n<u>a</u> b\n\n"
+        "2\n00:00:02,000 --> 00:00:03,000\na <u>b</u>\n"
+    )
+    rest = f"\n3\n00:00:03,000 --> 00:00:02,500\n{reversed_text}\n"
+    path, text = _forwards(tmp_path, "a.srt", lit + rest)
+    assert (path.name, text) == ("forwards.srt", lit)
+
+
+def test_a_highlighted_webvtts_cues_and_blocks_are_as_they_are(tmp_path: Path) -> None:
+    lit = (
+        "WEBVTT\n\nSTYLE\n::cue(u) { color: red }\n\n"
+        "00:00:01.000 --> 00:00:02.000 align:left\n<u>a</u> b\n\n"
+        "00:00:02.000 --> 00:00:03.000\na <u>b</u>\n"
+    )
+    rest = "\n00:00:05.000 --> 00:00:04.000\nrev\n"
+    path, text = _forwards(tmp_path, "a.vtt", lit + rest)
+    assert (path.name, text) == ("forwards.vtt", lit)
+
+
+def test_an_input_of_no_other_cue_is_refused(tmp_path: Path) -> None:
+    text = "1\n00:00:05,000 --> 00:00:04,000\nrev\n"
+    with pytest.raises(FfmanError, match=r"^no timed text found in: .*a\.srt$") as refused:
+        _ = _forwards(tmp_path, "a.srt", text)
+    assert refused.value.notes == (
+        "1 cues left out: ending before they begin, or by 0: the first, rev",
     )

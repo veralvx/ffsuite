@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:subs.mkv
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:subs.mkv
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:subs.mkv -map 0:s:0 -c:s copy -t 0 -y $TRIAL/trial.webm
 ? ffmpeg -hide_banner -nostdin -v error -i file:subs.mkv -map 0:s:0 -c:s mov_text -t 0 -y $TRIAL/trial.webm

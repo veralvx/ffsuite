@@ -12,7 +12,7 @@ whisper's and WhisperX's (`utils.py`: `WriteTXT`, `WriteVTT`, `WriteSRT`, `Write
 `WriteJSON`, WhisperX's `WriteAudacity`) are imported from the file and called.
 
 Usage: python3 measure.py WHISPER_CPP OPENAI_WHISPER WHISPERX FFMPEG [PYTHON]  (the source trees:
-whisper.cpp v1.8.4, openai-whisper v20250625, WhisperX v3.8.5, FFmpeg n8.1.2 -- nixpkgs' pins;
+whisper.cpp v1.9.5, openai-whisper v20250625, WhisperX v3.8.6, FFmpeg n9.0.2 -- nixpkgs' pins;
 PYTHON an interpreter that imports ffman, for its reading). Needs g++, cc and pkg-config's
 libavutil (FFmpeg's headers and library); pandas, jq and ffmpeg read where found, each reader
 absent said "skipped". Prints what it found; references/format.md's tables are this output. Each

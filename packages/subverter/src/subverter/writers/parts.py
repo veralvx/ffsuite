@@ -87,9 +87,14 @@ class Form:
 
     def owns(self, reading: Reading) -> bool:
         """Whether ``reading``'s texts are in this format's markup: by word, their marks too."""
-        return self.markup is reading.markup and (not self.by_word or reading.is_marked)
+        return self.shares(reading) and (not self.by_word or reading.is_marked)
+
+    def shares(self, reading: Reading) -> bool:
+        """Whether ``reading``'s settings and header are this format's own, its texts or not."""
+        return self.markup is reading.markup
 
 
+_GAPS: Final = (" ", "\t", "\f", "\r", "\n")  # the blanks ``tidy`` takes off a text
 _ZEROS: Final = re.compile(r"\.?0+\Z")  # a decimal's last
 # a header's line of the title, which is held apart (``Reading.title``): an LRC's, an ASS's
 HEADED: Final = re.compile(r"\[ti:|[ \t]*Title:", re.IGNORECASE)
@@ -130,7 +135,7 @@ def parts(reading: Reading, form: Form) -> tuple[list[Part], tuple[str, ...]]:
             early.append(said)
         if not own:
             _losses(read, said, form, lost)
-            for name in _left(read, reading):
+            for name in _left(read, reading, form):
                 markup.setdefault(name, []).append(said)
         runs, speaker, named = (read.runs, cue.speaker, ()) if own else _spoken(read, cue, form)
         text = _written(cue, reading.markup) if own else flat(runs)
@@ -157,9 +162,17 @@ def _written(cue: Cue, markup: Markup) -> str:
     return cue.text[len(cue.lead) :] if markup is Markup.PLAIN else cue.text
 
 
-def _left(read: Styled, reading: Reading) -> list[str]:
-    """What of a text's markup is left out, but its words' marks: noted as their times."""
-    return [name for name in read.left if not (reading.is_marked and name in MARKS)]
+def _left(read: Styled, reading: Reading, form: Form) -> list[str]:
+    """What of a text's markup is left out, but its words' marks: noted as their times.
+
+    Nor its settings (``position:``), where ``form`` keeps them.
+    """
+    is_kept = form.shares(reading)
+    return [
+        name
+        for name in read.left
+        if not (reading.is_marked and name in MARKS) and not (is_kept and name.endswith(":"))
+    ]
 
 
 def _losses(read: Styled, said: str, form: Form, lost: dict[Holds, list[str]]) -> None:
@@ -189,7 +202,7 @@ def _spoken(
     found: list[Run] = []
     for voice, spoken in groupby(runs, lambda run: run.look.voice):
         if voice:
-            gap = cue.text[len(cue.lead) :][:1].isspace()  # whisper-cli's, in the text
+            gap = cue.text[len(cue.lead) :].startswith(_GAPS)  # whisper-cli's, in the text
             said = Run(read.lead or f"[{voice}]:", Look(voice=voice))
             found += [said] if read.lead and not gap else [said, Run(" ")]
         found += [Run(run.text, replace(run.look, voice="")) for run in spoken]
@@ -213,8 +226,8 @@ def _beside(reading: Reading, form: Form, *, own: bool) -> list[str]:
     if Holds.IDENTIFIERS not in form.holds:
         identifiers = [cue.identifier for cue in reading.cues if cue.identifier]
         notes += noted(identifiers, "identifiers left out", form.name)
-    if not own:
-        header = [b for b in reading.header if b and not (reading.title and HEADED.match(b))]
+    if not form.shares(reading):
+        header = [block for block in reading.header if block and not _titled(block, reading.title)]
         notes += noted(header, "header lines or blocks not copied, another format's")
     if Holds.COMMENTS not in form.holds:
         said = [comment.cue.text for comment in reading.comments]
@@ -230,6 +243,16 @@ def _beside(reading: Reading, form: Form, *, own: bool) -> list[str]:
         if value and kind not in form.holds:
             notes.append(f"{name} left out, {form.name} holding none: {shown(value)}")
     return notes
+
+
+def _titled(line: str, title: str) -> bool:
+    """Whether a header's line says ``title``, held apart; another, of two, it does not."""
+    found = HEADED.match(line)
+    if found is None or not title:
+        return False
+    said = line[found.end() :]
+    said = said.partition("]")[0] if line.startswith("[") else said
+    return said.split() == title.split()
 
 
 def timings(reading: Reading) -> int:

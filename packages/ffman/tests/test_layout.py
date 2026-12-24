@@ -36,7 +36,7 @@ def test_where_it_looks() -> None:
     )  # the eighths, 5 frames each
     assert bar_times(None) == ([None], 50)  # no duration: 50 frames from the start
     assert bar_args("a.mp4", "2", 5, "scale=640:360,") == [
-        "-v", "error", "-noaccurate_seek", "-ss", "2", "-i", "file:a.mp4", "-map", "0:v:0",
+        "-v", "error", "-noaccurate_seek", "-ss", "2", "-i", "file:a.mp4", "-map", "0:V:0",
         "-frames:v", "5", "-vf",
         "scale=640:360,cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=-",
         "-f", "null", "-",

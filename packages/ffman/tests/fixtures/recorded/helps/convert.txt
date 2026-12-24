@@ -30,7 +30,6 @@ Burned subtitles:
   --margin-bottom M            text bottom to frame bottom: 0.05 or 5%
 
 Subtitle tracks:
-  --metadata FILE              a metadata file's tags and chapters, applied: .ffmeta, .txt, .cue
   --add-subs FILE              add a transcript as a subtitle track
   --language CODE              its ISO 639-2 code (eng, por, ...), one per --add-subs
 
@@ -47,6 +46,9 @@ Encoding:
 GIF:
   --loop                       play forever
   --loop-reverse               play forward, then backward, forever
+
+Tags:
+  --metadata FILE              a metadata file's tags and chapters, applied: .ffmeta, .txt, .cue
 
 Common:
   -h, --help                   show this help

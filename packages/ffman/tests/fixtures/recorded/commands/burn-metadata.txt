@@ -1,13 +1,13 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:v.mp4
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.mp4
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -movflags +faststart -t 0 -y $TRIAL/trial.mp4
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 1 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 2 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 3 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 4 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 5 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 6 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
-? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 7 -i file:v.mp4 -map 0:v:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 1 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 2 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 3 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 4 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 5 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 6 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 7 -i file:v.mp4 -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
 ? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -map_metadata 1 -map_chapters 1 -movflags +faststart -t 0 -y $TRIAL/trial.mp4
 | ;FFMETADATA1
 | title=Applied
@@ -25,7 +25,7 @@
 ? ffprobe -v error -show_entries format_tags:stream_tags -of json $TRIAL/trial.mp4
 ffman: the file's stream sections: not applied -- each stream keeps its own tags
 ffman: the tags MOOD: a .mp4 holds them not: left out
-$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -f ffmetadata -i $WORK/applied.ffmeta -filter_complex '[0:v:0]ass=filename=$WORK/subs.ass:fontsdir=fonts[v]' -map '[v]' -map '0:a?' -map_metadata 1 -map_chapters 1 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -movflags +faststart $HERE/.ffman.PARTIAL.mp4
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -f ffmetadata -i $WORK/applied.ffmeta -filter_complex '[0:V:0]ass=filename=$WORK/subs.ass:fontsdir=fonts[v]' -map '[v]' -map '0:a?' -map_metadata 1 -map_chapters 1 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy -movflags +faststart $HERE/.ffman.PARTIAL.mp4
 | [Script Info]
 | ScriptType: v4.00+
 | PlayResX: 1920

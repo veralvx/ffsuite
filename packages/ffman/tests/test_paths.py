@@ -1,12 +1,24 @@
+import errno
 import os
+import re
 import stat
 import subprocess
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
 from ffman.errors import FfmanError
-from ffman.media.paths import ext_of, file_url, partial_output, resolve_output, same_file
+from ffman.jobs.text import write_text
+from ffman.media.paths import (
+    ext_of,
+    file_url,
+    new_output,
+    partial_output,
+    resolve_output,
+    same_file,
+)
+from ffman.media.run import Runner
 
 
 def leftovers(folder: Path) -> list[str]:
@@ -40,7 +52,10 @@ def test_ext_of_is_bashs(name: str, ext: str) -> None:
         ("a.b/noext", "mp4", "a.b/noext.ffman.mp4"),
     ],
 )
-def test_default_name(given: str, default_ext: str | None, expected: str) -> None:
+def test_default_name(
+    given: str, default_ext: str | None, expected: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(os, "access", Mock(return_value=True))  # `/`, root's alone
     assert resolve_output(
         given, None, in_place=False, overwrite=False, default_ext=default_ext
     ) == Path(expected)
@@ -55,6 +70,16 @@ def test_output_needs_an_extension(given: str, output: str | None) -> None:
         _ = resolve_output(given, output, in_place=False, overwrite=False)
 
 
+@pytest.mark.parametrize("overwrite", [False, True])
+def test_an_output_is_no_directory(tmp_path: Path, *, overwrite: bool) -> None:
+    """Named as given: not the hidden file it would become."""
+    folder = tmp_path / "out.vtt"
+    folder.mkdir()
+    with pytest.raises(FfmanError) as error:
+        _ = resolve_output("in.srt", str(folder), in_place=False, overwrite=overwrite)
+    assert str(error.value) == f"the output is a directory: {folder}"
+
+
 def test_existing_output_needs_overwrite(tmp_path: Path) -> None:
     out = tmp_path / "out.mp4"
     _ = out.write_bytes(b"x")
@@ -62,6 +87,40 @@ def test_existing_output_needs_overwrite(tmp_path: Path) -> None:
         _ = resolve_output("in.mp4", str(out), in_place=False, overwrite=False)
     assert str(error.value) == f"output exists: {out} (use --overwrite to replace it)"
     assert resolve_output("in.mp4", str(out), in_place=False, overwrite=True) == out
+
+
+def test_a_link_to_nothing_is_an_output_there(tmp_path: Path) -> None:
+    link = tmp_path / "out.mp4"
+    link.symlink_to(tmp_path / "gone.mp4")
+    with pytest.raises(FfmanError) as error:
+        _ = resolve_output("in.mp4", str(link), in_place=False, overwrite=False)
+    assert str(error.value) == f"output exists: {link} (use --overwrite to replace it)"
+    assert resolve_output("in.mp4", str(link), in_place=False, overwrite=True) == link
+
+
+def test_an_output_s_folder_is_one_to_write_in(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Told before any work, a folder to make by the one it is made in."""
+    assert resolve_output("in.mp4", str(tmp_path / "a/b/o.mp4"), in_place=False, overwrite=False)
+    source = tmp_path / "in.mp4"
+    source.touch()
+    with pytest.raises(FfmanError) as error:
+        _ = resolve_output("x.mp4", str(source / "o.mp4"), in_place=False, overwrite=False)
+    assert str(error.value) == f"the output's folder cannot be written: {source}"  # a file
+    asked: list[tuple[object, int]] = []
+
+    def access(path: object, mode: int) -> bool:
+        asked.append((path, mode))
+        return False
+
+    monkeypatch.setattr(os, "access", access)
+    why = f"^the output's folder cannot be written: {re.escape(str(tmp_path))}$"
+    with pytest.raises(FfmanError, match=why):
+        _ = new_output(str(tmp_path / "a/b/o.txt"), overwrite=True)
+    with pytest.raises(FfmanError, match=why):
+        _ = resolve_output(str(source), None, in_place=True, overwrite=False)
+    assert asked == [(tmp_path, os.W_OK | os.X_OK)] * 2
 
 
 def test_the_input_only_with_in_place(tmp_path: Path) -> None:
@@ -151,6 +210,13 @@ def test_a_file_url_is_the_path_behind_file() -> None:
     assert file_url(Path("/w/ffman.x/mosh.mkv")) == "file:/w/ffman.x/mosh.mkv"
 
 
+def test_an_image_patterns_name_is_the_one_part_of_a_concat() -> None:
+    for name in ("p%d.png", "p%03d.png", "g%*.png", "%[ab].png", "a%d/b.png"):
+        assert file_url(name) == f"concat:file:{name}|"
+    for name in ("50%.png", "p%x.png", "a*.png", "p%d|.png"):  # no pattern; one unwritable
+        assert file_url(name) == f"file:{name}"
+
+
 @pytest.mark.ffmpeg
 @pytest.mark.heavy
 def test_ffmpeg_reads_a_colon_name_as_a_protocol_but_for_file(
@@ -167,3 +233,17 @@ def test_ffmpeg_reads_a_colon_name_as_a_protocol_but_for_file(
     assert bare.returncode != 0
     assert "Protocol not found" in bare.stderr
     assert prefixed.stdout.strip() == "png"
+
+
+def test_a_full_disk_names_the_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """``write``'s error names no file."""
+
+    def full(_path: Path, _data: bytes) -> int:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(Path, "write_bytes", full)
+    out = tmp_path / "o.srt"
+    with Runner(dry_run=False) as runner, pytest.raises(OSError, match="No space left") as error:
+        write_text("x", out, runner)
+    assert str(error.value) == f"[Errno {errno.ENOSPC}] No space left on device: '{out}'"
+    assert leftovers(tmp_path) == []

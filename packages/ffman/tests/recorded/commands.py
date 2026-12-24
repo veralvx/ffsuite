@@ -66,6 +66,21 @@ def _cover(codec: str, width: int, height: int) -> Json:
     return {"codec_name": codec, "codec_type": "video", "disposition": disposition, **size}
 
 
+PQ: Final[Json] = {
+    "pix_fmt": "yuv420p10le",
+    "color_range": "tv",
+    "color_space": "bt2020nc",
+    "color_primaries": "bt2020",
+    "color_transfer": "smpte2084",
+}
+CLEAR: Final[Json] = V | {"codec_name": "ffv1", "pix_fmt": "yuva444p12le"}
+FOLDED: Final[Json] = V | {"codec_name": "vp9", "pix_fmt": "yuva420p"}  # what a VP9 holds clear
+
+
+def _rated(rate: str) -> Json:
+    return V | {"r_frame_rate": rate, "avg_frame_rate": rate}
+
+
 TAGS: Final = {"title": "A Title", "MOOD": "calm", "major_brand": "isom", "encoder": "Lavf"}
 # each source: its streams, its format's tags
 MEDIA: Final[dict[str, tuple[list[Json], dict[str, str]]]] = {
@@ -120,10 +135,46 @@ MEDIA: Final[dict[str, tuple[list[Json], dict[str, str]]]] = {
     "unrated.mkv": ([V | {"r_frame_rate": "0/0", "avg_frame_rate": "0/0"}, A], {}),
     "unsized.mkv": ([V | {"width": None}, A], {}),
     "a.m4a": ([A, _cover("png", 32, 32)], {}),
+    # what a picture holds
+    "pq.mkv": ([V | PQ, A], {}),
+    "hlg.mkv": ([V | PQ | {"color_transfer": "arib-std-b67"}, A], {}),
+    "clear.mkv": ([CLEAR | {"color_range": "pc", "color_space": "bt709"}, A], {}),
+    "clear-unsaid.mkv": ([CLEAR, A], {}),
+    "clear-reserved.mkv": ([CLEAR | {"color_space": "reserved"}, A], {}),
+    "clear-rgb.mkv": ([CLEAR | {"pix_fmt": "gbrap", "color_space": "gbr"}, A], {}),
+    "clear.webm": ([FOLDED, OPUS], {}),
+    "clear-444.mkv": ([CLEAR | {"pix_fmt": "yuva444p"}, A], {}),
+    "full.mkv": ([V | {"codec_name": "ffv1", "color_range": "pc"}, A], {}),
+    "marked.mkv": (
+        [
+            V | {"disposition": {"default": 1, "forced": 1}, "tags": {"title": "The picture"}},
+            A | {"index": 1},
+        ],
+        {},
+    ),
+    "begun.mkv": ([V | {"start_time": "1.500000"}, A], {}),
+    "raw.h264": ([V | {"duration": None}], {}),
+    "raw-unrated.h264": ([_rated("0/0") | {"duration": None}], {}),
+    "fast.mp4": ([_rated("60/1"), A], {}),
+    "fastest.mp4": ([_rated("50/1"), A], {}),
+    "odd-wide.mp4": ([V | {"width": 321}, A], {}),
+    "odd-tall.mp4": ([V | {"height": 183}, A], {}),
+    "dot.png": ([V | {"codec_name": "png", "pix_fmt": "rgb24", "width": 1, "height": 1}], {}),
+    "timecoded.mp4": (
+        [V, A, {"codec_type": "data", "codec_name": "bin_data", "codec_tag_string": "gpmd"}],
+        {},
+    ),
+    "a-second.webm": ([V, OPUS | {"index": 2}], {}),
     "p.png": ([V | {"codec_name": "png", "pix_fmt": "rgb24"}], {}),
     "g.gif": ([V | {"codec_name": "gif", "pix_fmt": "bgra"}], {}),
 }
-UNTIMED: Final = {"timed.mkv", "untimed.mkv", "endless.mkv"}  # their format's duration unknown
+UNTIMED: Final = {
+    "timed.mkv",
+    "untimed.mkv",
+    "endless.mkv",
+    "raw.h264",
+    "raw-unrated.h264",
+}  # their format's duration unknown
 FFMETA: Final = (
     ";FFMETADATA1\ntitle=Applied\nMOOD=calm\n[STREAM]\ntitle=s\n"
     "[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=3000\ntitle=One\n"
@@ -131,15 +182,16 @@ FFMETA: Final = (
 )
 
 
-def _chapters(*spans: tuple[int, int]) -> str:
-    held = (f"[CHAPTER]\nTIMEBASE=1/10000\nSTART={a}\nEND={b}\ntitle=T\n" for a, b in spans)
-    return ";FFMETADATA1\n" + "".join(held)
+def _chapters(*spans: tuple[int, int]) -> list[Json]:
+    return [
+        {"time_base": "1/10000", "start": a, "end": b, "tags": {"title": "T"}} for a, b in spans
+    ]
 
 
-# what ffmpeg exports of a source: a chapter's end is implied by the next's start, by the media's
+# a source's chapters: an end is implied by the next's start, by the media's
 # end (8 s) to under a ms; else it says more
-EXPORTED: Final = {
-    "tagged.mp4": FFMETA,
+CHAPTERS: Final = {
+    "tagged.mp4": _chapters((0, 30000), (30000, 79990)),
     "implied.mkv": _chapters((0, 30000), (30000, 79991)),
     "gapped.mkv": _chapters((0, 29999), (30000, 80000)),
     "endless.mkv": _chapters((0, 30000), (30000, 80000)),
@@ -233,6 +285,7 @@ class _Job:
     lost: tuple[str, ...] = ()  # tags the output holds not
     cuts: tuple[str, ...] = ()  # scene cuts' times
     rows: tuple[int, ...] = ()  # each sample's lowest row with picture (a bar under it)
+    packets: str = "200\n"  # a picture's, counted
     zipped: bool = False  # ffman held in a zip: its folders copied out for the tools
 
 
@@ -277,9 +330,6 @@ class _Tools:
             out = SHEET
         elif last == "-encoders":
             out = "".join(f" V....D {name}  a name\n" for name in ENCODERS)
-        elif argv[-2:] == ["ffmetadata", "-"]:
-            name = next(arg for arg in argv if arg.startswith("file:")).removeprefix("file:")
-            out = EXPORTED.get(Path(name).name, ";FFMETADATA1\n")
         elif "scdet" in line:
             err = "".join(f"lavfi.scd.time: {at}\n" for at in self.job.cuts)
         elif "cropdetect" in line:
@@ -304,10 +354,14 @@ class _Tools:
             held = {"TITLE": "A Title", "mood": "calm"}
             tags = {name: v for name, v in held.items() if name.lower() not in self.job.lost}
             return json.dumps({"streams": [{"tags": tags}], "format": {"tags": tags}})
+        if "-count_packets" in argv:
+            return self.job.packets
         name = Path(argv[-1].removeprefix("file:")).name
         streams, tags = MEDIA[name]
         duration = {} if name in UNTIMED else {"duration": "8.000000"}
-        return json.dumps({"streams": streams, "format": {**duration, "tags": tags}})
+        chapters = CHAPTERS.get(name, [])
+        shape = {**duration, "tags": tags}
+        return json.dumps({"streams": streams, "chapters": chapters, "format": shape})
 
 
 class _Noon(datetime):
@@ -488,7 +542,6 @@ JOBS: Final[dict[str, _Job]] = {
         "-i", "a.flac", "-o", "x.flac", "--audio-codec", "flac", tools=("ffmpeg", "ffprobe")
     ),
     "metadata-out": _j("-i", "tagged.mp4", "-o", "x.ffmeta"),
-    "metadata-out-refused": _j("-i", "tagged.mp4", "-o", "x.ffmeta", refused=("ffmetadata",)),
     "metadata-out-dry": _j("-i", "tagged.mp4", "-o", "x.cue", "--dry-run"),
     "metadata-out-exists": _j("-i", "tagged.mp4", "-o", "tags.ffmeta"),
     "metadata-out-exists-over": _j("-i", "tagged.mp4", "-o", "tags.ffmeta", "-y"),
@@ -595,6 +648,55 @@ JOBS: Final[dict[str, _Job]] = {
     "camcorder-given": _j("-i", "dated.mp4", "--vfx", "camcorder:date=1999-12-31,time=23:59:58"),
     "camcorder-now": _j("-i", "v.mp4", "--vfx", "camcorder"),
     "effects-no-picture": _j("-i", "a.m4a", "--vfx", "invert"),
+    # what a picture holds: its light, its transparency, its fields, its shape, its marks
+    "effects-hdr": _j("-i", "pq.mkv", "--vfx", "camcorder", "--vfx", "halation"),
+    "burn-hdr": _j("-i", "pq.mkv", "--burn-subs", "cues.srt", "--vfx", "camcorder"),
+    "burn-hlg": _j("-i", "hlg.mkv", "--burn-subs", "cues.srt", "-w", "108", "-a", "9:16", "-b"),
+    "burn-interlaced-resized": _j("-i", "inter.mp4", "--burn-subs", "cues.srt", *SMALL),
+    "burn-clear": _j(
+        *("-i", "clear.mkv", "--burn-subs", "cues.srt", "--vfx", "camcorder", "-o", "x.mkv")
+    ),
+    "burn-clear-unsaid": _j("-i", "clear-unsaid.mkv", "--burn-subs", "cues.srt"),
+    "burn-clear-reserved": _j("-i", "clear-reserved.mkv", "--burn-subs", "cues.srt"),
+    "burn-clear-rgb": _j("-i", "clear-rgb.mkv", "--burn-subs", "cues.srt", "--vfx", "invert"),
+    "burn-unsquare": _j("-i", "wide.mkv", "--burn-subs", "cues.srt", "--vfx", "camcorder"),
+    "resize-clear-webm": _j("-i", "clear.webm", *SMALL),
+    "resize-clear-lost": _j("-i", "clear-444.mkv", *SMALL, "--video-codec", "vp9", "-o", "x.webm"),
+    "resize-full": _j("-i", "full.mkv", *SMALL),
+    "resize-marked": _j("-i", "marked.mkv", *SMALL),
+    "resize-too-thin": _j("-i", "v.mp4", "-w", "2", "-H", "180"),
+    "resize-too-thin-stretched": _j(
+        *("-i", "v.mp4", "-w", "2", "-H", "180", "--resize-mode", "stretch")
+    ),
+    "burn-too-thin": _j("-i", "v.mp4", "--burn-subs", "cues.srt", "-w", "2", "-H", "180"),
+    "burn-too-thin-stretched": _j(
+        *("-i", "v.mp4", "--burn-subs", "cues.srt", "-w", "2", "-H", "180"),
+        *("--resize-mode", "stretch"),
+    ),
+    "remux-clear-webm": _j("-i", "clear.webm", "-o", "x.webm", "--video-codec", "vp9", "-y"),
+    "remux-mute": _j("-i", "mute.mp4", "-o", "x.mkv", "--audio-codec", "aac"),
+    "remux-data": _j("-i", "timecoded.mp4", "-o", "x.mov"),
+    "add-data": _j("-i", "timecoded.mp4", "--add-subs", "cues.srt"),
+    "mosh-clear": _j(
+        *("-i", "clear.mkv", "--vfx", "datamosh", "--video-codec", "h264", "-o", "x.mkv"),
+        cuts=("1.5",),
+    ),
+    "mosh-begun-late": _j("-i", "begun.mkv", "--vfx", "datamosh", cuts=("1.5",)),
+    "mosh-gif": _j("-i", "v.mp4", "--vfx", "datamosh", "-o", "x.gif", cuts=("1.5",)),
+    "mosh-gif-fastest": _j("-i", "fastest.mp4", "--vfx", "datamosh", "-o", "x.gif", cuts=("1.5",)),
+    "mosh-gif-too-fast": _j("-i", "fast.mp4", "--vfx", "datamosh", "-o", "x.gif", cuts=("1.5",)),
+    "camcorder-raw": _j("-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv"),
+    "camcorder-raw-uncounted": _j(
+        "-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv", packets="N/A\n"
+    ),
+    "camcorder-raw-unrated": _j("-i", "raw-unrated.h264", "--vfx", "camcorder", "-o", "x.mkv"),
+    "blur-one-pixel": _j("-i", "dot.png", "--vfx", "invert", "--vfx", "blur"),
+    "invert-one-pixel": _j("-i", "dot.png", "--vfx", "invert"),
+    "resize-blurred-to-one-pixel": _j("-i", "p.png", "-w", "1", "-H", "1", "-b"),
+    "chapters-replaced": _j(
+        *("-i", "chapters.flac", "-o", "x.opus", "--audio-codec", "opus"),
+        *("--metadata", "tags.ffmeta"),
+    ),
     # subtitles
     "burn": _j("-i", "v.mp4", "--burn-subs", "cues.srt"),
     "burn-resized": _j(
@@ -777,6 +879,10 @@ JOBS: Final[dict[str, _Job]] = {
     "youtube-everything": _j("-i", "described.mkv", "-p", "youtube", "-o", "x.mp4", lost=("mood",)),
     "youtube-tracks": _j("-i", "subs.mkv", "-p", "youtube", "-o", "x.mp4", refused=("-map 0:s:1",)),
     "youtube-cover": _j("-i", "covers.mkv", "-p", "youtube", "-o", "x.mp4"),
+    "youtube-odd-width": _j("-i", "odd-wide.mp4", "-p", "youtube", "-o", "x.mp4"),
+    "youtube-odd-height": _j("-i", "odd-tall.mp4", "-p", "youtube", "-o", "x.mp4"),
+    "youtube-clear": _j("-i", "clear.mkv", "-p", "youtube", "-o", "x.mp4"),
+    "youtube-normalised-by-its-index": _j("-i", "a-second.webm", "-p", "youtube", "-o", "x.mp4"),
     "youtube-default": _j("-i", "v.webm", "-p", "youtube"),
     "youtube-in-place": _j("-i", "v.mp4", "-p", "youtube", "--in-place"),
     "youtube-exists": _j("-i", "v.mp4", "-p", "youtube", "-o", "exists.mp4"),

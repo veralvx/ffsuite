@@ -10,7 +10,8 @@ at the top; the settings tables hold what follows ``-c:v NAME``.
 import re
 from typing import Final
 
-from ffman.media.probe import Rational
+from ffman.graph.source import depth, transparent
+from ffman.media.probe import Rational, Video
 
 # --video-codec's names (bash's video_encoder), each to its codec
 VIDEO_ALIASES: Final = {
@@ -85,9 +86,12 @@ _LOSSLESS: Final[dict[str, tuple[str, ...]]] = {
         "-cpu-used", "0",
         "-row-mt", "1",
     ),
+    # no alternate reference frames: with them, some frames are not the source's (libaom 3.15.2, by
+    # content: moving, predicted)
     "av1": (
         "-crf", "0",
         "-b:v", "0",
+        "-auto-alt-ref", "0",
         "-cpu-used", "0",
         "-row-mt", "1",
     ),
@@ -122,6 +126,66 @@ _IMAGE: Final[dict[str, tuple[str, ...]]] = {
 _SLICE_MIN: Final = 32  # px: the least a slice may be, either way
 
 
+# the most bits a sample each holds (ffmpeg 9.0.2's `-h encoder=`; an AVIF, as asked of it above)
+_DEPTHS: Final = {
+    "h264": 10,
+    "hevc": 12,
+    "vp9": 12,
+    "av1": 12,
+    "libwebp": 8,
+    "mjpeg": 8,
+    "libaom-av1": 10,
+}
+_CLEAR_HEVC: Final = 10  # its alpha's encoder
+_CLEAR: Final = frozenset(
+    {"ffv1", "hevc", "png", "libwebp", "tiff"}
+)  # a codec, or an image's encoder
+_CLEAR_VP9: Final = frozenset({"mkv", "webm"})  # its alpha is a block's side data: Matroska's
+# a palette's or a GIF's format has an alpha whether the picture does or not: nothing is said
+_MAYBE_CLEAR: Final = "pal8"
+
+
+def holds_alpha(codec: str, ext: str, pix_fmt: str) -> bool:
+    """Whether ``codec`` in a ``.ext`` keeps the alpha of ``pix_fmt``, as measured (ffmpeg 9.0.2).
+
+    HEVC keeps any, at 4:2:0 and 10 bits at most.
+    """
+    if codec == "vp9":
+        return pix_fmt == "yuva420p" and ext in _CLEAR_VP9
+    return codec in _CLEAR
+
+
+def alpha_notes(video: Video, codec: str, ext: str, named: str = "the picture") -> tuple[str, ...]:
+    """What a transparent picture loses in ``codec``: its transparency, or colours for it."""
+    held = video.pixels
+    if not transparent(video) or video.codec == "gif" or held == _MAYBE_CLEAR:
+        return ()
+    if codec == "gif":
+        return (
+            f"{named}'s transparency: a .{ext} holds a pixel clear or opaque: the rest rounded",
+        )
+    if not holds_alpha(codec, ext, held):
+        holder = (
+            {"vp9": f"vp9 in a .{ext}"}.get(codec, codec) if codec in _LOSSLESS else f"a .{ext}"
+        )
+        return (f"{named}'s transparency: {holder} holds none of {held}: left out",)
+    if codec == "hevc" and not held.startswith(("yuva420p", "ya")):
+        return (f"{named}'s colours: hevc holds a transparency at 4:2:0 alone: {held} halved",)
+    return ()
+
+
+def lost_notes(video: Video, codec: str, ext: str, named: str = "the picture") -> tuple[str, ...]:
+    """What ``codec`` (an image's: its encoder) in a ``.ext`` cannot hold of the picture."""
+    told = alpha_notes(video, codec, ext, named)
+    most = _DEPTHS.get(codec)
+    if codec == "hevc" and transparent(video):
+        most = _CLEAR_HEVC
+    if most is None or depth(video) <= most:
+        return told
+    holder = codec if codec in _LOSSLESS else f"a .{ext}"
+    return (*told, f"{named}'s depth: {holder} holds {most} bits of {video.pix_fmt}: rounded")
+
+
 def enc_time_base(time_base: Rational | None) -> str:
     """The source stream's time base for -enc_time_base:v, else ``demux`` (bash's src_tb)."""
     if time_base is None or time_base.num <= 0 or time_base.den <= 0:
@@ -147,12 +211,17 @@ def ffv1_slices(cores: int, width: int, height: int) -> int | None:
 
 
 def lossless_args(
-    codec: str, *, time_base: Rational | None, slices: int | None = None
+    codec: str, *, time_base: Rational | None, slices: int | None = None, full: bool = False
 ) -> list[str]:
-    """The lossless encoder's arguments (bash's video_encoder)."""
+    """The lossless encoder's arguments (bash's video_encoder).
+
+    ``full``: the source's range is full: ffmpeg gives FFV1 the limited one unless told.
+    """
     args = ["-c:v", VIDEO_ENCODERS[codec], *_LOSSLESS[codec]]
     if codec == "ffv1" and slices is not None:
         args += ["-slices", str(slices)]
+    if codec == "ffv1" and full:
+        args += ["-color_range", "pc"]
     return [*args, "-enc_time_base:v", enc_time_base(time_base)]
 
 
@@ -167,19 +236,28 @@ _AUDIO_FIXED: Final = {
 }
 
 
-def audio_args(codec: str, encoder: str | None, channels: int) -> list[str]:
-    """Each audio codec at its best (bash's audio_encoder); ``copy`` and ``none`` too."""
+def _rates(kbps: list[int]) -> list[str]:
+    """Each audio stream's bitrate: one for all where they are one."""
+    if len(set(kbps)) == 1:
+        return ["-b:a", f"{kbps[0]}k"]
+    return [arg for n, rate in enumerate(kbps) for arg in (f"-b:a:{n}", f"{rate}k")]
+
+
+def audio_args(codec: str, encoder: str | None, channels: tuple[int, ...]) -> list[str]:
+    """Each audio codec at its best (bash's audio_encoder); ``copy`` and ``none`` too.
+
+    ``channels``: each stream's.
+    """
     if codec == "aac":
-        rate = ["-b:a", f"{192 * channels}k"]
+        rate = _rates([192 * n for n in channels])
         if encoder == FDK_AAC:  # CBR 192 kbps a channel, full band: FDK's CBR low-passes at 17 kHz
             return ["-c:a", FDK_AAC, "-profile:a", "aac_low", *rate, "-cutoff", "20000"]
         return ["-c:a", AUDIO_ENCODERS["aac"], *rate]
     if codec == "opus":
-        kbps = 256 * channels
-        if channels <= 2:  # noqa: PLR2004 -- stereo: opus's 510 kbps ceiling
-            kbps = min(kbps, 510)
+        # stereo: opus's 510 kbps ceiling
+        rate = _rates([min(256 * n, 510) if n <= 2 else 256 * n for n in channels])  # noqa: PLR2004
         compression = ["-compression_level", "10", "-application", "audio", "-ar", "48000"]
-        return ["-c:a", AUDIO_ENCODERS["opus"], "-b:a", f"{kbps}k", "-vbr", "on", *compression]
+        return ["-c:a", AUDIO_ENCODERS["opus"], *rate, "-vbr", "on", *compression]
     return list(_AUDIO_FIXED[codec])
 
 

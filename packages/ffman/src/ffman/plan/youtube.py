@@ -10,13 +10,13 @@ from typing import Final
 
 from ffman.errors import refuse
 from ffman.graph import Filter
+from ffman.graph.light import HDR
 from ffman.graph.resize import SCALER
+from ffman.graph.source import DEINTERLACE, fields_note, interlaced
 from ffman.media.probe import Media, Rational, Video
 from ffman.plan.encode import FDK_AAC
 from ffman.plan.outputs import is_image
 
-_HDR: Final = frozenset({"smpte2084", "arib-std-b67"})
-_INTERLACED: Final = frozenset({"tt", "bb", "tb", "bt"})
 _RGB_FORMATS: Final = (
     "rgb",
     "bgr",
@@ -50,6 +50,7 @@ class YouTubeVideo:
     kbps: int
     width: int
     height: int
+    fields: str | None  # an interlaced source's, told
 
     @property
     def note(self) -> str:
@@ -94,7 +95,7 @@ def check_youtube_source(media: Media, in_ext: str, path: str) -> None:
     if is_image(in_ext):
         refuse(f"convert needs a video, not an image: {path}")
     video, _, _ = _moving_picture(media, path)
-    if video.color_transfer in _HDR:
+    if video.color_transfer in HDR:
         refuse(
             f"HDR input ({video.color_transfer}) is not supported by --preset youtube (SDR only)"
         )
@@ -122,11 +123,11 @@ def youtube_video(media: Media, path: str) -> YouTubeVideo:
     video, width, height = _moving_picture(media, path)
     rate = video.frame_rate()
     filters: list[Filter] = []
-    if video.field_order in _INTERLACED:
-        filters.append(
-            Filter("bwdif", (("mode", "send_frame"), ("parity", "auto"), ("deint", "all")))
-        )
+    if interlaced(video):
+        filters.append(DEINTERLACE)
     filters += _to_bt709(video.color_space, video.pix_fmt, video.color_primaries, video.color_range)
+    if width % 2 or height % 2:  # 4:2:0's: a row or a column less, before the chroma halves
+        filters.append(Filter("crop", ("trunc(iw/2)*2", "trunc(ih/2)*2")))
     filters += [
         Filter("format", ("yuv420p",)),
         Filter(
@@ -147,8 +148,9 @@ def youtube_video(media: Media, path: str) -> YouTubeVideo:
         fps,
         _gop(fps),
         youtube_kbps(width, height, fps),
-        width,
-        height,
+        width // 2 * 2,
+        height // 2 * 2,
+        fields_note(video),
     )
 
 

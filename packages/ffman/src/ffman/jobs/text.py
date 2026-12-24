@@ -21,5 +21,8 @@ def write_text(text: str, target: Path, runner: Runner) -> None:
     if runner.dry_run:
         return
     with partial_output(target) as partial:
-        _ = partial.write_bytes(text.encode())
+        try:
+            _ = partial.write_bytes(text.encode())
+        except OSError as error:  # a write names no file (a disk full)
+            raise OSError(error.errno, error.strerror, str(target)) from error
     put(str(target))

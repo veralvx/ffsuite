@@ -4,6 +4,7 @@ Every size an effect reads is met at its least, in between and past a rounding.
 """
 
 from collections.abc import Callable
+from dataclasses import replace
 from fractions import Fraction
 from functools import partial
 from typing import Final
@@ -21,6 +22,9 @@ from ffman.media.probe import Video
 VIDEO: Final = Video(
     "h264", 320, 180, None, None, None, None, None, None, "yuv420p", None, None, None, None, None
 )
+PQ: Final = replace(VIDEO, pix_fmt="yuv420p10le", color_transfer="smpte2084")
+CLEAR: Final = replace(VIDEO, pix_fmt="yuva420p")
+DEEP_CLEAR: Final = replace(VIDEO, pix_fmt="gbrap16le")
 SMALL: Final = (320, 180)
 TINY: Final = (40, 30)  # every auto size at its least
 HD: Final = (1920, 1080)
@@ -31,9 +35,11 @@ ANAMORPHIC: Final = Displayed(853, 480, 720, 480, Fraction(32, 27))
 START: Final = Open(("0:v:0",))
 
 
-def _effects(size: tuple[int, int], *specs: str, sar: Fraction | None = None) -> Graph:
+def _effects(
+    size: tuple[int, int], *specs: str, sar: Fraction | None = None, video: Video = VIDEO
+) -> Graph:
     """The effects over a frame: after a resize, or the source's own of pixels ``sar``."""
-    frame = Frame.resized(*size, VIDEO) if sar is None else Frame(*size, sar, VIDEO)
+    frame = Frame.resized(*size, video) if sar is None else Frame(*size, sar, video)
     return chain(Effects(parse_specs(list(specs)), frame, Labels()), START, restore=False).close(
         "v"
     )
@@ -62,8 +68,10 @@ def _resized(
     source: Displayed = SQUARE,
     moving: bool = True,
     measure: bool = False,
+    size: tuple[int, int] = (240, 426),
+    video: Video = VIDEO,
 ) -> Graph:
-    picture = Picture(source, Target(240, 426, None), VIDEO, moving)
+    picture = Picture(source, Target(*size, None), video, moving)
     return head(mode, bblur, picture, Labels(), measure=measure)[0].close("v")
 
 
@@ -86,6 +94,7 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     ),
     "halation": lambda: _effects(SMALL, "halation"),
     "halation-tall": lambda: _effects(TALL, "halation"),
+    "halation-deep": lambda: _effects(SMALL, "halation", video=PQ),
     "vhs": lambda: _effects(SMALL, "vhs"),
     "vhs-tiny": lambda: _effects(TINY, "vhs"),
     "vhs-tall": lambda: _effects(TALL, "vhs"),
@@ -109,6 +118,15 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     "fit-blurred": lambda: _resized("fit", "auto"),
     "fit-blurred-still": lambda: _resized("fit", Fraction(5, 2), moving=False),
     "fit-blurred-anamorphic": lambda: _resized("fit", "auto", source=ANAMORPHIC),
+    # an HDR picture's light covers a tall target by its height, a wide one by its width
+    "fit-blurred-hdr": lambda: _resized("fit", "auto", video=PQ),
+    "fit-blurred-hdr-wide": lambda: _resized("fit", "auto", size=(430, 180), video=PQ),
+    "fit-blurred-deep-clear": lambda: _resized("fit", "auto", video=DEEP_CLEAR),
+    # a still's odd side, its colours halved
+    "fit-still-odd-width": lambda: _resized("fit", moving=False, size=(159, 90)),
+    "fit-still-odd-height": lambda: _resized("fit", moving=False, size=(160, 87)),
+    "fit-still-odd-clear": lambda: _resized("fit", moving=False, size=(159, 87), video=CLEAR),
+    "fit-odd": lambda: _resized("fit", size=(159, 87)),
     "fit-measured": lambda: _resized("fit", "auto", measure=True),
 }
 

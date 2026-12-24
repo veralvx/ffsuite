@@ -15,7 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Final
 
-from ffmeta._errors import refuse_at, shown
+from ffmeta._errors import refuse, refuse_at, shown
 from ffmeta.model import (
     FRAMES,
     TRACKS,
@@ -59,6 +59,7 @@ _NUMBER: Final = re.compile(r"[0-9]{1,2}")
 _CATALOG: Final = re.compile(r"[0-9]{13}")  # UPC/EAN
 _ISRC: Final = re.compile(r"[A-Z0-9]{5}[0-9]{7}")  # CCOOOYYSSSSS
 _BREAKS: Final = ("\n", "\r", "\0")  # what no cue line holds
+_UNNAMED: Final = re.compile(r"[\n\r\0\ud800-\udfff]")  # nor a name: a byte not UTF-8 besides
 _UNQUOTABLE: Final = ('"', *_BREAKS)  # what no cue string holds
 
 
@@ -77,16 +78,18 @@ def is_isrc(text: str) -> bool:
 
 
 def is_file_name(name: str) -> bool:
-    """A name a cue's ``FILE`` holds: no line break or NUL, no space at either end, no quote first.
+    r"""A name a cue's ``FILE`` holds: no line break, NUL or byte not UTF-8 (a lone surrogate).
 
-    A quote within it is written unquoted, noted.
+    One with a quote, or ending in ``\``, is written unquoted (``_file_command``): then no
+    space at either end, no quote first.
     """
-    return (
-        bool(name)
-        and not any(char in name for char in _BREAKS)
-        and name == name.strip()
-        and name[:1] != '"'
-    )
+    if not name or _UNNAMED.search(name) is not None:
+        return False
+    return _quotable(name) or (name == name.strip() and name[0] != '"')
+
+
+def _quotable(name: str) -> bool:
+    return '"' not in name and not name.endswith("\\")
 
 
 def are_flags(flags: tuple[str, ...]) -> bool:
@@ -448,9 +451,8 @@ def _file_command(file: File, notes: list[str]) -> str:
     """
     name, kind = file.name, file.kind.upper()
     if not is_file_name(name):
-        msg = f"a FILE name no cue sheet holds: {name!r}"  # the reader reads none
-        raise ValueError(msg)
-    if '"' not in name and not name.endswith("\\"):
+        refuse(f"a FILE name no cue sheet holds: '{shown(name)}'")
+    if _quotable(name):
         return f'FILE "{name}" {kind}'
     lost = "mpv and libcue read no name" if any(c.isspace() for c in name) else "mpv reads no name"
     notes.append(f"the FILE '{shown(name)}': unquoted, for a quote or a final '\\' in it: {lost}")

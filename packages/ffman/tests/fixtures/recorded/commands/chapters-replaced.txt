@@ -1,0 +1,24 @@
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:chapters.flac
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:chapters.flac -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -c:v copy -map '0:a?' -c:a libopus -b:a 510k -vbr on -compression_level 10 -application audio -ar 48000 -map_metadata 1 -map_chapters 1 -t 0 -y $TRIAL/trial.opus
+| ;FFMETADATA1
+| title=Applied
+| MOOD=calm
+| [CHAPTER]
+| TIMEBASE=1/1000
+| START=0
+| END=3000
+| title=One
+| [CHAPTER]
+| TIMEBASE=1/1000
+| START=3000
+| END=7999
+| title=Two
+? ffmpeg -hide_banner -nostdin -v error -i file:chapters.flac -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -c:v copy -map '0:a?' -c:a libopus -b:a 510k -vbr on -compression_level 10 -application audio -ar 48000 -map_metadata 1 -map_chapters 1 -metadata:s title=Applied -metadata:s MOOD=calm -t 1 -y $TRIAL/trial.opus
+? ffprobe -v error -show_entries format_tags:stream_tags -of json $TRIAL/trial.opus
+ffman: the file's stream sections: not applied -- each stream keeps its own tags
+ffman: the tags title: the .opus's streams have their own: left out
+ffman: chapter ends: Vorbis comments hold none (a chapter ends where the next begins): left out
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:chapters.flac -f ffmetadata -i $WORK/applied.ffmeta -map '0:V?' -c:v copy -map '0:a?' -c:a libopus -b:a 510k -vbr on -compression_level 10 -application audio -ar 48000 -map_metadata 1 -map_chapters 1 -metadata:s title=Applied -metadata:s MOOD=calm -map_chapters -1 -metadata encoder= -metadata CHAPTER000=00:00:00.000 -metadata CHAPTER000NAME=One -metadata CHAPTER001=00:00:03.000 -metadata CHAPTER001NAME=Two $HERE/.ffman.PARTIAL.opus
+x.opus
+exit 0

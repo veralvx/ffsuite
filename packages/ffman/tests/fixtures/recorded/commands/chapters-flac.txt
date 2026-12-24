@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:chapters.flac
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:chapters.flac
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:chapters.flac -map '0:V?' -c:v copy -map '0:a?' -c:a libopus -b:a 510k -vbr on -compression_level 10 -application audio -ar 48000 -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.opus
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:chapters.flac -map '0:V?' -c:v copy -map '0:a?' -c:a libopus -b:a 510k -vbr on -compression_level 10 -application audio -ar 48000 -map_metadata 0 -map_chapters 0 -map_chapters -1 -metadata encoder= -metadata CHAPTER000=00:00:00.000 -metadata CHAPTER000NAME=One -metadata CHAPTER001=00:00:04.000 $HERE/.ffman.PARTIAL.opus

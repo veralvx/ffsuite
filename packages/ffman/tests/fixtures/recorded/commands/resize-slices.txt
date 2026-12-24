@@ -1,6 +1,6 @@
-? ffprobe -v error -show_streams -show_format -of json -- file:wide.mkv
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:wide.mkv
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:wide.mkv -map '0:V?' -c:v ffv1 -level 3 -g 1 -slicecrc 1 -slices 6 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.mkv
-$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:wide.mkv -filter_complex '[0:v:0]scale=iw*sar:ih:flags=lanczos+accurate_rnd+full_chroma_int,setsar=1,scale=160:68:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=160:68:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v ffv1 -level 3 -g 1 -slicecrc 1 -slices 6 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.mkv
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:wide.mkv -filter_complex '[0:V:0]scale=iw*sar:ih:flags=lanczos+accurate_rnd+full_chroma_int,setsar=1,scale=160:68:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=160:68:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v ffv1 -level 3 -g 1 -slicecrc 1 -slices 6 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.mkv
 wide.ffman.mkv
 exit 0

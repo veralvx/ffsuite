@@ -1,0 +1,13 @@
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:timecoded.mp4
+? ffmpeg -hide_banner -nostdin -v error -i file:timecoded.mp4 -map 0:d:0 -c:d copy -movflags +faststart -t 0 -y $TRIAL/trial.mp4
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:timecoded.mp4 -i file:$WORK/subs.srt -map '0:V?' -map '0:a?' -map '0:s?' -map '0:t?' -map 1:s:0 -map 0:d:0 -c:d copy -map_metadata 0 -map_chapters 0 -c copy -c:s:0 mov_text -movflags +faststart $HERE/.ffman.PARTIAL.mp4
+| 1
+| 00:00:01,000 --> 00:00:02,000
+| Hello there
+| 
+| 2
+| 00:00:03,000 --> 00:00:04,000
+| you
+| 
+timecoded.ffman.mp4
+exit 0

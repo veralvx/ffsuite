@@ -18,7 +18,7 @@ EMOJI = "emoji-data.txt"  # its version in a line of its own
 
 @pytest.mark.skipif(
     not all((UCD / name).is_file() for name in (*FILES, DATA, EMOJI)),
-    reason="the Unicode Character Database: FFMAN_UCD",
+    reason="the Unicode Character Database: FFMAN_UCD, which nix flake check sets",
 )
 def test_the_module_is_unicodes() -> None:
     """ucd.py is what the generator makes of Unicode 15.1's files."""

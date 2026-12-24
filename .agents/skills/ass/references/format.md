@@ -208,7 +208,8 @@ libass given ffmpeg's reading (the `subtitles` filter: the demuxer's header to
 what each draws at each time, `x` something, `.` nothing (libass 0.17.1 and 0.17.4 alike). The
 header libass is given is read as a script, so a `Dialogue:` line the demuxer could not read is
 still drawn when libass can read it. mpv, by source, passes the last event's negative length on
-to libass (`sd_ass.c`, `filter_and_add`): that one never drawn:
+to libass (`sd_ass.c`, `filter_and_add`): that one never drawn (with an ffmpeg before 9, whose
+demuxer gives it):
 
 | Script, its event at 1-2 s unless said               | `ass` (libass alone)                       | `subtitles` (ffmpeg, then libass)                              |
 | ---------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------- |
@@ -217,8 +218,8 @@ to libass (`sd_ass.c`, `filter_and_add`): that one never drawn:
 | a comment before `[Script Info]`                     | `.x.`                                      | failed: "Invalid data found when processing input"             |
 | `Format: Start, End, Style, Text`                    | `.x.`                                      | `.x.`: no event read, libass reads the header's line           |
 | a comma before the start's fraction                  | `...`: "Bad timestamp", the fields shifted | `.x.`                                                          |
-| 3 s to 1 s, then 5 s to 6 s (2, 3.5, 4.5, 5.5 s)     | `...x`: never drawn                        | `.xxx`: drawn to the next start                                |
-| 3 s to 1 s, the last (2, 3.5, 5.5 s)                 | `...`                                      | `.xx`: drawn to the end                                        |
+| 3 s to 1 s, then 5 s to 6 s (2, 3.5, 4.5, 5.5 s)     | `...x`: never drawn                        | `....`: no event (ffmpeg 9; 8.1 drew it to the next start)     |
+| 3 s to 1 s, the last (2, 3.5, 5.5 s)                 | `...`                                      | `...`: no event (ffmpeg 9; 8.1 drew it to the end)             |
 | CR line ends alone                                   | `.x.`                                      | `.x.`: no event read, libass reads the header                  |
 | no type (no `ScriptType`, no styles section)         | failed: "Could not create a libass track"  | `.x.`                                                          |
 | `v4.00++`, `[V4++ Styles]`                           | failed: "Could not create a libass track"  | `.x.`                                                          |

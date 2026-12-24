@@ -155,9 +155,9 @@ def split_lines(text: str) -> list[str]:
     return [line for part in ended for line in part.rstrip("\r").split("\r")] + last.split("\r")
 
 
-def read(data: bytes, name: str) -> Reading:
+def read(data: bytes, name: str, *, as_cues: bool) -> Reading:
     """A SubRip file's cues (``cues.read``), its lines ``split_lines``'s: no signature to it."""
-    return read_cues(file_lines(data, name), name, _DIALECT)
+    return read_cues(file_lines(data, name), name, _DIALECT, as_cues=as_cues)
 
 
 def file_lines(data: bytes, name: str) -> list[str]:
@@ -166,7 +166,7 @@ def file_lines(data: bytes, name: str) -> list[str]:
     A refusal's line counted as they are split here. ffmpeg's SubRip reader recodes UTF-16 (VLC
     3 alike), stopping at a lone surrogate's NUL, every later cue lost; its LRC one reads none.
     """
-    return split_lines(bom_text(data, name, lambda whole: len(split_lines(whole))))
+    return split_lines(bom_text(data, name, split_lines))
 
 
 # its texts hold ASS's escapes, as ffmpeg's subrip decoder passes them to libass, and no HTML

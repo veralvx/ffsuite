@@ -69,14 +69,16 @@ class Interrupted(BaseException):
 
 
 def install_signal_handlers() -> None:
-    """Turn SIGINT, SIGTERM and SIGHUP into ``Interrupted``."""
+    """Turn SIGINT, SIGTERM and SIGHUP into ``Interrupted``; one ignored (``nohup``) stays so."""
     for sig in SIGNALS:
-        _ = signal.signal(sig, _on_signal)
+        if signal.getsignal(sig) is not signal.SIG_IGN:
+            _ = signal.signal(sig, _on_signal)
 
 
 def _on_signal(signum: int, _frame: FrameType | None) -> None:
     for sig in SIGNALS:
-        _ = signal.signal(sig, signal.SIG_DFL)
+        if signal.getsignal(sig) is _on_signal:
+            _ = signal.signal(sig, signal.SIG_DFL)
     if _held.on:
         _held.signum = signum
         return

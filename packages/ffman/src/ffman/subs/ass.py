@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Final, final
 
-from subverter.transcript import Chunk, Transcript, Word
+from subverter.script import EVENT, STYLES, stamp
 
 from ffman.subs.breaks import breakable, segments
 from ffman.subs.colorize import (
@@ -32,17 +32,12 @@ from ffman.subs.colorize import (
 from ffman.subs.layout import CANVAS, font_size
 from ffman.subs.metrics import UNKNOWN, Metrics, counts, estimate
 from ffman.subs.paint import Painter, literal, solid
+from ffman.subs.transcript import Chunk, Transcript, Word
 from ffman.values import decimal, div_half_up, finite_decimal, round_half_up
 
 # the text box's bottom above the frame's, of its height (the owner's)
 MARGIN: Final = Fraction("0.05573")
 FONT: Final = "IBM Plex Sans"
-_FORMAT: Final = (
-    "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
-    "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, "
-    "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding"
-)
-_EVENTS: Final = "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
 _LINE: Final = Fraction(6, 5)  # the BBC's line: 68% of a 16:9 width, 90% of a 4:3 -- 1.2 heights
 _SAFE: Final = Fraction(9, 10)  # libass's width: the canvas less ffman's 5% margins
 FONT_FILES: Final = {
@@ -56,6 +51,8 @@ _PEAK: Final = Fraction(118)  # %: the most -- a lone word's
 _RISE: Final = 90  # ms to the peak, at most (half a shorter word)
 _SETTLE: Final = 150  # ms back to 100%, at most: never past the word's end
 _FADE: Final = 80  # ms: plain's colour fade, at most
+# each alpha the styles' own, their shadow's half: a word's reset must not deepen its neighbours'
+_SHOWN: Final = "\\1a&H00&\\2a&H00&\\3a&H00&\\4a&H80&"
 HIGHLIGHTING: Final = ("chunk-word", "word-highlight")  # the modes that highlight a word
 
 
@@ -152,19 +149,14 @@ def _header(style: Style, fs: Fraction, px: int, mv: int) -> str:
     return (
         f"[Script Info]\nScriptType: v4.00+\nPlayResX: {px}\nPlayResY: 1080\nWrapStyle: 2\n"
         "ScaledBorderAndShadow: yes\nKerning: yes\nYCbCr Matrix: None\n\n"
-        f"[V4+ Styles]\n{_FORMAT}\n{styles}\n"
-        f"[Events]\n{_EVENTS}\n"
+        f"[V4+ Styles]\nFormat: {STYLES['V4+ Styles']}\n{styles}\n"
+        f"[Events]\nFormat: {EVENT}\n"
     )
 
 
 def _cs10(ms: int) -> int:
     """Milliseconds to ASS's centiseconds, rounded half up; never negative."""
     return max(div_half_up(ms, 10), 0)
-
-
-def _ts(ms: int) -> str:
-    cs = _cs10(ms)
-    return f"{cs // 360000}:{cs % 360000 // 6000:02d}:{cs % 6000 // 100:02d}.{cs % 100:02d}"
 
 
 def _gaps(text: str, words: list[str]) -> list[str]:
@@ -199,6 +191,7 @@ class _Lines:
     first: list[int] = field(default_factory=list)  # each word's first letter, in the sentence
     letters: int = 0  # the sentence's letters (clusters)
     line_of: list[int] = field(default_factory=list)
+    on: list[range] = field(default_factory=list)  # each line's words
     ys: list[Fraction] = field(default_factory=list)
 
     def texts(self) -> list[str]:
@@ -286,7 +279,9 @@ class _Events:
 
     def _ev(self, layer: int, s: int, e: int, text: str, style: str = "Default") -> None:
         if _cs10(e) > _cs10(s):
-            self.out.append(f"Dialogue: {layer},{_ts(s)},{_ts(e)},{style},,0,0,0,,{text}\n")
+            self.out.append(
+                f"Dialogue: {layer},{stamp(_cs10(s))},{stamp(_cs10(e))},{style},,0,0,0,,{text}\n"
+            )
 
     def _in(self, dur: int) -> int:
         """The highlight's fade-in, ms: plain's 80, pop's rise; 0, at once -- by the last frame."""
@@ -362,6 +357,10 @@ class _Events:
                 else:
                     used += gap + size
                 lines.line_of += [nl] * len(part)
+        for _, line in itertools.groupby(lines.line_of):
+            begun = lines.on[-1].stop if lines.on else 0
+            lines.on.append(range(begun, begun + len(list(line))))
+        lines.on = lines.on or [range(0)]  # no word: one line, empty
         return lines
 
     def _span(self, lines: _Lines, part: list[int]) -> Fraction:
@@ -381,9 +380,8 @@ class _Events:
 
     def _place(self, lines: _Lines) -> _Lines:
         """Each line's y, for lines drawn as events of their own (a bar, chunk-word)."""
-        nl = max(lines.line_of, default=0) + 1
-        base = self._base(nl)
-        lines.ys = [base + i * self.lh for i in range(nl)]
+        base = self._base(len(lines.on))
+        lines.ys = [base + i * self.lh for i in range(len(lines.on))]
         if lines.ys[0] - self.lh / 2 < 0:
             self.over += 1
         return lines
@@ -400,14 +398,14 @@ class _Events:
         """
         out = ""
         end = None if top else self._line_budget(lines, n, k, e - s)
-        for m, word in enumerate(lines.words):
-            if lines.line_of[m] != n:
-                continue
+        on = lines.on[n]
+        for m in on:
+            word = lines.words[m]
             sp = lines.gaps[m] if out else ""  # each word after its gap, but the line's first
             if m == k and not top:
-                out += f"{sp}{{\\alpha&HFF&}}{literal(word)}{{\\alpha&H00&}}"
+                out += f"{sp}{{\\alpha&HFF&}}{literal(word)}{{{_SHOWN}}}"
             elif m == k:
-                last = m + 1 == len(lines.words) or lines.line_of[m + 1] != n
+                last = m == on[-1]
                 # space, or the line's edge, on each side
                 room = (not out or sp == " ") and (last or lines.gaps[m + 1] == " ")
                 glyphs = sum(map(counts, word))  # what the peak is over
@@ -416,9 +414,7 @@ class _Events:
                 shown = self.paint.letters(
                     word, s=s, dur=e - s, fade=fade, first=lines.first[m], letters=lines.letters
                 )
-                out += (
-                    f"{sp}{{\\alpha&H00&{tags}}}{shown}{{\\r\\alpha&HFF&}}"  # \r: the scale stops
-                )
+                out += f"{sp}{{{_SHOWN}{tags}}}{shown}{{\\r\\alpha&HFF&}}"  # \r: the scale stops
             elif top:  # hidden on layer 1: no colours to move
                 out += f"{sp}{literal(word)}"
             else:
@@ -430,7 +426,7 @@ class _Events:
 
     def _line_budget(self, lines: _Lines, n: int, k: int, dur: int) -> int | None:
         """Line ``n``'s budget, one for its event: over the letters it shows (all but ``k``)."""
-        shown = [w for m, w in enumerate(lines.words) if lines.line_of[m] == n and m != k]
+        shown = [lines.words[m] for m in lines.on[n] if m != k]
         return self.paint.text_budget(sum(len(segments(word)[0]) for word in shown), dur)
 
     def _block(self, lines: _Lines, s: int, e: int, k: int = -1) -> None:
@@ -470,9 +466,12 @@ class _Events:
             after = queue[i + 1][0] if i + 1 < len(queue) else None
             # no flicker in a short gap: held to the next when it follows within 400 ms
             end = after if after is not None and e < after < e + 400 else e
+            if not lit:  # a sentence whole: its lines broken as a chunk's
+                self._block(self._wrap(*segments(text)), s, end)
+                continue
             letters = len(segments(text)[0])
             tags, look = "", "Default"
-            if self.style.mode == "word-highlight" and lit:
+            if self.style.mode == "word-highlight":
                 tags = self._hl_tags(end - s, 0)
                 shown = self.paint.letters(
                     text, s=s, dur=end - s, fade=self._in(end - s), first=0, letters=letters

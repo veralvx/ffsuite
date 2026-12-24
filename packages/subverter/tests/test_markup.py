@@ -10,7 +10,7 @@ import pytest
 import subverter
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from subverter.markup import overridden
+from subverter.markup import drawn, overridden
 
 
 def test_untagged_puts_what_it_is_given_where_each_tag_was() -> None:
@@ -182,6 +182,7 @@ def test_drawn_reads_a_subrip_text_as_ffmpeg_and_libass_draw_it(
         ("<font color=##ff8000>a", r"{\c&H80FF&}a"),
         ("<font color=ff8000>a", r"{\c&H80FF&}a"),
         ("<font color=ff800080>a", r"{\c&H80FF&}a"),
+        ("<font color=ff8000fF>a", r"{\c&H80FF&}a"),
         ("<font color=nope size=x face=>a", r"{\fn}a"),
         ("</font>a<font>b", "ab"),
         ("<font size=1>" * 16 + "</font>" * 16, r"{\fs1}" * 15 + r"{\fs}"),  # its stack's 16
@@ -345,3 +346,9 @@ def test_drawn_reads_a_tags_name_and_a_block_to_the_character(text: str, drawn: 
 )
 def test_a_subrips_colour_is_ffmpegs_and_css(colour: str, tag: str) -> None:
     assert overridden(f"<font color={colour}>x") == f"{tag}x"
+
+
+@pytest.mark.parametrize("letter", "CcFfoPSsYy")
+def test_each_of_microdvds_styles_is_dropped(letter: str) -> None:
+    """htmlsubtitles.c (n9.0.2), handle_open_brace: ``{%*1[CcFfoPSsYy]:``."""
+    assert drawn(f"{{{letter}:1}}a").text == "a"

@@ -6,12 +6,16 @@ no conversion makes text of a picture. An ASS or SSA converted is read by ffman 
 (``read_first``), as one attached is.
 """
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
-from ffman.errors import FfmanError
-from ffman.jobs.convert import output
-from ffman.media.paths import file_url
+import subverter
+
+from ffman.errors import FfmanError, refuse, shown
+from ffman.jobs.convert import output, tagging
+from ffman.jobs.text import tell
+from ffman.media.paths import ext_of, file_url, read_file
 from ffman.media.probe import Media, Subtitle
 from ffman.media.run import Runner, note
 from ffman.plan.encode import container_flags
@@ -49,6 +53,31 @@ def kept(runner: Runner, media: Media, source: str, ext: str) -> output.Kept:
     return output.Kept(tuple(args), tuple(notes))
 
 
+def forwards(name: str, runner: Runner) -> str:
+    """The input to read for ``name``: a SubRip or a WebVTT, no cue ending before it begins.
+
+    ffmpeg gives the last cue such a length: an MP4 refused, a WebM of 1193 hours (measured). The
+    file is written anew without them, its other cues as they are. One subverter does not read is
+    ffmpeg's to read.
+    """
+    fmt = ext_of(name)
+    if fmt not in {"srt", "vtt"}:
+        return name
+    try:
+        reading = subverter.read(fmt, read_file(name), name, as_cues=True)
+    except subverter.Error:
+        return name
+    if not any(c.start is not None and c.end is not None and c.end < c.start for c in reading.cues):
+        return name
+    written = subverter.write(fmt, reading)
+    if written.text == subverter.write(fmt, replace(reading, cues=())).text:
+        refuse(f"no timed text found in: {name}", written.notes)
+    tell(written.notes)
+    path = runner.workdir / f"forwards.{fmt}"
+    _ = path.write_bytes(written.text.encode())
+    return str(path)
+
+
 def read_first(runner: Runner, media: Media, source: str, args: list[str]) -> list[str]:
     """A job's ``args``, each ASS or SSA track they convert to MP4's or WebM's read by ffman first.
 
@@ -72,8 +101,11 @@ def read_first(runner: Runner, media: Media, source: str, args: list[str]) -> li
             note(f"{_named(index, track)} of no text (drawings alone, or nothing): kept empty")
         stream = args[at + 1].removeprefix("-c:")
         named = (("language", track.language), ("title", track.title), *track.others)
-        tags = [f"{name}={value}" for name, value in named if value is not None]
-        given = [arg for tag in tags for arg in (f"-metadata:s:{stream}", tag)]
+        tags = [(name, value) for name, value in named if value is not None]
+        note_long = tagging.too_long(tags)
+        if note_long is not None:
+            note(f"{_named(index, track)}: {note_long}")
+        given = tagging.metadata(tags, f":s:{stream}")
         given += [f"-disposition:{stream}", "+".join(track.marks) or "0"]
         args[at : at + 3] = [f"{args.count('-i')}:s:0", *args[at + 1 : at + 3], *given]
         last = len(args) - args[::-1].index("-i") + 1  # after the last input's name
@@ -106,5 +138,5 @@ def _holds(runner: Runner, source: str, index: int, codec: str, ext: str) -> boo
 
 def _named(index: int, track: Subtitle) -> str:
     """``subtitle track N (LANGUAGE, TITLE): CODEC`` -- what a reader knows it by."""
-    known = ", ".join(part for part in (track.language, track.title) if part)
+    known = ", ".join(shown(part) for part in (track.language, track.title) if part)
     return f"subtitle track {index + 1}{f' ({known})' if known else ''}: {track.codec or 'unknown'}"

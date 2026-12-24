@@ -14,8 +14,8 @@ class Displayed:
 
     ``width``/``height``: displayed -- turned by the display matrix, non-square
     pixels at their display width (what sizes are planned from). ``frame_*``:
-    the stored pixels, turned (what effects are sized by). ``sar``: 1, or the
-    stream's own when it is positive and another (ffprobe reduces it:
+    the stored pixels, turned (what effects are sized by). ``sar``: their
+    pixels', turned too: 1, or the stream's own when it is positive and another (ffprobe reduces it:
     av_guess_sample_aspect_ratio, libavformat/avformat.c, n8.1.2).
     """
 

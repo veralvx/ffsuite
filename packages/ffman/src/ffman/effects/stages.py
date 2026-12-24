@@ -26,6 +26,7 @@ from ffman.effects.frame import Frame
 from ffman.effects.spec import Request, Stage
 from ffman.errors import refuse
 from ffman.graph import NULL, Filter, Labels, Open
+from ffman.graph.source import aside, held_in, rejoined, transparent
 from ffman.media.probe import Video
 
 STAGE_A: Final = frozenset({Stage.PICTURE, Stage.LENS})  # baked into the datamosh pass
@@ -101,6 +102,10 @@ def chain(
     """
     if not fx.requests and fx.subtitles is None:
         return graph
+    alpha = None
+    held = held_in(fx.frame.video, own=not fx.requests)
+    if keeps_alpha(fx, stages):  # they draw opaque: their colours under the source's own
+        graph, alpha = aside(graph, held, fx.labels, _scripts(fx))
     graph = before_dither(fx, graph, stages)
     if dither.dithered(fx.requests) is not None:
         if palette is None:
@@ -108,13 +113,28 @@ def chain(
             raise ValueError(msg)
         graph = dither.use_palette(graph, palette, fx.labels)
     graph = apply(POST, fx, graph, stages)
-    if not restore or not fx.requests:  # bash: fx_any -- subtitles alone keep the format
+    if alpha is not None:
+        graph = rejoined(graph, alpha, held, fx.frame.video, fx.labels)
+    if not restore or not (fx.requests or alpha):  # subtitles on an opaque one keep the format
         return graph
     pix_fmt = fx.frame.video.pix_fmt
     if pix_fmt is None:
         msg = "an unknown pixel format to give back: check_restorable refuses it first"
         raise ValueError(msg)
     return graph.then(Filter("format", (pix_fmt,)))
+
+
+def _scripts(fx: Effects) -> list[Filter]:
+    """What is drawn on the picture past its own shape: the camcorder's stamp, the subtitles."""
+    stamp = fx.frame.camcorder
+    drawn = [] if stamp is None else [fx.frame.ass(stamp.script, stamp.fonts)]
+    return drawn if fx.subtitles is None else [*drawn, fx.subtitles]
+
+
+def keeps_alpha(fx: Effects, stages: frozenset[Stage]) -> bool:
+    """Whether the picture's transparency goes past the effects: a mosh's file has none."""
+    drawn = bool(fx.requests) or fx.subtitles is not None
+    return drawn and transparent(fx.frame.video) and stages == ALL
 
 
 def check_restorable(requests: Sequence[Request], video: Video, *, restore: bool) -> None:
