@@ -35,7 +35,7 @@ ENCODE: Final[dict[Transfer, str]] = {
 
 # the HDR transfers, as ffprobe and zscale both name them: PQ, SMPTE ST 2084; HLG, ARIB STD-B67
 HDR: Final = frozenset({"smpte2084", "arib-std-b67"})
-_RGB16: Final = Filter("format", ("gbrp16le",))
+RGB16: Final = Filter("format", ("gbrp16le",))
 
 
 def check_blur(flag: str, width: int, height: int) -> None:
@@ -62,14 +62,14 @@ def to_light(video: Video) -> tuple[Filter, ...]:
     """
     if (hdr := video.color_transfer) in HDR:
         undone = Filter("zscale", (("transferin", hdr), ("transfer", "linear")))
-        return (*packed(video), _RGB16, undone, Filter("format", ("gbrpf32le",)))
-    return (*packed(video), _RGB16, _curves(DECODE[transfer(video)]))
+        return (*packed(video), RGB16, undone, Filter("format", ("gbrpf32le",)))
+    return (*packed(video), RGB16, _curves(DECODE[transfer(video)]))
 
 
 def from_light(video: Video) -> tuple[Filter, ...]:
     """``to_light`` undone."""
     if (hdr := video.color_transfer) in HDR:
-        return (Filter("zscale", (("transferin", "linear"), ("transfer", hdr))), _RGB16)
+        return (Filter("zscale", (("transferin", "linear"), ("transfer", hdr))), RGB16)
     return (_curves(ENCODE[transfer(video)]),)
 
 

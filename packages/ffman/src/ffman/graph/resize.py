@@ -12,7 +12,7 @@ from fractions import Fraction
 from typing import Final, Literal
 
 from ffman.graph import Filter, Labels, Open
-from ffman.graph.light import HDR, check_blur, from_light, to_light
+from ffman.graph.light import HDR, RGB16, check_blur, from_light, to_light
 from ffman.graph.sizes import Displayed, Target
 from ffman.graph.source import halved, packed, planar
 from ffman.media.probe import Video
@@ -130,6 +130,11 @@ def _covering(video: Video, source: Displayed, target: Target) -> Filter:
     return Filter("zscale", (*size, ("filter", "lanczos")))
 
 
+def _sixteen(video: Video) -> tuple[Filter, ...]:
+    """What follows ``_covering``: scale would give the depth asked for after the blur."""
+    return () if video.color_transfer in HDR else (RGB16,)
+
+
 def _blurred_bars(
     bblur: BBlur, picture: Picture, graph: Open, labels: Labels, *, measure: bool
 ) -> tuple[Open, str | None]:
@@ -148,6 +153,7 @@ def _blurred_bars(
     behind = Open((back,)).then(
         *to_light(video),
         _covering(video, source, target),
+        *_sixteen(video),
         Filter("crop", (str(target.width), str(target.height))),
         _BLACK if measure else Filter("gblur", (("sigma", sigma), ("steps", BLUR_STEPS))),
         *from_light(video),
