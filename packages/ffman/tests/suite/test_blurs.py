@@ -334,7 +334,7 @@ def test_a_blur_too_small_to_see_changes_nothing(
 @pytest.mark.parametrize(
     "asked",
     [
-        *(("--vfx", name) for name in ("blur", "pixelate")),
+        *(("--vfx", name) for name in ("blur", "pixelate", "invert", "dither")),
         ("-w", "64", "-H", "96", "-b"),
     ],
 )

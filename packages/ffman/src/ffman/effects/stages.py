@@ -26,6 +26,7 @@ from ffman.effects.frame import Frame
 from ffman.effects.spec import Request, Stage
 from ffman.errors import refuse
 from ffman.graph import NULL, Filter, Labels, Open
+from ffman.graph.light import profiled, with_profile
 from ffman.graph.source import PACKED, aside, held_in, planar, rejoined, rgb, transparent
 from ffman.media.probe import Video
 
@@ -108,12 +109,15 @@ def chain(
     """
     if not fx.requests and fx.subtitles is None:
         return graph
-    asked, alpha = fx.requests, None
+    asked, alpha, own = fx.requests, None, None
     clear = keeps_alpha(fx, stages)
     if clear and fx.frame.clear:
         graph, fx = _averaged(graph, fx)
     held = held_in(fx.frame.video, own=not fx.requests)
     if clear and (fx.requests or fx.subtitles):  # they draw opaque: their colours under its alpha
+        if profiled(fx.frame.video):
+            own, bare = fx.labels.new("ap"), fx.labels.new("ab")
+            graph = Open((bare,), (), graph.then(Filter("split")).end((own, bare)))
         graph, alpha = aside(graph, held, fx.labels, _scripts(fx))
     graph = before_dither(fx, graph, stages)
     if dither.dithered(fx.requests) is not None:
@@ -126,6 +130,8 @@ def chain(
     graph = apply(POST, fx, graph, stages)
     if alpha is not None:
         graph = rejoined(graph, alpha, held, fx.frame.video, fx.labels)
+    if own is not None:
+        graph = with_profile(graph, Open((own,)), fx.labels, held)
     return _given_back(graph, asked, fx.frame.video, restore=restore, merged=alpha is not None)
 
 

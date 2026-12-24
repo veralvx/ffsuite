@@ -704,6 +704,8 @@ JOBS: Final[dict[str, _Job]] = {
     "blur-grey": _j("-i", "grey.png", "--vfx", "blur:0.001", "-o", "x.png"),
     "blur-grey-tinted": _j("-i", "grey.png", "--vfx", "blur", "--vfx", "halation", "-o", "x.png"),
     "invert-grey": _j("-i", "grey.png", "--vfx", "invert", "-o", "x.png"),
+    "invert-clear-image": _j("-i", "clear.png", "--vfx", "invert", "-o", "x.png"),
+    "dither-clear-image": _j("-i", "clear.png", "--vfx", "dither", "-o", "x.png"),
     "resize-blurred-image": _j("-i", "p.png", *SMALL, "-a", "9:16", "-b", "-o", "x.png"),
     "blur-reserved": _j("-i", "reserved.png", "--vfx", "blur", "-o", "x.png"),
     "blur-image": _j("-i", "p.png", "--vfx", "blur", "-o", "x.png"),
