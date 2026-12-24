@@ -63,6 +63,9 @@ def test_each_data_stream_as_the_output_holds_it(monkeypatch: pytest.MonkeyPatch
     assert held(monkeypatch, media(GPMD), "0") == output.Kept((), named)
     bare = ("data track 1 (unknown): a .mp4 holds it not: left out",)
     assert held(monkeypatch, media(Data(None, None)), "0") == output.Kept((), bare)
+    private = Data("bin_data", "[6][0][0][0]")  # a TS's: movenc would name it gpmd
+    left = ("data track 1 ([6][0][0][0]): a .mp4 holds it not: left out",)
+    assert held(monkeypatch, media(private)) == output.Kept((), left)
     # what the muxer writes anew: a timecode from its tag, chapters' text -- but text of none
     assert held(monkeypatch, media(TMCD), "0") == output.Kept()
     assert held(monkeypatch, media(CHAPTERS, chapters=True)) == output.Kept()

@@ -196,7 +196,9 @@ def alphas(path: str) -> set[int]:
     return set(whole[3::4])
 
 
-@pytest.mark.parametrize("effect", [e.name for e in VIDEO if e.name != "datamosh"])
+@pytest.mark.parametrize(
+    "effect", [e.name for e in VIDEO if e.name != "datamosh"]
+)
 def test_an_effect_keeps_a_pictures_transparency(
     capsys: pytest.CaptureFixture[str], effect: str
 ) -> None:
@@ -376,3 +378,17 @@ def test_an_odd_full_colour_video_for_youtube(
     assert probe(ffprobe, "in.mkv", "stream=width,height") == "161x91"
     _ = converted(capsys, "-i", "in.mkv", "-p", "youtube", "-o", "o.mp4")  # x264 refused it
     assert probe(ffprobe, "o.mp4", "stream=width,height") == "160x90"
+
+
+@pytest.mark.parametrize("ext", ["avi", "ts", "mkv"])
+def test_a_timecode_track_is_no_other_containers(
+    ffprobe: str, capsys: pytest.CaptureFixture[str], ext: str
+) -> None:
+    _ = tool(
+        *GEN, *CLIP, "-timecode", "01:00:00:00", "-c:v", "libx264", "-pix_fmt", "yuv420p", "in.mp4"
+    )
+    _ = converted(capsys, "-i", "in.mp4", "-o", f"o.{ext}")
+    kinds = tool(
+        ffprobe, "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", f"o.{ext}"
+    )
+    assert set(kinds.split()) == {"video"}

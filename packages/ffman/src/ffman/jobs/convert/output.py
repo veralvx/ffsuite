@@ -15,6 +15,7 @@ from ffman.media.run import Runner, first_line, missing, note, put
 from ffman.plan.encode import (
     FDK_AAC,
     container_flags,
+    family,
     ffv1_slices,
     lossless_args,
     optimizer,
@@ -194,12 +195,17 @@ def data(runner: Runner, media: Media, source: str, ext: str) -> Kept:
     """
     args: list[str] = []
     notes: list[str] = []
+    mp4 = family(ext) == family("mp4")
     for index, stream in enumerate(media.data):
         if stream.tag == _CHAPTERS and media.chapters:
             continue
+        if stream.tag == _TIMECODE and not mp4:  # others hold it as nothing they can name
+            continue
         mapped = ["-map", f"0:d:{index}"]
         copied = ["-i", source, *mapped, "-c:d", "copy", *container_flags(ext)]
-        if holds(runner, copied, ext) is None:
+        # one of no four letters (a TS's private data): movenc.c would name it a GoPro's telemetry
+        misnamed = mp4 and stream.codec == "bin_data" and not (stream.tag or "").isalnum()
+        if not misnamed and holds(runner, copied, ext) is None:
             args += mapped
         elif stream.tag != _TIMECODE:
             notes.append(f"{_data_named(index, stream)}: a .{ext} holds it not: left out")
