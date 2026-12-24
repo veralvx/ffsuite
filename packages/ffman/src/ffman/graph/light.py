@@ -1,11 +1,11 @@
-"""Light: a picture's transfer curve undone and redone around a blur, and the blur itself.
+"""Light: a picture's transfer curve undone and redone around an average, and the blur itself.
 
-Blurs average light, so they run on it (Poynton's Gamma FAQ: simulating a lens needs linear light;
-Filter Effects 1, section 10: ``feGaussianBlur`` in ``linearRGB``). The curve is the stream's
-(H.273, table 3), undone and redone by zimg (zscale) in floats: in 16 bits of light the darkest
-codes share few values, or none. Clear pixels weigh by their alpha, and the alpha is blurred too
-(Filter Effects 1, section 9.1: premultiplied RGBA): the colours hidden under a clear part
-never show.
+Blurs and mosaics average light, so they run on it (Poynton's Gamma FAQ: simulating a lens needs
+linear light; Filter Effects 1, section 10: ``feGaussianBlur`` in ``linearRGB``). The curve is the
+stream's (H.273, table 3), undone and redone by zimg (zscale) in floats: in 16 bits of light the
+darkest codes share few values, or none. Clear pixels weigh by their alpha, and the alpha is
+averaged too (Filter Effects 1, section 9.1: premultiplied RGBA): the colours hidden under a clear
+part never show.
 """
 
 import math
@@ -28,8 +28,6 @@ HDR: Final = frozenset({"smpte2084", "arib-std-b67"})
 # the curves of their own, by the same two names: sRGB, H.273's displays of 2.2 and 2.8, no curve,
 # two logarithms. Every other is a camera's (BT.601, BT.2020), shown at 2.4, or none zscale names
 _OWN: Final = HDR | {_SRGB, "bt470m", "bt470bg", "linear", "log100", "log316"}
-_RGB16: Final = Filter("format", ("gbrp16le",))
-_RGBA16: Final = Filter("format", ("gbrap16le",))
 # zscale weighs straight colours by their alpha before its curve, and unweighs them after
 # (vf_zscale.c, n9.0.2; measured: a grey's edge came out white): said to be weighed, they are left
 _LEFT: Final = Filter("setparams", (("alpha_mode", "premultiplied"),))
@@ -81,16 +79,34 @@ def profiled(video: Video) -> bool:
     return video.codec in _IMAGE_CODECS
 
 
-def with_profile(soft: Open, own: Open, labels: Labels, *, clear: bool) -> Open:
-    """``soft``, just from light, with the ICC profile of ``own``, a picture of its size.
+def in_light(
+    graph: Open, video: Video, labels: Labels, averaged: tuple[Filter, ...], *, clear: bool
+) -> Open:
+    """``graph`` through ``averaged`` as light, an image's ICC profile kept (``with_profile``)."""
+    through = (*to_light(video, clear=clear), *averaged, *from_light(video, clear=clear))
+    if not profiled(video):
+        return graph.then(*through)
+    own, bare = labels.new("bo"), labels.new("bs")
+    split = graph.then(Filter("split")).end((own, bare))
+    lit = Open((bare,), through, split)
+    return with_profile(lit, Open((own,)), labels, coded_in(clear=clear))
 
-    zscale drops one with the curve; blend's frames are its first input's, their pixels here the
-    second's.
+
+def coded_in(*, clear: bool) -> str:
+    """The planar RGB a picture goes to light from, and comes back in."""
+    return "gbrap16le" if clear else "gbrp16le"
+
+
+def with_profile(drawn: Open, own: Open, labels: Labels, held: str) -> Open:
+    """``drawn``, in the format ``held``, with the ICC profile of ``own``, a picture of its size.
+
+    zscale drops one with the curve, and mergeplanes; blend's frames are its first input's, their
+    pixels here the second's.
     """
-    held, drawn = labels.new("icc"), labels.new("sft")
-    kept = own.then(_RGBA16 if clear else _RGB16).end((held,))
+    icc, soft = labels.new("icc"), labels.new("sft")
+    kept = own.then(Filter("format", (held,))).end((icc,))
     given = Filter("blend", (("all_mode", "normal"), ("all_opacity", "0")))
-    return Open((held, drawn), (given,), (*soft.end((drawn,)), *kept))
+    return Open((icc, soft), (given,), (*drawn.end((soft,)), *kept))
 
 
 def curve(video: Video) -> str:
@@ -106,20 +122,22 @@ def to_light(video: Video, *, clear: bool) -> tuple[Filter, ...]:
 
     ``clear``: with its alpha, by which it is weighed; else its colours alone.
     """
+    coded = Filter("format", (coded_in(clear=clear),))
     undone = Filter("zscale", (("transferin", curve(video)), ("transfer", "linear")))
     if clear:
         weighed = Filter("premultiply", (("inplace", "1"),))
-        return (_RGBA16, _LEFT, undone, Filter("format", ("gbrapf32le",)), _STRAIGHT, weighed)
-    return (*packed(video), _RGB16, undone, Filter("format", ("gbrpf32le",)))
+        return (coded, _LEFT, undone, Filter("format", ("gbrapf32le",)), _STRAIGHT, weighed)
+    return (*packed(video), coded, undone, Filter("format", ("gbrpf32le",)))
 
 
 def from_light(video: Video, *, clear: bool) -> tuple[Filter, ...]:
     """``to_light`` undone, in RGB of 16 bits, its transfer named as the source names it."""
+    coded = Filter("format", (coded_in(clear=clear),))
     redone = Filter("zscale", (("transferin", "linear"), ("transfer", curve(video))))
     tag = video.color_transfer
     said = "unknown" if tag is None or tag in UNSAID else tag
     named = () if said == curve(video) else (Filter("setparams", (("color_trc", said),)),)
     if clear:
         unweighed = Filter("unpremultiply", (("inplace", "1"),))
-        return (unweighed, _LEFT, redone, _RGBA16, _STRAIGHT, *named)
-    return (redone, _RGB16, *named)
+        return (unweighed, _LEFT, redone, coded, _STRAIGHT, *named)
+    return (redone, coded, *named)

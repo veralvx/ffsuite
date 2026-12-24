@@ -59,3 +59,8 @@ class Frame:
     def shorter(self) -> int:
         """The shorter side (bash's ``m``)."""
         return min(self.width, self.height)
+
+    @property
+    def shown_shorter(self) -> Fraction:
+        """The shorter side as displayed, in pixels down the frame."""
+        return min(self.width * self.sar, Fraction(self.height))

@@ -710,6 +710,10 @@ JOBS: Final[dict[str, _Job]] = {
     "dither-clear": _j("-i", "clear-rgb.mkv", "--vfx", "dither"),
     "mosh-clear-blurred": _j("-i", "clear.mkv", "--vfx", "blur", "--vfx", "datamosh"),
     "blur-clear": _j("-i", "clear.mkv", "--vfx", "blur"),
+    "pixelate-image": _j("-i", "p.png", "--vfx", "pixelate", "-o", "x.png"),
+    "pixelate-grey": _j("-i", "grey.png", "--vfx", "pixelate", "--vfx", "blur", "-o", "x.png"),
+    "pixelate-clear-dithered": _j("-i", "clear.mkv", "--vfx", "pixelate", "--vfx", "dither"),
+    "pixelate-clear-lost": _j("-i", "clear.mkv", "--vfx", "pixelate", "--video-codec", "h264"),
     "blur-clear-lost": _j("-i", "clear.mkv", "--vfx", "blur", "--video-codec", "h264"),
     "blur-clear-dithered": _j("-i", "clear.mkv", "--vfx", "blur", "--vfx", "dither"),
     "blur-clear-burned": _j(

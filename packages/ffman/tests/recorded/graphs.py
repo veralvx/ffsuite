@@ -92,6 +92,18 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     "pixelate-tiny": lambda: _effects(TINY, "pixelate"),
     "pixelate-hd": lambda: _effects(HD, "pixelate"),
     "pixelate-given": lambda: _effects(SMALL, "pixelate:9"),
+    "pixelate-anamorphic": lambda: _effects((720, 480), "pixelate", sar=Fraction(32, 27)),
+    "pixelate-anamorphic-tall": lambda: _effects((480, 720), "pixelate", sar=Fraction(32, 27)),
+    # past pixelize's 1024 across, in two parts and three; wider than the frame; under a pixel
+    "pixelate-wide": lambda: _effects((2100, 1080), "pixelate:1024", sar=Fraction(1, 2)),
+    "pixelate-widest": lambda: _effects((3840, 2160), "pixelate:1000", sar=Fraction(1, 3)),
+    "pixelate-wider-than-the-frame": lambda: _effects(SMALL, "pixelate:300", sar=Fraction(1, 2)),
+    "pixelate-narrow": lambda: _effects(SMALL, "pixelate:2", sar=Fraction(5)),
+    "pixelate-hdr": lambda: _effects(SMALL, "pixelate", video=PQ),
+    "pixelate-clear": lambda: _effects(SMALL, "pixelate", video=CLEAR),
+    "pixelate-clear-blurred-inverted": lambda: _effects(
+        SMALL, "invert", "pixelate", "blur", video=DEEP_CLEAR
+    ),
     "invert": lambda: _effects(SMALL, "invert"),
     "chromatic-aberration": lambda: _effects(SMALL, "chromatic-aberration"),
     "chromatic-aberration-tiny": lambda: _effects(TINY, "chromatic-aberration"),
