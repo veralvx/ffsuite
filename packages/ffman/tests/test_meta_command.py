@@ -232,17 +232,24 @@ def test_a_file_name_no_cue_holds_is_refused(
     assert (status, err) == (1, f"ffman: error: --file: {rule}: {shown(name)}\n")  # not a traceback
 
 
+_NO_FILE = "ffman: error: the cue's FILE: no cue sheet holds '{}': name it, ffman meta --file\n"
+
+
 @pytest.mark.parametrize("name", ['"q', "\udcff"])
-def test_a_guessed_file_no_cue_holds_is_refused_naming_file(
+def test_an_outputs_name_no_cue_holds_is_no_guess(
     capsys: pytest.CaptureFixture[str], tmp_path: Path, name: str
 ) -> None:
-    said = f"ffman: error: the cue's FILE: no cue sheet holds '{shown(name)}': name it"
     argv = ("--chapter", "0", "-o", str(tmp_path / f"{name}.cue"))
-    assert meta(capsys, *argv) == (1, "", f"{said}, ffman meta --file\n")
-    source = tmp_path / f"{name}.ffmeta"
+    assert meta(capsys, *argv) == (1, "", _NO_FILE.format(shown(name)))
+
+
+def test_an_inputs_name_no_cue_holds_is_no_guess(  # one macOS's file system takes: UTF-8
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    source = tmp_path / '"q.ffmeta'
     _ = source.write_text(";FFMETADATA1\n[CHAPTER]\nSTART=0\nEND=1\n")
     argv = ("-i", str(source), "-o", str(tmp_path / "x.cue"))
-    assert meta(capsys, *argv) == (1, "", f"{said}, ffman meta --file\n")
+    assert meta(capsys, *argv) == (1, "", _NO_FILE.format('"q'))
     assert meta(capsys, *argv, "--file", "a.flac")[0] == 0
 
 
