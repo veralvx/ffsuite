@@ -243,7 +243,7 @@ def hangup() -> Generator[None]:
 def test_a_signal_stops_the_tree_and_cleans_up(
     tmp_path: Path, sig: int, status: int, tree: str, honours_term: bool
 ) -> None:
-    marker = f"{600 + os.getpid() % 100}.{sig}{len(tree)}"
+    marker = f"{600 + os.getpid()}.{sig}{len(tree)}"
     with subprocess.Popen(  # noqa: S603 -- the test's own interpreter and script
         [sys.executable, "-c", JOB, str(tmp_path / "out.mkv"), tree.format(m=marker)],
         stdout=subprocess.PIPE,
