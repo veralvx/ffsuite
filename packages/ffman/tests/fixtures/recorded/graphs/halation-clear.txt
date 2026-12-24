@@ -1,3 +1,6 @@
 [0:v:0]format=gbrap16le,setparams=alpha_mode=premultiplied,zscale=transferin=bt709:transfer=linear,format=gbrapf32le,setparams=alpha_mode=straight,premultiply=inplace=1,split[ha][hb]
-[hb]gblur=sigma=4.5:sigmaV=4.5:steps=6:planes=13[hc]
-[ha][hc]blend=c0_opacity=0.980392157:c1_opacity=1:c2_opacity=0.925925926:c3_expr=A+(1-0.925925926)*max(B-A\,0),unpremultiply=inplace=1,setparams=alpha_mode=premultiplied,zscale=transferin=linear:transfer=bt709,format=gbrap16le,setparams=alpha_mode=straight,setparams=color_trc=unknown,format=gbrap[v]
+[hb]gblur=sigma=4.5:sigmaV=4.5:steps=6:planes=5,split[hd][he]
+[hd]colorchannelmixer=ar=1:aa=0[hf]
+[he]colorchannelmixer=ag=0.264705882:aa=0[hg]
+[hf][hg]blend=c3_mode=lighten[hc]
+[ha][hc]blend=c0_opacity=0.980392157:c1_opacity=1:c2_opacity=0.925925926:c3_mode=lighten:c3_opacity=0.0740740741,unpremultiply=inplace=1,setparams=alpha_mode=premultiplied,zscale=transferin=linear:transfer=bt709,format=gbrap16le,setparams=alpha_mode=straight,setparams=color_trc=unknown,format=gbrap[v]

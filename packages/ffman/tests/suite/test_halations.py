@@ -95,24 +95,36 @@ def test_an_even_area_is_as_it_was(
 
 @pytest.mark.ffmpeg
 @pytest.mark.usefixtures("here")
+@pytest.mark.parametrize(
+    ("shape", "hidden", "glow"),
+    [
+        ((255, 255, 255), (255, 255, 255), ((255, 141, 0), 0.08)),  # green a quarter of red
+        ((0, 255, 0), (0, 255, 0), ((0, 255, 0), 0.02)),
+        ((0, 0, 0), (255, 255, 255), None),  # the hidden light glowed over the shape
+        ((0, 0, 255), (0, 0, 0), None),  # no light to come back, and no dark rim for it
+    ],
+)
 def test_a_clear_pictures_glow_goes_past_its_shape(
-    ffmpeg: str, capsys: pytest.CaptureFixture[str]
+    ffmpeg: str,
+    capsys: pytest.CaptureFixture[str],
+    shape: tuple[int, int, int],
+    hidden: tuple[int, int, int],
+    glow: tuple[tuple[int, int, int], float] | None,
 ) -> None:
-    """The white hidden beside a black shape glowed over it; a white shape's own glow was cut."""
-    white = "r='W':g='W':b='W':a='255*lt(X,320)'"
-    for name, colour in (("black", "255*gte(X,320)"), ("white", "255")):
-        held = drawn(
-            f"{name}.png", f"color=black:s=640x360,format=rgba,geq={white}".replace("W", colour)
-        )
-        row = cast("Image", rgba(ffmpeg, halated(capsys, held, "o.png"), (640, 360))[180])
-        pixels = [tuple(p) for p in cast("list[list[int]]", row.tolist())]
-        if name == "black":
-            assert set(pixels[:320]) == {(0, 0, 0, 255)}
-            continue
-        assert {p[3] for p in pixels[:320]} == {255}  # the shape as opaque as it was
-        assert pixels[200] == (255, 255, 255, 255)
-        red, green, blue, alpha = pixels[322]  # 2.5 px out, of a sigma of 9: 0.39 of 0.074
-        assert (red, blue) == (255, 0)
-        assert green == pytest.approx(255 * (0.265 ** (1 / 2.4) * 1.055 - 0.055), abs=2)
-        assert alpha == pytest.approx(255 * 0.39 * 0.08 / 1.08, abs=1)
-        assert pixels[360] == (0, 0, 0, 0) or pixels[360][3] == 0
+    """Its alpha what the glow's light needs, the shape as opaque as it was."""
+    each = zip("rgb", shape, hidden, strict=True)
+    colours = ":".join(f"{c}='if(lt(X,320),{own},{past})'" for c, own, past in each)
+    source = f"color=black:s=640x360,format=rgba,geq={colours}:a='255*lt(X,320)'"
+    out = rgba(ffmpeg, halated(capsys, drawn("c.png", source), "o.png"), (640, 360))
+    row = cast("list[list[int]]", cast("Image", out[180]).tolist())
+    assert row[200] == [*shape, 255]
+    assert {alpha for *_, alpha in row[:320]} == {255}
+    if glow is None:
+        assert [own for own in row[:320] if own != [*shape, 255]] == []
+        assert {alpha for *_, alpha in row[320:]} == {0}
+        return
+    colour, back = glow
+    *seen, alpha = row[322]  # 2.5 px out, of a sigma of 9: 0.39 of a light's
+    assert seen == pytest.approx(colour, abs=2)
+    assert alpha == pytest.approx(255 * 0.39 * back / (1 + back), abs=1)
+    assert row[360][3] == 0

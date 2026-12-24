@@ -157,6 +157,8 @@ def clear() -> None:
     check("its glow's alpha, just outside", row[320, 3], 9, 1)
     hidden = ":".join(f"{c}='255*gte(X,320)'" for c in "rgb")
     black = drawn("b.png", f"color=black:s=640x360,format=rgba,geq={hidden}:{half}")
+    solid = drawn("s.png", f"color=black:s=640x360,format=rgba,geq=r=0:g=0:b=0:{half}")
+    check("a black shape's rim", pixels(halated(solid, "o.png"), 640, 360)[180, 320:, 3].max(), 0)
     check("a hidden light's glow", pixels(halated(black, "o.png"), 640, 360)[180, :320, :3].max(), 0)
 
 

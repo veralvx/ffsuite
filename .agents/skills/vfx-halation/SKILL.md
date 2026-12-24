@@ -109,10 +109,19 @@ zscale=transferin=linear:transfer=bt709,format=gbrp16le,format=yuv420p[v]" \
 ## Transparency
 
 Weigh the colours by the alpha first, or a light hidden under a clear part glows. The glow falls
-outside the shape, so the alpha must grow by it: by the red's, the widest, and never less than it
-was (`c3_expr='A+(1-0.925925926)*max(B-A,0)'`, `planes=13`); then divide by it. Over black in a
-viewer that mixes codes, not light, that thin alpha looks weaker than the same glow on an opaque
-black.
+outside the shape, so the alpha must grow, by what the glow's light needs and no more: past the
+shape, the larger of the red and the green that came back, and never less than it was. Grown by the
+alpha's own blur, a black or a blue shape gets a dark rim. In ffmpeg, between `premultiply` and
+`unpremultiply`:
+
+```
+[glow]split[r][g];[r]colorchannelmixer=ar=1:aa=0[ra];
+[g]colorchannelmixer=ag=0.264705882:aa=0[ga];[ra][ga]blend=c3_mode=lighten[light];
+[own][light]blend=c0_opacity=0.980392157:c1_opacity=1:c2_opacity=0.925925926:c3_mode=lighten:c3_opacity=0.0740740741
+```
+
+0.264705882 is green's share over red's, and 0.0740740741 red's, 0.08 / 1.08. Over black in a viewer
+that mixes codes, not light, so thin an alpha looks weaker than the same glow on an opaque black.
 
 ## Mistakes
 

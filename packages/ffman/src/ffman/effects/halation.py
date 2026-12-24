@@ -19,14 +19,13 @@ EFFECT: Final = Effect("halation", Stage.LENS, "a red-orange glow around highlig
 _RED: Final = Fraction("0.08")
 _GREEN: Final = Fraction("0.02")
 _GLOWING: Final = 0b0101  # gblur's planes: green, the first, and red, the third
-_ALPHA: Final = 0b1000
 
 
 def build(graph: Open, _request: Request, frame: Frame, labels: Labels) -> Open:
     """Red and green with what comes back of them, in light, over it all: an even area is as it was.
 
-    A transparent picture's alpha (``Frame.clear``) grows by the red's glow, the wider, and is
-    nowhere less.
+    A transparent picture's alpha (``Frame.clear``) is nowhere less, and past its shape what the
+    glow's light needs: a black shape has none.
     """
     # a 0.125 mm base's, by its Fresnel reflections, is within 0.022 of a Gaussian of 0.385 mm at
     # an edge: 1/36 of Super 35's 16:9, 1/42 of Academy's
@@ -36,8 +35,8 @@ def build(graph: Open, _request: Request, frame: Frame, labels: Labels) -> Open:
     def drawn(coded: Open) -> Open:
         own, back, glow = (labels.new(n) for n in ("ha", "hb", "hc"))
         split = coded.then(*to_light(video, clear=clear), Filter("split")).end((own, back))
-        blurred = gaussian(*sigmas, planes=_GLOWING | _ALPHA if clear else _GLOWING)
-        chains = (*split, Chain(blurred, (back,), (glow,)))
+        blurred = Open((back,), gaussian(*sigmas, planes=_GLOWING), split)
+        chains = (_covering(blurred, labels) if clear else blurred).end((glow,))
         return Open((own, glow), (_exposed(clear=clear),), chains).then(
             *from_light(video, clear=clear)
         )
@@ -45,13 +44,27 @@ def build(graph: Open, _request: Request, frame: Frame, labels: Labels) -> Open:
     return through(graph, drawn, video, labels, coded_in(clear=clear))
 
 
+def _covering(glow: Open, labels: Labels) -> Open:
+    """A blurred light, its alpha the most of it that either colour gives back, by red's share."""
+    ins, outs = (tuple(labels.new(n) for n in names) for names in (("hd", "he"), ("hf", "hg")))
+    green = _back(_GREEN) / _back(_RED)
+    alphas = ((("ar", "1"), ("aa", "0")), (("ag", f"{float(green):.9g}"), ("aa", "0")))
+    each = tuple(
+        Chain((Filter("colorchannelmixer", alpha),), (here,), (out,))
+        for alpha, here, out in zip(alphas, ins, outs, strict=True)
+    )
+    larger = Filter("blend", (("c3_mode", "lighten"),))
+    return Open(outs, (larger,), (*glow.then(Filter("split")).end(ins), *each))
+
+
 def _exposed(*, clear: bool) -> Filter:
     """The picture and its glow as one: the first input's share of each plane, green, blue, red."""
-    shares = (("c0_opacity", _kept(_GREEN)), ("c1_opacity", "1"), ("c2_opacity", _kept(_RED)))
-    alpha = (("c3_expr", f"A+(1-{_kept(_RED)})*max(B-A,0)"),) if clear else ()
+    kept = (("c0", _GREEN), ("c1", Fraction(0)), ("c2", _RED))
+    shares = tuple((f"{plane}_opacity", f"{float(1 - _back(of)):.9g}") for plane, of in kept)
+    alpha = (("c3_mode", "lighten"), ("c3_opacity", f"{float(_back(_RED)):.9g}")) if clear else ()
     return Filter("blend", (*shares, *alpha))
 
 
-def _kept(back: Fraction) -> str:
-    """The share of a layer's exposure that is the light's own."""
-    return f"{float(1 / (1 + back)):.9g}"
+def _back(given: Fraction) -> Fraction:
+    """The share of a layer's exposure that came back."""
+    return given / (1 + given)
