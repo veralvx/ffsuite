@@ -33,9 +33,9 @@ def test_crt_renders_whole_rows_a_line(height: int, rendered: int) -> None:
 def test_fx_sar_and_the_text_chromatic_aberration_prints() -> None:
     """The frame's SAR typed; CA prints it as bash's FX_SAR text: 1 squared, else N/M."""
     square = Displayed(320, 180, 320, 180, Fraction(1))
-    resized = frame_for(square, Target(160, 90, None), video())
-    kept = frame_for(square, None, video())
-    wide = frame_for(Displayed(640, 480, 720, 480, Fraction(32, 27)), None, video())
+    resized = frame_for(square, Target(160, 90, None), video(), clear=False)
+    kept = frame_for(square, None, video(), clear=False)
+    wide = frame_for(Displayed(640, 480, 720, 480, Fraction(32, 27)), None, video(), clear=False)
     assert (resized.sar, resized.squared, kept.sar, kept.squared) == (1, True, 1, False)
     assert (wide.width, wide.height, wide.sar, wide.squared) == (720, 480, Fraction(32, 27), False)
     for frame, text in ((resized, "setsar=1["), (kept, "setsar=1/1["), (wide, "setsar=32/27[")):

@@ -62,16 +62,16 @@ def run(o: ConvertOptions, subs: str, runner: Runner) -> None:
         note(size.note)
     labels = Labels()
     headed = passes.source(video)
-    picture = Picture(source, size, video, moving=True) if size is not None else None
+    clear = render.clear(o, encoded, video, out_ext)
+    sized = passes.frame_for(source, size, video, clear=clear)
+    picture = Picture(source, size, video, moving=True, clear=clear) if size is not None else None
     if picture is not None:
         if o.resize_mode == "fit":
             check_fit(source, picture.target, video=True)
         headed, blur_note = head(o.resize_mode, o.bblur, picture, labels, headed)
         if blur_note:
             note(blur_note)
-    fx = Effects(
-        o.effects, passes.camcorder(o, runner, media, passes.frame_for(source, size, video)), labels
-    )
+    fx = Effects(o.effects, passes.camcorder(o, runner, media, sized), labels)
     shown = (size.width, size.height) if size is not None else (source.width, source.height)
     bar = None
     if not o.margin_bottom_given and transcript.fmt not in PASSED_THROUGH:

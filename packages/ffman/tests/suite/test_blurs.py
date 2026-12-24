@@ -4,9 +4,10 @@ A blur averages light: gamma-encoded, a fine black/white pattern kept 38% of
 it, and a red|green edge dipped below red's own luminance. The PNGs are sRGB.
 """
 
+import numpy as np
 import pytest
 
-from tests.support.measures import border_detail, light, red_green_dip, roundness
+from tests.support.measures import border_detail, frames_of, light, red_green_dip, roundness
 from tests.support.media import ff, probe, tool
 
 GEN = ("ffmpeg", "-v", "error", "-y")
@@ -147,6 +148,94 @@ def drawn(name: str, source: str, *how: str) -> str:
 
 @pytest.mark.ffmpeg
 @pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("sigma", ["90", "200", "1024"])
+def test_a_large_blur_leaves_a_plain_picture_plain(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], sigma: str
+) -> None:
+    # gblur's floats overflowed: white from 90, black at 400
+    plain = drawn("g.png", "color=gray:s=64x48")
+    assert ff(capsys, "-i", plain, "--vfx", f"blur:{sigma}", "-o", "o.png", "-y")[0] == 0
+    before, after = (frames_of(ffmpeg, p, "gray", (48, 64)) for p in (plain, "o.png"))
+    assert np.array_equal(before, after)
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+def test_bars_of_a_large_auto_blur_are_the_pictures(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    plain = drawn("p.png", "color=gray:s=108x192")
+    asked = ("-w", "3840", "-a", "16:9", "--bblur")
+    status, notes = ff(capsys, "-i", plain, *asked, "-o", "o.png", "-y")
+    assert (status, "sigma 111.0" in notes) == (0, True)
+    assert np.unique(frames_of(ffmpeg, "o.png", "gray", (2160, 3840))).size == 1
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+def test_a_large_blur_on_tall_pixels(ffmpeg: str, capsys: pytest.CaptureFixture[str]) -> None:
+    # 2048 across: past gblur's 1024, which refused it
+    tall = drawn("t.mkv", "color=gray:s=2100x16,setsar=1/2", "-c:v", "ffv1")
+    asked = ("--vfx", "blur:1024", "--video-codec", "ffv1")
+    assert ff(capsys, "-i", tall, *asked, "-o", "o.mkv", "-y")[0] == 0
+    before, after = (frames_of(ffmpeg, p, "gray", (16, 2100)) for p in (tall, "o.mkv"))
+    assert np.array_equal(before, after)
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("pix_fmt", ["gray", "gray10le"])
+def test_a_blur_keeps_the_darkest_codes(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], pix_fmt: str
+) -> None:
+    """Forty codes from black, 32 pixels each: the middle of each, past the blur's reach, is kept."""
+    # in 16 bits of light the first were one: of 10 bits, 0 to 9 all black
+    steps = f"color=black:s=1280x16,format={pix_fmt},geq=lum='trunc(X/32)'"
+    dark = drawn("d.mkv", steps, "-c:v", "ffv1")
+    asked = ("--vfx", "blur:1", "--video-codec", "ffv1")
+    assert ff(capsys, "-i", dark, *asked, "-o", "o.mkv", "-y")[0] == 0
+    before, after = (
+        frames_of(ffmpeg, p, "gray16le", (16, 1280))[0, 8, 16::32] for p in (dark, "o.mkv")
+    )
+    assert np.unique(before).size == 40
+    assert np.array_equal(before, after)
+
+
+# a white square, its surroundings clear over a green none should see
+CLEAR = (
+    "color=green@0:s=96x96,format=rgba,drawbox=32:32:32:32:white@1:t=fill:replace=1,"
+    "format={pix_fmt}"
+)
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("asked", [("--vfx", "blur:4"), ("-w", "96", "-H", "192", "-b", "4")])
+@pytest.mark.parametrize(("pix_fmt", "ext"), [("rgba", "png"), ("gbrap16le", "mkv")])
+def test_a_clear_parts_colours_never_show(
+    ffmpeg: str,
+    capsys: pytest.CaptureFixture[str],
+    asked: tuple[str, ...],
+    pix_fmt: str,
+    ext: str,
+) -> None:
+    """Filter Effects 1, 9.1: blurred premultiplied -- the edge soft, all it shows the square's."""
+    codec = () if ext == "png" else ("-c:v", "ffv1")
+    source, out = drawn(f"c.{ext}", CLEAR.format(pix_fmt=pix_fmt), *codec), f"o.{ext}"
+    into = () if ext == "png" else ("--video-codec", "ffv1")
+    assert ff(capsys, "-i", source, *asked, *into, "-o", out, "-y")[0] == 0
+    height = 192 if "-H" in asked else 96
+    seen = frames_of(ffmpeg, out, "rgba", (height, 96, 4)).reshape(-1, 4)
+    alpha = seen[:, 3]
+    codes = set(alpha.astype(np.uint8).tobytes())
+    assert (min(codes), max(codes)) == (0, 255)
+    assert len(codes) > 20  # soft: it was the square's own, all or nothing
+    shown = seen[alpha > 8, :3]
+    assert np.all(shown >= 250)
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
 @pytest.mark.parametrize(("source", "after"), [("rgb24", "rgb24"), ("rgb48be", "rgb48be")])
 def test_a_blurred_image_keeps_its_depth(
     ffprobe: str, capsys: pytest.CaptureFixture[str], source: str, after: str
@@ -154,3 +243,19 @@ def test_a_blurred_image_keeps_its_depth(
     held = drawn("i.png", "testsrc2=s=64x48", "-pix_fmt", source)
     assert ff(capsys, "-i", held, "--vfx", "blur:2", "-o", "o.png", "-y")[0] == 0
     assert probe(ffprobe, "o.png", "stream=pix_fmt") == after
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+def test_a_picture_that_keeps_no_transparency_is_blurred_as_it_is_seen(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Weighed by an alpha the JPEG drops, the square would spread, solid, over the black."""
+    square = "drawbox=32:32:32:32:white@1:t=fill:replace=1"
+    clear = drawn("c.png", f"color=black@0:s=96x96,format=rgba,{square}")
+    whole = drawn("w.png", f"color=black:s=96x96,format=rgb24,{square}")
+    seen: list[bytes] = []
+    for source in (clear, whole):
+        assert ff(capsys, "-i", source, "--vfx", "blur:4", "-o", "o.jpg", "-y")[0] == 0
+        seen.append(frames_of(ffmpeg, "o.jpg", "rgb24", (96, 96, 3)).tobytes())
+    assert seen[0] == seen[1]

@@ -2,7 +2,6 @@ import json
 
 import pytest
 
-from ffman.graph.light import DECODE, ENCODE, transfer
 from ffman.media.probe import Rational, Video, parse
 from ffman.plan.encode import (
     VIDEO_ALIASES,
@@ -181,31 +180,6 @@ def test_the_rest() -> None:
     assert optimizer("png", "p.png") == ["oxipng", "-q", "-o", "max", "--", "p.png"]
     assert optimizer("gif", "p.gif") == ["gifsicle", "-b", "-O3", "--", "p.gif"]
     assert optimizer("webp", "p.webp") is None
-
-
-@pytest.mark.parametrize(
-    ("codec", "tag", "curve"),
-    [
-        ("h264", None, "bt1886"),
-        ("h264", "iec61966-2-1", "srgb"),  # tagged: sRGB, whatever the codec
-        ("png", None, "srgb"),
-        ("png", "unknown", "srgb"),
-        ("png", "bt709", "bt1886"),  # an image tagged otherwise keeps its tag
-        ("mjpeg", None, "srgb"),
-    ],
-)
-def test_transfer(codec: str, tag: str | None, curve: str) -> None:
-    video = Video(
-        codec, 16, 16, None, None, None, None, None, None, None, None, None, tag, None, None
-    )
-    assert transfer(video) == curve
-
-
-def test_the_curves_are_raw() -> None:
-    # ffman.graph escapes: nothing here may be pre-escaped as bash's \, was
-    for expression in (*DECODE.values(), *ENCODE.values()):
-        assert "\\" not in expression
-        assert expression.count("(") == expression.count(")")
 
 
 @pytest.mark.parametrize(

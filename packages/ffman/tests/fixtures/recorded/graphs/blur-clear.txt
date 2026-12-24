@@ -1,0 +1,1 @@
+[0:v:0]format=gbrap16le,zscale=transferin=bt709:transfer=linear,format=gbrapf32le,premultiply=inplace=1,gblur=sigma=1.8:sigmaV=1.8:steps=6,unpremultiply=inplace=1,zscale=transferin=linear:transfer=bt709,format=gbrap16le,setparams=color_trc=unknown,format=gbrap16le[v]

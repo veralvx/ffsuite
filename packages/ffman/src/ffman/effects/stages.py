@@ -8,7 +8,7 @@ which phase 6 replaces with exact arithmetic.
 """
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 from ffman.effects import (
@@ -102,9 +102,12 @@ def chain(
     """
     if not fx.requests and fx.subtitles is None:
         return graph
-    alpha = None
+    asked, alpha = fx.requests, None
+    clear = keeps_alpha(fx, stages)
+    if clear and fx.frame.clear:
+        graph, fx = _blurred(graph, fx)
     held = held_in(fx.frame.video, own=not fx.requests)
-    if keeps_alpha(fx, stages):  # they draw opaque: their colours under the source's own
+    if clear and (fx.requests or fx.subtitles):  # they draw opaque: their colours under its alpha
         graph, alpha = aside(graph, held, fx.labels, _scripts(fx))
     graph = before_dither(fx, graph, stages)
     if dither.dithered(fx.requests) is not None:
@@ -115,17 +118,32 @@ def chain(
     graph = apply(POST, fx, graph, stages)
     if alpha is not None:
         graph = rejoined(graph, alpha, held, fx.frame.video, fx.labels)
+    return _given_back(graph, asked, fx.frame.video, restore=restore, merged=alpha is not None)
+
+
+def _given_back(
+    graph: Open, asked: Sequence[Request], video: Video, *, restore: bool, merged: bool
+) -> Open:
+    """The source's format again: a video's whole (``restore``), an image's depth."""
     if not restore:
         # the blur alone ends in 16 bits: every other effect rounds to the source's depth itself
-        alone = [r.effect for r in fx.requests] == [blur.EFFECT]
-        return graph.then(Filter("format", (planar(fx.frame.video),))) if alone else graph
-    if not (fx.requests or alpha):  # subtitles on an opaque one keep the format
+        alone = [r.effect for r in asked] == [blur.EFFECT]
+        return graph.then(Filter("format", (planar(video),))) if alone else graph
+    if not (asked or merged):  # subtitles on an opaque one keep the format
         return graph
-    pix_fmt = fx.frame.video.pix_fmt
-    if pix_fmt is None:
+    if video.pix_fmt is None:
         msg = "an unknown pixel format to give back: check_restorable refuses it first"
         raise ValueError(msg)
-    return graph.then(Filter("format", (pix_fmt,)))
+    return graph.then(Filter("format", (video.pix_fmt,)))
+
+
+def _blurred(graph: Open, fx: Effects) -> tuple[Open, Effects]:
+    """A transparent picture through its blur, its alpha blurred too; and what is left to draw."""
+    asked = next((r for r in fx.requests if r.effect is blur.EFFECT), None)
+    if asked is None:
+        return graph, fx
+    rest = tuple(r for r in fx.requests if r is not asked)
+    return blur.blurred(graph, asked, fx.frame), replace(fx, requests=rest)
 
 
 def _scripts(fx: Effects) -> list[Filter]:

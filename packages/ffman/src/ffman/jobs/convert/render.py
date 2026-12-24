@@ -19,6 +19,7 @@ from ffman.plan.encode import (
     container_flags,
     ffv1_slices,
     gif_args,
+    holds_alpha,
     image_args,
     lossless_args,
     lost_notes,
@@ -103,6 +104,16 @@ def encoding(
     output.check_held(runner, out_ext, inputs, held, container_flags(out_ext))
     streams = tuple(arg for kind in held for arg in kind.args)  # held: the tags' trial's too
     return VideoEncoding(codec, audio, kept_subtitles, attached, streams)
+
+
+def clear(o: ConvertOptions, encoded: Encoding, video: Video, out_ext: str) -> bool:
+    """Whether the output keeps a transparency of the source's (a GIF's pixel: clear or opaque)."""
+    if not transparent(video) or _moshed(o):
+        return False
+    if isinstance(encoded, GifEncoding):
+        return True
+    codec = encoded.encoder if isinstance(encoded, ImageEncoding) else encoded.codec
+    return holds_alpha(codec, out_ext, video.pixels)
 
 
 @dataclass(frozen=True, slots=True)

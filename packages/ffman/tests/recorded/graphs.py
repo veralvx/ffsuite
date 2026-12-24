@@ -17,6 +17,7 @@ from ffman.graph import Filter, Graph, Labels, Open
 from ffman.graph.gif import gif_tail
 from ffman.graph.resize import BBlur, Picture, ResizeMode, head
 from ffman.graph.sizes import Displayed, Target
+from ffman.graph.source import transparent
 from ffman.media.probe import Video
 
 VIDEO: Final = Video(
@@ -39,7 +40,8 @@ def _effects(
     size: tuple[int, int], *specs: str, sar: Fraction | None = None, video: Video = VIDEO
 ) -> Graph:
     """The effects over a frame: after a resize, or the source's own of pixels ``sar``."""
-    frame = Frame.resized(*size, video) if sar is None else Frame(*size, sar, video)
+    clear = transparent(video)
+    frame = Frame(*size, sar or Fraction(1), video, clear=clear, squared=sar is None)
     return chain(Effects(parse_specs(list(specs)), frame, Labels()), START, restore=False).close(
         "v"
     )
@@ -70,14 +72,20 @@ def _resized(
     measure: bool = False,
     size: tuple[int, int] = (240, 426),
     video: Video = VIDEO,
+    clear: bool = False,
 ) -> Graph:
-    picture = Picture(source, Target(*size, None), video, moving)
+    picture = Picture(source, Target(*size, None), video, moving, clear)
     return head(mode, bblur, picture, Labels(), measure=measure)[0].close("v")
 
 
 _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     "blur": lambda: _effects(SMALL, "blur"),
     "blur-given": lambda: _effects(SMALL, "blur:2.5"),
+    "blur-large": lambda: _effects(SMALL, "blur:400"),
+    "blur-large-anamorphic": lambda: _effects(HD, "blur:1024", sar=Fraction(1, 2)),
+    "blur-wider-than-the-frame": lambda: _effects(SMALL, "blur:200", sar=Fraction(1, 2)),
+    "blur-clear": lambda: _effects(SMALL, "blur", video=DEEP_CLEAR),
+    "blur-clear-inverted": lambda: _effects(SMALL, "blur", "invert", video=DEEP_CLEAR),
     "blur-anamorphic": lambda: _effects((720, 480), "blur", sar=Fraction(32, 27)),
     "blur-anamorphic-tall": lambda: _effects((480, 720), "blur", sar=Fraction(32, 27)),
     "pixelate": lambda: _effects(SMALL, "pixelate"),
@@ -121,6 +129,7 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     # an HDR picture's light covers a tall target by its height, a wide one by its width
     "fit-blurred-hdr": lambda: _resized("fit", "auto", video=PQ),
     "fit-blurred-hdr-wide": lambda: _resized("fit", "auto", size=(430, 180), video=PQ),
+    "fit-blurred-clear": lambda: _resized("fit", "auto", video=DEEP_CLEAR, clear=True),
     "fit-blurred-deep-clear": lambda: _resized("fit", "auto", video=DEEP_CLEAR),
     # a still's odd side, its colours halved
     "fit-still-odd-width": lambda: _resized("fit", moving=False, size=(159, 90)),

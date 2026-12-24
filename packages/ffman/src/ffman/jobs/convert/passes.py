@@ -37,15 +37,15 @@ def source(video: Video) -> Open:
     return graph.then(DEINTERLACE) if interlaced(video) else graph
 
 
-def frame_for(source: Displayed, size: Target | None, video: Video) -> Frame:
+def frame_for(source: Displayed, size: Target | None, video: Video, *, clear: bool) -> Frame:
     """What the effects are sized by (bash's fx_chain arguments and FX_SAR).
 
     The target after a resize, which squares the pixels (FX_SAR 1); else the
-    frame as stored, turned, with its own SAR.
+    frame as stored, turned, with its own SAR. ``clear``: ``render.clear``'s.
     """
     if size is not None:
-        return Frame.resized(size.width, size.height, video)
-    return Frame(source.frame_width, source.frame_height, source.sar, video)
+        return Frame.resized(size.width, size.height, video, clear=clear)
+    return Frame(source.frame_width, source.frame_height, source.sar, video, clear=clear)
 
 
 def camcorder(o: ConvertOptions, runner: Runner, media: Media, frame: Frame) -> Frame:

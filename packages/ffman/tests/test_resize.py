@@ -76,8 +76,8 @@ def test_non_square_pixels_are_squared_first() -> None:
 
 def test_blurred_bars() -> None:
     graph = text(["-w", "320", "-H", "320", "-b", "20"])
-    assert graph.startswith("[0:V:0]split=2[bg][fg];[bg]format=gbrp16le,lutrgb=")
-    assert "gblur=sigma=20:steps=6" in graph
+    assert graph.startswith("[0:V:0]split=2[bg][fg];[bg]format=gbrp16le,zscale=")
+    assert "gblur=sigma=20:sigmaV=20:steps=6" in graph
     assert graph.endswith(
         "[bgb][fgs]overlay=(W-w)/2:(H-h)/2:format=auto,format=yuv420p,setsar=1[v]"
     )
@@ -133,7 +133,9 @@ def test_a_measured_head_is_the_render_s_with_its_bars_black() -> None:
     rendered, _ = head(o.resize_mode, o.bblur, picture, Labels())
     measured, _ = head(o.resize_mode, o.bblur, picture, Labels(), measure=True)
     as_rendered = (
-        rendered.close().render().replace("gblur=sigma=20:steps=6", "drawbox=color=black:t=fill")
+        rendered.close()
+        .render()
+        .replace("gblur=sigma=20:sigmaV=20:steps=6", "colorchannelmixer=rr=0:gg=0:bb=0")
     )
     assert measured.close().render() == as_rendered
 

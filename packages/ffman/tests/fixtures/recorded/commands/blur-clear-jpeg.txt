@@ -1,0 +1,8 @@
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:clear.png
+? ffprobe -v error -select_streams V:0 -read_intervals '%+#1' -show_entries frame=interlaced_frame,top_field_first:frame_side_data=rotation -of json -- file:clear.png
+ffman: --bblur auto: sigma 8.2 for 320x180 into 160x284 (set it with --bblur N)
+ffman: the picture's transparency: a .jpg holds none of rgba: left out
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:clear.png -filter_complex '[0:V:0]split=2[bg][fg];[bg]format=gbrp16le,zscale=transferin=iec61966-2-1:transfer=linear,format=gbrpf32le,zscale=w=505:h=284:filter=lanczos,crop=160:284,gblur=sigma=8.2:sigmaV=8.2:steps=6,zscale=transferin=linear:transfer=iec61966-2-1,format=gbrp16le,setparams=color_trc=unknown,format=rgba[bgb];[fg]scale=160:284:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_int[fgs];[bgb][fgs]overlay=(W-w)/2:(H-h)/2:format=auto,format=rgba,setsar=1[v]' -map '[v]' -frames:v 1 -update 1 -c:v mjpeg -q:v 1 -pix_fmt yuvj444p $HERE/.ffman.PARTIAL.jpg
+$ jpegoptim -q --auto-mode -- $HERE/.ffman.PARTIAL.jpg
+x.jpg
+exit 0

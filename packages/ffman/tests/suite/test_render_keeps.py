@@ -207,8 +207,9 @@ def test_an_effect_keeps_a_pictures_transparency(
     _ = tool(*GEN, "-f", "lavfi", "-i", half, "-frames:v", "1", "in.png")
     _ = converted(capsys, "-i", "in.png", "--vfx", effect, "-o", "o.png")
     drawn = effect == "camcorder"  # its stamp seen on the clear half too, partly clear itself
-    assert alphas("o.png", "crop=32:64:32:0") == {255}
-    assert alphas("o.png", "crop=32:64:0:0") == {0} or drawn
+    near = 8 if effect == "blur" else 0  # it softens the edge between (auto: a sigma of 0.64)
+    assert alphas("o.png", f"crop={32 - near}:64:{32 + near}:0") == {255}
+    assert alphas("o.png", f"crop={32 - near}:64:0:0") == {0} or drawn
 
 
 def test_a_mosh_tells_of_a_transparency_it_loses(capsys: pytest.CaptureFixture[str]) -> None:
