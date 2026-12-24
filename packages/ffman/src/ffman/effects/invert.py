@@ -11,7 +11,7 @@ from typing import Final
 from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Request, Stage
 from ffman.graph import Filter, Labels, Open
-from ffman.graph.light import HDR, HLG, HLG_WHITE, PQ, WHITE, coded_in, through
+from ffman.graph.light import HDR, HLG, HLG_WHITE, PQ, WHITE, through
 from ffman.graph.source import depth, opaque, rounded
 from ffman.media.probe import Video
 
@@ -45,7 +45,7 @@ def build(graph: Open, _request: Request, frame: Frame, _: Labels) -> Open:
     curve = _pq() if video.color_transfer == "smpte2084" else _hlg()
     turned = Filter("lutrgb", tuple((component, curve) for component in "rgb"))
     # 16 bits, as the curves read. No profile to keep: ffmpeg names an image's PQ or has its profile
-    return graph.then(*held, Filter("format", (coded_in(clear=False),)), turned)
+    return graph.then(*held, Filter("format", ("gbrp16le",)), turned)
 
 
 def first(graph: Open, frame: Frame, labels: Labels) -> Open | None:

@@ -110,6 +110,7 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     "pixelate-narrow": lambda: _effects(SMALL, "pixelate:2", sar=Fraction(5)),
     "pixelate-hdr": lambda: _effects(SMALL, "pixelate", video=PQ),
     "pixelate-deep-grey": lambda: _effects(SMALL, "pixelate", video=DEEP_GREY),
+    "halation-deep-grey": lambda: _effects(SMALL, "halation", video=DEEP_GREY, restore=True),
     "invert-deep-grey": lambda: _effects(SMALL, "invert", video=DEEP_GREY, restore=True),
     "pixelate-clear": lambda: _effects(SMALL, "pixelate", video=CLEAR),
     "pixelate-clear-blurred-inverted": lambda: _effects(
