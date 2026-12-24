@@ -7,7 +7,6 @@ import pytest
 
 from ffman.graph import Filter, Open
 from ffman.graph.light import curve, from_light, gaussian, outpaced, to_light
-from ffman.media.probe import Video
 from tests.test_source import video
 
 
@@ -42,17 +41,18 @@ def test_the_curve_undone(codec: str, tag: str | None, undone: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("held", "undone", "named"),
+    ("tag", "undone", "named"),
     [
-        (video(color_transfer="smpte2084"), "smpte2084", ""),
-        (video(color_transfer="bt709"), "bt709", ""),
-        (video(color_transfer="smpte170m"), "bt709", ",setparams=color_trc=smpte170m"),
-        (video(), "bt709", ",setparams=color_trc=unknown"),
+        ("smpte2084", "smpte2084", ""),
+        ("bt709", "bt709", ""),
+        ("smpte170m", "bt709", ",setparams=color_trc=smpte170m"),
+        (None, "bt709", ",setparams=color_trc=unknown"),
     ],
 )
 def test_light_is_in_floats_and_its_curve_named_as_the_source_does(
-    held: Video, undone: str, named: str
+    tag: str | None, undone: str, named: str
 ) -> None:
+    held = video(color_transfer=tag)
     there = f"format=gbrp16le,zscale=transferin={undone}:transfer=linear,format=gbrpf32le"
     assert rendered(*to_light(held, clear=False)) == f"[a]{there}[b]"
     back = f"zscale=transferin=linear:transfer={undone},format=gbrp16le{named}"

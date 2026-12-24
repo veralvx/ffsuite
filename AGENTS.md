@@ -131,7 +131,9 @@ whole line, unseen. ffman's run needs the dev shell (its ffmpeg) and takes the q
 not `tests/suite`, nor a test marked `heavy` -- so what a constant or an argument does is asserted
 where it is made, not by its pixels alone. mutmut mutates no module's top level and no decorated
 function but a lone `staticmethod` or `classmethod`: what stands there (a property, a context
-manager) is held by its tests and coverage alone.
+manager) is held by its tests and coverage alone. No test module calls a mutated function as it
+loads (a parametrize's value, a constant): mutmut's forced failure would leave the module half
+loaded, and every mutant its tests reach unjudged (`suspicious`).
 
 Each run is from nothing: mutmut's second run keeps a kill though the constant, callee, helper or
 fixture it rests on changed. While at work, from `packages/ffman`, `uv run python -m
