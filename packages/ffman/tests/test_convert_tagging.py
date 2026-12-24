@@ -281,6 +281,41 @@ def test_a_chapter_past_an_argument_is_told(monkeypatch: pytest.MonkeyPatch) -> 
     assert told.notes == ("the tags CHAPTER000NAME: 128 KiB or longer: left out",)
 
 
+def test_a_chapter_of_an_argument_s_bytes_is_told(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The longest tag given is a byte under them, its NUL among them; each past it is named."""
+    monkeypatch.setattr("ffman.jobs.convert.output.trial", Mock(return_value=Trial(None)))
+    at, under = 131072 - len("CHAPTER000NAME="), 131071 - len("CHAPTER000NAME=")
+    chapters = tuple(
+        Chapter(Fraction(k), None, (Tag("title", "x" * size),))
+        for k, size in enumerate((at, under, at))
+    )
+    media = Media(None, (), (), (), None, None, chapters=chapters)
+    told = tagging(Runner(dry_run=True), Given(media, "s.opus"), [], "ogg")
+    assert told.args[-2:] == ("-metadata", "CHAPTER002=00:00:02.000")
+    assert f"CHAPTER001NAME={'x' * under}" in told.args
+    left = "the tags CHAPTER000NAME, CHAPTER002NAME: 128 KiB or longer: left out"
+    assert told.notes == (left,)
+
+
+def test_a_flac_s_chapters_are_its_comments_whatever_its_name(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    held = Mock(return_value=(("CHAPTER000", "00:00:01.000"), ("CHAPTER000NAME", "One")))
+    monkeypatch.setattr(flac, "comments", held)
+    monkeypatch.setattr("ffman.jobs.convert.output.trial", Mock(return_value=Trial(None)))
+    source = str(tmp_path / "misnamed.oga")
+    told = tagging(
+        Runner(dry_run=True), Given(Media(None, (), (), (), None, None), source), [], "ogg"
+    )
+    held.assert_called_once_with(source)
+    assert told.args[-4:] == (
+        "-metadata",
+        "CHAPTER000=00:00:01.000",
+        "-metadata",
+        "CHAPTER000NAME=One",
+    )
+
+
 OGGS: Final = ("ogg", "oga", "ogv", "spx", "opus")
 
 

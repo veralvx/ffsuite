@@ -206,7 +206,7 @@ def _own_chapters(source: str) -> tuple[tuple[Chapter, ...], tuple[str, ...]]:
     tell a value's line break from two comments. Malformed comments are read as ffmpeg reads
     them, noted.
     """
-    comments = (flac.comments(source) or ()) if ext_of(source) == "flac" else ()
+    comments = flac.comments(source) or ()
     held = [(name, value) for name, value in comments if _CHAPTER.fullmatch(name)]
     try:
         return vorbis.read(vorbis.text(held), source).chapters, ()
