@@ -184,6 +184,8 @@ class Kept:
 
 # what an MP4's or MOV's muxer writes anew by itself: chapters, as a text track
 _CHAPTERS: Final = "text"
+_NAMELESS: Final = frozenset({None, "unknown", "bin_data"})  # a data stream of no codec
+_TS: Final = frozenset({"ts", "m2t", "m2ts", "mts"})  # mpegtsenc.c's
 _TIMECODE: Final = "tmcd"  # and, from the picture's tag, a timecode
 
 
@@ -199,13 +201,13 @@ def data(runner: Runner, media: Media, source: str, ext: str) -> Kept:
     for index, stream in enumerate(media.data):
         if stream.tag == _CHAPTERS and media.chapters:
             continue
-        if stream.tag == _TIMECODE and not mp4:  # others hold it as nothing they can name
-            continue
         mapped = ["-map", f"0:d:{index}"]
         copied = ["-i", source, *mapped, "-c:d", "copy", *container_flags(ext)]
-        # one of no four letters (a TS's private data): movenc.c would name it a GoPro's telemetry
-        misnamed = mp4 and stream.codec == "bin_data" and not (stream.tag or "").isalnum()
-        if not misnamed and holds(runner, copied, ext) is None:
+        # one of no codec is known by an MP4's four letters, or in a TS by none: elsewhere, AVI
+        # and TS hold it as nothing named, and movenc.c names it a GoPro's telemetry
+        home = mp4 if (stream.tag or "").isalnum() else ext in _TS
+        named = home or stream.codec not in _NAMELESS
+        if named and holds(runner, copied, ext) is None:
             args += mapped
         elif stream.tag != _TIMECODE:
             notes.append(f"{_data_named(index, stream)}: a .{ext} holds it not: left out")
@@ -227,5 +229,5 @@ def unrendered(media: Media) -> tuple[str, ...]:
 
 
 def _data_named(index: int, stream: Data) -> str:
-    known = stream.codec if stream.codec not in {None, "unknown", "bin_data"} else stream.tag
+    known = stream.tag if stream.codec in _NAMELESS else stream.codec
     return f"data track {index + 1} ({known or 'unknown'})"

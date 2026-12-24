@@ -38,18 +38,22 @@ def test_what_a_probe_says_of_data() -> None:
     assert parse(told).data == (KLV, Data(None, None))
 
 
-def held(monkeypatch: pytest.MonkeyPatch, given: Media, *refused: str) -> output.Kept:
+def held(
+    monkeypatch: pytest.MonkeyPatch, given: Media, *refused: str, ext: str = "mp4"
+) -> output.Kept:
     """``output.data`` of an ffmpeg refusing the streams at ``refused``."""
 
-    def holds(_runner: Runner, args: list[str], ext: str) -> str | None:
-        assert ext == "mp4"
+    flags = ("-movflags", "+faststart") if ext == "mp4" else ()
+
+    def holds(_runner: Runner, args: list[str], asked: str) -> str | None:
+        assert asked == ext
         assert args[:2] == ["-i", "file:a.mp4"]
-        assert (args[2], *args[4:]) == ("-map", "-c:d", "copy", "-movflags", "+faststart")
+        assert (args[2], *args[4:]) == ("-map", "-c:d", "copy", *flags)
         return "no" if args[3].removeprefix("0:d:") in refused else None
 
     monkeypatch.setattr(output, "holds", holds)
     with Runner(dry_run=True, cores=1) as runner:
-        return output.data(runner, given, "file:a.mp4", "mp4")
+        return output.data(runner, given, "file:a.mp4", ext)
 
 
 def test_each_data_stream_as_the_output_holds_it(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -66,6 +70,15 @@ def test_each_data_stream_as_the_output_holds_it(monkeypatch: pytest.MonkeyPatch
     private = Data("bin_data", "[6][0][0][0]")  # a TS's: movenc would name it gpmd
     left = ("data track 1 ([6][0][0][0]): a .mp4 holds it not: left out",)
     assert held(monkeypatch, media(private)) == output.Kept((), left)
+    # and one of an MP4's kind: AVI and TS would hold it as nothing named
+    for ext in ("avi", "ts", "m2ts", "mkv"):
+        gone = (f"data track 1 (gpmd): a .{ext} holds it not: left out",)
+        assert held(monkeypatch, media(GPMD), ext=ext) == output.Kept((), gone)
+        assert held(monkeypatch, media(TMCD), ext=ext) == output.Kept()
+    one = output.Kept(("-map", "0:d:0", "-c:d", "copy"))
+    assert held(monkeypatch, media(private), ext="ts") == held(monkeypatch, media(TMCD)) == one
+    assert held(monkeypatch, media(KLV), ext="ts") == one
+    assert held(monkeypatch, media(private), ext="avi").args == ()
     # what the muxer writes anew: a timecode from its tag, chapters' text -- but text of none
     assert held(monkeypatch, media(TMCD), "0") == output.Kept()
     assert held(monkeypatch, media(CHAPTERS, chapters=True)) == output.Kept()
