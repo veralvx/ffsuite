@@ -16,7 +16,8 @@ _WHITE: Final = 203 / 10_000  # nits, of PQ's peak (BT.2408)
 _HLG_WHITE: Final = 0.2649616  # the light whose signal is 75% (BT.2100's curve below, undone)
 # an override's colour (\c, \1c to \4c; not an \alpha's), its & and H as given or none
 # (libass's ``parse_color_tag``)
-_TAGGED: Final = re.compile(r"(\\[ \t]*[1-4]?c[ \t(]*[&H]*)([0-9A-Fa-f]{1,8})")
+_TAGGED: Final = re.compile(r"(\\[ \t]*[1-4]?c[ \t(]*[&H]*[ \t]*)([+-]?(?:0[xX])?[0-9A-Fa-f]+)")
+_INT32: Final = 1 << 31
 _BLOCK: Final = re.compile(r"(?<!\\)\{[^}]*\}")
 
 
@@ -24,7 +25,8 @@ def coded(text: str, transfer: str) -> str:
     """A script's ``text`` with each colour a style or an override names coded for ``transfer``."""
 
     def override(m: re.Match[str]) -> str:
-        return f"{m[1]}{_colour(int(m[2], 16), transfer):06X}"
+        read = min(max(int(m[2], 16), -_INT32), _INT32 - 1)  # as mystrtoi32 bounds it
+        return f"{m[1]}{_colour(read, transfer):06X}"
 
     def block(m: re.Match[str]) -> str:
         return _TAGGED.sub(override, m[0])

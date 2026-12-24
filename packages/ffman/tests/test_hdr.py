@@ -53,6 +53,21 @@ def test_a_styles_colours_by_its_format() -> None:
     assert coded(outside, PQ) == outside
 
 
+def test_an_overrides_colour_as_libass_bounds_it() -> None:
+    said = {  # strtoll's, to an int of 32 bits: a drawing's colour measured
+        r"\c&H80123456&": r"\c&H949494&",
+        r"\c&H1234567890&": r"\c&H949494&",
+        r"\c0xFFFFFF": r"\c949494",
+        r"\c-1": r"\c949494",
+        r"\c&H+FFFFFF": r"\c&H949494",
+        r"\c-FFFFFFFFFF": r"\c000000",
+        r"\c&H 00FFFF&": r"\c&H 009494&",
+        r"\c&H7F000000&": r"\c&H000000&",
+    }
+    for given, coded_to in said.items():
+        assert coded(f"{{{given}}}x", PQ) == f"{{{coded_to}}}x"
+
+
 @pytest.mark.parametrize("colour", ["HFFFFFF", "&HFFFFFF&", "FFFFFF", "(&HFFFFFF&)", " &&HFFFFFF"])
 def test_an_overrides_colour_however_written(colour: str) -> None:
     coded_to = colour.replace("FFFFFF", "949494")
