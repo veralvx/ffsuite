@@ -437,6 +437,11 @@ def yt(
     return Media(video, () if audio is None else (audio,), (), (), None, None)
 
 
+def test_youtubes_note_names_the_size_written() -> None:
+    video = youtube_video(yt(size=(191, 107)), "a.mp4")
+    assert video.note.startswith("H.264 High 190x106 @ ")
+
+
 def test_youtube_refusals() -> None:
     with pytest.raises(FfmanError, match=r"^convert needs a video, not an image: a\.png$"):
         check_youtube_source(yt(), "png", "a.png")

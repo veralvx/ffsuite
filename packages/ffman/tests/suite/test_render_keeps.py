@@ -438,6 +438,16 @@ def test_planes_merged_keep_their_colours_names(
     assert probe(ffprobe, "o.mkv", "stream=color_transfer,color_primaries") == "smpte2084xbt2020"
 
 
+@pytest.mark.parametrize("ext", ["avi", "mov"])
+def test_an_interlaced_dv_is_deinterlaced(capsys: pytest.CaptureFixture[str], ext: str) -> None:
+    fields = ("-vf", "tinterlace=interleave_top,setfield=tff", "-flags", "+ildct+ilme")
+    source = ("-f", "lavfi", "-i", "testsrc2=s=720x576:r=50:d=0.2", *fields)
+    _ = tool(*GEN, *source, "-pix_fmt", "yuv420p", "-c:v", "dvvideo", f"in.{ext}")
+    lossless = ("--video-codec", "ffv1")
+    said = converted(capsys, "-i", f"in.{ext}", "--vfx", "invert", *lossless, "-o", "o.mkv")
+    assert "ffman: interlaced: deinterlaced, a frame a pair of fields\n" in said
+
+
 @pytest.mark.parametrize("ext", ["avi", "ts", "mkv"])
 def test_a_timecode_track_is_no_other_containers(
     ffprobe: str, capsys: pytest.CaptureFixture[str], ext: str

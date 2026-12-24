@@ -25,8 +25,24 @@ _FOUR: Final = tuple(
 
 
 def interlaced(video: Video) -> bool:
-    """Whether its frames hold two fields, two moments: a scale or an effect would mix them."""
-    return video.field_order in INTERLACED
+    """Whether its frames hold two fields, two moments: a scale or an effect would mix them.
+
+    One turned is not: ffmpeg turns it first, its fields then columns, or their order the other.
+    """
+    return video.field_order in INTERLACED and not _turned(video)
+
+
+def fields_note(video: Video) -> str | None:
+    """What is told of an interlaced picture's fields; None of another's."""
+    if video.field_order not in INTERLACED:
+        return None
+    if _turned(video):
+        return "interlaced, and turned by its display matrix: its fields left as they are"
+    return "interlaced: deinterlaced, a frame a pair of fields"
+
+
+def _turned(video: Video) -> bool:
+    return video.rotation not in {None, "0"}
 
 
 def transparent(video: Video) -> bool:

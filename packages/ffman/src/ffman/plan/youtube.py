@@ -12,7 +12,7 @@ from ffman.errors import refuse
 from ffman.graph import Filter
 from ffman.graph.light import HDR
 from ffman.graph.resize import SCALER
-from ffman.graph.source import DEINTERLACE, interlaced
+from ffman.graph.source import DEINTERLACE, fields_note, interlaced
 from ffman.media.probe import Media, Rational, Video
 from ffman.plan.encode import FDK_AAC
 from ffman.plan.outputs import is_image
@@ -50,6 +50,7 @@ class YouTubeVideo:
     kbps: int
     width: int
     height: int
+    fields: str | None  # an interlaced source's, told
 
     @property
     def note(self) -> str:
@@ -147,8 +148,9 @@ def youtube_video(media: Media, path: str) -> YouTubeVideo:
         fps,
         _gop(fps),
         youtube_kbps(width, height, fps),
-        width,
-        height,
+        width // 2 * 2,
+        height // 2 * 2,
+        fields_note(video),
     )
 
 

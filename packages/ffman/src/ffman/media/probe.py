@@ -43,6 +43,8 @@ _MEASURED: Final = re.compile(  # of the stream as it was coded: a render's is a
     re.IGNORECASE,
 )
 _ORIENTED: Final = frozenset({"mjpeg", "png", "tiff", "webp"})  # the decoders that read an EXIF
+# the decoders whose streams name no field order, and whose frames do (measured, 9.0.2)
+_FRAMED: Final = frozenset({"dnxhd", "dvvideo", "mjpeg", "mpeg4"})
 _STATISTIC: Final = re.compile(r"[0-9]+:[0-9]{2}:[0-9]{2}\.[0-9]{9}")  # matroskaenc.c's, a track's
 _INTEGER: Final = re.compile(r"0|-?[1-9][0-9]*")  # %d: no leading zero, no "-0"
 
@@ -310,22 +312,37 @@ def read(path: str, runner: Capturing) -> Media:
     except ValueError:  # not JSON: bash's jq read nothing from it
         refuse(f"ffprobe cannot read: {path}")
     video = media.video
-    if video is None or video.codec not in _ORIENTED or video.rotation is not None:
+    if video is None:
         return media
-    turned = _orientation(path, runner)
-    return media if turned is None else replace(media, video=replace(video, rotation=turned))
+    turned = video.codec in _ORIENTED and video.rotation is None
+    fielded = video.codec in _FRAMED and video.field_order in {None, "unknown"}
+    if not (turned or fielded):
+        return media
+    frame = _first_frame(path, runner)
+    if turned:
+        video = replace(video, rotation=_turn(frame))
+    if fielded and _int(frame.get("interlaced_frame")) == 1:
+        video = replace(video, field_order="tt" if frame.get("top_field_first") == 1 else "bb")
+    return replace(media, video=video)
 
 
-def _orientation(path: str, runner: Capturing) -> str | None:
-    """A photo's rotation, its EXIF orientation's: its frame's, which ffmpeg turns it by."""
+def _first_frame(path: str, runner: Capturing) -> _Json:
+    """The picture's first frame: a photo's rotation, its EXIF orientation's; its fields."""
     first = ("-select_streams", "V:0", "-read_intervals", "%+#1")
-    shown = (*first, "-show_entries", "frame_side_data=rotation", "-of", "json")
+    shown = (
+        *first,
+        "-show_entries",
+        "frame=interlaced_frame,top_field_first:frame_side_data=rotation",
+        "-of",
+        "json",
+    )
     result = runner.capture(["ffprobe", "-v", "error", *shown, "--", file_url(path)])
     try:
         root = _object(cast("object", json.loads(result.stdout)))
     except ValueError:
-        return None
-    return next(filter(None, (_turn(_object(f)) for f in _list(root.get("frames")))), None)
+        return {}
+    frames = _list(root.get("frames"))
+    return _object(frames[0]) if frames else {}
 
 
 def _video(s: _Json, begins: Fraction) -> Video:

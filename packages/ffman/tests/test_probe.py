@@ -222,14 +222,43 @@ def test_a_photos_orientation_is_its_first_frames(tmp_path: Path) -> None:
         "-90",
         [
             *("ffprobe", "-v", "error", "-select_streams", "V:0", "-read_intervals", "%+#1"),
-            *("-show_entries", "frame_side_data=rotation", "-of", "json", "--", f"file:{source}"),
+            "-show_entries",
+            "frame=interlaced_frame,top_field_first:frame_side_data=rotation",
+            *("-of", "json", "--", f"file:{source}"),
         ],
     )
     for none in ("", "{}", '{"frames": []}', '{"frames": [{"side_data_list": [{"x": 1}]}]}'):
         assert turned(none, codec_name="png")[0] is None
     assert turned(right, codec_name="h264") == (None, [])  # a video's is its stream's
-    told = turned(right, codec_name="mjpeg", side_data_list=[{"rotation": 180}])
+    told = turned(right, codec_name="png", side_data_list=[{"rotation": 180}])
     assert told == ("180", [])
+
+
+@pytest.mark.parametrize(
+    ("codec", "order", "frame", "found"),
+    [
+        ("dvvideo", None, {"interlaced_frame": 1, "top_field_first": 0}, "bb"),
+        ("mpeg4", "unknown", {"interlaced_frame": 1, "top_field_first": 1}, "tt"),
+        ("dnxhd", None, {"interlaced_frame": 0, "top_field_first": 0}, None),
+        ("mjpeg", "unknown", {}, "unknown"),
+        ("mpeg4", "progressive", {"interlaced_frame": 1}, "progressive"),  # its stream's word
+        ("vp9", None, {"interlaced_frame": 1}, None),  # never of fields: not asked
+    ],
+)
+def test_the_fields_a_stream_does_not_name_are_its_first_frames(
+    tmp_path: Path, codec: str, order: str | None, frame: dict[str, int], found: str | None
+) -> None:
+    source = tmp_path / "v.avi"
+    _ = source.write_bytes(b"x")
+    named = {"codec_name": codec} | ({} if order is None else {"field_order": order})
+    answers = [json.dumps({"streams": [stream(**named)]}), json.dumps({"frames": [frame]})]
+
+    def capture(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(argv, 0, answers.pop(0), "")
+
+    picture = read(str(source), Mock(capture=capture)).video
+    assert picture is not None
+    assert picture.field_order == found
 
 
 def test_a_pictures_start_tags_and_marks() -> None:

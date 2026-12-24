@@ -38,6 +38,8 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     video = youtube_video(media, o.input)
     audio = youtube_sound(media, normalize=o.normalize, encoders=output.encoders(runner))
     extra, picked = _youtube_audio(o, runner, audio, media.audio)
+    if video.fields is not None:
+        note(video.fields)
     note(video.note)
     source = ["-i", file_url(o.input)]
     # the picture alone (output v:0): -vf would filter a copied cover too, an ffmpeg error
