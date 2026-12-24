@@ -5,6 +5,7 @@ import pytest
 from ffman.subs.hdr import coded
 
 PQ, HLG = "smpte2084", "arib-std-b67"
+STYLED = "[V4+ Styles]\n"
 
 
 @pytest.mark.parametrize(
@@ -17,8 +18,8 @@ PQ, HLG = "smpte2084", "arib-std-b67"
     ],
 )
 def test_a_colour_is_as_bright_as_a_page(transfer: str, white: int, grey: int, dark: int) -> None:
-    style = "Style: Cam,F,64,&H00FFFFFF,&H000A8080,&H00000000,&H80000000,-1\n"
-    said = f"Style: Cam,F,64,&H00{white:02X}{white:02X}{white:02X},"
+    style = f"{STYLED}Style: Cam,F,64,&H00FFFFFF,&H000A8080,&H00000000,&H80000000,-1\n"
+    said = f"{STYLED}Style: Cam,F,64,&H00{white:02X}{white:02X}{white:02X},"
     said += f"&H00{dark:02X}{grey:02X}{grey:02X},&H00000000,&H80000000,-1\n"
     assert coded(style, transfer) == said
 
@@ -31,5 +32,28 @@ def test_an_overrides_colours_alone() -> None:
     assert coded(drawn, PQ) == drawn
 
 
-def test_a_style_without_an_alpha() -> None:
-    assert coded("Style: S,F,64,&HFFFFFF,1", PQ) == "Style: S,F,64,&H949494,1"
+@pytest.mark.parametrize(
+    ("style", "said"),
+    [
+        ("S,F,64,&HFFFFFF", "S,F,64,&H00949494"),  # no alpha
+        ("S,F,64,16777215, &Hff,", "S,F,64,&H00949494, &H00000094,"),  # an SSA's decimal; short
+        ("S,F,64,&H80FFFFFF", "S,F,64,&H80949494"),  # a line cut short
+        ("&HFFFFFF,F,64,0x00FFFFFF", "&HFFFFFF,F,64,&H00949494"),  # a name is no colour
+    ],
+)
+def test_a_styles_colours_as_libass_reads_them(style: str, said: str) -> None:
+    for section in ("[V4+ Styles]\n", "[V4 Styles]\n"):
+        assert coded(f"{section}Style: {style}\r\n", PQ) == f"{section}Style: {said}\r\n"
+
+
+def test_a_styles_colours_by_its_format() -> None:
+    head = "[V4+ Styles]\nFormat: PrimaryColour, Name, Fontname\n"
+    assert coded(f"{head}Style: &HFFFFFF,&HFFFFFF,F", PQ) == f"{head}Style: &H00949494,&HFFFFFF,F"
+    outside = "Style: S,F,64,&HFFFFFF"  # in no styles' section: none to libass
+    assert coded(outside, PQ) == outside
+
+
+@pytest.mark.parametrize("colour", ["HFFFFFF", "&HFFFFFF&", "FFFFFF", "(&HFFFFFF&)", " &&HFFFFFF"])
+def test_an_overrides_colour_however_written(colour: str) -> None:
+    coded_to = colour.replace("FFFFFF", "949494")
+    assert coded(rf"{{\1c{colour}\clip(1,2,3,4)}}x", PQ) == rf"{{\1c{coded_to}\clip(1,2,3,4)}}x"

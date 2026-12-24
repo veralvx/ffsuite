@@ -10,26 +10,52 @@ import math
 import re
 from typing import Final
 
+from subverter import script
+
 _WHITE: Final = 203 / 10_000  # nits, of PQ's peak (BT.2408)
 _HLG_WHITE: Final = 0.2649616  # the light whose signal is 75% (BT.2100's curve below, undone)
-# a style line's colours, each &HAABBGGRR, or an SSA's &HBBGGRR;
-# an override's (\c, \1c to \4c): not an \alpha's
-_STYLED: Final = re.compile(r"(&[Hh](?:[0-9A-Fa-f]{2})?)([0-9A-Fa-f]{6})\b")
-_TAGGED: Final = re.compile(r"(\\[1-4]?c\s*&[Hh])([0-9A-Fa-f]{1,8})")
-_PARTS: Final = re.compile(r"^Style:.*$|(?<!\\)\{[^}]*\}", re.MULTILINE)
+# an override's colour (\c, \1c to \4c; not an \alpha's), its & and H as given or none
+# (libass's ``parse_color_tag``)
+_TAGGED: Final = re.compile(r"(\\[ \t]*[1-4]?c[ \t(]*[&H]*)([0-9A-Fa-f]{1,8})")
+_BLOCK: Final = re.compile(r"(?<!\\)\{[^}]*\}")
 
 
-def coded(script: str, transfer: str) -> str:
-    """``script`` with each colour a style or an override names coded for ``transfer``."""
+def coded(text: str, transfer: str) -> str:
+    """A script's ``text`` with each colour a style or an override names coded for ``transfer``."""
 
-    def colour(m: re.Match[str]) -> str:
-        blue, green, red = bytes.fromhex(m[2][-6:].zfill(6))
-        return m[1] + "".join(f"{_coded(c, transfer):02X}" for c in (blue, green, red))
+    def override(m: re.Match[str]) -> str:
+        return f"{m[1]}{_colour(int(m[2], 16), transfer):06X}"
 
-    def part(m: re.Match[str]) -> str:
-        return (_STYLED if m[0].startswith("Style:") else _TAGGED).sub(colour, m[0])
+    def block(m: re.Match[str]) -> str:
+        return _TAGGED.sub(override, m[0])
 
-    return _PARTS.sub(part, script)
+    written: list[str] = []
+    formats = {section.lower(): script.names(names) for section, names in script.STYLES.items()}
+    for line in script.lines(text):
+        said = _BLOCK.sub(block, line.text)
+        if line.word == "Format" and line.section in formats:
+            formats[line.section] = script.names(line.text.partition(":")[2])
+        elif line.word == "Style":
+            said = _style(line.text, formats[line.section], transfer)
+        written += (said, line.end)
+    return "".join(written)
+
+
+def _style(line: str, names: tuple[str, ...], transfer: str) -> str:
+    """A ``Style:`` line, its colours by its Format's names: hexadecimal, or an SSA's decimal."""
+    word, colon, rest = line.partition(":")
+    values = rest.split(",")
+    for at, name in enumerate(names[: len(values)]):
+        if name.endswith("colour") and values[at].strip():
+            blank, said = values[at][: -len(values[at].lstrip())], values[at].lstrip()
+            value = script.number(said) & 0xFFFFFFFF
+            values[at] = f"{blank}&H{value & 0xFF000000 | _colour(value, transfer):08X}"
+    return word + colon + ",".join(values)
+
+
+def _colour(value: int, transfer: str) -> int:
+    """A colour, its blue, green and red the low bytes, coded; no alpha."""
+    return sum(_coded(value >> shift & 0xFF, transfer) << shift for shift in (0, 8, 16))
 
 
 def _coded(level: int, transfer: str) -> int:
