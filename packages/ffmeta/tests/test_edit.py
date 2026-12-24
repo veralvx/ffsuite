@@ -31,6 +31,9 @@ def test_ffmetadatas_description_is_no_comment() -> None:
     assert done.tags == (Tag("comment", "C"), Tag("description", "X"))
     done, notes = apply(held, parse([], ["Description=X"], [], clear=False), "ffmetadata")
     assert done.tags == (Tag("comment", "C"), Tag("description", "D;X"))
+    first = Metadata(held.tags[::-1])  # the comment after it: no last value of its key
+    done, _ = apply(first, parse([], ["Description=X"], [], clear=False), "ffmetadata")
+    assert done.tags == (Tag("description", "D;X"), Tag("comment", "C"))
     assert notes == ("a tag 'description': 2 values joined with ';', one a key",)
     done, _ = apply(held, parse([], [], ["Description"], clear=False), "ffmetadata")
     assert done.tags == (Tag("comment", "C"),)
