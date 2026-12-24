@@ -8,6 +8,7 @@ import pytest
 
 from ffman.cli import main
 from ffman.errors import shown
+from tests.support.media import tool
 from tests.support.terminal import Terminal
 
 SHEET = 'REM GENRE Ska\nTITLE "Old"\nFILE "album.flac" WAVE\n  TRACK 01 AUDIO\n    TITLE "One"\n    INDEX 01 00:00:00\n'
@@ -356,3 +357,46 @@ def test_the_metadata_follows_what_was_printed(
     _ = sys.stdout.write("before\n")
     assert main(["meta", "-o", "-", "--set", "title=T"]) == 0
     assert raw.getvalue() == b"before\n;FFMETADATA1\ntitle=T\n"
+
+
+@pytest.mark.parametrize(
+    ("ext", "output", "left"),
+    [
+        ("flac", ("o.txt", "-p", "vorbiscomment"), "title=T\n"),
+        ("ogg", ("o.txt", "-p", "vorbiscomment"), "title=T\n"),
+        ("flac", ("o.ffmeta",), ";FFMETADATA1\ntitle=T\n"),
+        ("mp3", ("o.ffmeta",), ";FFMETADATA1\ncomment=C\ntitle=T\n"),  # its keys ffmpeg's
+    ],
+)
+def test_a_vorbis_medias_description_is_its_comment(
+    capsys: pytest.CaptureFixture[str],
+    ffmpeg: str,
+    tmp_path: Path,
+    ext: str,
+    output: tuple[str, ...],
+    left: str,
+) -> None:
+    source = tmp_path / f"a.{ext}"
+    given = ("-metadata", "comment=C", "-metadata", "title=T", "-fflags", "+bitexact")
+    _ = tool(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "sine=d=0.1", *given, str(source))
+    target = tmp_path / output[0]
+    argv = ("-i", str(source), "-o", str(target), *output[1:], "--unset", "DESCRIPTION")
+    status, _, err = meta(capsys, *argv)
+    kept = [
+        line
+        for line in target.read_text().splitlines(keepends=True)
+        if "ncoder=" not in line.lower()
+    ]
+    assert (status, "".join(kept)) == (0, left), err
+
+
+def test_a_contradiction_by_the_outputs_keys_is_refused(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    source = tmp_path / "v.txt"
+    _ = source.write_text("COMMENT=C\nDESCRIPTION=D\nTITLE=T\n")
+    argv = ("-i", str(source), "-o", str(tmp_path / "o.txt"), "-p", "vorbiscomment")
+    status, _, err = meta(capsys, *argv, "--set", "comment=1", "--unset", "description")
+    message = "--set comment and --unset description contradict"
+    assert (status, err) == (1, f"ffman: error: {message}\n")
+    assert not (tmp_path / "o.txt").exists()

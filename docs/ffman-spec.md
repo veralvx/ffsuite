@@ -710,7 +710,7 @@ is added in the output's.
 
 **Refused**, each before any work: `--set needs KEY=VALUE: X` (no `=`, or an
 empty key; `--add` alike); `--unset needs a KEY`; `--set K twice: --add gives
-another value` (as the output's format compares keys); `--set K and --unset K contradict` (`--add` alike); `--set K: a
+another value` (as the output's format compares keys); `--set K and --unset K contradict` (`--add` alike; by the output's keys too: a `.txt`'s `comment` is its `DESCRIPTION`); `--set K: a
 cue sheet holds no K (it holds: FIELDS)`; `--add K: a cue sheet holds one K`;
 `--in-place and --output exclude each other`; `meta: --output is required
 without --input`; `unknown preset: X (ffmetadata, vorbiscomment)`; `meta writes

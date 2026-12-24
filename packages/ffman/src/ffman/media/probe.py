@@ -185,6 +185,7 @@ class Media:
     duration: Fraction | None
     creation_time: str | None
     tags: tuple[tuple[str, str], ...] = ()  # the file's, as ffprobe reads them, in order
+    commented: bool = False  # Vorbis comments: ffmpeg reads their DESCRIPTION as comment
     tags_on_stream: bool = False  # an Ogg's: ffmpeg reads its comments as a stream's tags
     covers: tuple[Cover, ...] = ()  # pictures marked attached_pic (a Matroska cover.* too)
     pictures: int = 0  # the video streams not covers: a cover's place in an output comes after
@@ -219,6 +220,7 @@ def parse(text: str) -> Media:
         duration=_seconds(shape.get("duration")),
         creation_time=_text(tags.get("creation_time")),
         tags=_pairs(tags),
+        commented=ogg or shape.get("format_name") == "flac",
         tags_on_stream=ogg,
         covers=tuple(_cover(i, s) for i, s in enumerate(videos) if _attached_pic(s) != 0),
         pictures=sum(1 for s in videos if _attached_pic(s) == 0),

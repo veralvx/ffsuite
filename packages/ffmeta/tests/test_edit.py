@@ -4,7 +4,7 @@ from fractions import Fraction
 import ffmeta
 import pytest
 from ffmeta.chapters import ChapterEdits, NewChapter
-from ffmeta.edit import Edits, apply, in_output, in_source, parse
+from ffmeta.edit import Edits, apply, check, in_output, in_source, parse
 from ffmeta.fields import key, spelled
 from ffmeta.model import Chapter, Disc, File, Index, Metadata, Tag, Track
 from ffmeta_support.metadata import vorbis_models
@@ -84,6 +84,17 @@ def test_what_parse_refuses(
 ) -> None:
     with pytest.raises(ffmeta.Error, match=rf"^{message}$"):
         _ = parse(sets, adds, unsets, clear=False)
+
+
+def test_what_contradicts_by_the_outputs_keys_alone() -> None:
+    message = "--set comment and --unset description contradict"
+    edits = parse(["comment=1"], [], ["description"], clear=False)
+    check(edits, "ffmetadata")  # two keys there
+    for fmt in ("vorbis", "cue"):
+        with pytest.raises(ffmeta.Error, match=rf"^{message}$"):
+            check(edits, fmt)
+    with pytest.raises(ffmeta.Error, match=r"^--add DESCRIPTION and --unset comment contradict$"):
+        check(parse([], ["DESCRIPTION=1"], ["comment"], clear=False), "vorbis")
 
 
 def test_a_set_and_an_add_of_one_key_mean_two_values() -> None:

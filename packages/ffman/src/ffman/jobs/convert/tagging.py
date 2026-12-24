@@ -65,7 +65,7 @@ def tagging(runner: Runner, given: Given, held: list[str], ext: str) -> Tagging:
 
     ``held``: the job's trial, its metadata mapped, already known held (3.11).
     """
-    meta = read_input(str(given.applied), runner)[0] if given.applied is not None else None
+    meta = read_input(str(given.applied), runner).meta if given.applied is not None else None
     tags = [(tag.name, tag.value) for tag in meta.tags] if meta else list(given.media.tags)
     # an empty tag says nothing: no loss
     asked = [(name, value) for name, value in tags if value and name.lower() not in _MUXERS]

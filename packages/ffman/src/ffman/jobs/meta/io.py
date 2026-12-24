@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
+from typing import NamedTuple
 
 from ffmeta.convert import convert
 from ffmeta.cue import is_file_name
@@ -69,13 +70,23 @@ def print_output(text: str, notes: Iterable[str], runner: Runner) -> None:
         _ = sys.stdout.buffer.write(text.encode("utf-8"))
 
 
-def read_input(path: str, runner: Runner) -> tuple[Metadata, Format]:
-    """The input's metadata and its format: a metadata file read, a media file's probed."""
+class Input(NamedTuple):
+    """An input's metadata, and its format."""
+
+    meta: Metadata
+    fmt: Format
+    keys: Format  # whose keys name its tags: ``fmt``'s, but a FLAC's or an Ogg's, Vorbis' own
+
+
+def read_input(path: str, runner: Runner) -> Input:
+    """The input's metadata: a metadata file read, a media file's probed."""
     if is_metadata(ext_of(path)):
-        return _read_text(path)
+        meta, fmt = _read_text(path)
+        return Input(meta, fmt, fmt)
     media = probe(path, runner)  # the probe's refusals, as every flow's: no such file, not media
     tags = tuple(Tag(name, value) for name, value in media.tags)
-    return Metadata(tags, chapters=media.chapters), "ffmetadata"
+    keys = "vorbis" if media.commented else "ffmetadata"
+    return Input(Metadata(tags, chapters=media.chapters), "ffmetadata", keys)
 
 
 def _read_text(path: str) -> tuple[Metadata, Format]:

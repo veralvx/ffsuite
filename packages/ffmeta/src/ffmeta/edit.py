@@ -17,7 +17,7 @@ from ffmeta.fields import DISC, Field, Format, joined, key, rem_field, rem_text,
 from ffmeta.files import NAMES
 from ffmeta.model import Disc, Metadata, Tag, Tags, folded, put, set_where
 
-__all__ = ["Edits", "apply", "in_output", "in_source", "parse"]
+__all__ = ["Edits", "apply", "check", "in_output", "in_source", "parse"]
 
 _CUE: Final = {folded(field.ffmetadata): field for field in DISC.fields}  # a disc's, by key
 _CUE_HOLDS: Final = ", ".join(field.ffmetadata for field in DISC.fields)
@@ -36,24 +36,25 @@ class Edits:
 
 
 def parse(sets: list[str], adds: list[str], unsets: list[str], *, clear: bool) -> Edits:
-    """The edits given; refused: no ``KEY=VALUE``, a key set twice, set or added and unset."""
+    """The edits given; refused: no ``KEY=VALUE``, what ``check`` refuses of ffmetadata's keys."""
     set_tags = tuple(_pair("--set", text) for text in sets)
     add_tags = tuple(_pair("--add", text) for text in adds)
     if any(not name for name in unsets):
         refuse("--unset needs a KEY")
-    _once(set_tags, "ffmetadata")  # the output's words: ``apply``'s
-    unset = {_plain(name): name for name in unsets}
-    for flag, tags in (("--set", set_tags), ("--add", add_tags)):
+    edits = Edits(clear, tuple(unsets), set_tags, add_tags)
+    check(edits, "ffmetadata")  # the output's format not known yet: what is one key in each
+    return edits
+
+
+def check(edits: Edits, fmt: Format) -> None:
+    """Refused: a key of ``fmt``'s, the output's, set twice, or set or added and unset."""
+    _once(edits.set, fmt)
+    unset = {key(name, fmt): name for name in edits.unset}
+    for flag, tags in (("--set", edits.set), ("--add", edits.add)):
         for tag in tags:
-            if (named := _plain(tag.name)) in unset:
+            if (named := key(tag.name, fmt)) in unset:
                 name, unset_name = shown(tag.name), shown(unset[named])
                 refuse(f"{flag} {name} and --unset {unset_name} contradict")
-    return Edits(clear, tuple(unsets), set_tags, add_tags)
-
-
-def _plain(name: str) -> str:
-    """A key before its format is known: what is one key in each."""
-    return key(name, "ffmetadata")
 
 
 def _once(tags: Tags, fmt: Format) -> None:

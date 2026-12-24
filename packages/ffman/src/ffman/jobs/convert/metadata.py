@@ -15,7 +15,7 @@ from ffman.plan.request import ConvertOptions
 def run(o: ConvertOptions, runner: Runner) -> None:
     """Read the input's metadata, convert it to the output's format, write it."""
     target = resolve_output(o.input, o.output, in_place=o.in_place, overwrite=o.overwrite)
-    meta, source = read_input(o.input, runner)
+    meta, source, _ = read_input(o.input, runner)
     fmt = format_out(ext_of(str(target)), o.text_preset)
     media, guessed = cue_media(o.input, source, fmt, target)
     converted = convert(meta, source, fmt, media=media)
