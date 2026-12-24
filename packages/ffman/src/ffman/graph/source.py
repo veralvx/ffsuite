@@ -39,7 +39,7 @@ _ALPHA_ONLY: Final = tuple(
     pair for plane in "012" for pair in ((f"map{plane}s", "0"), (f"map{plane}p", "3"))
 )
 _BLACK: Final = Filter("lutrgb", (("r", "0"), ("g", "0"), ("b", "0")))  # drawbox: 8 bits
-_FULL: Final = Filter("setparams", (("range", "pc"),))
+_LEVEL: Final = Filter("setparams", (("range", "pc"), ("colorspace", "unknown")))
 # a format with an alpha, its name without one (libavutil/pixdesc.c); a packed one's by its depth
 _NO_ALPHA: Final = (("yuva4", "yuv4"), ("gbrap", "gbrp"), ("ya", "gray"))
 _WHOLE: Final = re.compile(r"(?:p|a8|(?:9|1[0246])le)$")  # its samples whole, 16 bits at most
@@ -112,16 +112,21 @@ def packed(video: Video) -> tuple[Filter, ...]:
     return (PACKED,) if video.pix_fmt == _LOSSY else ()
 
 
-def without_alpha(video: Video) -> tuple[Filter, ...]:
-    """The source's own format but its alpha: named, for ffmpeg would halve the colours for one."""
+def opaque_format(video: Video) -> str:
+    """The source's own format but its alpha."""
     held = video.pix_fmt or ""
     for clear, name in _NO_ALPHA:
         if held.startswith(clear) and _WHOLE.search(held):
-            lost = (PACKED,) if clear == "gbrap" and deep(video) else ()
-            return (*lost, Filter("format", (name + held.removeprefix(clear).removeprefix("8"),)))
+            return name + held.removeprefix(clear).removeprefix("8")
     if held.startswith(_PACKED_YUV):
-        return (Filter("format", ("yuv444p16le" if deep(video) else "yuv444p",)),)
-    return (Filter("format", (rgb(video),)),)
+        return "yuv444p16le" if deep(video) else "yuv444p"
+    return rgb(video)
+
+
+def without_alpha(video: Video) -> tuple[Filter, ...]:
+    """The picture in ``opaque_format``: named, for ffmpeg would halve the colours for an alpha."""
+    lost = (PACKED,) if deep(video) and (video.pix_fmt or "").startswith("gbrap") else ()
+    return (*lost, Filter("format", (opaque_format(video),)))
 
 
 def planar(video: Video) -> str:
@@ -167,8 +172,8 @@ def _over(
     half-clear glyph makes an opaque picture clear.)
     """
     grey, black, seen, own = (labels.new(n) for n in ("ae", "af", "ag", "ah"))
-    depth = _PLANES.sub(r"\1", held)
-    clear = Filter("mergeplanes", (*_ALPHA_ONLY, ("format", f"gbrp{depth}")))
+    bits = _PLANES.sub(r"\1", held)
+    clear = Filter("mergeplanes", (*_ALPHA_ONLY, ("format", f"gbrp{bits}")))
     return (
         Chain((clear, Filter("negate"), Filter("split")), (whole,), (grey, black)),
         Chain(tuple(scripts), (grey,), (seen,)),
@@ -188,24 +193,25 @@ def _over(
 def rejoined(graph: Open, alpha: str, held: str, video: Video, labels: Labels) -> Open:
     """``graph``'s colours under the alpha ``aside`` left, in ``held``.
 
-    A YUV's colours are called full range, as the alpha is, until they are one: mergeplanes takes
-    one range, and swscale would scale the alpha into the other.
+    A YUV's colours are called full range, of no matrix, as the alpha is, until they are one:
+    mergeplanes takes one range and one matrix, and swscale would round the alpha into theirs.
     """
     drawn = labels.new("ad")
     yuv = held.startswith("yuva")
     drawn_in = rgb(video) if held == _rgba(video) else held
-    colours = (Filter("format", (drawn_in,)), *((_FULL,) if yuv else ()))
+    colours = (Filter("format", (drawn_in,)), *((_LEVEL,) if yuv else ()))
     joined = Filter("mergeplanes", (*_FOUR, ("format", held)))
-    ranged = (("range", video.color_range or "unknown"),) if yuv else ()
+    matrix = video.color_space if video.color_space not in _UNSAID else None
+    own = (("range", video.color_range or "unknown"), ("colorspace", matrix or "unknown"))
     chains = graph.then(*colours).end((drawn,))
-    return Open((drawn, alpha), (joined, *tagged(video, ranged)), chains)
+    return Open((drawn, alpha), (joined, *tagged(video, own if yuv else ())), chains)
 
 
-def tagged(video: Video, ranged: tuple[tuple[str, str], ...] = ()) -> tuple[Filter, ...]:
+def tagged(video: Video, own: tuple[tuple[str, str], ...] = ()) -> tuple[Filter, ...]:
     """The source's primaries and transfer, named again: mergeplanes' frames say none."""
     said = (("color_primaries", video.color_primaries), ("color_trc", video.color_transfer))
     given = tuple((key, value) for key, value in said if value and value not in _UNSAID)
-    return (Filter("setparams", (*ranged, *given)),) if ranged or given else ()
+    return (Filter("setparams", (*own, *given)),) if own or given else ()
 
 
 def _rgba(video: Video) -> str:

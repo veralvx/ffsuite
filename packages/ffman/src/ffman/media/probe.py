@@ -196,9 +196,14 @@ class Media:
     commented: bool = False  # Vorbis comments: ffmpeg reads their DESCRIPTION as comment
     tags_on_stream: bool = False  # an Ogg's: ffmpeg reads its comments as a stream's tags
     covers: tuple[Cover, ...] = ()  # pictures marked attached_pic (a Matroska cover.* too)
-    pictures: int = 0  # the video streams not covers: a cover's place in an output comes after
+    others: tuple[Video, ...] = ()  # the pictures after the first
     chapters: tuple[Chapter, ...] = ()  # from the file's first moment, as ffmpeg copies them
     data: tuple[Data, ...] = ()  # each data stream, in order
+
+    @property
+    def pictures(self) -> tuple[Video, ...]:
+        """The video streams not covers (``0:V``): a cover's place in an output comes after."""
+        return () if self.video is None else (self.video, *self.others)
 
     @property
     def audio(self) -> Audio | None:
@@ -213,15 +218,15 @@ def parse(text: str) -> Media:
     """Media from ffprobe's ``-show_streams -show_format -show_chapters -of json`` output."""
     root = _object(cast("object", json.loads(text)))
     streams = [_object(s) for s in _list(root.get("streams"))]
-    video = next((s for s in streams if _kind(s) == "video" and _attached_pic(s) == 0), None)
     sounds = tuple(_audio(s) for s in streams if _kind(s) == "audio")
     videos = [s for s in streams if _kind(s) == "video"]
     shape = _object(root.get("format"))
     ogg = shape.get("format_name") == "ogg"
     begins = _seconds(shape.get("start_time")) or Fraction(0)
+    pictures = [_video(s, begins) for s in videos if _attached_pic(s) == 0]
     tags = _comments(streams) if ogg else _object(shape.get("tags"))
     return Media(
-        video=_video(video, begins) if video is not None else None,
+        video=pictures[0] if pictures else None,
         sounds=sounds,
         subtitles=tuple(_subtitle(s) for s in streams if _kind(s) == "subtitle"),
         attachments=tuple(_attachment(s) for s in streams if _kind(s) == "attachment"),
@@ -231,7 +236,7 @@ def parse(text: str) -> Media:
         commented=ogg or shape.get("format_name") == "flac",
         tags_on_stream=ogg,
         covers=tuple(_cover(i, s) for i, s in enumerate(videos) if _attached_pic(s) != 0),
-        pictures=sum(1 for s in videos if _attached_pic(s) == 0),
+        others=tuple(pictures[1:]),
         chapters=_chapters(root, begins),
         data=tuple(
             Data(_text(s.get("codec_name")), _text(s.get("codec_tag_string")))

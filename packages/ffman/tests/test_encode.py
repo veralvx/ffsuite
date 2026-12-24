@@ -249,6 +249,12 @@ def _video(codec: str, pix_fmt: str) -> Video:
         ("rgba", "libwebp", "webp", None),
         ("rgba", "tiff", "tif", None),
         ("rgba", "mjpeg", "jpg", "the picture's transparency: a .jpg holds none of rgba: left out"),
+        (
+            "rgba",
+            "gif",
+            "gif",
+            "transparency: a .gif holds a pixel clear or opaque: the rest rounded",
+        ),
         ("rgba", "libaom-av1", "avif", "transparency: a .avif holds none of rgba: left out"),
     ],
 )

@@ -175,13 +175,17 @@ def test_a_format_without_its_alpha(held: str, left: list[str]) -> None:
 
 def test_a_script_alone_is_drawn_on_the_sources_own_format() -> None:
     clear = video(pix_fmt="yuva420p10le", color_range="tv", color_primaries="bt709")
+    clear = replace(clear, color_space="bt709")
     fx = Effects((), frame := Frame.resized(64, 36, clear), Labels(), frame.ass("s", "f"))
     made = chain(fx, Open(("0:V:0",)), restore=True).close("v").render()
     alone = "map0s=0:map0p=3:map1s=0:map1p=3:map2s=0:map2p=3:format=gbrp10le"
-    ends = "format=yuva420p10le,setparams=range=tv:color_primaries=bt709,format=yuva420p10le[v]"
+    ends = "format=yuva420p10le,setparams=range=tv:colorspace=bt709:color_primaries=bt709,format=yuva420p10le[v]"
     assert made.startswith("[0:V:0]format=yuva420p10le,split[ac][aw];")
     assert f"[aw]mergeplanes={alone},negate,split" in made
-    assert "[ac]ass=filename=s:fontsdir=f,format=yuva420p10le,setparams=range=pc[ad]" in made
+    assert (
+        "[ac]ass=filename=s:fontsdir=f,format=yuva420p10le,setparams=range=pc:colorspace=unknown[ad]"
+        in made
+    )
     assert made.endswith(ends)
     assert held_in(video(pix_fmt="gbrap12le"), own=True) == "gbrap12le"
     assert held_in(video(pix_fmt="gbrap12le"), own=False) == "gbrap16le"

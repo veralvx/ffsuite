@@ -563,12 +563,15 @@ def test_deep_clear_bars_rows_are_whole(capsys: pytest.CaptureFixture[str]) -> N
     assert max(levels) - min(levels) <= 0x200, levels
 
 
-@pytest.mark.parametrize("ranged", ["tv", "pc"])
-@pytest.mark.parametrize("pix_fmt", ["yuva420p", "yuva444p10le", "gbrap12le"])
+@pytest.mark.parametrize(
+    ("ranged", "matrix"), [("tv", "unknown"), ("tv", "bt709"), ("pc", "bt709")]
+)
+@pytest.mark.parametrize("pix_fmt", ["yuva420p", "yuva444p10le", "yuva420p16le", "gbrap12le"])
 def test_a_transparent_frame_without_a_caption_is_the_sources(
-    capsys: pytest.CaptureFixture[str], pix_fmt: str, ranged: str
+    ffprobe: str, capsys: pytest.CaptureFixture[str], pix_fmt: str, ranged: str, matrix: str
 ) -> None:
-    shown = f"testsrc2=s=160x90:r=10:d=0.4,format=gbrap16le,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='X*409',format={pix_fmt}"
+    named = "" if pix_fmt.startswith("gbr") else f",setparams=colorspace={matrix}"
+    shown = f"testsrc2=s=160x90:r=10:d=0.4,format=gbrap16le,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='X*409',format={pix_fmt}{named}"
     kept = ("-color_range", ranged, "-c:v", "ffv1", "in.mkv")
     _ = tool(*GEN, "-f", "lavfi", "-i", shown, *kept)
     _ = Path("s.srt").write_text("1\n00:00:00,000 --> 00:00:00,100\nWWW\n")
@@ -579,6 +582,8 @@ def test_a_transparent_frame_without_a_caption_is_the_sources(
     size = len(was) // 4
     assert now[size:] == was[size:]
     assert now[:size] != was[:size]
+    was, now = (probe(ffprobe, f, "stream=color_range,color_space") for f in ("in.mkv", "o.mkv"))
+    assert now == was
 
 
 @pytest.mark.parametrize("pix_fmt", ["gbrp10le", "gbrp12le", "gbrap10le", "gbrp"])
@@ -617,3 +622,61 @@ def test_a_codec_of_no_alpha_keeps_the_colours_whole(
     assert ("transparency" in ran) == (pix_fmt != "yuva420p")
     seen = raw(*GEN, "-i", "o.mkv", "-f", "rawvideo", "-pix_fmt", "gray", "-")
     assert max(seen) - min(seen) <= 1  # no row lost
+
+
+def test_each_pictures_transparency_is_left_out(
+    ffprobe: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    grey = "color=gray:s=640x72:d=0.1:r"
+    sources = (
+        "-f",
+        "lavfi",
+        "-i",
+        f"{grey}=25",
+        "-f",
+        "lavfi",
+        "-i",
+        f"{grey}=30,format=gbrap10le",
+    )
+    _ = tool(*GEN, *sources, "-map", "0", "-map", "1", "-c:v", "ffv1", "in.mkv")
+    for codec in ("vp9", "av1"):
+        told = converted(capsys, "-i", "in.mkv", "--video-codec", codec, "-o", "o.mkv", "-y")
+        assert f"video track 2's transparency: {codec}" in told
+        assert "the picture's transparency" not in told
+        assert probe(ffprobe, "o.mkv", "stream=pix_fmt", "v:1") == "gbrp10le"
+        second = ("-map", "0:v:1", "-f", "rawvideo", "-pix_fmt", "gray", "-")
+        seen = raw(*GEN, "-i", "o.mkv", *second)
+        assert max(seen) - min(seen) <= 1  # no row lost
+
+
+def test_each_pictures_times_and_range_are_its_own(
+    ffprobe: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    grey = "color=gray:s=64x64:d=0.2:r"
+    sources = ("-f", "lavfi", "-i", f"{grey}=25", "-f", "lavfi", "-i", f"{grey}=30")
+    coded = ("-c:v", "libx264", "-pix_fmt", "yuv420p")
+    ranges = ("-color_range:v:0", "pc", "-color_range:v:1", "tv")
+    _ = tool(*GEN, *sources, "-map", "0", "-map", "1", *coded, *ranges, "in.mp4")
+    _ = converted(capsys, "-i", "in.mp4", "--video-codec", "ffv1", "-o", "o.mkv")
+    held = [probe(ffprobe, "o.mkv", "stream=color_range", stream) for stream in ("v:0", "v:1")]
+    assert held == ["pc", "tv"]
+    _ = converted(capsys, "-i", "in.mp4", "--video-codec", "h264", "-o", "o.mp4")
+    was, now = (
+        [float(at) for at in probe(ffprobe, f, "packet=pts_time", "v:1").split()]
+        for f in ("in.mp4", "o.mp4")
+    )
+    assert sorted(now) == pytest.approx(sorted(was), abs=1e-5)
+
+
+def test_what_a_gif_and_a_mosh_leave_of_a_transparency(
+    ffprobe: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    clear = "testsrc2=s=160x90:r=10:d=0.4,format=yuva444p,colorchannelmixer=aa=0.5"
+    _ = tool(*GEN, "-f", "lavfi", "-i", clear, "-pix_fmt", "yuva444p", "-c:v", "ffv1", "in.mkv")
+    told = converted(capsys, "-i", "in.mkv", "-w", "80", "-o", "o.gif")
+    assert "the picture's transparency: a .gif holds a pixel clear or opaque" in told
+    mosh = ("--vfx", "datamosh", "--video-codec")
+    for codec in ("hevc", "h264"):
+        told = converted(capsys, "-i", "in.mkv", *mosh, codec, "-o", "m.mkv", "-y")
+        assert told.count("transparency") == 1  # the mosh's
+        assert probe(ffprobe, "m.mkv", "stream=pix_fmt") == "yuv444p"

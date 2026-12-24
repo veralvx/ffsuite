@@ -20,10 +20,12 @@ TIMECODE = "01:00:00:00"
 CHAPTER = ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=400\ntitle=one\n"
 
 
-def media(*data: Data, pictures: int = 1, chapters: bool = False) -> Media:
-    held = parse("{}")
+def media(*data: Data, others: int = 0, chapters: bool = False) -> Media:
+    held = parse('{"streams": [{"codec_type": "video"}]}').video
+    assert held is not None
     marks = (Chapter(Fraction(0), None),) if chapters else ()
-    return Media(held.video, (), (), (), None, None, pictures=pictures, chapters=marks, data=data)
+    more = (held,) * others
+    return Media(held, (), (), (), None, None, others=more, chapters=marks, data=data)
 
 
 TMCD, GPMD = Data("unknown", "tmcd"), Data("bin_data", "gpmd")
@@ -90,11 +92,11 @@ def test_what_a_render_leaves_out() -> None:
     assert output.unrendered(media(TMCD)) == ()
     assert output.unrendered(media(CHAPTERS, TMCD, chapters=True)) == ()
     data = "not carried by a render: left out"
-    assert output.unrendered(media(CHAPTERS, pictures=2)) == (
+    assert output.unrendered(media(CHAPTERS, others=1)) == (
         "the second video track: one picture is rendered: left out",
         f"data track 1 (text): {data}",
     )
-    assert output.unrendered(media(TMCD, KLV, pictures=3)) == (
+    assert output.unrendered(media(TMCD, KLV, others=2)) == (
         "the 2 video tracks after the first: one picture is rendered: left out",
         f"data track 2 (klv): {data}",
     )

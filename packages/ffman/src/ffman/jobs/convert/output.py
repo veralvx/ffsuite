@@ -17,6 +17,7 @@ from ffman.media.run import Runner, first_line, missing, note, put
 from ffman.plan.encode import (
     FDK_AAC,
     container_flags,
+    enc_time_base,
     family,
     ffv1_slices,
     holds_alpha,
@@ -168,22 +169,29 @@ def source_slices(runner: Runner, media: Media) -> int | None:
     return ffv1_slices(runner.cores, video.width, video.height)
 
 
-def opaque(video: Video | None, codec: str, ext: str) -> tuple[Filter, ...]:
+def opaque(video: Video, codec: str, ext: str) -> tuple[Filter, ...]:
     """What leaves out an alpha the output's ``codec`` cannot hold; none where it can."""
-    if video is None or not transparent(video) or holds_alpha(codec, ext, video.pix_fmt or ""):
+    if not transparent(video) or holds_alpha(codec, ext, video.pix_fmt or ""):
         return ()
     return without_alpha(video)
 
 
 def lossless_picture(runner: Runner, media: Media, codec: str, ext: str) -> list[str]:
-    """The source's picture (an attached one left: ``0:V``), encoded losslessly in ``codec``."""
-    bared = opaque(media.video, codec, ext)
-    shown = ["-filter:v:0", Open(()).then(*bared).close().render()] if bared else []
+    """The source's pictures (an attached one left: ``0:V``), encoded losslessly in ``codec``."""
+    own: list[str] = []
+    for n, video in enumerate(media.pictures):
+        if bared := opaque(video, codec, ext):
+            own += [f"-filter:v:{n}", Open(()).then(*bared).close().render()]
+        if n > 0:  # what the encoder is told below is the first's
+            own += [f"-enc_time_base:v:{n}", enc_time_base(video.time_base)]
+            own += (
+                [f"-color_range:v:{n}", video.color_range or "unknown"] if codec == "ffv1" else []
+            )
     time_base = media.video.time_base if media.video else None
     slices = source_slices(runner, media)
     full = media.video is not None and media.video.color_range == "pc"
     encoder = lossless_args(codec, time_base=time_base, slices=slices, full=full)
-    return ["-map", "0:V?", *shown, *encoder]
+    return ["-map", "0:V?", *encoder, *own]
 
 
 @dataclass(frozen=True, slots=True)
@@ -228,7 +236,7 @@ def data(runner: Runner, media: Media, source: str, ext: str) -> Kept:
 
 def unrendered(media: Media) -> tuple[str, ...]:
     """What a picture made anew leaves out, noted: the video streams after it, and the data."""
-    more = media.pictures - 1
+    more = len(media.pictures) - 1
     several = f"the {more} video tracks after the first" if more > 1 else "the second video track"
     notes = [f"{several}: one picture is rendered: left out"] if more > 0 else []
     own = {_TIMECODE, _CHAPTERS} if media.chapters else {_TIMECODE}

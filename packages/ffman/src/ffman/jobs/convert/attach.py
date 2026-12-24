@@ -65,7 +65,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     job = covers.Job(
         file_url(o.input),
         tuple(args),
-        media.pictures,
+        len(media.pictures),
         len(media.attachments) if attached.carry else 0,
     )
     cover = covers.kept(runner, media, out_ext, job)  # as every flow (3.15)

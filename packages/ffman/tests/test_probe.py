@@ -401,7 +401,7 @@ def test_a_frame_time_from_the_rate_its_frames_come_at() -> None:
 
 def test_covers_are_read_apart_from_the_pictures() -> None:
     m = media("cover_art.m4a")
-    assert (len(m.covers), m.pictures) == (1, 0)  # recorded: a cover, no other picture
+    assert (len(m.covers), m.pictures) == (1, ())  # recorded: a cover, no other picture
 
 
 def test_format_tag_names_are_lower_cased_none_where_not_ffprobes_shape() -> None:

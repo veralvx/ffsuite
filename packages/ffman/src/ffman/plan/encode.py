@@ -128,8 +128,13 @@ _SLICE_MIN: Final = 32  # px: the least a slice may be, either way
 
 # the most bits a sample each holds (ffmpeg 9.0.2's `-h encoder=`; an AVIF, as asked of it above)
 _DEPTHS: Final = {
-    "h264": 10, "hevc": 12, "vp9": 12, "av1": 12,
-    "libwebp": 8, "mjpeg": 8, "libaom-av1": 10,
+    "h264": 10,
+    "hevc": 12,
+    "vp9": 12,
+    "av1": 12,
+    "libwebp": 8,
+    "mjpeg": 8,
+    "libaom-av1": 10,
 }
 _CLEAR_HEVC: Final = 10  # its alpha's encoder
 _CLEAR: Final = frozenset(
@@ -150,29 +155,33 @@ def holds_alpha(codec: str, ext: str, pix_fmt: str) -> bool:
     return codec in _CLEAR
 
 
-def alpha_notes(video: Video, codec: str, ext: str) -> tuple[str, ...]:
+def alpha_notes(video: Video, codec: str, ext: str, named: str = "the picture") -> tuple[str, ...]:
     """What a transparent picture loses in ``codec``: its transparency, or colours for it."""
     held = video.pix_fmt or ""
     if not transparent(video) or video.codec == "gif" or held == _MAYBE_CLEAR:
         return ()
+    if codec == "gif":
+        return (f"{named}'s transparency: a .gif holds a pixel clear or opaque: the rest rounded",)
     if not holds_alpha(codec, ext, held):
-        named = {"vp9": f"vp9 in a .{ext}"}.get(codec, codec) if codec in _LOSSLESS else f"a .{ext}"
-        return (f"the picture's transparency: {named} holds none of {held}: left out",)
+        holder = (
+            {"vp9": f"vp9 in a .{ext}"}.get(codec, codec) if codec in _LOSSLESS else f"a .{ext}"
+        )
+        return (f"{named}'s transparency: {holder} holds none of {held}: left out",)
     if codec == "hevc" and not held.startswith(("yuva420p", "ya")):
-        return (f"the picture's colours: hevc holds a transparency at 4:2:0 alone: {held} halved",)
+        return (f"{named}'s colours: hevc holds a transparency at 4:2:0 alone: {held} halved",)
     return ()
 
 
-def lost_notes(video: Video, codec: str, ext: str) -> tuple[str, ...]:
+def lost_notes(video: Video, codec: str, ext: str, named: str = "the picture") -> tuple[str, ...]:
     """What ``codec`` (an image's: its encoder) in a ``.ext`` cannot hold of the picture."""
-    told = alpha_notes(video, codec, ext)
+    told = alpha_notes(video, codec, ext, named)
     most = _DEPTHS.get(codec)
     if codec == "hevc" and transparent(video):
         most = _CLEAR_HEVC
     if most is None or depth(video) <= most:
         return told
-    named = codec if codec in _LOSSLESS else f"a .{ext}"
-    return (*told, f"the picture's depth: {named} holds {most} bits of {video.pix_fmt}: rounded")
+    holder = codec if codec in _LOSSLESS else f"a .{ext}"
+    return (*told, f"{named}'s depth: {holder} holds {most} bits of {video.pix_fmt}: rounded")
 
 
 def enc_time_base(time_base: Rational | None) -> str:

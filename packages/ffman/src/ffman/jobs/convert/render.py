@@ -1,18 +1,19 @@
 """The render: the picture's graph, the streams kept, the output's encoding."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final
 
 from ffman.effects.stages import Effects
 from ffman.graph import Open
 from ffman.graph.gif import FASTEST, gif_tail
-from ffman.graph.source import transparent
+from ffman.graph.source import opaque_format, transparent, without_alpha
 from ffman.jobs.convert import covers, output, subtitles, tagging
 from ffman.media.paths import ext_of, file_url
 from ffman.media.probe import Media, Video
 from ffman.media.run import Runner, note
 from ffman.plan.encode import (
+    alpha_notes,
     attachment_args,
     audio_args,
     container_flags,
@@ -125,6 +126,8 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
         case GifEncoding():
             rate = r.video.base_rate()
             clear = transparent(r.video)
+            for line in () if _moshed(o) else alpha_notes(r.video, "gif", "gif"):
+                note(line)
             frames = gif_tail(r.passes.graph, o.loop, r.fx.labels, rate=rate, clear=clear)
             constant = r.passes.output if rate is None or rate <= FASTEST else []
             args = [*_filtered(inputs, frames), *gif_args(o.loop), *constant]
@@ -135,6 +138,12 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
             args = [*_filtered(inputs, r.passes.graph), *one]
         case _:  # the union's last, a VideoEncoding: the checker narrows it, nothing falls through
             codec, audio = r.encoding.codec, r.encoding.audio
+            clear = transparent(r.video)
+            seen = (
+                replace(r.video, pix_fmt=opaque_format(r.video))
+                if clear and _moshed(o)
+                else r.video
+            )
             told, attached = r.encoding.subtitles, r.encoding.attached
             source = ["-i", file_url(o.input)]
             flags = container_flags(ext_of(str(r.target)))
@@ -148,7 +157,7 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
             cover = covers.kept(runner, r.media, ext_of(str(r.target)), job)
             for line in (
                 *r.applied.notes,
-                *lost_notes(r.video, codec, ext_of(str(r.target))),
+                *lost_notes(seen, codec, ext_of(str(r.target))),
                 *output.unrendered(r.media),
                 *told.notes,
                 *cover.notes,
@@ -159,6 +168,8 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
             # the effects' frame: bash's ${TW:-$FW}
             slices = ffv1_slices(runner.cores, r.fx.frame.width, r.fx.frame.height)
             bared = output.opaque(r.video, codec, ext_of(str(r.target)))
+            if seen != r.video:  # else an alpha all opaque, for which HEVC halves the colours
+                bared = without_alpha(r.video)
             args = [
                 *_filtered([*inputs, *extra], r.passes.graph.then(*bared)),
                 *_own(r.video),
@@ -180,6 +191,11 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
             ]
             args = subtitles.read_first(runner, r.media, file_url(o.input), args)
     output.write(runner, r.target, args)
+
+
+def _moshed(o: ConvertOptions) -> bool:
+    """Whether a mosh ran, whose MPEG-4 holds no transparency: told where it ran."""
+    return any(asked.effect.name == "datamosh" for asked in o.effects)
 
 
 def _own(video: Video) -> list[str]:

@@ -56,7 +56,10 @@ def run(o: ConvertOptions, runner: Runner) -> None:
         *container_flags(ext),
     )
     job = covers.Job(
-        file_url(o.input), held, media.pictures, len(media.attachments) if attached.carry else 0
+        file_url(o.input),
+        held,
+        len(media.pictures),
+        len(media.attachments) if attached.carry else 0,
     )
     cover = covers.kept(runner, media, ext, job)
     rest = [
@@ -104,5 +107,9 @@ def _picture(
     if o.video_codec is None and not o.lossless:  # nothing asked of the picture
         return ["-map", "0:V?", "-c:v", "copy"], ()
     codec = lossless(o, media, found)
-    told = lost_notes(media.video, codec, ext) if media.video else ()
-    return output.lossless_picture(runner, media, codec, ext), told
+    told = (
+        note
+        for n, video in enumerate(media.pictures, 1)
+        for note in lost_notes(video, codec, ext, "the picture" if n == 1 else f"video track {n}")
+    )
+    return output.lossless_picture(runner, media, codec, ext), tuple(told)
