@@ -1,0 +1,6 @@
+[0:v:0]split[bo][bs]
+[bs]format=gbrp16le,zscale=transferin=iec61966-2-1:transfer=linear,format=gbrpf32le,split[ha][hb]
+[hb]gblur=sigma=4.5:sigmaV=4.5:steps=6:planes=5[hc]
+[ha][hc]blend=c0_opacity=0.980392157:c1_opacity=1:c2_opacity=0.925925926,zscale=transferin=linear:transfer=iec61966-2-1,format=gbrp16le,setparams=color_trc=unknown[sft]
+[bo]format=gbrp16le[icc]
+[icc][sft]blend=all_mode=normal:all_opacity=0,format=gbrp[v]

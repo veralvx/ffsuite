@@ -26,6 +26,5 @@ EFFECT: Final = Effect(
 def build(graph: Open, request: Request, frame: Frame, labels: Labels) -> Open:
     """The picture blurred, and with it the alpha it keeps (``Frame.clear``)."""
     down = Fraction(asked(request, "sigma") or frame.shown_shorter / 100)
-    # round on screen, but for a line blurred by its width and more, all but flat: no filter past it
-    across = min(down / frame.sar, Fraction(max(frame.width, down)))
-    return in_light(graph, frame.video, labels, gaussian(across, down), clear=frame.clear)
+    averaged = gaussian(*frame.round_on_screen(down))
+    return in_light(graph, frame.video, labels, averaged, clear=frame.clear)

@@ -4623,7 +4623,15 @@ tests with 6.8.3's converters.*
   - [x] the colour hidden under a clear part shown at its edge, and the fringes cut there: weighed by the
         alpha, which moves with each colour;
   - [x] an opaque image's ICC profile dropped.
-- [ ] `halation`
+- [x] `halation`. *Done: `.agents/skills/vfx-halation`, measured by its script; its sources Kodak's guide
+      and data sheets, US 2,481,770 and 5,998,114, the halo's law (Coatings 2021), SMPTE 59, Dehancer,
+      spektrafilm's code. Its code boxes, each with a test that fails on the code before it:*
+  - [x] a luminance mask past a threshold, tinted: even bright areas went pink, a red or a green light had
+        no glow; now each colour's own light, and no threshold;
+  - [x] screened as codes, not light; HDR's too;
+  - [x] wider across on pixels of another shape: now round on screen, its sigma exact;
+  - [x] the light hidden under a clear part glowed, and a shape cut its own glow: weighed by the alpha,
+        which grows by it.
 - [ ] `datamosh`
 - [ ] `camcorder`
 - [ ] `vhs`

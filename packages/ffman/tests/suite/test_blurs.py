@@ -328,7 +328,7 @@ def test_a_blur_too_small_to_see_changes_nothing(
     assert np.max(abs(before - after)) <= 1
 
 
-_KEEPING = ("blur", "pixelate", "invert", "chromatic-aberration", "dither")
+_KEEPING = ("blur", "pixelate", "invert", "chromatic-aberration", "halation", "dither")
 
 
 @pytest.mark.ffmpeg

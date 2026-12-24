@@ -311,6 +311,7 @@ _EFFECTS: Final = (
     "blur", "pixelate", "invert", "chromatic-aberration", "halation", "vhs", "dither", "crt",
 )  # fmt: skip
 _ABERRATION: Final = ("--vfx", "chromatic-aberration")
+_HALATED: Final = ("--vfx", "halation")
 _PIXELATE: Final = ("--vfx", "pixelate")
 _VALUED: Final = (("blur", "3"), ("pixelate", "8"), ("chromatic-aberration", "4"), ("dither", "8"))
 _VCODECS: Final = ("h264", "hevc", "vp9", "av1", "ffv1")
@@ -700,6 +701,7 @@ def _effects() -> list[Case]:
         _conv("vfx/with-resize", "-i", "v.mp4", "-w", "160", "--vfx", "vhs", "--vfx", "crt"),
         _conv("vfx/ca-clear", "-i", "clear.mkv", *_ABERRATION),
         _conv("vfx/ca-clear-invert", "-i", "clear.mkv", *_ABERRATION, "--vfx", "invert"),
+        _conv("vfx/halation-clear-invert", "-i", "clear.mkv", *_HALATED, "--vfx", "invert"),
         _conv("vfx/ca-clear-dither", "-i", "clear.mkv", *_ABERRATION, "--vfx", "dither"),
         _conv("vfx/ca-resized", "-i", "v.mp4", "-w", "160", "--vfx", "chromatic-aberration"),
         _conv("vfx/ca-sar-resized", "-i", "sar.mp4", "-w", "160", "--vfx", "chromatic-aberration"),

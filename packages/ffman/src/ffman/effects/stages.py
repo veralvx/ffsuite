@@ -60,8 +60,8 @@ PRE: Final[dict[str, Builder]] = {  # fx_pre's, in the registry's (bash's) order
 }
 # the picture's own that average it, first of PRE's: their alpha with their colours, where kept
 AVERAGING: Final = {name: PRE[name] for name in (blur.EFFECT.name, pixelate.EFFECT.name)}
-# with the lens's own, which moves the alpha too: all of PRE's up to it
-_THROUGH_THE_LENS: Final = (*AVERAGING, invert.EFFECT.name, chromatic_aberration.EFFECT.name)
+# with the lens's and the film's, which draw the alpha too
+_WEIGHED: Final = (*AVERAGING, chromatic_aberration.EFFECT.name, halation.EFFECT.name)
 POST: Final[dict[str, Builder]] = {crt.EFFECT.name: crt.build}  # fx_post's: after the subtitles
 
 
@@ -220,8 +220,9 @@ def _averaged(graph: Open, fx: Effects) -> tuple[Open, Effects]:
 def _weighed(fx: Effects) -> set[str]:
     """The effects asked for that draw a transparent picture's alpha, and those before them."""
     names = {r.effect.name for r in fx.requests}
-    lens = chromatic_aberration.EFFECT.name in names
-    return names.intersection(_THROUGH_THE_LENS if lens else AVERAGING)
+    order = [*PRE]
+    last = max((order.index(name) for name in names.intersection(_WEIGHED)), default=-1)
+    return names.intersection(order[: last + 1])
 
 
 def _scripts(fx: Effects) -> list[Filter]:

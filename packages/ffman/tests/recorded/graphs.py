@@ -165,6 +165,16 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     ).close("v"),
     "halation": lambda: _effects(SMALL, "halation"),
     "halation-tall": lambda: _effects(TALL, "halation"),
+    "halation-anamorphic": lambda: _effects((720, 480), "halation", sar=Fraction(32, 27)),
+    "halation-8k": lambda: _effects((7680, 4320), "halation"),
+    "halation-image": lambda: _effects(
+        SMALL, "halation", video=replace(VIDEO, codec="png", pix_fmt="rgb24")
+    ),
+    "halation-clear": lambda: _effects(SMALL, "halation", video=CLEAR),
+    "halation-clear-image": lambda: _effects(
+        SMALL, "halation", video=replace(CLEAR, codec="png", pix_fmt="rgba")
+    ),
+    "halation-clear-inverted": lambda: _effects(SMALL, "halation", "invert", video=CLEAR),
     "halation-deep": lambda: _effects(SMALL, "halation", video=PQ),
     "vhs": lambda: _effects(SMALL, "vhs"),
     "vhs-tiny": lambda: _effects(TINY, "vhs"),

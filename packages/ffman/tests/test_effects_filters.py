@@ -98,7 +98,7 @@ def test_each_effect_builds() -> None:
     # stage A proved them equal to bash's; these keep every line run here too
     assert "gblur=sigma=1.8:sigmaV=1.8:steps=6" in built(["blur"])  # 1% of 180
     assert "gblur=sigma=4:sigmaV=4:steps=6" in built(["blur:4"])
-    assert "blend=all_mode=screen:all_opacity=0.6" in built(["halation"])
+    assert "blend=c0_opacity=0.980392157:c1_opacity=1:c2_opacity=0.925925926" in built(["halation"])
 
 
 def test_vhs_noise_takes_two_passes_at_1080() -> None:

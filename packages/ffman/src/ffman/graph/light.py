@@ -67,23 +67,25 @@ def outpaced(width: int, height: int, threads: int) -> bool:
     return width <= _VECTOR or height <= threads
 
 
-def gaussian(across: Fraction, down: Fraction) -> tuple[Filter, ...]:
+def gaussian(across: Fraction, down: Fraction, *, planes: int | None = None) -> tuple[Filter, ...]:
     """A Gaussian blur of two sigmas: one gblur, or for a large one several in a row.
 
-    Variances add, so each of n is given sigma / sqrt(n).
+    Variances add, so each of n is given sigma / sqrt(n). ``planes``: gblur's bits, the planes
+    blurred; else all.
     """
     widest = max(across, down)
     if widest <= _WHOLE:
-        return (_gblur(float(across), float(down), STEPS),)
+        return (_gblur(float(across), float(down), STEPS, planes),)
     times = max(_HALVES, math.ceil((widest / _WIDEST) ** 2))
     root = math.sqrt(times)
-    return (_gblur(float(across) / root, float(down) / root, STEPS // _HALVES),) * times
+    return (_gblur(float(across) / root, float(down) / root, STEPS // _HALVES, planes),) * times
 
 
-def _gblur(across: float, down: float, steps: int) -> Filter:
+def _gblur(across: float, down: float, steps: int, planes: int | None) -> Filter:
     """One gblur, its sigmas to the nine digits that tell any two C floats apart (its options')."""
     sigmas = ((k, f"{max(v, _LEAST):.9g}") for k, v in (("sigma", across), ("sigmaV", down)))
-    return Filter("gblur", (*sigmas, ("steps", str(steps))))
+    only = () if planes is None else (("planes", str(planes)),)
+    return Filter("gblur", (*sigmas, ("steps", str(steps)), *only))
 
 
 def profiled(video: Video) -> bool:

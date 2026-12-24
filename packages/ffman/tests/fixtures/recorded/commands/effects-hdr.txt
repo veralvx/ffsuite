@@ -1,7 +1,7 @@
 ? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:pq.mkv
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:pq.mkv -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.mkv
-$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:pq.mkv -filter_complex '[0:V:0]split[ha][hb];[hb]format=gray16le,lut=c0=clip((val-maxval*179/255)*255/76\,0\,maxval),gblur=sigma=4.5:steps=3,format=gbrp16le,colorchannelmixer=gg=0.35:bb=0.12,format=gbrpf32le[hc];[ha]format=gbrpf32le[hd];[hd][hc]blend=all_mode=screen:all_opacity=0.6,format=gbrp16le,ass=filename=$WORK/camcorder.ass:fontsdir=fonts,format=yuv420p10le[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.mkv
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:pq.mkv -filter_complex '[0:V:0]format=gbrp16le,zscale=transferin=smpte2084:transfer=linear,format=gbrpf32le,split[ha][hb];[hb]gblur=sigma=4.5:sigmaV=4.5:steps=6:planes=5[hc];[ha][hc]blend=c0_opacity=0.980392157:c1_opacity=1:c2_opacity=0.925925926,zscale=transferin=linear:transfer=smpte2084,format=gbrp16le,ass=filename=$WORK/camcorder.ass:fontsdir=fonts,format=yuv420p10le[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.mkv
 | [Script Info]
 | ScriptType: v4.00+
 | PlayResX: 1920
