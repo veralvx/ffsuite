@@ -4608,7 +4608,8 @@ tests with 6.8.3's converters.*
   - [x] a Y'CbCr picture taken to RGB and back: up to 208 of 1023 codes off at 4:2:0 of 10 bits;
         now inverted in its own format, exactly;
   - [x] an HDR picture's black given the curve's peak, 10,000 nits: now white, 203;
-  - [x] a grey said limited taken for full: its white came out 20, not 16, and its range changed;
+  - [x] a grey, or RGB, said limited taken for full: a grey's white came out 20, not 16, and its range
+        changed;
   - [x] a matrix swscale has not (YCgCo) refused by ffmpeg.
 - [ ] `chromatic-aberration`
 - [ ] `halation`

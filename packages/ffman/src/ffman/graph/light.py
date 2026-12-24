@@ -94,13 +94,19 @@ def in_light(
     graph: Open, video: Video, labels: Labels, averaged: tuple[Filter, ...], *, clear: bool
 ) -> Open:
     """``graph`` through ``averaged`` as light, an image's ICC profile kept (``with_profile``)."""
-    through = (*to_light(video, clear=clear), *averaged, *from_light(video, clear=clear))
+    lit = (*to_light(video, clear=clear), *averaged, *from_light(video, clear=clear))
+    return through(graph, lit, video, labels, coded_in(clear=clear))
+
+
+def through(
+    graph: Open, filters: tuple[Filter, ...], video: Video, labels: Labels, held: str
+) -> Open:
+    """``graph`` through ``filters`` that would drop an image's ICC profile, kept: to ``held``."""
     if not profiled(video):
-        return graph.then(*through)
+        return graph.then(*filters)
     own, bare = labels.new("bo"), labels.new("bs")
     split = graph.then(Filter("split")).end((own, bare))
-    lit = Open((bare,), through, split)
-    return with_profile(lit, Open((own,)), labels, coded_in(clear=clear))
+    return with_profile(Open((bare,), filters, split), Open((own,)), labels, held)
 
 
 def coded_in(*, clear: bool) -> str:
@@ -111,8 +117,8 @@ def coded_in(*, clear: bool) -> str:
 def with_profile(drawn: Open, own: Open, labels: Labels, held: str) -> Open:
     """``drawn``, in the format ``held``, with the ICC profile of ``own``, a picture of its size.
 
-    zscale drops one with the curve, and mergeplanes; blend's frames are its first input's, their
-    pixels here the second's.
+    zscale drops one with the curve, and mergeplanes, lut and lutrgb; blend's frames are its first
+    input's, their pixels here the second's.
     """
     icc, soft = labels.new("icc"), labels.new("sft")
     kept = own.then(Filter("format", (held,))).end((icc,))

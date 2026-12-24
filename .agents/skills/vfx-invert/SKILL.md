@@ -53,6 +53,8 @@ Through RGB and back, 4:2:0's colours are spread, clipped and averaged again: on
 - **`lut` moves to another depth without a word**: it has no `yuva` of 10 or 12 bits, so ffmpeg gives it
   16, and codes written for 10 leave a black picture. Name the 16 and use its codes:
   `format=yuva444p16le,lut=c0=64256-val:c1=65536-val:c2=65536-val`.
+- **`lut` drops an image's ICC profile**, `negate` keeps it: a wide-gamut JPEG by `lut` comes out in
+  other colours.
 - **`lut` clips a deep grey**, and planar RGB: its top there is 1020 of 1023. Use `negate`.
 
 Look at the source first: `ffprobe -v error -select_streams v:0 -show_entries
@@ -107,8 +109,8 @@ By hand it is a long `lutrgb` in `gbrp16le`: let ffman do it, or print its graph
 
 `--vfx invert` (`effects/invert.py`), no value. By the source's format and range: `negate` or `lut`
 in that format, so the output is exact and nothing else is touched, not the alpha, the depth, the
-range or a profile. After a blur or a mosaic, which leave RGB, it is `negate` there, as for a format
-neither filter takes. HDR as above. A matrix it does not hold for goes to RGB, which ffmpeg refuses. It comes after the blur and the mosaic and before every other
+range or a profile. After a blur or a mosaic, which leave RGB, it is `negate` there, as for an image
+resized to an odd side and a format neither filter takes. HDR as above. A matrix it does not hold for goes to RGB, which ffmpeg refuses. It comes after the blur and the mosaic and before every other
 effect, so subtitles and the camcorder's stamp keep their colours.
 
 ## To check one

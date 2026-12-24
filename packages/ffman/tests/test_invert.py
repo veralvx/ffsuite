@@ -1,12 +1,13 @@
 """The inversion of a source's own picture, its codes worked by hand (effects/invert.py)."""
 
 import json
+from fractions import Fraction
 
 import pytest
 
 from ffman.effects import parse_specs
 from ffman.effects.frame import Frame
-from ffman.effects.invert import as_it_is
+from ffman.effects.invert import as_it_is, first
 from ffman.effects.stages import STAGE_A, STAGE_B, Effects, before_dither, chain
 from ffman.graph import Filter, Labels, Open
 from ffman.media.probe import Video, parse
@@ -43,6 +44,7 @@ def turned(pix_fmt: str | None, **stream: object) -> str:
         ("gray", "tv", "format=gray,lut=c0=251-val"),
         ("gray10le", "tv", "format=gray10le,lut=c0=1004-val"),
         ("rgba", "pc", "format=rgba,negate"),
+        ("gbrp10le", "tv", "format=gbrp10le,lut=c0=1004-val:c1=1004-val:c2=1004-val"),
         ("rgb48be", "pc", "format=rgb48le,negate"),  # the same samples, their bytes the other way
         ("gbrp10le", None, "format=gbrp10le,negate"),
         # none that lut and negate take: in RGB
@@ -76,11 +78,12 @@ def test_a_matrix_whose_codes_are_no_weighted_sum_is_not(matrix: str, *, exact: 
 
 
 @pytest.mark.ffmpeg
-def test_ffmpeg_takes_each_format_as_it_is(ffmpeg: str) -> None:
+@pytest.mark.parametrize("said", [None, "tv", "pc"])
+def test_ffmpeg_takes_each_format_as_it_is(ffmpeg: str, said: str | None) -> None:
     """With no conversion of its own allowed: one it did not take would fail."""
     listed = tool(ffmpeg, "-v", "error", "-pix_fmts").splitlines()
     names = [line.split()[1] for line in listed if line[:2] == "IO"]
-    held = {name: as_it_is(video(name)) for name in names}
+    held = {name: as_it_is(video(name, color_range=said)) for name in names}
     taken = {name: filters for name, filters in held.items() if filters}
     assert len(taken) >= 80
     chains = [
@@ -98,6 +101,36 @@ def test_ffmpeg_takes_each_format_as_it_is(ffmpeg: str) -> None:
     for name in taken:
         argv += ["-map", f"[{name}]", "-f", "null", "-"]
     _ = tool(*argv)
+
+
+def test_a_resize_to_an_odd_side_is_left_in_rgb() -> None:
+    """The resize made it RGB: 4:2:0 named after it reached back to its pad, refused, or its crop."""
+
+    def named(width: int, height: int, *, resized: bool, pix_fmt: str = "yuvj420p") -> bool:
+        held, whole = video(pix_fmt), Fraction(1)
+        frame = Frame(width, height, whole, held, squared=resized)
+        return first(Open(("v",)), frame, Labels()) is not None
+
+    assert named(64, 36, resized=True)
+    assert not named(63, 36, resized=True)
+    assert not named(64, 35, resized=True)
+    assert named(63, 35, resized=False)  # its own size
+    assert named(63, 35, resized=True, pix_fmt="yuvj444p")
+
+
+@pytest.mark.parametrize("codec", ["mjpeg", "webp"])
+def test_an_images_profile_goes_past_lut(codec: str) -> None:
+    fx = Effects(
+        parse_specs(["invert"]),
+        Frame.resized(64, 36, video("yuvj420p", codec_name=codec)),
+        Labels(),
+    )
+    made = chain(fx, Open(("v",)), restore=False).close("o").render()
+    assert made == (
+        "[v]split[bo][bs];"
+        "[bs]format=yuvj420p,lut=c0=255-val:c1=256-val:c2=256-val[sft];"
+        "[bo]format=yuvj420p[icc];[icc][sft]blend=all_mode=normal:all_opacity=0[o]"
+    )
 
 
 def drawn(*specs: str, pix_fmt: str = "yuv420p") -> Effects:

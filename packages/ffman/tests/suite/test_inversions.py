@@ -1,5 +1,7 @@
 """``--vfx invert`` by its pixels: exact in the source's own codes, an HDR picture's about white."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 from numpy.typing import NDArray
@@ -104,6 +106,46 @@ def test_an_image_is_exact(ffmpeg: str, capsys: pytest.CaptureFixture[str], pix_
     assert np.array_equal(now[colours], (65535 if read.endswith("le") else 255) - was[colours])
     if pix_fmt == "rgba":
         assert np.array_equal(now[-64 * 64 :], was[-64 * 64 :])
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("mode", ["fit", "cover", "stretch"])
+@pytest.mark.parametrize("out", ["o.png", "o.jpg"])
+def test_an_image_resized_to_an_odd_size_is_of_it(
+    ffprobe: str, capsys: pytest.CaptureFixture[str], mode: str, out: str
+) -> None:
+    held = drawn("i.jpg", "testsrc2=s=96x64", "-pix_fmt", "yuvj420p")
+    _ = inverted(capsys, held, out, "-w", "75", "-H", "55", "-r", mode)
+    assert probe(ffprobe, out, "stream=width,height") == "75x55"
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("out", ["o.png", "o.jpg"])
+def test_an_opaque_images_profile_is_kept(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], out: str
+) -> None:
+    """ffmpeg's lut drops one."""
+    _ = drawn("p.png", "testsrc2=s=64x64,format=rgb24,iccgen")
+    held = "i.jpg"
+    _ = raw(ffmpeg, "-v", "error", "-y", "-i", "p.png", "-pix_fmt", "yuvj420p", held)
+    marks = (b"iCCP", b"ICC_PROFILE")
+    assert any(m in Path(held).read_bytes() for m in marks)
+    assert any(m in Path(inverted(capsys, held, out)).read_bytes() for m in marks)
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+def test_rgb_said_limited_is_inverted_in_its_range(
+    ffmpeg: str, ffprobe: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    form = "color=black:s=64x64,format=gbrp10le,geq=r=64:g=940:b=502,setparams=range=tv"
+    held = drawn("r.mkv", form, "-c:v", "ffv1", "-color_range", "tv")
+    out = inverted(capsys, held, "o.mkv", *FFV1)
+    planes = codes(ffmpeg, out, "gbrp10le").reshape(3, -1)  # green, blue, red
+    assert np.array_equal(planes[:, 0], [64, 502, 940])
+    assert probe(ffprobe, out, "stream=color_range") == probe(ffprobe, held, "stream=color_range")
 
 
 def shown(code: NDArray[np.float64], transfer: str) -> NDArray[np.float64]:

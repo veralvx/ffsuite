@@ -11,8 +11,8 @@ from typing import Final
 from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Request, Stage
 from ffman.graph import Filter, Labels, Open
-from ffman.graph.light import HDR, HLG, HLG_WHITE, PQ, WHITE
-from ffman.graph.source import deep, depth, opaque
+from ffman.graph.light import HDR, HLG, HLG_WHITE, PQ, WHITE, coded_in, through
+from ffman.graph.source import depth, opaque, rounded
 from ffman.media.probe import Video
 
 EFFECT: Final = Effect("invert", Stage.PICTURE, "invert the colours")
@@ -23,8 +23,8 @@ _DEEP: Final = r"(?:(?:9|1[0246])[bl]e)?"
 _YUV: Final = re.compile(
     rf"(?:yuv4\d\dp|gray){_DEEP}|yuvj4(?:20|22|40|44)p|yuva4(?:20|22|44)p(?:16[bl]e)?"
 )
-_PACKED: Final = r"rgb24|bgr24|rgba|bgra|argb|abgr|(?:rgb48|bgr48|rgba64|bgra64)[bl]e"
-_RGB: Final = re.compile(rf"{_PACKED}|gbrp{_DEEP}|gbrap(?:1[0246][bl]e)?")
+_PACKED: Final = r"rgb24|bgr24|rgba|bgra|argb|abgr|(?:rgb48|rgba64)[bl]e"
+_RGB: Final = re.compile(rf"{_PACKED}|gbrp{_DEEP}|gbrap(?:1[026][bl]e)?")
 # The code whose complement a component's is, in 8 bits: black's and white's together, and twice
 # the chroma's centre (H.273, equations 30 to 32 and 36 to 38)
 _LIMITED, _CHROMA = 16 + 235, 2 * 128
@@ -42,28 +42,48 @@ def build(graph: Open, _request: Request, frame: Frame, _: Labels) -> Open:
     if video.color_transfer not in HDR:
         return graph.then(*held, Filter("negate"))
     curve = _pq() if video.color_transfer == "smpte2084" else _hlg()
-    whole = () if deep(video) else (Filter("format", ("gbrp16le",)),)  # as the curves read
-    return graph.then(*held, *whole, Filter("lutrgb", tuple((c, curve) for c in "rgb")))
+    turned = Filter("lutrgb", tuple((component, curve) for component in "rgb"))
+    # 16 bits, as the curves read. No profile to keep: ffmpeg names an image's PQ or has its profile
+    return graph.then(*held, Filter("format", (coded_in(clear=False),)), turned)
+
+
+def first(graph: Open, frame: Frame, labels: Labels) -> Open | None:
+    """The source's own picture inverted ``as_it_is``; None where RGB must do."""
+    video = frame.video
+    filters = as_it_is(video)
+    # a resize to an odd side made it RGB: its halved colours named here would reach back there
+    if not filters or (frame.squared and rounded(video, frame.width, frame.height)):
+        return None
+    named, turned = filters
+    if turned.name == "negate":  # keeps an image's profile
+        return graph.then(named, turned)
+    return through(graph, filters, video, labels, _named(video))
 
 
 def as_it_is(video: Video) -> tuple[Filter, ...]:
-    """The source's own picture inverted in its own format, its alpha left; none where RGB must do.
+    """The source's picture inverted in its own format, its alpha left; none where RGB must do.
 
     ``lut`` is told the codes: its own ``negval`` goes by the format's name, not the range said.
     """
-    held, said = re.sub("be$", "le", video.pixels), video.color_range  # the same samples: lut's own
+    held, said = _named(video), video.color_range
     known = _RGB.fullmatch(held) or _YUV.fullmatch(held)
     if known is None or video.color_transfer in HDR or video.color_space in _OTHERWISE:
         return ()
-    grey = held.startswith("gray")
+    alike = known.re is _RGB or held.startswith("gray")  # each component black to white
     named = Filter("format", (held,))
-    if known.re is _RGB or (grey and said != "tv"):
+    if alike and said != "tv":
         return (named, Filter("negate"))
     bits = depth(video)
     full = said == "pc" or held.startswith("yuvj")
     luma = (1 << bits) - 1 if full else _LIMITED << bits - 8
-    codes = (luma,) if grey else (luma, *(_CHROMA << bits - 8,) * 2)
+    others = luma if alike else _CHROMA << bits - 8
+    codes = (luma,) if held.startswith("gray") else (luma, others, others)
     return (named, Filter("lut", tuple((f"c{i}", f"{code}-val") for i, code in enumerate(codes))))
+
+
+def _named(video: Video) -> str:
+    """Its format, in the byte order lut and negate take: the same samples."""
+    return re.sub("be$", "le", video.pixels)
 
 
 def _pq() -> str:

@@ -169,11 +169,13 @@ def _as_it_is(graph: Open, fx: Effects, stages: frozenset[Stage]) -> tuple[Open,
     """
     names = {r.effect.name for r in fx.requests}
     first = invert.EFFECT.name in names and names.isdisjoint(AVERAGING)
-    turned = invert.as_it_is(fx.frame.video) if first and invert.EFFECT.stage in stages else ()
-    if not turned:
+    if not first or invert.EFFECT.stage not in stages:
+        return graph, fx
+    turned = invert.first(graph, fx.frame, fx.labels)
+    if turned is None:
         return graph, fx
     rest = tuple(r for r in fx.requests if r.effect.name != invert.EFFECT.name)
-    return graph.then(*turned), replace(fx, requests=rest)
+    return turned, replace(fx, requests=rest)
 
 
 def _averaged(graph: Open, fx: Effects) -> tuple[Open, Effects]:

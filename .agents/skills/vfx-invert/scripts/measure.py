@@ -102,6 +102,12 @@ def traps() -> None:
     out = read(grey, "yuva444p10le", "format=yuva444p16le,lut=c0=64256-val:c1=65536-val:c2=65536-val")
     exact = np.concatenate([1004 - was[:4], 1024 - was[4:12], was[12:]])
     check("and 16-bit ones: the farthest", int(np.abs(out - exact).max()), 0, 1)
+    _ = drawn("icc.png", "testsrc2=s=64x64,format=rgb24,iccgen")
+    subprocess.run([FFMPEG, "-v", "error", "-y", "-i", "icc.png", "-pix_fmt", "yuvj420p", "icc.jpg"], check=True)
+    for graph, kept in (("negate", 1), ("lut=c0=255-val:c1=256-val:c2=256-val", 0)):
+        argv = [FFMPEG, "-v", "error", "-y", "-i", "icc.jpg", "-vf", f"format=yuvj420p,{graph}", "out.jpg"]
+        _ = subprocess.run(argv, check=True)
+        check(f"{graph}: a JPEG's profile kept", float(b"ICC_PROFILE" in Path("out.jpg").read_bytes()), kept)
     deep = drawn("deep.png", "color=black:s=2x2,format=gray10le", "-c:v", "ffv1", "-f", "matroska", "-pix_fmt", "gray10le")
     check("lut: a deep grey's top", read(deep, "gray10le", "lut=c0=1023-val")[0], 1020)
     for graph, taken in (("negate=enable='between(t,2,4)'", 1), ("lut=c0=251-val:enable='between(t,2,4)'", 1), ("negate:enable='between(t,2,4)'", 0)):

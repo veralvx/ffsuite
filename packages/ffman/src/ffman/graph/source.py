@@ -60,6 +60,11 @@ def halved(video: Video) -> bool:
     return _HALVED.match(video.pixels) is not None
 
 
+def rounded(video: Video, width: int, height: int) -> bool:
+    """Whether pad and crop, on its colours halved, would round an odd side to an even one."""
+    return bool(width % 2 or height % 2) and halved(video)
+
+
 def interlaced(video: Video) -> bool:
     """Whether its frames hold two fields, two moments: a scale or an effect would mix them.
 
