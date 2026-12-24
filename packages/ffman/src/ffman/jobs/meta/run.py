@@ -9,7 +9,7 @@ from typing import Final
 
 from ffmeta.convert import convert
 from ffmeta.edit import apply, check, in_output, in_source
-from ffmeta.fields import Format, key
+from ffmeta.fields import Format, key_in
 from ffmeta.files import EXTENSIONS, check_output, format_of, format_out, is_metadata, write
 from ffmeta.model import Metadata, Written
 
@@ -65,7 +65,7 @@ def _edited(
     """
     check(o.edits, fmt)
     meta, source, keys = read
-    unset = tuple(key(name, keys) for name in o.edits.unset)
+    unset = tuple(key_in(name, keys) for name in o.edits.unset)
     kept, removed_notes = apply(meta, in_source(replace(o.edits, unset=unset)), source)
     media, guessed = cue_media(o.input, source, fmt, fallback, o.edits.file)
     converted = convert(kept, source, fmt, media=media)

@@ -150,7 +150,7 @@ def _offsets(disc: Disc, durations: Sequence[Fraction]) -> list[Fraction]:
             + f" of the first {len(disc.files) - 1}, {len(durations)} given"
         )
     ends = {index.file: index.frames for track in disc.tracks for index in track.indexes}
-    for file, duration in zip(range(len(disc.files) - 1), durations, strict=False):
+    for file, duration in enumerate(durations[: len(disc.files) - 1]):
         if duration < exact(ends[file], FRAMES):
             name = shown(disc.files[file].name)
             refuse(

@@ -14,7 +14,7 @@ from hypothesis import strategies as st
 
 def test_a_key_compares_without_case_vorbis_names_as_generic() -> None:
     names = ("Title", "ALBUMARTIST", "tracknumber", "DESCRIPTION", "My Key")
-    assert [key(name, "vorbis") for name in names] == [
+    assert [key(name) for name in names] == [
         "title",
         "album_artist",
         "track",
@@ -27,6 +27,8 @@ def test_ffmetadatas_description_is_no_comment() -> None:
     held = Metadata((Tag("comment", "C"), Tag("description", "D")))  # an MP4's two
     done, _ = apply(held, parse(["comment=X"], [], [], clear=False), "ffmetadata")
     assert done.tags == (Tag("comment", "X"), Tag("description", "D"))
+    done, _ = apply(held, parse(["Description=X"], [], [], clear=False), "ffmetadata")
+    assert done.tags == (Tag("comment", "C"), Tag("description", "X"))
     done, _ = apply(held, parse([], [], ["Description"], clear=False), "ffmetadata")
     assert done.tags == (Tag("comment", "C"),)
     both = parse(["comment=a", "description=b"], [], [], clear=False)
@@ -60,6 +62,10 @@ def test_a_generic_key_in_each_formats_spelling_another_as_given() -> None:
     ]
     assert [spelled("title", f) for f in ("ffmetadata", "vorbis")] == ["title", "TITLE"]
     assert spelled("My Key", "vorbis") == "My Key"
+    assert [spelled("Description", f) for f in ("ffmetadata", "vorbis")] == [
+        "Description",
+        "DESCRIPTION",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -90,6 +96,10 @@ def test_what_contradicts_by_the_outputs_keys_alone() -> None:
     message = "--set comment and --unset description contradict"
     edits = parse(["comment=1"], [], ["description"], clear=False)
     check(edits, "ffmetadata")  # two keys there
+    with pytest.raises(
+        ffmeta.Error, match=r"^--set Description and --unset description contradict$"
+    ):
+        check(Edits(set=(Tag("Description", "1"),), unset=("description",)), "ffmetadata")
     for fmt in ("vorbis", "cue"):
         with pytest.raises(ffmeta.Error, match=rf"^{message}$"):
             check(edits, fmt)
@@ -220,10 +230,10 @@ def test_a_set_key_holds_its_one_value_the_others_untouched(
     meta: Metadata, name: str, value: str
 ) -> None:
     edited, _ = apply(meta, parse([f"{name}={value}"], [], [], clear=False), "vorbis")
-    mine = [t for t in edited.tags if key(t.name, "vorbis") == key(name, "vorbis")]
-    others = [t for t in edited.tags if key(t.name, "vorbis") != key(name, "vorbis")]
+    mine = [t for t in edited.tags if key(t.name) == key(name)]
+    others = [t for t in edited.tags if key(t.name) != key(name)]
     assert [t.value for t in mine] == [value]
-    assert others == [t for t in meta.tags if key(t.name, "vorbis") != key(name, "vorbis")]
+    assert others == [t for t in meta.tags if key(t.name) != key(name)]
     assert (edited.chapters, edited.streams) == (meta.chapters, meta.streams)
 
 

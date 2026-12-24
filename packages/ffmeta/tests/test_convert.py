@@ -257,6 +257,10 @@ def test_a_multi_file_sheet_is_placed_by_its_files_durations() -> None:
         (Fraction(170), Fraction(230)),
         (Fraction(230), None),
     ]
+    longer = (Fraction(170), Fraction(1, 75), Fraction(1))  # the last file's, and one more: unread
+    assert [
+        c.start for c in convert(sheet, "cue", "ffmetadata", durations=longer).meta.chapters
+    ] == [0, 170, 230]
     assert converted.notes[-1] == "the 2 FILEs' bounds: chapters are of one stream: left out"
     with pytest.raises(
         ffmeta.Error,

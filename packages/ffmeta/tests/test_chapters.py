@@ -264,6 +264,15 @@ def test_among_unordered_chapters_after_the_last_no_later() -> None:
     assert [c.start for c in done.chapters] == [0, 100, 50, 60]  # after 50, the last no later
 
 
+def test_a_chapters_description_is_no_comment_in_ffmetadata() -> None:
+    both = parse_chapters(ChapterText(sets=("1:description=d", "1:comment=c")))
+    told = replace(chapters(0), chapters=(Chapter(Fraction(0), None, (Tag("comment", "C"),)),))
+    done, _ = edit_chapters(told, both, "ffmetadata", "")
+    assert done.chapters[0].tags == (Tag("comment", "c"), Tag("description", "d"))
+    with pytest.raises(ffmeta.Error, match=r"^chapter 1's Description set twice$"):
+        _ = parse_chapters(ChapterText(sets=("1:description=d", "1:Description=e")))
+
+
 def test_vorbis_name_is_the_title_so_set_twice() -> None:
     with pytest.raises(ffmeta.Error, match=r"^chapter 1's NAME set twice$"):
         _ = edit_chapters(
@@ -492,7 +501,7 @@ def test_a_cue_holds_tracks_to_99() -> None:
     assert done.disc is not None
     assert done.disc.tracks[-1].number == 99
     with pytest.raises(ffmeta.Error, match=r"^--chapter 1:41=b: a cue sheet holds tracks 01-99$"):
-        _ = edit_chapters(held, edits(new=("1:39", "1:41=b")), "cue", "x")
+        _ = edit_chapters(held, edits(new=("1:39", "1:40", "1:41=b")), "cue", "x")
 
 
 @pytest.mark.parametrize(

@@ -23,6 +23,7 @@ __all__ = [
     "Table",
     "joined",
     "key",
+    "key_in",
     "rem_field",
     "rem_text",
     "spelled",
@@ -163,21 +164,25 @@ _FROM_VORBIS: Final = {folded(vorbis): generic for generic, vorbis in RENAMED}
 _TO_VORBIS: Final = dict(RENAMED)
 
 
-def key(name: str, fmt: Format = "vorbis") -> str:
-    """A key as ffman compares it in ``fmt``: without case, Vorbis' names as ffmpeg's generic ones.
+def key(name: str) -> str:
+    """A key as ffman compares it: without case, Vorbis' names as ffmpeg's generic ones."""
+    name = folded(name)
+    return _FROM_VORBIS.get(name, name)
 
-    But ffmetadata's ``description``, a key beside ``comment`` there (an MP4 holds both), where
+
+def key_in(name: str, fmt: Format) -> str:
+    """``key``, but ffmetadata's ``description``: a key beside ``comment`` (an MP4 holds both).
+
     Vorbis' DESCRIPTION is the comment.
     """
-    name = folded(name)
-    if fmt == "ffmetadata" and name == "description":
-        return name
-    return _FROM_VORBIS.get(name, name)
+    if fmt == "ffmetadata" and folded(name) == "description":
+        return "description"
+    return key(name)
 
 
 def spelled(name: str, fmt: Format) -> str:
     """``name`` in ``fmt``'s spelling: a generic key ffmetadata's or Vorbis', another as given."""
-    generic = key(name, fmt)
+    generic = key_in(name, fmt)
     if generic not in GENERIC:
         return name
     return generic if fmt == "ffmetadata" else _TO_VORBIS.get(generic, generic.upper())

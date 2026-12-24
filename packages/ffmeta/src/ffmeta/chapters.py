@@ -13,7 +13,7 @@ from typing import Final
 
 from ffmeta._errors import refuse, shown
 from ffmeta.cue import FLAGS, LAST_FRAME, LAST_TIME, are_flags, is_isrc
-from ffmeta.fields import TRACK, Format, key, rem_field, rem_text, spelled
+from ffmeta.fields import TRACK, Format, key, key_in, rem_field, rem_text, spelled
 from ffmeta.files import NAMES
 from ffmeta.model import (
     FRAMES,
@@ -36,7 +36,7 @@ from ffmeta.time import parse as parse_time
 __all__ = ["ChapterEdits", "ChapterText", "NewChapter", "edit_chapters", "parse_chapters"]
 
 _NUMBER: Final = re.compile(r"[1-9][0-9]{0,3}", re.ASCII)
-_TRACK: Final = {key(field.ffmetadata, "cue"): field for field in TRACK.fields}  # a track's, by key
+_TRACK: Final = {key(field.ffmetadata): field for field in TRACK.fields}  # a track's, by key
 _TRACK_HOLDS: Final = ", ".join(field.ffmetadata for field in TRACK.fields)
 
 
@@ -96,7 +96,7 @@ def parse_chapters(given: ChapterText) -> ChapterEdits:
     _once("--pregap", [number for number, _, _ in gapped])
     seen: set[tuple[int, str]] = set()
     for _, number, tag in edits:
-        if (named := (number, key(tag.name, "ffmetadata"))) in seen:
+        if (named := (number, key_in(tag.name, "ffmetadata"))) in seen:
             refuse(f"chapter {number}'s {shown(tag.name)} set twice")
         seen.add(named)
     added = tuple(_new(text) for text in given.new)
@@ -256,7 +256,7 @@ def _within(edits: ChapterEdits, count: int) -> None:
 
 def _chapter_key(name: str, fmt: Format) -> str:
     """A chapter's tag key, as compared: Vorbis' NAME is its title."""
-    generic = key(name, fmt)
+    generic = key_in(name, fmt)
     return "title" if fmt == "vorbis" and generic == "name" else generic
 
 
@@ -315,7 +315,7 @@ def _first(track: Track) -> Track:
 
 def _track_set(track: Track, tag: Tag, number: int, notes: list[str]) -> Track:
     """``tag`` on a cue's track: its CD-Text, a REM line, or its ISRC."""
-    field = _TRACK.get(key(tag.name, "cue"))
+    field = _TRACK.get(key(tag.name))
     name = shown(tag.name)
     if field is None:
         holds = f"a cue's track holds no {name} (it holds: {_TRACK_HOLDS})"
