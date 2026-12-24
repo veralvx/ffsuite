@@ -158,7 +158,7 @@ def planar(video: Video) -> str:
     return _rgba(video) if transparent(video) else rgb(video)
 
 
-def held_in(video: Video, *, own: bool) -> str:
+def held_in(video: Video, *, own: bool = False) -> str:
     """The format its colours and its alpha wait in, planes apart: planar RGB, for the effects.
 
     ``own``: the source's, for a script draws on that, and what it leaves is then exact.

@@ -208,7 +208,12 @@ def _averaged(graph: Open, fx: Effects) -> tuple[Open, Effects]:
     names = _weighed(fx)
     first = replace(fx, requests=tuple(r for r in fx.requests if r.effect.name in names))
     rest = tuple(r for r in fx.requests if r.effect.name not in names)
-    builders = {**PRE, invert.EFFECT.name: _inverted}
+
+    def inverted(own: Open, _request: Request, frame: Frame, _: Labels) -> Open:
+        video = frame.video
+        return _under(fx, own, lambda bare: invert.in_rgb(bare, video), held_in(video))
+
+    builders = {**PRE, invert.EFFECT.name: inverted}  # between two that draw its alpha: under it
     return apply(builders, first, graph, ALL), replace(fx, requests=rest)
 
 
@@ -217,16 +222,6 @@ def _weighed(fx: Effects) -> set[str]:
     names = {r.effect.name for r in fx.requests}
     lens = chromatic_aberration.EFFECT.name in names
     return names.intersection(_THROUGH_THE_LENS if lens else AVERAGING)
-
-
-def _inverted(graph: Open, request: Request, frame: Frame, labels: Labels) -> Open:
-    """A transparent picture inverted between two that draw its alpha: its own left."""
-
-    def turned(colours: Open) -> Open:
-        return invert.build(colours, request, frame, labels)
-
-    held = held_in(frame.video, own=False)
-    return _under(Effects((), frame, labels), graph, turned, held)
 
 
 def _scripts(fx: Effects) -> list[Filter]:

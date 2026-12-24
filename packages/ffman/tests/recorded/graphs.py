@@ -138,6 +138,16 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     "chromatic-aberration-image": lambda: _effects(
         SMALL, "chromatic-aberration", video=replace(VIDEO, codec="png", pix_fmt="rgb24")
     ),
+    "chromatic-aberration-image-clear": lambda: _effects(
+        SMALL, "chromatic-aberration", video=replace(CLEAR, codec="png", pix_fmt="rgba")
+    ),
+    # the inversion between two that draw the alpha, and after the last, once under it
+    "chromatic-aberration-clear-between": lambda: _effects(
+        SMALL, "chromatic-aberration", "invert", "pixelate", video=CLEAR
+    ),
+    "blur-clear-inverted-halated": lambda: _effects(
+        SMALL, "blur", "invert", "halation", video=CLEAR
+    ),
     "chromatic-aberration-clear": lambda: _effects(SMALL, "chromatic-aberration", video=CLEAR),
     "chromatic-aberration-clear-inverted": lambda: _effects(
         SMALL, "chromatic-aberration", "invert", video=CLEAR
