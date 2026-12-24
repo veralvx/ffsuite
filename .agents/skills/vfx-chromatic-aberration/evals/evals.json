@@ -4,13 +4,13 @@
     {
       "id": 1,
       "prompt": "I want realistic chromatic aberration on my 1080p clip with ffmpeg. I'm using rgbashift=rh=6:bh=-6 but it looks like a glitch, even faces in the middle have red and blue edges. How do I get the lens look?",
-      "expected_output": "rgbashift is a uniform shift in whole pixels, so the centre is fringed too; a lens magnifies each colour differently, so the shift is none at the centre and grows with the radius. Gives a graph that scales green and blue about the centre (extractplanes, scale, crop, setsar, mergeplanes) or ffman convert --vfx chromatic-aberration, and says that 6 px is far past a real lens: about 1 or 2 px at the edge at 1080 lines.",
+      "expected_output": "rgbashift is a uniform shift in whole pixels, so the centre is fringed too; a lens magnifies each colour differently, so the shift is none at the centre and grows with the radius. Gives a graph that scales green and blue about the centre (extractplanes, scale, crop, setsar, mergeplanes) or ffman convert --vfx chromatic-aberration, and says that red and blue 12 px apart is far past a real lens: about 1 px at the edge at 1080 lines is already a poor one, 2 the worst.",
       "files": []
     },
     {
       "id": 2,
       "prompt": "In a real lens it's always blue that's magnified more than red, right? I'm writing a shader and want to be physically correct.",
-      "expected_output": "No: a simple lens magnifies blue more, but in photographic lenses the order depends on the design, and measured ones often put red outside (Kaufmann and Ladstaedter; lensfun's database), and the steps between the colours are unequal. Red fixed, green one step, blue two is a convention. Suggests working in linear light, a displacement linear in the radius to first order, and a strength near 0.05-0.25% of the radius for a real lens.",
+      "expected_output": "No: the order depends on the design, for a single lens on where the stop is, and measured ones put red outside more often (Kaufmann and Ladstaedter; lensfun's database); green is often not between the two. Red fixed, green one step, blue two is a convention. Suggests working in linear light, a displacement linear in the radius to first order, and a strength of 0.02-0.25% of the radius for a real lens, mostly under 0.07%.",
       "files": []
     },
     {

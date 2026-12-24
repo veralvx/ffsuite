@@ -29,8 +29,6 @@ EFFECT: Final = Effect(
 )
 # a side's most, padded, or 1 px of a 4K frame takes 2.9 GB (measured): past it, to half a pixel
 _PADDED: Final = 4096
-# Catmull-Rom, which leaves an unmoved picture as it is: zscale's own bicubic is Mitchell's, softer
-_SHARP: Final = (("filter", "bicubic"), ("param_a", "0"), ("param_b", "0.5"))
 _PLANES: Final = "gbr"  # planar RGB's order
 
 
@@ -91,7 +89,8 @@ def _apart(lit: Open, across: Side, down: Side, labels: Labels, *, clear: bool) 
 
     def grown(x: int, y: int) -> Filter:
         size = (across.own + 2 * (across.pad + x), down.own + 2 * (down.pad + y))
-        return Filter("zscale", (*map(str, size), *_SHARP))
+        # zimg's bicubic is Catmull-Rom's, which leaves an unmoved picture as it is
+        return Filter("zscale", (*map(str, size), ("filter", "bicubic")))
 
     split = lit.then(Filter("split", ("3",))).end(ins)
     each = ((crop,), (grown(across.green, down.green), crop), (grown(across.blue, down.blue), crop))

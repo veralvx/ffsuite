@@ -89,23 +89,47 @@ def strengths() -> None:
 
 def by_hand() -> None:
     """The graph of the skill, run as written; and what whole pixels leave out."""
-    graph = re.search(r'-filter_complex "(.*?),format=yuv420p\[v\]"', SKILL.read_text(), re.S)
+    graph = re.search(r'-filter_complex "(.*?)format=yuv420p\[v\]"', SKILL.read_text(), re.S)
     assert graph is not None
-    whole = graph[1].replace("\\\n", "") + "[v]"
+    whole = graph[1].replace("\\\n", "").replace("bt709", "iec61966-2-1")
     source = spot("s.png", 1920, 1080, 1440, 810)
-    argv = [FFMPEG, "-v", "error", "-y", "-i", source, "-filter_complex", whole, "-map", "[v]"]
-    _ = subprocess.run([*argv, "-frames:v", "1", "h.png"], check=True)
+    argv = [FFMPEG, "-v", "error", "-y", "-i", source, "-filter_complex", f"{whole}null[v]"]
+    _ = subprocess.run([*argv, "-map", "[v]", "-frames:v", "1", "h.png"], check=True)
     green, blue = shifts(light("h.png", 1920, 1080))
-    check("by hand: green at the sides, px", green[0] * 2, 4, 0.05)
-    check("by hand: blue at the sides, px", blue[0] * 2, 8, 0.05)
+    check("by hand: green at the sides, px", green[0] * 2, 1, 0.002)
+    check("by hand: blue at the sides, px", blue[0] * 2, 2, 0.002)
+    check("by hand: blue at the top, px", blue[1] * 2, 2 * 9 / 16, 0.002)
     small = spot("m.png", 320, 180, 240, 135)
     lit = light(small, 320, 180, "-vf", "scale=322:180:flags=bicubic,crop=320:180")
     height = np.arange(180)[:, None]
     was = np.sum(light(small, 320, 180)[1] * height) / np.sum(light(small, 320, 180)[1])
     check("scaled to 322x180: down, px", float(np.sum(lit[1] * height) / np.sum(lit[1]) - was), 0, 0.002)
+    asked = light(aberrated(small, "o.png", "1"), 320, 180)[1]
+    check("ffman's: down, px", float(np.sum(asked * height) / np.sum(asked) - was), 0.14, 0.002)
     middle = spot("c.png", 320, 180, 160, 90)
     red = shifts(light(middle, 320, 180, "-vf", "format=gbrp16le,rgbashift=rh=6:edge=smear"))
     check("rgbashift at the centre, px", -red[0][0], 6, 0.01)
+
+
+def joined() -> None:
+    """What ffman's graph asks of ``zscale`` and ``blend``: the kernel, the SAR, every frame."""
+    source = drawn("k.png", "color=black:s=16x4,format=gray16le,geq=lum=65535*eq(X\\,8)")
+    grown = "zscale=32:8:filter=bicubic"
+    was, *others = (
+        light(source, 32, 8, "-vf", f"{grown}{more}")
+        for more in ("", ":param_a=0:param_b=0.5", ":param_a=0.3333:param_b=0.3333")
+    )
+    check("zscale's bicubic is Catmull-Rom's", float(np.abs(was - others[0]).max()), 0)
+    check("and not Mitchell's", float(np.abs(was - others[1]).max() > 0), 1)
+    clip = ("-t", "0.2", "-frames:v", "5", "-c:v", "ffv1")
+    held = drawn("v.mkv", "testsrc2=s=64x48:r=25,format=gbrp,setsar=4/3", *clip)
+    code = "import sys; from ffman.cli import main; sys.exit(main(sys.argv[1:]))"
+    asked = ("--vfx", "chromatic-aberration", "--video-codec", "ffv1", "-o", "o.mkv", "-y")
+    argv = [PYTHON, "-c", code, "convert", "-i", held, *asked]
+    _ = subprocess.run(argv, check=True, capture_output=True)
+    seen = [FFMPEG, "-i", "o.mkv", "-vf", "showinfo", "-f", "null", "-"]
+    told = subprocess.run(seen, check=True, capture_output=True, text=True).stderr
+    check("a clip's frames, of its own SAR", len(re.findall(r" n: *\d+ .*sar:4/3 ", told)), 5)
 
 
 def lines() -> None:
@@ -137,7 +161,7 @@ def main() -> None:
     """Every figure, in a folder of its own."""
     with tempfile.TemporaryDirectory() as folder:
         os.chdir(folder)
-        for part in (strengths, by_hand, lines, clear):
+        for part in (strengths, by_hand, joined, lines, clear):
             part()
         os.chdir("/")
     if FAILED:

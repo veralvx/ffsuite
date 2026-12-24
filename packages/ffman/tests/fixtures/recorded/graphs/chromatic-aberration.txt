@@ -1,6 +1,6 @@
 [0:v:0]format=gbrp16le,pad=480:480:80:150,fillborders=left=80:right=80:top=150:bottom=150:mode=smear,zscale=transferin=bt709:transfer=linear,format=gbrpf32le,split=3[cr][cg][cb]
 [cr]crop=320:180[cr2]
-[cg]zscale=482:482:filter=bicubic:param_a=0:param_b=0.5,crop=320:180[cg2]
-[cb]zscale=484:484:filter=bicubic:param_a=0:param_b=0.5,crop=320:180[cb2]
+[cg]zscale=482:482:filter=bicubic,crop=320:180[cg2]
+[cb]zscale=484:484:filter=bicubic,crop=320:180[cb2]
 [cg2][cb2]blend=c0_opacity=1:c1_opacity=0:c2_opacity=0[cgb]
 [cr2][cgb]blend=c0_opacity=0:c1_opacity=0:c2_opacity=1,zscale=transferin=linear:transfer=bt709,format=gbrp16le,setparams=color_trc=unknown,format=gbrp[v]
