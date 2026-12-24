@@ -42,9 +42,7 @@ def build(graph: Open, _request: Request, frame: Frame, _: Labels) -> Open:
     if video.color_transfer not in HDR:
         return graph.then(*held, Filter("negate"))
     curve = _pq() if video.color_transfer == "smpte2084" else _hlg()
-    whole = (
-        () if deep(video) else (Filter("format", ("gbrp16le",)),)
-    )  # as the curves read
+    whole = () if deep(video) else (Filter("format", ("gbrp16le",)),)  # as the curves read
     return graph.then(*held, *whole, Filter("lutrgb", tuple((c, curve) for c in "rgb")))
 
 
