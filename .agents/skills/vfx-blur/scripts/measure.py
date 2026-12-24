@@ -1,4 +1,4 @@
-"""Every figure of vfx-blur's SKILL.md, measured again: gblur by itself, then ffman's blur.
+"""vfx-blur's SKILL.md, its figures of gblur and of ffman's blur measured again.
 
     python3 measure.py [FFMPEG [PYTHON]]
 
@@ -92,7 +92,13 @@ def the_overflow() -> None:
     for sigma, seen in ((80, 32768), (90, 65535), (400, 0)):
         out = through(f"gblur=sigma={sigma}:steps=6", grey16, "gbrp16le")
         check(f"16 bits, one gblur of sigma {sigma}: 32768 comes out", float(out.max()), seen, 1)
-    for sigma, held in ((100, 1), (150, 0)):
+    grey8 = np.full((384, 256), 128, np.uint8)
+    for sigma, seen in ((110, 128), (113, 255), (400, 0)):
+        argv = [FFMPEG, "-v", "error", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", "256x256", "-i", "-"]
+        graph = ("-vf", f"gblur=sigma={sigma}:steps=6", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-")
+        out = subprocess.run([*argv, *graph], input=grey8.tobytes(), capture_output=True, check=True).stdout
+        check(f"8 bits of YUV, one gblur of sigma {sigma}: 128 comes out", out[0], seen, 0)
+    for sigma, held in ((100, 1), (140, 1), (145, 0)):
         out = through(f"gblur=sigma={sigma}:steps=6", grey, "gbrpf32le")
         good = float(np.allclose(out, grey, atol=1e-4))
         check(f"floats, one gblur of sigma {sigma}: held", good, held, 0)
@@ -104,6 +110,34 @@ def the_overflow() -> None:
     half = f"gblur=sigma={30 / math.sqrt(2)}:steps=3"
     two = through(f"{half},{half}", noise, "gbrpf32le")
     check("two of 3 against one of 6, noise at sigma 30: worst difference", float(np.abs(one - two).max()), 0, 1e-5)
+
+
+def the_edges() -> None:
+    """Noise blurred, against itself mirrored all round: an edge's worst difference."""
+    noise = np.random.default_rng(1).random((60, 200)).astype("<f4")
+    alone = through("gblur=sigma=5:steps=6", noise, "grayf32le")
+    around = np.pad(noise, 60, "symmetric")
+    whole = through("gblur=sigma=5:steps=6", around, "grayf32le")[60:120, 60:260]
+    error = np.abs(alone - whole)
+    check("mirrored at the right and bottom", float(max(error[20:40, -1].max(), error[-1, 60:140].max())), 0, 1e-4)
+    check("nearly at the left and top", float(max(error[20:40, 0].max(), error[0, 60:140].max())), 0.02, 0.02)
+
+
+def the_small() -> None:
+    """Small pictures: ffmpeg's C and its vector code (x86 alone differs), against each other."""
+    for width, height in ((8, 300), (100, 1)):
+        noise = np.random.default_rng(1).random((height, width)).astype("<f4")
+        raw = ("-f", "rawvideo", "-pix_fmt", "grayf32le")
+        for how in ((), ("-cpuflags", "0")):
+            argv = [FFMPEG, "-v", "error", *how, *raw, "-s", f"{width}x{height}", "-i", "-"]
+            done = subprocess.run([*argv, "-vf", "gblur=sigma=3:steps=6", *raw, "-"], input=noise.tobytes(), capture_output=True)
+            out = np.frombuffer(done.stdout, "<f4")
+            good = done.returncode == 0 and out.size and noise.min() - 1e-3 <= out.min() and out.max() <= noise.max() + 1e-3 and abs(out.mean() - 0.5) < 0.1
+            name = f"{width}x{height} {'in C' if how else 'as it comes'}"
+            if how:
+                check(f"{name}: within the noise it averages", float(bool(good)), 1, 0)
+            else:
+                print(f"     {name}: {'right here' if good else 'garbage'}")
 
 
 def the_light() -> None:
@@ -119,6 +153,7 @@ def the_blur() -> None:
     blur = ("--vfx",)
     chequer = drawn("chequer.png", "color=black:s=320x180,format=gray,geq=lum='255*mod(X+Y\\,2)'")
     out = read(blurred(chequer, "o.png", *blur, "blur:4"), "gray", (180, 320))[90, 160] / 255
+    check("the same averaged in codes: the light kept, of 0.5", 0.5**2.4 / 0.5, 0.38, 0.005)
     check("a chequerboard's light, of 0.5", ((out + 0.055) / 1.055) ** 2.4, 0.5, 0.005)
     ffv1 = ("--video-codec", "ffv1")
     steps = "color=black:s=1280x16,format=gray10le,geq=lum='trunc(X/32)'"
@@ -152,7 +187,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as folder:
         here = Path.cwd()
         os.chdir(folder)
-        for measure in (the_kernel, the_overflow, the_light, the_blur, the_clear):
+        for measure in (the_kernel, the_overflow, the_edges, the_small, the_light, the_blur, the_clear):
             print(f"-- {measure.__name__.replace('_', ' ')}")
             measure()
         os.chdir(here)

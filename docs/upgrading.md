@@ -41,8 +41,8 @@ Moved from that run-book; nixos-config's own couplings stay there.
     copies them -- and cropdetect's log line (y1/y2) and options round/reset/skip.
 15. gblur's sigma is still the Gaussian's standard deviation in pixels, to 1024, and steps still
     runs 1-6 (the blur and the bar blur use steps=6, or several of 3; halation and VHS 3;
-    `ffmpeg -h filter=gblur`), and its floats still overflow past sigma 100 at 6 (`graph/light.py`):
-    `python3 .agents/skills/vfx-blur/scripts/measure.py` measures all of it.
+    `ffmpeg -h filter=gblur`), and its floats still overflow past sigma 113 at 6 for PQ's peak (`graph/light.py`: 100):
+    `python3 .agents/skills/vfx-blur/scripts/measure.py` measures it.
 16. `-noaccurate_seek` still starts at the keyframe before -ss, and a raw stream still yields no
     frames after `-ss 0` (`subs/layout.py` samples it unseeked).
 17. palettegen still reserves a transparency slot by default; negate is still 255-v; gblur still
@@ -56,7 +56,8 @@ Moved from that run-book; nixos-config's own couplings stay there.
 20. MAX_AUTO_THREADS still 16 in libavcodec and libavutil (else `media/run.py`'s threshold
     moves); ffv1enc still starts at 2x2 slices; vp9_set_row_mt still needs GOOD in one pass.
 21. gblur's steps still 1-6 (6 the most accurate); lutrgb still takes 16-bit val
-    (`effects/crt.py`); gblur still aborts on one pixel (`check_blur`: else drop it); ffmpeg's
+    (`effects/crt.py`); gblur's vector code still breaks on
+    small pictures (`outpaced`: else drop it; the same script shows it); ffmpeg's
     pixel formats, a test's (`graph/source.py`); color_transfer still 'iec61966-2-1' for sRGB in ffprobe.
 22. the dependency groups' pins and uv's `required-version` (`pyproject.toml`) set to the new
     nixpkgs' versions, then `uv lock`: the `pins` check names each one left behind. A new

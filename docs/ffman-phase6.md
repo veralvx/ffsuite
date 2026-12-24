@@ -4578,7 +4578,7 @@ tests with 6.8.3's converters.*
 
 **6.9 The effects** (§4; each box is research and skill, its code boxes added after)
 
-- [x] `blur`. *Done: `.agents/skills/vfx-blur`, its every figure measured by its script; its
+- [x] `blur`. *Done: `.agents/skills/vfx-blur`, gblur's and ffman's figures measured by its script; its
       sources gblur's and zimg's code, Filter Effects 1, H.273, BT.1886, Getreuer's survey (IPOL
       2013). F1 done with it: sigma and SAR exact, none through `calc`. Its code boxes, each found
       by measuring, each with a test that fails on the code before it:*
@@ -4589,6 +4589,8 @@ tests with 6.8.3's converters.*
   - [x] the colour hidden under a clear part shown, the outline left sharp: premultiplied, the
         alpha blurred, where the output keeps one;
   - [x] an 8-bit image blurred alone written in 16;
+  - [x] garbage, or a crash, on a picture of 16 columns or fewer, or fewer rows than threads: gblur's
+        vector code, so ffmpeg's C there, and one pixel blurred, no longer refused;
   - [x] a picture under half opaque dithered to one colour (the dither's fault, not the blur's).
 - [ ] `pixelate`
 - [ ] `invert`
