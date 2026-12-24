@@ -9,6 +9,7 @@ Prints each figure beside what the skill says of it; exit 1 if one differs.
 import math
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -40,33 +41,36 @@ def reflected(angle: np.ndarray) -> np.ndarray:
     return np.where(out >= 1, 1, (across + along) / 2)
 
 
-def spread() -> None:
-    """The law, and the Gaussian nearest to it along an edge."""
-    check("the ring's radius, mm", 2 * BASE / math.sqrt(INDEX**2 - 1), 0.23, 0.002)
-    radii = np.geomspace(1e-4, 60, 60000)
-    law = 4 * BASE**2 * reflected(np.arctan(radii / (2 * BASE))) / math.pi
-    law /= (radii**2 + 4 * BASE**2) ** 2
-    each = 2 * math.pi * radii * law * np.gradient(radii)
+def nearest(law: np.ndarray, radii: np.ndarray) -> tuple[float, float, float]:
+    """What comes back by ``law``, and the Gaussian nearest to it along an edge: sigma, most off."""
+    each = 2 * math.pi * radii * law * reflected(np.arctan(radii / (2 * BASE)))
+    each *= np.gradient(radii)
     total = float(np.sum(each))
-    check("what comes back of the base's light, %", 100 * total, 58, 0.5)
     past = np.linspace(0, 2, 81)  # mm into the dark from an edge
-    edge = np.array(
-        [
-            np.sum(each * np.where(radii > x, np.arccos(np.minimum(x / radii, 1)), 0))
-            for x in past
-        ]
-    )
-    edge /= math.pi * total
+    sides = [np.arccos(np.minimum(x / radii, 1)) * (radii > x) for x in past]
+    edge = np.array([np.sum(each * side) for side in sides]) / (math.pi * total)
 
     def gaussian(sigma: float) -> np.ndarray:
         return np.array([math.erfc(x / sigma / math.sqrt(2)) / 2 for x in past])
 
     sigmas = np.linspace(0.1, 0.9, 161)
     best = float(min(sigmas, key=lambda s: float(np.sum((gaussian(s) - edge) ** 2))))
+    return total, best, float(np.abs(gaussian(best) - edge).max())
+
+
+def spread() -> None:
+    """The law, for light scattered as by a matt surface, and evenly every way."""
+    check("the ring's radius, mm", 2 * BASE / math.sqrt(INDEX**2 - 1), 0.23, 0.002)
+    radii = np.geomspace(1e-4, 60, 60000)
+    far = radii**2 + 4 * BASE**2
+    total, best, off = nearest(4 * BASE**2 / math.pi / far**2, radii)
+    check("what comes back of the base's light, %", 100 * total, 58, 0.5)
     check("the nearest Gaussian's sigma, mm", best, 0.385, 0.0026)
-    check("its most from the law", float(np.abs(gaussian(best) - edge).max()), 0.022, 0.001)
+    check("its most from the law", off, 0.022, 0.001)
     for film, height, share in (("Super 35", 14, 36), ("Academy", 16, 42), ("Super 16", 7.04, 18)):
         check(f"{film}: the picture's height in sigmas", height / best, share, 0.5)
+    _, best, _ = nearest(BASE / math.pi / far**1.5, radii)
+    check("scattered evenly, the Gaussian's sigma, mm", best, 0.71, 0.01)
 
 
 def drawn(name: str, source: str, *how: str) -> str:
@@ -104,6 +108,12 @@ def glow() -> None:
     check("just outside a white light: red's code", red, 53, 1)
     check("green's", green, 24, 1)
     check("blue's", blue, 0)
+    clip = drawn("in.mp4", "testsrc=s=1920x1080:d=0.08", "-pix_fmt", "yuv420p")
+    command = re.search(r"```sh\n(.*?)```", SKILL.read_text(), re.S)
+    assert command is not None
+    argv = shlex.split(command[1].replace("\\\n", ""), comments=True)
+    ran = subprocess.run([FFMPEG, "-v", "error", "-nostdin", *argv[1:]], check=False)
+    check(f"the command as written, of an untagged {clip}: its exit", ran.returncode, 0)
     text = SKILL.read_text()
     graph = re.search(r'-filter_complex "(.*?),format=yuv420p\[v\]"', text, re.S)
     assert graph is not None
@@ -135,7 +145,7 @@ def mistakes() -> None:
     dark = drawn("d.png", "color=black:s=64x64,format=rgb24")
     deep = "format=gbrp16le,split[a][b];[a][b]blend=all_mode=screen:all_opacity=0.6"
     grey = pixels(dark, 64, 64, "-vf", deep)[32, 32, 0]
-    check("black screened in 16 bits, a code of 255", float(grey), 153, 1)
+    check("black screened in 16 bits, a code of 255", float(grey), 153, 1)  # 39322 of 65535, rounded up
 
 
 def clear() -> None:

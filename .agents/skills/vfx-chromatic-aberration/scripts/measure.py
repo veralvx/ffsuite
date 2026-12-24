@@ -8,6 +8,7 @@ Prints each figure beside what the skill says of it; exit 1 if one differs.
 
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -89,6 +90,12 @@ def strengths() -> None:
 
 def by_hand() -> None:
     """The graph of the skill, run as written; and what whole pixels leave out."""
+    clip = drawn("in.mp4", "testsrc=s=1920x1080:d=0.08", "-pix_fmt", "yuv420p")
+    command = re.search(r"```sh\n(.*?)```", SKILL.read_text(), re.S)
+    assert command is not None
+    argv = shlex.split(command[1].replace("\\\n", ""), comments=True)
+    ran = subprocess.run([FFMPEG, "-v", "error", "-nostdin", *argv[1:]], check=False)
+    check(f"the command as written, of an untagged {clip}: its exit", ran.returncode, 0)
     graph = re.search(r'-filter_complex "(.*?)format=yuv420p\[v\]"', SKILL.read_text(), re.S)
     assert graph is not None
     whole = graph[1].replace("\\\n", "").replace("bt709", "iec61966-2-1")

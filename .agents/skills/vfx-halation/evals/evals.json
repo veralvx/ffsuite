@@ -15,7 +15,7 @@
     },
     {
       "id": 3,
-      "prompt": "ffmpeg: black areas become grey when I use blend=all_mode=screen on gbrp16le for a glow. Why?",
+      "prompt": "ffmpeg: black areas become grey when I use blend=all_mode=screen:all_opacity=0.6 on gbrp16le for a glow. Why?",
       "expected_output": "blend's 16-bit screen overflows its integers in ffmpeg 9.0.2; use gbrpf32le. Better, screen is not how light adds: decode to linear light and add, or mix by opacity.",
       "files": []
     }
