@@ -564,7 +564,8 @@ def test_deep_clear_bars_rows_are_whole(capsys: pytest.CaptureFixture[str]) -> N
 
 
 @pytest.mark.parametrize(
-    ("ranged", "matrix"), [("tv", "unknown"), ("tv", "bt709"), ("pc", "bt709")]
+    ("ranged", "matrix"),
+    [("tv", "unknown"), ("tv", "bt709"), ("pc", "bt709"), ("tv", "ycgco"), ("tv", "bt2020c")],
 )
 @pytest.mark.parametrize("pix_fmt", ["yuva420p", "yuva444p10le", "yuva420p16le", "gbrap12le"])
 def test_a_transparent_frame_without_a_caption_is_the_sources(

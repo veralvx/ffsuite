@@ -181,7 +181,7 @@ def test_a_script_alone_is_drawn_on_the_sources_own_format() -> None:
     alone = "map0s=0:map0p=3:map1s=0:map1p=3:map2s=0:map2p=3:format=gbrp10le"
     ends = "format=yuva420p10le,setparams=range=tv:colorspace=bt709:color_primaries=bt709,format=yuva420p10le[v]"
     assert made.startswith("[0:V:0]format=yuva420p10le,split[ac][aw];")
-    assert f"[aw]mergeplanes={alone},negate,split" in made
+    assert f"[aw]setparams=colorspace=unknown,mergeplanes={alone},negate,split" in made
     assert (
         "[ac]ass=filename=s:fontsdir=f,format=yuva420p10le,setparams=range=pc:colorspace=unknown[ad]"
         in made
