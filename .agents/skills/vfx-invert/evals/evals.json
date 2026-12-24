@@ -10,7 +10,7 @@
     {
       "id": 2,
       "prompt": "I scanned my dad's colour film negatives as TIFF. Give me the ffmpeg command to invert them to normal photos.",
-      "expected_output": "Says that a plain inversion does not develop a colour negative: the orange mask and each layer's own contrast leave it blue and flat. Recommends a tool made for it (RawTherapee's Film Negative, a power law per channel with the film base sampled) and says why. May give negate as a rough look or for black and white film with levels after, not as the answer.",
+      "expected_output": "Says that a plain inversion does not develop a colour negative: the orange mask and each layer's own contrast leave it blue and flat. Recommends a tool made for it (RawTherapee's Film Negative, a power law per channel, set from two neutral spots; it takes scans, not only raw files) and says why. May give negate as a rough look or for black and white film with levels after, not as the answer.",
       "files": []
     },
     {

@@ -89,6 +89,26 @@ def filters() -> None:
         check(f"{name}: a grey taken", float(subprocess.run(argv).returncode == 0), taken)
 
 
+def traps() -> None:
+    """The alpha by format, the depths ``lut`` has not, and a part of the time."""
+    alone = ("-f", "lavfi", "-i", "color=red@0.25:s=2x2")
+    for pix_fmt, option, alpha in (("rgba", "negate_alpha=1", 63), ("rgba", "components=r+g+b+a", 192), ("gbrap", "negate_alpha=1", 192)):
+        held = drawn("alpha.png", "color=red@0.25:s=2x2,format=rgba")
+        check(f"negate={option} on {pix_fmt}: 63 of alpha", read(held, "rgba", f"format={pix_fmt},negate={option}")[3], alpha)
+    grey = drawn("clear.mkv", "color=gray:s=2x2,format=yuva444p10le", "-c:v", "ffv1", "-pix_fmt", "yuva444p10le")
+    was = read(grey, "yuva444p10le")
+    out = read(grey, "yuva444p10le", "lut=c0=1004-val:c1=1024-val:c2=1024-val")
+    check("lut: 10-bit codes on a yuva of 10, the most", int(out[:12].max()), 0)
+    out = read(grey, "yuva444p10le", "format=yuva444p16le,lut=c0=64256-val:c1=65536-val:c2=65536-val")
+    exact = np.concatenate([1004 - was[:4], 1024 - was[4:12], was[12:]])
+    check("and 16-bit ones: the farthest", int(np.abs(out - exact).max()), 0, 1)
+    deep = drawn("deep.png", "color=black:s=2x2,format=gray10le", "-c:v", "ffv1", "-f", "matroska", "-pix_fmt", "gray10le")
+    check("lut: a deep grey's top", read(deep, "gray10le", "lut=c0=1023-val")[0], 1020)
+    for graph, taken in (("negate=enable='between(t,2,4)'", 1), ("lut=c0=251-val:enable='between(t,2,4)'", 1), ("negate:enable='between(t,2,4)'", 0)):
+        argv = [FFMPEG, "-v", "quiet", *alone, "-frames:v", "1", "-vf", graph, "-f", "null", "-"]
+        check(f"{graph}: taken", float(subprocess.run(argv).returncode == 0), taken)
+
+
 def rgb() -> None:
     """The trip through RGB, and none."""
     luma = 1280 * 720
@@ -111,6 +131,10 @@ def ranges() -> None:
         held = ramp(f"{said}.mkv", "yuv444p", said)
         check(f"{said}: every code held", int(np.abs(read(held, "yuv444p")[:256] - np.arange(256)).max()), 0)
         out = read(inverted(held, "o.mkv"), "yuv444p")
+        shown = [str(Path(FFMPEG).with_name("ffprobe")) if "/" in FFMPEG else "ffprobe", "-v", "error"]
+        shown += ["-show_entries", "stream=color_range", "-of", "csv=p=0", "o.mkv"]
+        told = subprocess.run(shown, capture_output=True, text=True, check=True).stdout.strip()
+        check(f"ffman, {said}: said so", float(told == said), 1)
         codes = np.arange(256)
         check(f"ffman, {said}: the luma", int(np.abs(out[:256] - np.clip(luma - codes, 0, 255)).max()), 0)
         check(f"ffman, {said}: the chroma", int(np.abs(out[256 * 16 :][:256] - np.minimum(256 - codes, 255)).max()), 0)
@@ -128,6 +152,13 @@ def hdr() -> None:
     check("ffman: brighter than white, in nits at most", float(nits(signal[light > 203]).max()), 0, 0.001)
     wanted = 203 * np.maximum(1 - (light / 203) ** (1 / 2.4), 0) ** 2.4
     check("ffman: by the formula, in nits, the worst", float(np.abs(nits(signal) - wanted).max()), 0, 0.1)
+
+
+def hlg() -> None:
+    """HLG: black at white's signal."""
+    form = "color=black:s=16x16,format=gbrp16le,setparams=color_trc=arib-std-b67"
+    held = drawn("hlg.mkv", form, "-c:v", "ffv1", "-color_trc", "arib-std-b67")
+    check("ffman: HLG's black, its signal", read(inverted(held, "o.mkv"), "gbrp16le")[0] / 65535, 0.75, 0.0001)
 
 
 def recipe() -> None:
@@ -156,7 +187,7 @@ def main() -> int:
     """Every figure; 1 if one differs."""
     with tempfile.TemporaryDirectory() as work:
         os.chdir(work)
-        for part in (filters, rgb, ranges, hdr, recipe):
+        for part in (filters, traps, rgb, ranges, hdr, hlg, recipe):
             part()
         os.chdir("/")
     print(f"{len(FAILED)} differ" + "".join(f"\n  {name}" for name in FAILED))

@@ -33,7 +33,8 @@ luma mirrored between black and white, the chroma about its centre. Of `n` bits,
 | full    | `2^n - 1 - Y`     | `2^n - C`         |
 
 251 is 16 + 235. A full chroma of 0 has no opposite (256 is no code): it takes 255. It holds for any
-matrix of constant weights (BT.601, BT.709, BT.2020, YCgCo), not for BT.2020's constant luminance.
+matrix of constant weights (BT.601, BT.709, BT.2020's usual, YCgCo); not for constant luminance (`bt2020c`), ICtCp, nor YCgCo's
+reversible forms, whose bits differ.
 
 Through RGB and back, 4:2:0's colours are spread, clipped and averaged again: on `testsrc2` at
 1280x720 in 10 bits, limited, codes came back up to 208 of 1023 from the exact ones, in 8 bits 22.
@@ -42,15 +43,20 @@ Through RGB and back, 4:2:0's colours are spread, clipped and averaged again: on
 
 - **`negate` knows no range** (`vf_negate.c`): 255 less the code, whatever the stream says. Right on
   RGB and on a full grey. On limited video, which most is, black (16) becomes 239 and white (235)
-  becomes 20: a black that is grey. On a full one a neutral chroma, 128, becomes 127. It leaves the
-  alpha unless `negate_alpha=1`.
+  becomes 20: a black that is grey. On either a neutral chroma, 128, becomes 127. It leaves the alpha;
+  `negate_alpha=1` turns it in planar formats alone (`gbrap`, `yuva420p`), and does nothing on `rgba`,
+  which takes `components=r+g+b+a`.
 - **`negval` in `lut`, `lutyuv` goes by the format's name** (`vf_lut.c`), not the stream's range:
   right on limited video in `yuv420p`; on `yuv420p` said full, black (0) becomes 235, not 255.
 - So write the codes: `lut=c0=251-val:c1=256-val:c2=256-val`. `lut` takes grey too, `lutyuv` does
   not. Neither takes `nv12` or `pal8`; name a planar format before it.
+- **`lut` moves to another depth without a word**: it has no `yuva` of 10 or 12 bits, so ffmpeg gives it
+  16, and codes written for 10 leave a black picture. Name the 16 and use its codes:
+  `format=yuva444p16le,lut=c0=64256-val:c1=65536-val:c2=65536-val`.
+- **`lut` clips a deep grey**, and planar RGB: its top there is 1020 of 1023. Use `negate`.
 
 Look at the source first: `ffprobe -v error -select_streams v:0 -show_entries
-stream=pix_fmt,color_range,color_transfer -of default=nw=1 in.mp4`. Said nothing, YUV video is
+stream=pix_fmt,color_range,color_space,color_transfer -of default=nw=1 in.mp4`. Said nothing, YUV video is
 limited, a `yuvj` format or a JPEG full.
 
 ```sh
@@ -62,7 +68,8 @@ ffmpeg -i in.mkv -vf "format=yuv420p10le,lut=c0=1004-val:c1=1024-val:c2=1024-val
 ffmpeg -i in.png -vf "format=rgba,negate" out.png
 ```
 
-A part of the time: `:enable='between(t,2,4)'` on either filter. Flashing between a picture and its
+A part of the time: `negate=enable='between(t,2,4)'`, or `:enable='between(t,2,4)'` after `lut`'s
+codes. Flashing between a picture and its
 inverse can bring on a seizure: at most three flashes in any second (WCAG 2.3.1).
 
 ## HDR: about white
@@ -75,15 +82,21 @@ so, by BT.2408's white of 203 nits and BT.1886's 2.4:
 
     v = (L / 203)^(1 / 2.4)      L' = 203 · max(1 - v, 0)^2.4
 
-An SDR picture mapped into HDR so inverts as it did. A highlight's detail is lost, and a second
-inversion does not bring it back. Per channel, in RGB of 16 bits, by the curve's own formula.
+The greys of an SDR picture mapped into HDR so invert as they did; its colours only near it, for it is
+BT.2020's red, green and blue that are inverted. HLG codes the scene's light `E`, which a display
+shows at a power of 1.2: `v = (E / 0.265)^(1/2)`, `E' = 0.265 · max(1 - v, 0)^2`, right for greys, and
+black takes a signal of 0.75. A highlight's detail is lost, and a second inversion does not bring it
+back.
+
+By hand it is a long `lutrgb` in `gbrp16le`: let ffman do it, or print its graph,
+`ffman convert -i in.mp4 --vfx invert --dry-run`.
 
 ## What it is not
 
 - **A film negative developed.** A colour negative has an orange mask, and each layer its own
-  contrast: inverted it is blue and flat. Photoshop's manual says that Invert cannot make a positive
-  of one. RawTherapee's Film Negative takes a power law, an exponent a channel, from the raw's
-  light, its base measured on the film's edge. Use such a tool; for black and white film an
+  contrast: inverted it is blue and flat. Photoshop's manual says that Invert cannot make an
+  accurate positive of one. RawTherapee's Film Negative (raw files and scans, a TIFF too) raises each
+  channel to its own power, found by picking two neutral spots, a light one and a dark. Use such a tool; for black and white film an
   inversion, then the levels, is a start.
 - **A smart inversion, or a dark mode.** Apple's Smart Invert leaves pictures and video as they are.
   CSS's `invert(1) hue-rotate(180deg)` brings back the hues, roughly, not a photograph.
@@ -95,11 +108,12 @@ inversion does not bring it back. Per channel, in RGB of 16 bits, by the curve's
 `--vfx invert` (`effects/invert.py`), no value. By the source's format and range: `negate` or `lut`
 in that format, so the output is exact and nothing else is touched, not the alpha, the depth, the
 range or a profile. After a blur or a mosaic, which leave RGB, it is `negate` there, as for a format
-neither filter takes. HDR as above. It comes after the blur and the mosaic and before every other
+neither filter takes. HDR as above. A matrix it does not hold for goes to RGB, which ffmpeg refuses. It comes after the blur and the mosaic and before every other
 effect, so subtitles and the camcorder's stamp keep their colours.
 
 ## To check one
 
-Inverted twice, a lossless SDR file must give its own samples back (`-f framemd5`); a limited black
+Inverted twice, a lossless SDR file must give its own samples back (`-f framemd5`), but for
+a full chroma of 0, back as 1, and codes past the limited range; a limited black
 must be 235; the output must be said of the source's range (`ffprobe`); on PQ, black must be near a
 signal of 0.58. `measure.py` does each through ffman.

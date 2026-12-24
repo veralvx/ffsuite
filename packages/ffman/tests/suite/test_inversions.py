@@ -121,6 +121,22 @@ def shown(code: NDArray[np.float64], transfer: str) -> NDArray[np.float64]:
 @pytest.mark.ffmpeg
 @pytest.mark.usefixtures("here")
 @pytest.mark.parametrize(("transfer", "white"), [("smpte2084", 0.5807), ("arib-std-b67", 0.75)])
+def test_an_hdr_picture_of_8_bits_is_inverted_as_a_deep_one(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], transfer: str, white: float
+) -> None:
+    """Its codes read as 16 bits', each was black: a plain white."""
+    form = f"color=black:s=256x16,format=gbrp,geq=r=X:g=X:b=X,setparams=color_trc={transfer}"
+    held = drawn("h.mkv", form, "-c:v", "ffv1", "-color_trc", transfer)
+    now = codes(ffmpeg, inverted(capsys, held, "o.mkv", *FFV1), "gbrp")[:256] / 255
+    below = np.arange(256) / 255 < white
+    wanted = 1 - shown(np.arange(256)[below] / 255, transfer)
+    assert np.allclose(now[~below], 0, rtol=0, atol=2 / 255)
+    assert np.allclose(shown(now[below], transfer), wanted, rtol=0, atol=0.03)
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize(("transfer", "white"), [("smpte2084", 0.5807), ("arib-std-b67", 0.75)])
 def test_an_hdr_picture_is_inverted_about_white(
     ffmpeg: str, capsys: pytest.CaptureFixture[str], transfer: str, white: float
 ) -> None:

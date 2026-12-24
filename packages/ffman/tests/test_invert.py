@@ -62,6 +62,19 @@ def test_an_hdr_picture_is_not_turned_as_it_is(transfer: str) -> None:
     assert turned("yuv420p10le", color_transfer=transfer) == ""
 
 
+@pytest.mark.parametrize(
+    ("matrix", "exact"),
+    [
+        *(("bt709", True), ("bt2020nc", True), ("ycgco", True), ("chroma-derived-nc", True)),
+        *(("bt2020c", False), ("chroma-derived-c", False), ("ictcp", False), ("ipt-c2", False)),
+        *(("smpte2085", False), ("ycgco-re", False), ("ycgco-ro", False)),
+    ],
+)
+def test_a_matrix_whose_codes_are_no_weighted_sum_is_not(matrix: str, *, exact: bool) -> None:
+    """A constant luminance's colours would be near alone, YCgCo-R's white a grey."""
+    assert bool(turned("yuv444p10le", color_space=matrix)) is exact
+
+
 @pytest.mark.ffmpeg
 def test_ffmpeg_takes_each_format_as_it_is(ffmpeg: str) -> None:
     """With no conversion of its own allowed: one it did not take would fail."""

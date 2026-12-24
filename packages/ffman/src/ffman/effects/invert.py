@@ -12,7 +12,7 @@ from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Request, Stage
 from ffman.graph import Filter, Labels, Open
 from ffman.graph.light import HDR, HLG, HLG_WHITE, PQ, WHITE
-from ffman.graph.source import depth, opaque
+from ffman.graph.source import deep, depth, opaque
 from ffman.media.probe import Video
 
 EFFECT: Final = Effect("invert", Stage.PICTURE, "invert the colours")
@@ -26,19 +26,26 @@ _YUV: Final = re.compile(
 _PACKED: Final = r"rgb24|bgr24|rgba|bgra|argb|abgr|(?:rgb48|bgr48|rgba64|bgra64)[bl]e"
 _RGB: Final = re.compile(rf"{_PACKED}|gbrp{_DEEP}|gbrap(?:1[0246][bl]e)?")
 # The code whose complement a component's is, in 8 bits: black's and white's together, and twice
-# the chroma's centre (H.273, equations 30 to 35)
+# the chroma's centre (H.273, equations 30 to 32 and 36 to 38)
 _LIMITED, _CHROMA = 16 + 235, 2 * 128
+# Matrices whose Y'CbCr is no weighted sum of R, G and B's codes, or not of as many bits (H.273,
+# table 4), by ffmpeg's names: swscale has none of them, and refuses
+_OTHERWISE: Final = frozenset(
+    {"bt2020c", "chroma-derived-c", "ictcp", "ipt-c2", "smpte2085", "ycgco-re", "ycgco-ro"}
+)
 _GAMMA: Final = 2.4  # a display's (BT.1886)
 
 
 def build(graph: Open, _request: Request, frame: Frame, _: Labels) -> Open:
     """The colours inverted in RGB, at the source's depth: after what leaves it in RGB."""
-    transfer = frame.video.color_transfer
-    turned = Filter("negate")
-    if transfer in HDR:
-        curve = _pq() if transfer == "smpte2084" else _hlg()
-        turned = Filter("lutrgb", tuple((component, curve) for component in "rgb"))
-    return graph.then(*opaque(frame.video), turned)
+    video, held = frame.video, opaque(frame.video)
+    if video.color_transfer not in HDR:
+        return graph.then(*held, Filter("negate"))
+    curve = _pq() if video.color_transfer == "smpte2084" else _hlg()
+    whole = (
+        () if deep(video) else (Filter("format", ("gbrp16le",)),)
+    )  # as the curves read
+    return graph.then(*held, *whole, Filter("lutrgb", tuple((c, curve) for c in "rgb")))
 
 
 def as_it_is(video: Video) -> tuple[Filter, ...]:
@@ -48,7 +55,7 @@ def as_it_is(video: Video) -> tuple[Filter, ...]:
     """
     held, said = re.sub("be$", "le", video.pixels), video.color_range  # the same samples: lut's own
     known = _RGB.fullmatch(held) or _YUV.fullmatch(held)
-    if known is None or video.color_transfer in HDR:
+    if known is None or video.color_transfer in HDR or video.color_space in _OTHERWISE:
         return ()
     grey = held.startswith("gray")
     named = Filter("format", (held,))

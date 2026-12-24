@@ -117,6 +117,9 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     ),
     "invert": lambda: _effects(SMALL, "invert"),
     "invert-hdr": lambda: _effects(SMALL, "invert", video=PQ, restore=True),
+    "invert-hdr-of-8-bits": lambda: _effects(
+        SMALL, "invert", video=replace(PQ, pix_fmt="yuv420p"), restore=True
+    ),
     "invert-hlg": lambda: _effects(SMALL, "invert", video=HLG, restore=True),
     "invert-in-rgb": lambda: _effects(SMALL, "invert", video=replace(VIDEO, pix_fmt="pal8")),
     "chromatic-aberration": lambda: _effects(SMALL, "chromatic-aberration"),
