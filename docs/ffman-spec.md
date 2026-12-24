@@ -174,6 +174,10 @@ SPEC`, `--vfx E: unknown parameter: K (KNOWN)`, `--vfx E: K given twice`,
 `--blur 8` → `--vfx blur:8`, `--camcorder --date D --time T` → `--vfx
 camcorder:date=D,time=T`.
 
+`blur` and `--bblur` average light (New: in floats). Where the source is transparent and the
+output keeps an alpha, both blur the alpha too, each colour weighed by it (New); where it keeps
+none, the opaque picture.
+
 ### 3.4 Burned subtitles (A; from `overlay`)
 
 | Option                                | Value                                                                                                                               | Rule and message                                                                                                                                                                        |
