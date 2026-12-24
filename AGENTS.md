@@ -95,9 +95,10 @@ It runs a fixed corpus (`packages/ffman/tests/outcome/corpus.py`: 660 cases, eve
 transcript and refusal) under `--dry-run` and records each case's exit status,
 stdout (the commands), stderr (notes, refusals) and work files (the ASS and SRT
 ffman writes) -- not pixels, which are the suite's. "Same graph": a filtergraph
-whose text differs where ffmpeg reads it the same. Exit 1 on any change, each
-one's diff printed; `report SRC OUT` and `diff OLD NEW` are its halves. It
-fails, never records, when it cannot vouch for a case: a work directory printed
+whose text differs where ffmpeg reads it the same. Exit 3 on any change, each
+one's diff printed; `report SRC OUT` and `diff OLD NEW` are its halves. A pull request's job
+(`nix.yml`) then passes, with a warning and the changed cases in its summary: red, the report
+itself failed. It fails (exit 1), never records, when it cannot vouch for a case: a work directory printed
 but not captured, a capture that fails, a `src` without its `pyproject.toml`, a path it cannot
 name (beyond `[A-Za-z0-9._/-]`: a checkout's `ffsuite (1)`).
 Its burns measure their lines by ffman's own fonts, copied from `ffman/fonts`:

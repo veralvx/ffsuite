@@ -12,6 +12,7 @@ from typing import Final, cast
 import pytest
 
 from tests.outcome import corpus
+from tests.outcome.__main__ import CHANGED, main
 from tests.outcome.diff import Verdict, compare, summary
 from tests.outcome.report import (
     FORMAT,
@@ -60,6 +61,18 @@ def _outcome(**changes: object) -> Outcome:
 def _report(cases: dict[str, Outcome]) -> Report:
     header = Header(ffmpeg="ffmpeg version 8.1.2", python="3.13", sources={"v.mp4": "0"})
     return Report(format=FORMAT, header=header, cases=cases)
+
+
+@pytest.mark.parametrize(("status", "code"), [(0, 0), (2, CHANGED)])
+def test_a_change_has_an_exit_status_of_its_own(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], status: int, code: int
+) -> None:
+    """CI passes a change and fails a report that crashed: Python's 1, argparse's 2."""
+    assert CHANGED not in {0, 1, 2}
+    save(_report({"a": _outcome()}), tmp_path / "old")
+    save(_report({"a": _outcome(status=status)}), tmp_path / "new")
+    assert main(["diff", str(tmp_path / "old"), str(tmp_path / "new")]) == code
+    assert ("\n== a\n" in capsys.readouterr().out) == (code == CHANGED)  # nix.yml lists these
 
 
 @pytest.mark.parametrize(
