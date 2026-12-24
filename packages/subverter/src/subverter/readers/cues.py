@@ -313,11 +313,12 @@ def _key(text: str) -> str:
 def _is_lit_word(text: str) -> bool:
     """Whether a cue is one word, wholly underlined -- not a sentence, underlined by hand.
 
-    One run between spaces holds a letter or a digit at most: a writer's word is what stands
-    between two spaces, and the punctuation ``merge_punctuations`` joins to it (``- I``).
+    One run between spaces (a no-break one is a word's own: ``10 000``) holds a letter or a digit
+    at most: a writer's word is what stands between two spaces, and the punctuation
+    ``merge_punctuations`` joins to it (``- I``).
     """
     lit = _LIT_WORD.fullmatch(_unspeakered(text))
-    return lit is not None and sum(map(bool, map(_SPOKEN.search, lit[1].split()))) <= 1
+    return lit is not None and sum(map(bool, map(_SPOKEN.search, re.split("[ \\n]", lit[1])))) <= 1
 
 
 def _is_highlighted(cues: list[Cue]) -> bool:

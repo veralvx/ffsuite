@@ -1254,8 +1254,10 @@ def test_a_word_said_twice_is_whispers_highlighting_too() -> None:
         (("<u>Hello there.</u>", "<u>Hello there.</u>"), False),
         (("<u>Hello there.</u>", "<u>By now, all</u>"), False),
         (("<u>- I</u>", "<u>\u00ab Oui \u00bb</u>", "<u>no.</u>"), True),  # merge_punctuations'
+        (("<u>co\u00fbte</u>", "<u>10\u00a0000</u>", "<u>10\u202f000</u>"), True),  # one word each
+        (("<u>Hello</u>", "<u>two\nlines</u>"), False),
     ],
-    ids=["alike", "two", "words"],
+    ids=["alike", "two", "words", "a no-break space", "two lines"],
 )
 def test_sentences_underlined_by_hand_are_no_words(
     texts: tuple[str, ...], is_highlighted: bool

@@ -39,6 +39,7 @@ _RECORD: Final = re.compile(
     r'\{"start":(-?[0-9]+),"end":(-?[0-9]+),"text":"(.*?)"(?:,"language":"(\w+)")?\}\n*',
     re.DOTALL,
 )
+_SURROGATE: Final = re.compile("[\ud800-\udfff]")
 _OPENINGS: Final = tuple(
     bom + _SIGNATURE.encode(codec)
     for bom, codec in (
@@ -93,5 +94,6 @@ def read(data: bytes, name: str) -> Reading:
 def _unescaped(text: str) -> str:
     """A JSON string's body as its text; a ``ValueError`` if it is none, or a lone surrogate's."""
     read = cast("str", json.loads(f'"{text}"'))
-    _ = read.encode()
+    if _SURROGATE.findall(read) != _SURROGATE.findall(text):  # the text's own: a byte kept
+        raise ValueError
     return read

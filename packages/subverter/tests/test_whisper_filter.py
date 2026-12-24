@@ -86,6 +86,14 @@ def test_a_record_naming_its_language_is_read_as_its_ffmpeg_wrote_it(
     assert ([cue.text for cue in found.cues], found.language, found.notes) == (read, "en", ())
 
 
+def test_an_escaped_files_character_may_span_two_records() -> None:
+    texts = (b'say \\"hi\\" caf\xc3', b"\xa9 x\\\\y")
+    tail = _TAIL.format("en").encode()
+    data = b"".join(b'{"start":0,"end":1,"text":"' + text + b'"' + tail for text in texts)
+    found = subverter.read("json", data, "a.json")
+    assert [cue.text for cue in found.cues] == ['say "hi" caf\xe9', " x\\y"]
+
+
 @pytest.mark.parametrize(
     ("languages", "named"),
     [(("en", "unknown"), "en"), (("unknown",), ""), (("en", "de"), ""), (("haw", "haw"), "haw")],
