@@ -26,7 +26,7 @@ from ffman.effects.frame import Frame
 from ffman.effects.spec import Request, Stage
 from ffman.errors import refuse
 from ffman.graph import NULL, Filter, Labels, Open
-from ffman.graph.source import aside, held_in, rejoined, transparent
+from ffman.graph.source import aside, held_in, planar, rejoined, transparent
 from ffman.media.probe import Video
 
 STAGE_A: Final = frozenset({Stage.PICTURE, Stage.LENS})  # baked into the datamosh pass
@@ -115,7 +115,11 @@ def chain(
     graph = apply(POST, fx, graph, stages)
     if alpha is not None:
         graph = rejoined(graph, alpha, held, fx.frame.video, fx.labels)
-    if not restore or not (fx.requests or alpha):  # subtitles on an opaque one keep the format
+    if not restore:
+        # the blur alone ends in 16 bits: every other effect rounds to the source's depth itself
+        alone = [r.effect for r in fx.requests] == [blur.EFFECT]
+        return graph.then(Filter("format", (planar(fx.frame.video),))) if alone else graph
+    if not (fx.requests or alpha):  # subtitles on an opaque one keep the format
         return graph
     pix_fmt = fx.frame.video.pix_fmt
     if pix_fmt is None:

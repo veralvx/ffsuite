@@ -690,6 +690,7 @@ JOBS: Final[dict[str, _Job]] = {
         "-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv", packets="N/A\n"
     ),
     "camcorder-raw-unrated": _j("-i", "raw-unrated.h264", "--vfx", "camcorder", "-o", "x.mkv"),
+    "blur-image": _j("-i", "p.png", "--vfx", "blur", "-o", "x.png"),
     "blur-one-pixel": _j("-i", "dot.png", "--vfx", "invert", "--vfx", "blur"),
     "invert-one-pixel": _j("-i", "dot.png", "--vfx", "invert"),
     "resize-blurred-to-one-pixel": _j("-i", "p.png", "-w", "1", "-H", "1", "-b"),

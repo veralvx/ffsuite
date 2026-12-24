@@ -7,7 +7,7 @@ it, and a red|green edge dipped below red's own luminance. The PNGs are sRGB.
 import pytest
 
 from tests.support.measures import border_detail, light, red_green_dip, roundness
-from tests.support.media import ff, tool
+from tests.support.media import ff, probe, tool
 
 GEN = ("ffmpeg", "-v", "error", "-y")
 
@@ -137,3 +137,20 @@ def test_a_fixed_sigma_does_not(
 ) -> None:  # S203
     ratio = detail_ratio(ffmpeg, capsys, detailed, "6")
     assert ratio > 1.3, ratio
+
+
+def drawn(name: str, source: str, *how: str) -> str:
+    """One frame of lavfi's ``source`` in ``name``, in the test's directory."""
+    _ = tool(*GEN, "-f", "lavfi", "-i", source, "-frames:v", "1", *how, name)
+    return name
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize(("source", "after"), [("rgb24", "rgb24"), ("rgb48be", "rgb48be")])
+def test_a_blurred_image_keeps_its_depth(
+    ffprobe: str, capsys: pytest.CaptureFixture[str], source: str, after: str
+) -> None:
+    held = drawn("i.png", "testsrc2=s=64x48", "-pix_fmt", source)
+    assert ff(capsys, "-i", held, "--vfx", "blur:2", "-o", "o.png", "-y")[0] == 0
+    assert probe(ffprobe, "o.png", "stream=pix_fmt") == after
