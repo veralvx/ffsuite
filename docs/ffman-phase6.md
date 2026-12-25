@@ -4663,7 +4663,7 @@ tests with 6.8.3's converters.*
   - [x] every video cut to 8 bits, its colours halved by `overlay`'s own format;
   - [x] the noise clipped before its blur: a full colour paled, 240 to 201 at 2160 lines; its strength
         another at each size, and on full range; now made apart, 43 and 40 dB at any;
-  - [x] the light at -3 dB where the data sheets' 240 lines are its -10: 2 MHz, not 3;
+  - [x] the light at -3 dB where the data sheets' 240 lines, the last told apart, are: 2 MHz, not 3 (chosen: the sources differ);
   - [x] pixels' shape ignored; the lag and the switch's jump of the width, now of the height;
   - [x] the switch one block: now a step, less with each line, as captured;
   - [x] a transparent picture's hidden colours at its edge, its foot's alpha left behind;

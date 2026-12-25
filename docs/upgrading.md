@@ -128,7 +128,7 @@ Moved from that run-book; nixos-config's own couplings stay there.
 37. for `--vfx vhs` (`effects/vhs.py`): gblur's response is still `(1 + s^2/n (1 - cos w))^-n` for `n`
     steps, by which its sigmas and its noise's strength are solved; `noise` still draws each row from one
     table of 5120 a component and takes 8 and 16 bits alone (`vf_noise.c`); chromashift still leaves an
-    alpha unwritten (`vf_chromashift.c`: once mended, `_lagged` needs no `mergeplanes`), and `vstack`
-    still drops the profile and the colours' names:
+    alpha unwritten (`vf_chromashift.c`: `_softened` steps around it), and `vstack`
+    still drops the profile and the primaries' and transfer's names:
     `python3 .agents/skills/vfx-vhs/scripts/measure.py` measures the first and the third, and
     `test_tapes.py` the outcome of each.

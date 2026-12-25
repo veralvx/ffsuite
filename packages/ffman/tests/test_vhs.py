@@ -62,18 +62,19 @@ def test_finer_than_a_pixel_is_all_but_whole() -> None:
 def test_the_head_switching_is_the_bottom_7_of_480_lines(height: int, sar: Fraction) -> None:
     width = 320
     graph = tape(width, height, sar)
-    crops = numbers(r"crop=(\d+):(\d+):(\d+):(\d+)", graph)
     band = math.floor(Fraction(7 * height, 480) + Fraction(1, 2))
     if not band:
-        assert not crops
+        assert "crop" not in graph
         return
-    top, foot, *strips = crops
-    assert (top, foot) == ((width, height - band, 0, 0), (width, band, 0, height - band))
-    padded = re.search(r"pad=iw\+(\d+):ih:(\d+):0:black,split=(\d+)", graph)
+    assert f"crop=iw:ih-{band}:0:0" in graph
+    assert f"crop=iw:{band}:0:ih-{band},pad=" in graph
+    strips = numbers(r"crop=iw-(\d+):(\d+):(\d+):(\d+)", graph)
+    padded = re.search(r"pad=iw\+(\d+):ih:(\d+):0:black\[\w+\];\s*\[\w+\]split=(\d+)", graph)
     assert padded is not None
     most = int(padded[1])
     assert (int(padded[2]), int(padded[3])) == (most, len(strips))
     assert f"vstack=inputs={len(strips) + 1}" in graph
+    assert {cut for cut, *_ in strips} == {most}
     late = [most - x for _, _, x, _ in strips]
     assert late[0] == most
     of = [math.floor((row + 0.5) * 240 / height) for row in range(band)]  # each row's line
@@ -121,13 +122,21 @@ def test_the_noises_strength() -> None:
     assert gains[1] == gains[2]
 
 
-def test_a_transparent_pictures_alpha_is_taped_too() -> None:
+def test_a_pixel_shape_past_a_floats_cosine() -> None:
+    """The cycles a pixel of 1:2000000000: 1 less their cosine is 0."""
+    assert "gblur=sigma=100:" in tape(100, 120, Fraction(1, 2 * 10**9))
+
+
+def test_a_transparent_picture_weighs_by_its_alpha_as_each_plane_is_blurred() -> None:
     graph = tape(1440, 1080, clear=True)
-    assert "premultiply=inplace=1,gblur=sigma=" in graph
-    assert re.search(r"steps=6:planes=9,gblur", graph)
-    assert ":0:black@0,split" in graph
-    assert "unpremultiply=inplace=1[vd];[vd][vc]blend=" in graph
+    assert "premultiply=inplace=1,split[vm][vn]" in graph
+    assert re.search(r"\[vm\]gblur=[^,]+:planes=9,unpremultiply=inplace=1\[vo\]", graph)
+    assert re.search(
+        r"\[vn\]gblur=[^,]+:planes=14,unpremultiply=inplace=1,format=yuv444p16le,", graph
+    )
+    of = ("map0s=0:map0p=0:map1s=1:map1p=1:map2s=1:map2p=2:map3s=0:map3p=3", "map3s=1:map3p=3")
+    assert f"[vo][vp]mergeplanes={of[0]}:format=yuva444p16le" in graph
+    assert f"map2s=0:map2p=2:{of[1]}:format=yuva444p16le" in graph  # black, as clear as its edge
+    assert "fillborders=left=153:mode=smear" in graph
     whole = tape(1440, 1080)
-    assert "alpha" not in whole
-    assert "premultiply" not in whole
-    assert "mergeplanes" not in whole
+    assert not re.search("premultiply|mergeplanes|fillborders|yuva", whole)

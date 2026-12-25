@@ -23,8 +23,9 @@ _LINE: Final = Fraction("52.856")
 _LINES: Final = 480  # a frame's, digitised (BT.601)
 _WIDE: Final = _LINE * 3 / 4  # the microseconds as wide as the picture is high
 
-# -3 dB, across in MHz: luma's 2 (Beeching, Domestic Videocassette Recorders, p. 32); colour's
-# between the 0.5 recorded (SMPTE 32M-1998, p. 11) and the 0.35 played (US 5465158)
+# -3 dB, across in MHz, both chosen: luma's under the 3 a machine is said to resolve (Beeching,
+# Domestic Videocassette Recorders, p. 32); colour's between the 0.5 recorded (SMPTE 32M-1998,
+# p. 11) and a patent's 0.35 (US 5465158, S-VHS)
 _LUMA: Final = Fraction(2)
 _COLOUR: Final = Fraction("0.4")
 # a demodulator's noise rises with frequency: past the tape's de-emphasis (SMPTE 32M: 1.3 us, 4)
@@ -45,7 +46,7 @@ _STRENGTH: Final = 31
 _CENTRE: Final = 0x8000  # a colour's none, in 16 bits
 
 # the colour's lag, chosen: a 240th of a 4:3 line, 0.22 us; it is down the comb's half a line of a
-# field, a line of the frame (US 4510530)
+# field, a line of the frame (worked from PAL's: US 4510530)
 _LAG: Final = _LINE / 240
 # head switching 6.5 lines of a field before the sync (IEC 774-1, 5.5.2: 5 to 8), its last 3 blank
 _SWITCHED: Final = Fraction(7, _LINES)
@@ -57,52 +58,63 @@ _SETTLED: Final = Fraction(2, 3)
 _FURTHEST: Final = 255  # chromashift's
 _GREY: Final = 0b0001  # gblur's planes
 _COLOURED: Final = 0b0110
+_DEEP: Final = "yuv444p16le"
+_CLEAR: Final = "yuva444p16le"
 _ALPHA: Final = 0b1000
 
 
 def build(graph: Open, _request: Request, frame: Frame, labels: Labels) -> Open:
-    """The picture through the tape, then its noise.
-
-    A transparent picture's colours weigh by its alpha (``Frame.clear``), which goes as the luma.
-    """
-    clear = frame.clear
+    """The picture through the tape, then its noise."""
     limited = Filter("scale", (("out_range", "tv"),))  # the noise's levels are its
-    held = "yuva444p16le" if clear else "yuv444p16le"
+    held = _CLEAR if frame.clear else _DEEP
     named, own, hiss, noise, picture = (labels.new(n) for n in ("vq", "va", "vb", "vc", "vd"))
     deep = (*packed(frame.video), limited, Filter("format", (held,)))
     split = graph.then(*deep, Filter("split", ("3",))).end((named, own, hiss))
     made = _noise(Open((hiss,), (), split), frame, labels).end((noise,))
-    taped = Open((own,), (), made)
-    if clear:
-        taped = taped.then(Filter("premultiply", (("inplace", "1"),)))
-    taped = taped.then(*_blurred(frame, _LUMA, _ALPHA if clear else 0))
-    taped = _switched(_lagged(taped, frame, labels), frame, labels)
-    if clear:
-        taped = taped.then(Filter("unpremultiply", (("inplace", "1"),)))
+    taped = _switched(_softened(Open((own,), (), made), frame, labels), frame, labels)
     added = Filter("blend", tuple((f"c{plane}_mode", "grainmerge") for plane in range(3)))
     played = Open((picture, noise), (added,), taped.end((picture,)))
     # vstack's frames say nothing of the source's: its colours' names, an image's profile
     return with_profile(played, Open((named,)), labels, held)
 
 
-def _lagged(graph: Open, frame: Frame, labels: Labels) -> Open:
-    """The colour late, across and down."""
+def _softened(graph: Open, frame: Frame, labels: Labels) -> Open:
+    """The tape's bandwidth, the colour late, across and down.
+
+    A transparent picture's colours weigh by its alpha, blurred as each is: by one blurred less than
+    the colour, it was grey for 20 pixels within an edge.
+    """
     way = (
         ("h", min(_across(frame, _LAG), _FURTHEST)),
         ("v", round_half_up(Fraction(frame.height, _LINES))),
     )
     late = Filter("chromashift", tuple((f"c{c}{to}", str(by)) for to, by in way for c in "br"))
+    grey, colour = _sigmas(frame, _LUMA, _ROWS), _sigmas(frame, _COLOUR, _COMBED)
     if not frame.clear:
-        return graph.then(late)
-    # chromashift leaves an alpha unwritten (vf_chromashift.c, n9.0.2): the picture's own
-    own, colour, moved = (labels.new(n) for n in ("vm", "vn", "vo"))
+        return graph.then(*_blur(grey, _GREY), *_blur(colour, _COLOURED), late)
+    weighed, bare = (Filter(f"{un}premultiply", (("inplace", "1"),)) for un in ("", "un"))
+    lit, tinted, light, tint = (labels.new(n) for n in ("vm", "vn", "vo", "vp"))
     chains = (
-        *graph.then(Filter("split")).end((own, colour)),
-        Chain((Filter("format", ("yuv444p16le",)), late), (colour,), (moved,)),
+        *graph.then(weighed, Filter("split")).end((lit, tinted)),
+        Chain((*_blur(grey, _GREY | _ALPHA), bare), (lit,), (light,)),
+        # of no alpha: chromashift leaves one unwritten (vf_chromashift.c, n9.0.2)
+        Chain(
+            (*_blur(colour, _COLOURED | _ALPHA), bare, Filter("format", (_DEEP,)), late),
+            (tinted,),
+            (tint,),
+        ),
     )
-    planes = tuple((f"map{n}{of}", at) for n in (1, 2) for of, at in (("s", "1"), ("p", str(n))))
-    kept = (("map3p", "3"), ("format", "yuva444p16le"))
-    return Open((own, moved), (Filter("mergeplanes", (*planes, *kept)),), chains)
+    return Open((light, tint), (_planes("0110", "0123"),), chains)
+
+
+def _planes(streams: str, planes: str) -> Filter:
+    """A transparent picture's four, each of which stream, and its which."""
+    each = tuple(
+        pair
+        for n, (stream, plane) in enumerate(zip(streams, planes, strict=True))
+        for pair in ((f"map{n}s", stream), (f"map{n}p", plane))
+    )
+    return Filter("mergeplanes", (*each, ("format", _CLEAR)))
 
 
 def _across(frame: Frame, time: Fraction) -> int:
@@ -122,24 +134,19 @@ def _sigmas(frame: Frame, band: Fraction, down: Fraction) -> tuple[float, float]
 def _sigma(cycles: Fraction) -> float:
     """The one of -3 dB at ``cycles`` a pixel, by ``_left``; past a half, as a Gaussian's."""
     seen = min(cycles, Fraction(1, 2))
-    spread = (2 ** (1 / (2 * STEPS)) - 1) / (1 - math.cos(2 * math.pi * seen))
+    spread = (2 ** (1 / (2 * STEPS)) - 1) / (2 * math.sin(math.pi * seen) ** 2)
     return math.sqrt(STEPS * spread) * float(seen / cycles)
 
 
-def _blurred(frame: Frame, luma: Fraction, alpha: int = 0) -> tuple[Filter, ...]:
-    """The tape's bandwidth: the luma's, the alpha's with it, and the colour's."""
-    grey, colour = _sigmas(frame, luma, _ROWS), _sigmas(frame, _COLOUR, _COMBED)
-    return (
-        *gaussian(*map(Fraction, grey), planes=_GREY | alpha),
-        *gaussian(*map(Fraction, colour), planes=_COLOURED),
-    )
+def _blur(sigmas: tuple[float, float], planes: int) -> tuple[Filter, ...]:
+    return gaussian(*map(Fraction, sigmas), planes=planes)
 
 
 def _noise(graph: Open, frame: Frame, labels: Labels) -> Open:
     """A grey of the tape's noise: an even one through its bandwidth, as strong as it plays.
 
-    Less itself half the height away: noise draws each row from one short table, its start moved by
-    1023 at most, whose mean stood still in every row of every frame (vf_noise.c, n9.0.2).
+    Less itself a quarter of the height away: noise draws each row from one short table, its start
+    moved by 1023 at most, whose mean stood still in every row of every frame (vf_noise.c, n9.0.2).
     """
     first, second, moved = (labels.new(n) for n in ("ve", "vf", "vg"))
     even = graph.then(
@@ -151,8 +158,8 @@ def _noise(graph: Open, frame: Frame, labels: Labels) -> Open:
         ),
         Filter("split"),
     ).end((first, second))
-    colour = (_COLOUR_NOISE, _sigmas(frame, _COLOUR, _COMBED))
-    each = {"y": (_LUMA_NOISE, _sigmas(frame, _HISS, _ROWS)), "u": colour, "v": colour}
+    fine, coarse = _sigmas(frame, _HISS, _ROWS), _sigmas(frame, _COLOUR, _COMBED)
+    each = {"y": (_LUMA_NOISE, fine), **dict.fromkeys("uv", (_COLOUR_NOISE, coarse))}
     rms = math.sqrt(2 * _TABLES * (_STRENGTH**2 - 1) / 12)
     gains = tuple(
         (c, f"{_CENTRE}+(val-{_CENTRE})*{float(level) / rms / _left(*sigmas):.9g}")
@@ -162,11 +169,12 @@ def _noise(graph: Open, frame: Frame, labels: Labels) -> Open:
         (first, moved),
         (
             Filter("blend", (("all_mode", "grainextract"),)),
-            Filter("format", ("yuv444p16le",)),
-            *_blurred(frame, _HISS),
+            Filter("format", (_DEEP,)),
+            *_blur(fine, _GREY),
+            *_blur(coarse, _COLOURED),
             Filter("lutyuv", gains),
         ),
-        (*even, Chain((Filter("scroll", (("vpos", "0.5"),)),), (second,), (moved,))),
+        (*even, Chain((Filter("scroll", (("vpos", "0.25"),)),), (second,), (moved,))),
     )
 
 
@@ -186,34 +194,47 @@ def _left(across: float, down: float) -> float:
 
 def _switched(graph: Open, frame: Frame, labels: Labels) -> Open:
     """The rows past the head switching late, those of a line of each field together."""
-    w, h = frame.width, frame.height
-    band = round_half_up(h * _SWITCHED)
+    band = round_half_up(frame.height * _SWITCHED)
     if not band:  # under 35 rows
         return graph
     # a row is of the line its middle is in: each line's, together
-    lines = groupby(range(band), lambda row: math.floor((row + Fraction(1, 2)) * _LINES / (2 * h)))
-    strips = [(k, list(rows)) for k, rows in lines]
-    late = [_across(frame, _LATE * _SETTLED**k) for k, _ in strips]
-    whole, foot, top = (labels.new(n) for n in ("vh", "vi", "vj"))
+    of = Fraction(_LINES, 2 * frame.height)
+    lines = groupby(range(band), lambda row: math.floor((row + Fraction(1, 2)) * of))
+    strips = [(_across(frame, _LATE * _SETTLED**k), list(rows)) for k, rows in lines]
+    most = strips[0][0]
+    whole, foot, top, late = (labels.new(n) for n in ("vh", "vi", "vj", "vr"))
     ins, outs = (tuple(labels.new(n) for _ in strips) for n in ("vk", "vl"))
-    before = "black@0" if frame.clear else "black"
-    padded = (
-        _crop(w, band, 0, h - band),
-        Filter("pad", (f"iw+{late[0]}", "ih", str(late[0]), "0", before)),
-        Filter("split", (str(len(strips)),)),
-    )
     each = (
-        Chain((_crop(w, len(rows), late[0] - by, rows[0]),), (one,), (out,))
-        for (_, rows), by, one, out in zip(strips, late, ins, outs, strict=True)
+        Chain((_crop(f"iw-{most}", str(len(rows)), str(most - by), str(rows[0])),), (one,), (out,))
+        for (by, rows), one, out in zip(strips, ins, outs, strict=True)
     )
+    # each cut by the frame's own size: a stream's may change midway
     chains = (
         *graph.then(Filter("split")).end((whole, foot)),
-        Chain((_crop(w, h - band, 0, 0),), (whole,), (top,)),
-        Chain(padded, (foot,), ins),
+        Chain((_crop("iw", f"ih-{band}", "0", "0"),), (whole,), (top,)),
+        *_begun(
+            Open((foot,), (_crop("iw", str(band), "0", f"ih-{band}"),)), most, frame, labels
+        ).end((late,)),
+        Chain((Filter("split", (str(len(strips)),)),), (late,), ins),
         *each,
     )
     return Open((top, *outs), (Filter("vstack", (("inputs", str(1 + len(strips))),)),), chains)
 
 
-def _crop(width: int, height: int, x: int, y: int) -> Filter:
-    return Filter("crop", tuple(map(str, (width, height, x, y))))
+def _begun(graph: Open, by: int, frame: Frame, labels: Labels) -> Open:
+    """Black for ``by`` columns before it: as clear as each row begins, a transparent picture's."""
+    before = Filter("pad", (f"iw+{by}", "ih", str(by), "0", "black"))
+    if not frame.clear:
+        return graph.then(before)
+    black, edge, smeared = (labels.new(n) for n in ("vs", "vt", "vu"))
+    chains = (
+        *graph.then(before, Filter("split")).end((black, edge)),
+        Chain(
+            (Filter("fillborders", (("left", str(by)), ("mode", "smear"))),), (edge,), (smeared,)
+        ),
+    )
+    return Open((black, smeared), (_planes("0001", "0123"),), chains)
+
+
+def _crop(width: str, height: str, x: str, y: str) -> Filter:
+    return Filter("crop", (width, height, x, y))

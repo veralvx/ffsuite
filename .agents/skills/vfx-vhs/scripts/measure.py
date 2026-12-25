@@ -139,9 +139,7 @@ def clipped() -> None:
     still("in.mkv", "lum=81:cb=90:cr=240")
     ffmpeg("-i", "in.mkv", "-vf", drawn, "-c:v", "ffv1", "o.mkv")
     level = planes("o.mkv")[:, 2].mean()
-    print(f"{'ok  ' if level < 220 else 'DIFF'} noise on the picture: Cr 240 comes out {level:.0f}")
-    if level >= 220:
-        FAILED.append("clipped")
+    check("noise on the picture: Cr 240 comes out", level, 197, 3)
 
 
 def alpha() -> None:

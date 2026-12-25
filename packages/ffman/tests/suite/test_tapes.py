@@ -13,6 +13,7 @@ from tests.support.measures import Image, frames_of, rgba
 from tests.support.media import drawn, ff, probe
 
 FFV1: Final = ("-c:v", "ffv1")
+H264: Final = ("-c:v", "libx264", "-pix_fmt", "yuv420p", "-frames:v", "4")
 HIGH: Final = 52.856 * 3 / 4  # us a line plays in as wide as the picture is high
 HALF: Final = math.sqrt(0.5)  # -3 dB, an amplitude's
 
@@ -30,7 +31,7 @@ def taped(
     """Four frames of a still ``picture`` (geq's) on tape: Y, Cb and Cr, of 8 bits."""
     w, h = size
     still = ",".join((f"color=gray:s={w}x{h}:r=10:d=0.4", f"format={pix}", f"geq={picture}", *more))
-    held = drawn("in.mkv", still, *FFV1, "-color_range", tag)
+    held = drawn("in.mkv", still, *FFV1, "-frames:v", "4", "-color_range", tag)
     assert ff(capsys, "-i", held, "--vfx", "vhs", "-o", "out.mkv", "-y")[0] == 0
     return frames_of("ffmpeg", "out.mkv", "yuv444p16le", (3, h, w), 4) / 256
 
@@ -109,11 +110,20 @@ def test_a_full_range_pictures_noise_is_as_strong(capsys: pytest.CaptureFixture[
 
 
 def test_the_depth_is_kept(capsys: pytest.CaptureFixture[str]) -> None:
-    ramp = "lum='64+876*X/W':cb=512:cr=512"
-    _ = taped(capsys, (640, 480), ramp, pix="yuv444p10le")
-    out = ("yuv444p16le", (3, 480, 640), 1)
-    fours = np.remainder(np.rint(frames_of("ffmpeg", "out.mkv", *out)[:, 0] / 64), 4)
-    assert np.count_nonzero(fours) / fours.size == pytest.approx(3 / 4, abs=0.02)  # 8 bits: none
+    """Greys a code of 10 bits apart are a quarter of 8's, at each pixel: their noise is the same."""
+    lower, upper = (
+        taped(capsys, (640, 480), f"lum={code}:cb=512:cr=512", pix="yuv444p10le")[:, 0]
+        for code in (512, 513)
+    )
+    assert np.abs(upper - lower - 0.25)[:, :460].max() < 0.02
+
+
+def test_the_lower_halfs_noise_is_its_own(capsys: pytest.CaptureFixture[str]) -> None:
+    """Less itself half the height away, its lower half was the upper's negative."""
+    light = taped(capsys, (640, 480), "lum=128:cb=128:cr=128")[:, 0]
+    upper, lower = light[:, :200], light[:, 240:440]
+    shared = float(((upper - upper.mean()) * (lower - lower.mean())).mean())
+    assert shared / (spread(upper) * spread(lower)) == pytest.approx(0, abs=0.05)
 
 
 def edge(line: Image) -> float:
@@ -166,7 +176,7 @@ def test_colours_hidden_under_a_clear_part_stay_hidden(
     def out(hidden: int) -> Image:
         planes = f"r='255*lt({disc},90)':g='{hidden}*gte({disc},90)':b=0:a='255*lt({disc},90)'"
         picture = f"color=black:s=320x360,format=rgba,geq={planes}"
-        held = drawn("in.png", picture, "-frames:v", "1", "-pix_fmt", pix)
+        held = drawn("in.png", picture, "-pix_fmt", pix)
         assert ff(capsys, "-i", held, "--vfx", "vhs", "-o", "out.png", "-y")[0] == 0
         return rgba("ffmpeg", "out.png", (320, 360)).astype(np.float64)
 
@@ -190,9 +200,43 @@ def test_a_pixels_shape_past_all_reason(capsys: pytest.CaptureFixture[str], sar:
     _ = taped(capsys, (64, 480), "lum=128:cb=128:cr=128", f"setsar={sar}")
 
 
+def test_a_shapes_edge_is_of_its_own_colour(capsys: pytest.CaptureFixture[str]) -> None:
+    """A red square, red under its clear ground too: red to its edge, as clear as the light is soft."""
+    square = "r=255:g=0:b=0:a='255*between(X,160,480)*between(Y,100,400)'"
+    held = drawn("in.png", f"color=black:s=640x480,format=rgba,geq={square}")
+    assert ff(capsys, "-i", held, "--vfx", "vhs", "-o", "out.png", "-y")[0] == 0
+    pixels = rgba("ffmpeg", "out.png", (640, 480)).astype(np.float64)
+    across = mean(pixels[150:350, 159:482], 0)  # to where it is a tenth clear
+    assert np.abs(across[:, :3] - np.array([253, 1, 1])).max() < 4
+
+
+@pytest.mark.parametrize(("pix", "out"), [("rgba", "png"), ("yuva444p10le", "mkv")])
+def test_an_opaque_picture_stays_opaque(
+    capsys: pytest.CaptureFixture[str], pix: str, out: str
+) -> None:
+    """Though its format holds an alpha: black before the moved rows, not a hole."""
+    codec = FFV1 if out == "mkv" else ()
+    held = drawn(f"in.{out}", f"testsrc2=s=300x240,format={pix}", *codec)
+    assert ff(capsys, "-i", held, "--vfx", "vhs", "-o", f"out.{out}", "-y")[0] == 0
+    pixels = rgba("ffmpeg", f"out.{out}", (300, 240))
+    assert int(pixels[..., 3].min()) == 255
+    assert int(pixels[-3, :20, :3].max()) < 40
+
+
+def test_a_size_that_changes_midway(capsys: pytest.CaptureFixture[str], ffprobe: str) -> None:
+    sizes = [
+        Path(drawn(f"{w}.ts", f"testsrc2=s={w}x{h}:r=10:d=0.4", *H264)).read_bytes()
+        for w, h in ((320, 240), (160, 120))
+    ]
+    for joined in (sizes, sizes[::-1]):
+        _ = Path("in.ts").write_bytes(b"".join(joined))
+        assert ff(capsys, "-i", "in.ts", "--vfx", "vhs", "-o", "out.mkv", "-y")[0] == 0
+        assert len(probe(ffprobe, "out.mkv", "packet=stream_index").splitlines()) == 8
+
+
 @pytest.mark.parametrize("pix", ["rgb24", "rgba"])
 def test_an_images_profile_is_kept(capsys: pytest.CaptureFixture[str], pix: str) -> None:
-    held = drawn("in.png", f"testsrc2=s=64x480,format={pix},iccgen", "-frames:v", "1")
+    held = drawn("in.png", f"testsrc2=s=64x480,format={pix},iccgen")
     assert ff(capsys, "-i", held, "--vfx", "vhs", "-o", "out.png", "-y")[0] == 0
     assert b"iCCP" in Path("out.png").read_bytes()
 
