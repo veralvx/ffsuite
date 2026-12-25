@@ -223,12 +223,6 @@ to = "media, guessed = cue_media(o.input, source, fmt, None)"
 why = "the fallback is for no path: the input is one"
 
 [[equivalent]]
-in = "ffman.jobs.convert.passes.effects"
-from = "palette = None"
-to = "palette = \"\""
-why = "unread without a dither, which sets it"
-
-[[equivalent]]
 in = "ffman.jobs.convert.youtube.run"
 from = "o, runner, media, \"mp4\""
 to = "o, runner, media, None"

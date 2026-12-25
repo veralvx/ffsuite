@@ -84,6 +84,14 @@ def test_each_keyframe_by_its_number(count: int) -> None:
     assert [n for n in near if drop(n)] == [*cuts]
 
 
+def test_past_32_numbers_are_halved() -> None:
+    def keys(count: int) -> str:
+        return melted(scenes(Fraction(25), 100, *range(1, count + 1)), None)["force_key_frames"]
+
+    assert "if(" not in keys(32)
+    assert keys(33).startswith("expr:if(lt(n,17),not((n-1)*")
+
+
 def test_a_mosh_that_never_heals() -> None:
     assert melted(scenes(Fraction(25), 100, 20, 30), None) == {
         "force_key_frames": "expr:not((n-20)*(n-30))",
@@ -118,6 +126,22 @@ def test_the_rate_the_frames_keep_to(
     rate: Fraction, told: Rational | None, base: Rational | None, kept: Fraction
 ) -> None:
     assert scenes(rate, 200, 20).rate(video(told, base)) == kept
+
+
+def test_the_rate_is_told_before_it_is_measured() -> None:
+    """Matroska's times are whole milliseconds: 199 frames of 8.3 s measure 23.976 a little off."""
+    rounded = tuple(Fraction(round(1000 * n / Fraction(24000, 1001)), 1000) for n in range(200))
+    found = Scenes(rounded, (20,))
+    assert found.rate(video(FILM, None)) == Fraction(24000, 1001)
+    assert found.rate(video(None, FILM)) == Fraction(24000, 1001)
+    measured = found.rate(video(None, None))
+    assert measured != Fraction(24000, 1001)
+    assert measured == pytest.approx(24000 / 1001, abs=0.002)
+
+
+def test_a_late_pictures_rate_is_measured_from_its_start() -> None:
+    late = Scenes(tuple(at + 2 for at in scenes(Fraction(30), 200).times), (20,))
+    assert late.rate(video(None, None)) == 30
 
 
 @pytest.mark.parametrize(("moved", "kept"), [("0.009", True), ("0.01", False), ("-0.01", False)])

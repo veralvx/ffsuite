@@ -91,7 +91,7 @@ def effects(
     )
     inputs = [*begun.inputs]
     colours = dithered(o.effects)
-    palette = f"{1 + inputs.count('-i')}:v" if colours is not None else None
+    palette = f"{1 + inputs.count('-i')}:v"  # the dither's, if asked
     graph = chain(fx, begun.graph, restore=restore, stages=begun.stages, palette=palette)
     if colours is not None:  # after the chain, before the render, as bash's fx_palette
         before = before_dither(fx, begun.alone, begun.stages)
@@ -135,7 +135,7 @@ def _moshed(  # noqa: PLR0913, PLR0917 -- the pass's own: a class of them would 
     encoder = [*CODEC]
     for option, text in melted(scenes, asked(request, "seconds")).items():
         given = runner.workdir / f"{option}.txt"
-        _ = given.write_text(text, encoding="utf-8")
+        _ = given.write_bytes(text.encode())
         encoder += [f"-/{option}", str(given)]
     runner.ffmpeg([*source, *render.mapped(ticked), *encoder, moshed])
     back = resumed(scenes, fx.frame)
