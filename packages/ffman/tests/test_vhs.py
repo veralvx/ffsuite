@@ -7,7 +7,7 @@ from itertools import pairwise
 from typing import Final, cast
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from ffman.effects import parse_specs
@@ -58,6 +58,7 @@ def test_finer_than_a_pixel_is_all_but_whole() -> None:
     assert left(float(first[1]), 0.5) > 0.98  # of a pixel's own finest
 
 
+@settings(deadline=None)  # its time is the machine's: a loaded one's no failure
 @given(st.integers(2, 4400), st.fractions(Fraction(1, 4), 4, max_denominator=20))
 def test_the_head_switching_is_the_bottom_7_of_480_lines(height: int, sar: Fraction) -> None:
     width = 320
