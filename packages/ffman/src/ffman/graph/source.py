@@ -104,8 +104,11 @@ def depth(video: Video) -> int:
 def full_range(video: Video) -> bool:
     """Whether a YUV's or a grey's codes run from the first to the last, as a JPEG's do.
 
-    An RGB's do too, but its YUV is limited unless asked.
+    A grey's do unless said limited, as swscale takes it. An RGB's do too, but its YUV is limited
+    unless asked.
     """
+    if video.pixels.startswith(("gray", "ya")):
+        return video.color_range != "tv"
     said = video.color_range == "pc" or video.pixels.startswith("yuvj")
     return said and _RGB.search(video.pixels) is None
 

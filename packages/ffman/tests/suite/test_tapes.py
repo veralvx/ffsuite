@@ -123,6 +123,15 @@ def test_a_full_range_stays(capsys: pytest.CaptureFixture[str], ffprobe: str, co
     assert float(light[:, 474, :8].max()) < 8
 
 
+def test_a_grey_of_no_range_is_full(capsys: pytest.CaptureFixture[str]) -> None:
+    """As ffmpeg takes one: as light after. An AVI's says none."""
+    held = drawn("in.avi", "color=gray:s=320x240:r=10:d=0.4,format=gray,geq=lum=250", *FFV1)
+    light = frames_of("ffmpeg", held, "gray", (240, 320), 1)
+    assert ff(capsys, "-i", held, "--vfx", "vhs", "-o", "out.avi", "-y")[0] == 0
+    out = frames_of("ffmpeg", "out.avi", "gray", (240, 320), 1)
+    assert mean(out[:, :220], (0, 1, 2)) == pytest.approx(light.mean(), abs=0.4)
+
+
 def test_the_depth_is_kept(capsys: pytest.CaptureFixture[str]) -> None:
     """Greys a code of 10 bits apart are a quarter of 8's, at each pixel: their noise is the same."""
     lower, upper = (
@@ -180,9 +189,11 @@ def test_the_head_switching_bends_back(capsys: pytest.CaptureFixture[str], heigh
     assert float(rows[1066, :120].mean()) == pytest.approx(16, abs=1)
 
 
-@pytest.mark.parametrize("pix", ["rgba", "rgba64be"])
+@pytest.mark.parametrize(
+    ("pix", "ext"), [("rgba", "png"), ("rgba64be", "png"), ("gbrap16le", "mkv")]
+)
 def test_colours_hidden_under_a_clear_part_stay_hidden(
-    capsys: pytest.CaptureFixture[str], pix: str
+    capsys: pytest.CaptureFixture[str], pix: str, ext: str
 ) -> None:
     """A red disc on a clear green is the one on a clear black, its foot moved with it."""
     disc = "hypot(X-160,Y-270)"  # to the last row
@@ -190,9 +201,9 @@ def test_colours_hidden_under_a_clear_part_stay_hidden(
     def out(hidden: int) -> Image:
         planes = f"r='255*lt({disc},90)':g='{hidden}*gte({disc},90)':b=0:a='255*lt({disc},90)'"
         picture = f"color=black:s=320x360,format=rgba,geq={planes}"
-        held = drawn("in.png", picture, "-pix_fmt", pix)
-        assert ff(capsys, "-i", held, "--vfx", "vhs", "-o", "out.png", "-y")[0] == 0
-        return rgba("ffmpeg", "out.png", (320, 360)).astype(np.float64)
+        held = drawn(f"in.{ext}", picture, *(FFV1 if ext == "mkv" else ()), "-pix_fmt", pix)
+        assert ff(capsys, "-i", held, "--vfx", "vhs", "-o", f"out.{ext}", "-y")[0] == 0
+        return rgba("ffmpeg", f"out.{ext}", (320, 360)).astype(np.float64)
 
     on_green, on_black = out(255), out(0)
     alpha = on_black[..., 3]

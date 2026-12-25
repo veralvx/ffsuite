@@ -71,7 +71,8 @@ def build(graph: Open, _request: Request, frame: Frame, labels: Labels) -> Open:
     ranged = Filter("scale", (("out_range", "pc" if full_range(frame.video) else "tv"),))
     held = _CLEAR if frame.clear else _DEEP
     named, own, hiss, noise, picture = (labels.new(n) for n in ("vq", "va", "vb", "vc", "vd"))
-    deep = (*packed(frame.video), ranged, Filter("format", (held,)))
+    between = () if frame.clear else packed(frame.video)  # of no alpha
+    deep = (*between, ranged, Filter("format", (held,)))
     split = graph.then(*deep, Filter("split", ("3",))).end((named, own, hiss))
     made = _noise(Open((hiss,), (), split), frame, labels).end((noise,))
     taped = _switched(_softened(Open((own,), (), made), frame, labels), frame, labels)
@@ -188,7 +189,7 @@ def _left(across: float, down: float) -> float:
 
     A step's response is 1 / (1 + s (1 - cos w)), s its sigma's square over the steps (vf_gblur.c).
     """
-    n = 4096
+    n = 4096  # turns of the circle: past any blur's own length, so their mean is the integral
     turns = [math.cos(2 * math.pi * k / n) for k in range(n)]
     powers = (
         math.fsum((1 + sigma**2 / STEPS * (1 - turn)) ** (-2 * STEPS) for turn in turns) / n

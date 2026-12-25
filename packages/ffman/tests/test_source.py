@@ -132,7 +132,7 @@ def test_the_colours_names_a_merge_is_given(
 
 @pytest.mark.ffmpeg
 def test_every_full_range(ffprobe: str) -> None:
-    """Said full, each format but an RGB's is; said nothing, a JPEG's alone."""
+    """Said full, each format but an RGB's is; said nothing, a JPEG's and a grey's."""
     shown = tool(ffprobe, "-v", "error", "-show_pixel_formats", "-of", "json")
     formats = cast("dict[str, list[dict[str, object]]]", json.loads(shown))["pixel_formats"]
     seen = 0
@@ -143,7 +143,7 @@ def test_every_full_range(ffprobe: str) -> None:
         held = replace(video(), pix_fmt=name)
         rgb = bool(flags["rgb"] or flags["palette"])
         assert full_range(replace(held, color_range="pc")) is not rgb, name
-        assert full_range(held) is name.startswith("yuvj"), name
+        assert full_range(held) is name.startswith(("yuvj", "gray", "ya")), name
         assert full_range(replace(held, color_range="tv")) is name.startswith("yuvj"), name
         seen += 1
     assert seen > 200
