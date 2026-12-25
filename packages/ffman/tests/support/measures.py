@@ -217,9 +217,9 @@ def effect_property(ffmpeg: str, ffprobe: str, name: str, out: str, ref: str) ->
     if name == "blur":  # a sharp edge widens
         r0, r1 = rise(bm.mean(-1)), rise(am.mean(-1))
         return r1 > r0 + 3, f"edge rise {r0:.0f} -> {r1:.0f} px"
-    if name == "vhs":  # tape noise (its bandwidth is measured at 1080 lines)
+    if name == "vhs":  # its noise is there: half of it is cut off on black and white (test_tapes)
         noise = _mean(a.std(0))
-        return noise > 2, f"frame-to-frame noise {noise:.2f}"
+        return noise > 1, f"frame-to-frame noise {noise:.2f}"
     if name == "crt":  # no geometry (televisions corrected it): the box's edge stays at x=200
 
         def column(rows: slice) -> float:

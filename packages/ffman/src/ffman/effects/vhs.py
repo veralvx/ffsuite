@@ -58,9 +58,9 @@ _SETTLED: Final = Fraction(2, 3)
 _FURTHEST: Final = 255  # chromashift's
 _GREY: Final = 0b0001  # gblur's planes
 _COLOURED: Final = 0b0110
+_ALPHA: Final = 0b1000
 _DEEP: Final = "yuv444p16le"
 _CLEAR: Final = "yuva444p16le"
-_ALPHA: Final = 0b1000
 
 
 def build(graph: Open, _request: Request, frame: Frame, labels: Labels) -> Open:
