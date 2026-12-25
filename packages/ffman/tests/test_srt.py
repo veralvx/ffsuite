@@ -3,6 +3,7 @@ its codec, so the track holds it exactly (decisions.md, "Attached text")."""
 
 import json
 import re
+from fractions import Fraction
 from pathlib import Path
 from typing import Final, cast
 
@@ -34,6 +35,7 @@ def cue(text: str) -> str:
         # \{; any other { and every backslash and < before a word joiner
         ("srt", "a {text} b", f"a \\{{{WJ}text}} b"),
         ("srt", "{a} {b", f"\\{{{WJ}a}} {{{WJ}b"),
+        ("srt", "a}{b", f"a}}{{{WJ}b"),  # the one just past the last } too
         ("srt", "a{\\b c", f"a{{{WJ}\\{WJ}b c"),
         ("srt", "a \\N b \\h c\\x", f"a \\{WJ}N b \\{WJ}h c\\{WJ}x"),
         ("srt", "<b>x</b> 1 < 2 & &amp;", f"<{WJ}b>x<{WJ}/b> 1 <{WJ} 2 & &amp;"),
@@ -51,6 +53,32 @@ def cue(text: str) -> str:
 )
 def test_each_text_is_written_for_its_codec(codec: str, text: str, written: str) -> None:
     assert srt((Chunk(0, 1000, text, ""),), None, codec=codec) == cue(written)
+
+
+@pytest.mark.parametrize(
+    ("ms", "written"),
+    [
+        (999, "00:00:00,999"),
+        (60_000, "00:01:00,000"),
+        (3_599_999, "00:59:59,999"),
+        (3_600_000, "01:00:00,000"),
+        (360_000_000, "100:00:00,000"),
+    ],
+)
+def test_a_time_is_hours_minutes_seconds_and_milliseconds(ms: int, written: str) -> None:
+    timing = srt((Chunk(0, ms, "x", ""),), None, codec="srt").split("\n")[1]
+    assert timing == f"00:00:00,000 --> {written}"
+
+
+@pytest.mark.parametrize("end", [1, 1000])
+def test_no_cue_is_past_the_medias_end(end: int) -> None:
+    """One at it or after it dropped, one over it cut there; what is before it kept, wherever."""
+    chunks = (Chunk(0, end + 5, "over", ""), Chunk(end, end + 1, "at", ""), Chunk(0, end, "to", ""))
+    kept = srt(chunks, Fraction(end, 1000), codec="srt")
+    until = f"00:00:0{end // 1000},{end % 1000:03d}"
+    assert kept == "".join(
+        f"{n}\n00:00:00,000 --> {until}\n{text}\n\n" for n, text in ((1, "over"), (2, "to"))
+    )
 
 
 # what a text may hold that a SubRip reader reads: ASS's escapes and tags, MicroDVD's style, a

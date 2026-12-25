@@ -2,7 +2,7 @@
 
 import pytest
 
-from ffman.subs.breaks import SKIPPED, breakable, is_wide, segments
+from ffman.subs.breaks import SKIPPED, breakable, is_wide, joined, segments
 
 
 @pytest.mark.parametrize(
@@ -173,6 +173,32 @@ def test_unicode_is_15_1_whatever_the_python(text: str, units: list[str]) -> Non
     """Python 3.15's unicodedata is Unicode 17.0, 3.14's 16.0: ffman reads its own 15.1 tables,
     so a subtitle breaks alike under any."""
     assert segments(text)[0] == units
+
+
+@pytest.mark.parametrize(
+    ("c", "wide"),
+    [("\u10ff", False), ("\u1100", True), ("\u115f", True), ("\u1160", False)],
+)
+def test_the_first_wide_range_is_hanguls_leading_letters(c: str, *, wide: bool) -> None:
+    """U+1100..115F (EastAsianWidth.txt), its first and its last in it."""
+    assert is_wide(c) is wide
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "nothing"),
+    [
+        ("日", "本", True),
+        ("A日\u200e\u200f", "本", True),  # what libass skips passed over, no further
+        ("日A\u200e", "本", False),
+        ("日", "\u200e本", True),
+        ("", "本", False),  # a text's first: nothing before it to join
+        ("日", "", False),
+    ],
+)
+def test_a_line_break_between_two_ideographs_is_nothing(
+    before: str, after: str, *, nothing: bool
+) -> None:
+    assert joined(f"{before}\n{after}", len(before), len(before) + 1) is nothing
 
 
 def test_a_trigram_is_not_wide_whatever_the_python() -> None:

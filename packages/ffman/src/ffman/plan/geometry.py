@@ -42,7 +42,7 @@ def displayed(video: Video | None, path: str) -> Displayed:
         sar = Fraction(given.num, given.den)
         w = round_half_up(w * sar)
     # bash: ${r%%.*} then ${r#-} -- the integer part, one leading minus off
-    turned = (video.rotation or "").split(".", 1)[0].removeprefix("-") in ("90", "270")
+    turned = (video.rotation or "").partition(".")[0].removeprefix("-") in ("90", "270")
     if turned:
         return Displayed(width=h, height=w, frame_width=h, frame_height=w0, sar=1 / sar)
     return Displayed(width=w, height=h, frame_width=w0, frame_height=h, sar=sar)

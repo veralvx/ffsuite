@@ -58,6 +58,7 @@ def test_round_half_up_is_the_nearest_halves_up(x: Fraction) -> None:
         (Fraction(1, 3), None),
         (Fraction(7), "7"),
         (Fraction(-1, 20), "-0.05"),
+        (Fraction(1, 10**30), f"0.{'0' * 29}1"),  # past a double's digits
     ],
 )
 def test_a_finite_decimal_when_its_denominator_is_twos_and_fives(

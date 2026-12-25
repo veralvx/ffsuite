@@ -111,7 +111,17 @@ def test_target_size_as_bash(
             "16:9",
             "--width 1280 and --height 700 are 64:35, which is not the requested --aspect-ratio 16:9",
         ),
+        (  # 2 px from the ratio, by either side: past the rule's 1
+            (1920, 1080),
+            102,
+            100,
+            "1:1",
+            "--width 102 and --height 100 are 51:50, which is not the requested --aspect-ratio 1:1",
+        ),
         ((4001, 3), 1, None, None, "computed size 1x0 is not usable"),
+        ((3, 4001), None, 1, None, "computed size 0x1 is not usable"),
+        ((1920, 1080), 640, None, "16:0", "--aspect-ratio parts must be positive: 16:0"),
+        ((1920, 1080), 640, None, "0:9", "--aspect-ratio parts must be positive: 0:9"),
         # the ratio exact at any size (bash cut "%.6g" to six characters: 123456:1, 1.2345:1)
         (
             (1920, 1080),
@@ -178,7 +188,8 @@ def test_sar_widens_the_display_and_is_kept() -> None:
         720,
         Fraction(32, 27),
     )  # 720 * 32/27 = 853.3
-    for sar in ("1:1", "0:1", "N/A", None):
+    assert displayed(video_stream(720, 480, sar="1:2"), "f").sar == Fraction(1, 2)
+    for sar in ("1:1", "0:1", "1:0", "N/A", None):
         assert displayed(video_stream(720, 480, sar=sar), "f").sar == 1
 
 
