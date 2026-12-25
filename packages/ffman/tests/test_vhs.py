@@ -2,6 +2,7 @@
 
 import math
 import re
+from dataclasses import replace
 from fractions import Fraction
 from itertools import pairwise
 from typing import Final, cast
@@ -20,9 +21,18 @@ HIGH: Final = 52.856 * 3 / 4  # us a line plays in as wide as the picture is hig
 SQUARE: Final = Fraction(1)
 
 
-def tape(width: int, height: int, sar: Fraction = SQUARE, *, clear: bool = False) -> str:
+def tape(
+    width: int,
+    height: int,
+    sar: Fraction = SQUARE,
+    *,
+    clear: bool = False,
+    pix_fmt: str | None = None,
+    said: str | None = None,
+) -> str:
     (asked,) = parse_specs(["vhs"])
-    frame = Frame(width, height, sar, video(), clear=clear)
+    source = replace(video(), pix_fmt=pix_fmt, color_range=said)
+    frame = Frame(width, height, sar, source, clear=clear)
     return build(Open(("0:v:0",)), asked, frame, Labels()).close("v").render()
 
 
@@ -121,6 +131,35 @@ def test_the_noises_strength() -> None:
         power = math.prod(math.fsum(left(s, k / of) ** 2 for k in range(of)) / of for s in pair)
         assert gain * white * math.sqrt(power) == pytest.approx(level, rel=1e-6)
     assert gains[1] == gains[2]
+
+
+@pytest.mark.parametrize(
+    ("pix_fmt", "said", "full"),
+    [
+        ("yuv420p", None, False),
+        ("yuv420p", "tv", False),
+        ("yuv420p", "pc", True),
+        ("yuvj420p", None, True),
+        ("gray", "tv", True),
+        ("ya8", None, True),
+        ("gbrp", "pc", False),
+    ],
+)
+def test_the_range_is_the_sources(pix_fmt: str, said: str | None, *, full: bool) -> None:
+    """And the noise as far under it: by 255 steps of a full one, not 219 and 224."""
+    graph = tape(1440, 1080, pix_fmt=pix_fmt, said=said)
+    assert f"scale=out_range={'pc' if full else 'tv'}," in graph
+    gains = numbers(r"[yuv]=32768\+\(val-32768\)\*([\d.]+)", graph)
+    limited = numbers(r"[yuv]=32768\+\(val-32768\)\*([\d.]+)", tape(1440, 1080))
+    wide = (255 / 219, 255 / 224, 255 / 224) if full else (1, 1, 1)
+    for (gain,), (of,), by in zip(gains, limited, wide, strict=True):
+        assert gain == pytest.approx(of * by, rel=1e-6)
+
+
+def test_a_deep_rgbs_step_between_has_no_alpha() -> None:
+    """So a transparent one's goes without (``graph.source.PACKED``)."""
+    assert "]format=rgb48le,scale=" in tape(640, 480, pix_fmt="gbrap16le")
+    assert "rgb48le" not in tape(640, 480, pix_fmt="gbrap16le", clear=True)
 
 
 def test_a_pixel_shape_past_a_floats_cosine() -> None:

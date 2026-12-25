@@ -14,6 +14,7 @@ from ffman.effects.spec import Effect, Request, Stage
 from ffman.graph import Chain, Filter, Labels, Open
 from ffman.graph.light import STEPS, gaussian, with_profile
 from ffman.graph.source import full_range, packed
+from ffman.media.probe import Video
 from ffman.values import round_half_up
 
 EFFECT: Final = Effect("vhs", Stage.TAPE, "a VHS tape: its bandwidth, noise and head switching")
@@ -68,7 +69,7 @@ _CLEAR: Final = "yuva444p16le"
 def build(graph: Open, _request: Request, frame: Frame, labels: Labels) -> Open:
     """The picture through the tape, then its noise."""
     # its own: swscale's limited, of a full one's 8 bits in 16, is a 256th dark (9.0.2; measured)
-    ranged = Filter("scale", (("out_range", "pc" if full_range(frame.video) else "tv"),))
+    ranged = Filter("scale", (("out_range", "pc" if _full(frame.video) else "tv"),))
     held = _CLEAR if frame.clear else _DEEP
     named, own, hiss, noise, picture = (labels.new(n) for n in ("vq", "va", "vb", "vc", "vd"))
     between = () if frame.clear else packed(frame.video)  # of no alpha
@@ -80,6 +81,11 @@ def build(graph: Open, _request: Request, frame: Frame, labels: Labels) -> Open:
     played = Open((picture, noise), (added,), taped.end((picture,)))
     # vstack's frames say nothing of the source's: its colours' names, an image's profile
     return with_profile(played, Open((named,)), labels, held)
+
+
+def _full(video: Video) -> bool:
+    """Whether its codes are a full range's: a grey's, whatever is said, as swscale takes it."""
+    return full_range(video) or video.pixels.startswith(("gray", "ya"))
 
 
 def _softened(graph: Open, frame: Frame, labels: Labels) -> Open:
@@ -163,7 +169,7 @@ def _noise(graph: Open, frame: Frame, labels: Labels) -> Open:
         Filter("split"),
     ).end((first, second))
     fine, coarse = _sigmas(frame, _HISS, _ROWS), _sigmas(frame, _COLOUR, _COMBED)
-    luma, colour = _FULL if full_range(frame.video) else _LIMITED
+    luma, colour = _FULL if _full(frame.video) else _LIMITED
     hue = (colour * _COLOUR_NOISE, coarse)
     each = {"y": (luma * _LUMA_NOISE, fine), "u": hue, "v": hue}
     rms = math.sqrt(2 * _TABLES * (_STRENGTH**2 - 1) / 12)
@@ -189,7 +195,7 @@ def _left(across: float, down: float) -> float:
 
     A step's response is 1 / (1 + s (1 - cos w)), s its sigma's square over the steps (vf_gblur.c).
     """
-    n = 4096  # turns of the circle: past any blur's own length, so their mean is the integral
+    n = 4096  # turns of the circle, past a picture's blurs in length: their mean is the integral
     turns = [math.cos(2 * math.pi * k / n) for k in range(n)]
     powers = (
         math.fsum((1 + sigma**2 / STEPS * (1 - turn)) ** (-2 * STEPS) for turn in turns) / n

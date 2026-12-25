@@ -123,12 +123,18 @@ def test_a_full_range_stays(capsys: pytest.CaptureFixture[str], ffprobe: str, co
     assert float(light[:, 474, :8].max()) < 8
 
 
-def test_a_grey_of_no_range_is_full(capsys: pytest.CaptureFixture[str]) -> None:
+@pytest.mark.parametrize("said", [None, "tv", "pc"])
+def test_a_grey_is_full_whatever_is_said(
+    capsys: pytest.CaptureFixture[str], said: str | None
+) -> None:
     """As ffmpeg takes one: as light after. An AVI's says none."""
-    held = drawn("in.avi", "color=gray:s=320x240:r=10:d=0.4,format=gray,geq=lum=250", *FFV1)
+    held = f"in.{'avi' if said is None else 'mkv'}"
+    tag = "" if said is None else f"setparams=range={said},"
+    ranged = () if said is None else ("-color_range", said)
+    _ = drawn(held, f"color=gray:s=320x240:r=10:d=0.4,format=gray,{tag}geq=lum=250", *FFV1, *ranged)
     light = frames_of("ffmpeg", held, "gray", (240, 320), 1)
-    assert ff(capsys, "-i", held, "--vfx", "vhs", "-o", "out.avi", "-y")[0] == 0
-    out = frames_of("ffmpeg", "out.avi", "gray", (240, 320), 1)
+    assert ff(capsys, "-i", held, "--vfx", "vhs", "-o", f"out.{held[3:]}", "-y")[0] == 0
+    out = frames_of("ffmpeg", f"out.{held[3:]}", "gray", (240, 320), 1)
     assert mean(out[:, :220], (0, 1, 2)) == pytest.approx(light.mean(), abs=0.4)
 
 
