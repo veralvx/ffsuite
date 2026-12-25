@@ -63,19 +63,15 @@ def _text(mode: str, look: Callable[[str], Style]) -> str:
     return text + "".join(f"note: {note}\n" for note in notes)
 
 
-def _stamped(width: int, height: int) -> Frame:
-    return Frame.resized(
-        width,
-        height,
-        video(width, height),
-    )
+def _stamped(epoch: int, seconds: Fraction | None, width: int, height: int) -> str:
+    return camcorder.script(epoch, seconds, Frame.resized(width, height, video(width, height)))
 
 
 # 3.2 s from two seconds before noon, 2001-02-03: the marks for all of it, a stamp a second; then
 # from midnight, a second alone, upright
 _STAMPS: Final = {
-    "camcorder": partial(camcorder.script, 981_201_598, Fraction(16, 5), _stamped(1920, 1080)),
-    "camcorder-unknown": partial(camcorder.script, 0, None, _stamped(1080, 1920)),
+    "camcorder": partial(_stamped, 981_201_598, Fraction(16, 5), 1920, 1080),
+    "camcorder-unknown": partial(_stamped, 0, None, 1080, 1920),
 }
 CASES: Final = {
     f"{mode}-{name}": partial(_text, mode, look) for mode in MODES for name, look in _LOOKS.items()
