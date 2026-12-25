@@ -2,9 +2,7 @@
 
 Each builder extends the open graph, in the registry's order -- the order the
 bash ffman ran them (picture, lens and film, the tape; the display after the
-subtitles). Numbers are the bash ffman's text (fmt.calc, fmt.round_int): each
-step read the last one's %.6g text, not the exact value -- stage A's scaffolding,
-which phase 6 replaces with exact arithmetic.
+subtitles).
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -60,8 +58,13 @@ PRE: Final[dict[str, Builder]] = {  # fx_pre's, in the registry's (bash's) order
 }
 # the picture's own that average it, first of PRE's: their alpha with their colours, where kept
 AVERAGING: Final = {name: PRE[name] for name in (blur.EFFECT.name, pixelate.EFFECT.name)}
-# with the lens's and the film's, which draw the alpha too
-_WEIGHED: Final = (*AVERAGING, chromatic_aberration.EFFECT.name, halation.EFFECT.name)
+# with the lens's, the film's and the tape's, which draw the alpha too
+_WEIGHED: Final = (
+    *AVERAGING,
+    chromatic_aberration.EFFECT.name,
+    halation.EFFECT.name,
+    vhs.EFFECT.name,
+)
 POST: Final[dict[str, Builder]] = {crt.EFFECT.name: crt.build}  # fx_post's: after the subtitles
 
 
@@ -206,14 +209,23 @@ def _as_it_is(graph: Open, fx: Effects, stages: frozenset[Stage]) -> tuple[Open,
 def _averaged(graph: Open, fx: Effects) -> tuple[Open, Effects]:
     """A transparent picture through what averages it, its alpha too; and what is left to draw."""
     names = _weighed(fx)
-    first = replace(fx, requests=tuple(r for r in fx.requests if r.effect.name in names))
+    first = replace(
+        fx, requests=tuple(r for r in fx.requests if r.effect.name in names), subtitles=None
+    )
     rest = tuple(r for r in fx.requests if r.effect.name not in names)
 
     def inverted(own: Open, _request: Request, frame: Frame, _: Labels) -> Open:
         video = frame.video
         return _under(fx, own, lambda bare: invert.in_rgb(bare, video), held_in(video))
 
-    builders = {**PRE, invert.EFFECT.name: inverted}  # between two that draw its alpha: under it
+    def stamped(own: Open, request: Request, frame: Frame, labels: Labels) -> Open:
+        held, scripts = held_in(frame.video), _scripts(first)
+        return _under(
+            first, own, lambda bare: camcorder.build(bare, request, frame, labels), held, scripts
+        )
+
+    # before one that draws its alpha: under it, the stamp seen in it too
+    builders = {**PRE, invert.EFFECT.name: inverted, camcorder.EFFECT.name: stamped}
     return apply(builders, first, graph, ALL), replace(fx, requests=rest)
 
 
@@ -228,7 +240,8 @@ def _weighed(fx: Effects) -> set[str]:
 
 def _scripts(fx: Effects) -> list[Filter]:
     """What is drawn on the picture past its own shape: the camcorder's stamp, the subtitles."""
-    stamp = fx.frame.camcorder
+    asked = any(r.effect.name == camcorder.EFFECT.name for r in fx.requests)  # not drawn yet
+    stamp = fx.frame.camcorder if asked else None
     drawn = [] if stamp is None else [fx.frame.ass(stamp.script, stamp.fonts)]
     return drawn if fx.subtitles is None else [*drawn, fx.subtitles]
 

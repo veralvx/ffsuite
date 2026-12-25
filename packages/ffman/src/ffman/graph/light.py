@@ -120,8 +120,8 @@ def coded_in(*, clear: bool) -> str:
 def with_profile(drawn: Open, own: Open, labels: Labels, held: str) -> Open:
     """``drawn``, in the format ``held``, with the ICC profile of ``own``, a picture of its size.
 
-    zscale drops one with the curve, and mergeplanes, lut and lutrgb; blend's frames are its first
-    input's, their pixels here the second's.
+    zscale drops one with the curve, and mergeplanes, vstack, lut and lutrgb; blend's frames are
+    its first input's, their pixels here the second's.
     """
     icc, soft = labels.new("icc"), labels.new("sft")
     kept = own.then(Filter("format", (held,))).end((icc,))

@@ -484,7 +484,7 @@ now -- each checked in the code at phase 5 (G6) -- or why it is gone.
 | `lower`, `usage_resize usage_overlay usage_attach`, `src` | dropped: `str.lower`; the three commands are `convert`'s options now (their old spellings refused, naming the new); the `file:` URL is an f-string where an input is named (`probe.py`, `jobs/convert.py`, `subs/layout.py`) |
 | `ext_of same_file resolve_output finish` | `output.py` |
 | `is_image_ext`, `is_uint is_num` | `plan.py` (`is_image`); `checks.py` |
-| `calc round_int` | `fmt.py` (stage A's number text; phase 6 makes it exact) |
+| `calc round_int` | `fmt.py` (stage A's number text; gone in phase 6) |
 | `round_even plan_dimensions geometry` | `geometry.py` (`round_even`, `target_size`, `displayed`) |
 | `probe pq` | `probe.py` |
 | `resize_filter bblur_sigma`, `bblur_on` | `resize.py`; `jobs/convert_options.py` |

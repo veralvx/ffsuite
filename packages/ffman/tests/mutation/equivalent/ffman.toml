@@ -31,24 +31,6 @@ to = "return found[\"Version\"], found[\"SUMMARY\"]"
 why = "metadata's fields are an email message's: found in any case"
 
 [[equivalent]]
-in = "ffman.fmt.awk_print"
-from = "return f\"{'-' if math.copysign(1, x) < 0 else '+'}{abs(x)}\""
-to = "return f\"{'-' if math.copysign(2, x) < 0 else '+'}{abs(x)}\""
-why = "the sign alone is read: of 2 or of 1, the same"
-
-[[equivalent]]
-in = "ffman.fmt.awk_print"
-from = "return f\"{'-' if math.copysign(1, x) < 0 else '+'}{abs(x)}\""
-to = "return f\"{'-' if math.copysign(1, x) <= 0 else '+'}{abs(x)}\""
-why = "copysign's of 1 is 1 or -1: neither 0 nor between 0 and 1"
-
-[[equivalent]]
-in = "ffman.fmt.awk_print"
-from = "return f\"{'-' if math.copysign(1, x) < 0 else '+'}{abs(x)}\""
-to = "return f\"{'-' if math.copysign(1, x) < 1 else '+'}{abs(x)}\""
-why = "copysign's of 1 is 1 or -1: neither 0 nor between 0 and 1"
-
-[[equivalent]]
 in = "ffman.options.parse"
 from = "token.partition(\"=\") if token.startswith(\"--\") else (token, \"\", \"\")"
 to = "token.partition(\"=\") if token.startswith(\"--\") else (token, \"\", \"XXXX\")"
@@ -143,24 +125,6 @@ in = "ffman.subs.paint.Painter.__init__"
 from = "self.outline if isinstance(highlight, Rectangle) else outline or outline_for(highlight)"
 to = "self.outline if (isinstance(highlight, Rectangle)) and False else outline or outline_for(highlight)"
 why = "a rectangle's is never read: the lit word's fade is a colour's or a motion's"
-
-[[equivalent]]
-in = "ffman.effects.vhs._vhs_noise"
-from = "if s < 0.3:  # noqa: PLR2004 -- bash's: no blur to speak of"
-to = "if s <= 0.3:  # noqa: PLR2004 -- bash's: no blur to speak of"
-why = "the blurs of heights 1 to 16384: none meets the bound (measured)"
-
-[[equivalent]]
-in = "ffman.effects.vhs._vhs_noise"
-from = "while math.sqrt(v / n) > 99:  # noqa: PLR2004 -- noise's highest odd strength (0-100), bash's"
-to = "while math.sqrt(v / n) >= 99:  # noqa: PLR2004 -- noise's highest odd strength (0-100), bash's"
-why = "the blurs of heights 1 to 16384: none meets the bound (measured)"
-
-[[equivalent]]
-in = "ffman.effects.vhs._vhs_noise"
-from = "a += g"
-to = "a -= g"
-why = "the sum is squared: its sign is lost"
 
 [[equivalent]]
 in = "ffman.jobs.convert.remux.run"
@@ -287,6 +251,18 @@ in = "ffman.jobs.convert.options._encoding"
 from = "audio_codec = parsed.value(\"audio_codec\", \"copy\").lower()"
 to = "audio_codec = parsed.value(\"audio_codec\", \"COPY\").lower()"
 why = "lowered at once"
+
+[[equivalent]]
+in = "ffman.effects.stages._averaged"
+from = "first, own, lambda bare: camcorder.build(bare, request, frame, labels), held, scripts"
+to = "first, own, lambda bare: camcorder.build(bare, None, frame, labels), held, scripts"
+why = "the stamp's builder reads neither: every effect's takes them"
+
+[[equivalent]]
+in = "ffman.effects.stages._averaged"
+from = "first, own, lambda bare: camcorder.build(bare, request, frame, labels), held, scripts"
+to = "first, own, lambda bare: camcorder.build(bare, request, frame, None), held, scripts"
+why = "the stamp's builder reads neither: every effect's takes them"
 
 [[equivalent]]
 in = "ffman.graph.Filter.__post_init__"
@@ -503,3 +479,57 @@ in = "ffman.jobs.meta.run._read"
 from = "return Input(Metadata(), empty, empty) if o.input is None else read_input(o.input, runner)"
 to = "return Input(Metadata(), empty, None) if o.input is None else read_input(o.input, runner)"
 why = "it names the keys to unset: of no input, none is there"
+
+[[equivalent]]
+in = "ffman.subs.srt.srt"
+from = "end = clip if clip > 0 and chunk.end > clip else chunk.end"
+to = "end = clip if clip > 0 and chunk.end >= clip else chunk.end"
+why = "where they are equal, either is the end"
+
+[[equivalent]]
+in = "ffman.subs.breaks.joined"
+from = "while start > 0 and text[start - 1] in SKIPPED:"
+to = "while start >= 0 and text[start - 1] in SKIPPED:"
+why = "from 0 on, whatever is read, start is no more than 0: nothing before it, so no"
+
+[[equivalent]]
+in = "ffman.subs.breaks.joined"
+from = "while start > 0 and text[start - 1] in SKIPPED:"
+to = "while start > 1 and text[start - 1] in SKIPPED:"
+why = "the text's first character, skipped, is of no unspaced range: no, as where nothing is before"
+
+[[equivalent]]
+in = "ffman.effects.chromatic_aberration.Side.of"
+from = "pad = min(round_half_up(grown / scale - Fraction(own, 2)), max(_PADDED - own, 0) // 2)"
+to = "pad = min(round_half_up(grown / scale - Fraction(own, 2)), max(_PADDED - own, 1) // 2)"
+why = "half of 1 is 0 too"
+
+[[equivalent]]
+in = "ffman.effects.vhs._left"
+from = "math.fsum((1 + sigma**2 / STEPS * (1 - turn)) ** (-2 * STEPS) for turn in turns) / _TURNS"
+to = "math.fsum((1 + sigma**2 / STEPS * (1 + turn)) ** (-2 * STEPS) for turn in turns) / _TURNS"
+why = "the circle's turns are each other's opposites: the same sum"
+
+[[equivalent]]
+in = "ffman.plan.geometry.displayed"
+from = "turned = (video.rotation or \"\").partition(\".\")[0].removeprefix(\"-\") in (\"90\", \"270\")"
+to = "turned = (video.rotation or \"XXXX\").partition(\".\")[0].removeprefix(\"-\") in (\"90\", \"270\")"
+why = "neither is a quarter turn"
+
+[[equivalent]]
+in = "ffman.plan.geometry.target_size"
+from = "w, h = (long, long / r) if r >= 1 else (long * r, long)"
+to = "w, h = (long, long / r) if r > 1 else (long * r, long)"
+why = "at 1 both sides are the longest"
+
+[[equivalent]]
+in = "ffman.media.probe.Rational.parse"
+from = "num, found, den = (text or \"\").partition(sep)"
+to = "num, found, den = (text or \"\").rpartition(sep)"
+why = "of two separators, one is left in a side: no integer; of none, none is found"
+
+[[equivalent]]
+in = "ffman.media.probe.Rational.parse"
+from = "num, found, den = (text or \"\").partition(sep)"
+to = "num, found, den = (text or \"XXXX\").partition(sep)"
+why = "no separator in it either: none is found"

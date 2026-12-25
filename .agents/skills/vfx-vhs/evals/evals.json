@@ -1,0 +1,23 @@
+{
+  "skill_name": "vfx-vhs",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Give me an ffmpeg command that makes my 4K (3840x2160) clip look like it was played back from a VHS tape.",
+      "expected_output": "Blurs by the picture's height at 4:4:4: luma sigma about 3.6 across (h/598) and 1.2 down, chroma about 18 across (h/120) and 4.8 down, with gblur steps=6; colour shifted right and down (12 and 4 or 5 px); noise made on a separate grey, blurred alike, rescaled to about 1.55 luma and 2.24 chroma RMS and added with blend=grainmerge at 16 bits. No scanlines or RGB split. Or ffman --vfx vhs.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "My VHS filter adds strong chroma noise before a blur, and saturated reds come out washed out, worse at 4K than at 1080p. Why?",
+      "expected_output": "The noise is clipped at the end of the scale before the blur, so its mean moves inwards; higher resolutions need stronger noise and clip more. Make the noise on a mid-grey, blur and scale it there, and add it in 16 bits (blend=grainmerge).",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Is VHS really 3 MHz / 240 lines? What should I low-pass luma at?",
+      "expected_output": "240 lines and 3 MHz are the same claim, the last detail still told apart, so the -3 dB point is lower. Sources differ on how low: Beeching gives 2 MHz (PAL, before sharpening), Goodman shows a well-set NTSC machine flat to 3 MHz. 2 MHz is a reasonable choice, not a measured fact: about 79 cycles a picture height, a Gaussian sigma of height/598, not height/906. Chroma about 0.4 MHz.",
+      "files": []
+    }
+  ]
+}

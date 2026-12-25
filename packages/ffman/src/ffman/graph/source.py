@@ -25,6 +25,7 @@ _PER_PIXEL: Final = {
     "xv36": 12,
     "v30x": 10,
 }
+_RGB: Final = re.compile(r"rgb|bgr|gbr|pal8")  # but a camera's raw mosaic
 # a chroma sample for two or four pixels
 _HALVED: Final = re.compile(r"(?:yuv[aj]?4(?!44)|nv(?!24|42)|p[02]|y21|yuyv|uyvy|uyyv|yvyu|v210)")
 UNSAID: Final = frozenset({"unknown", "reserved"})  # ffprobe's names for no tag
@@ -98,6 +99,15 @@ def depth(video: Video) -> int:
     if named is None:
         return 8
     return _PER_PIXEL.get(named[1]) or int(named[1])
+
+
+def full_range(video: Video) -> bool:
+    """Whether a YUV's or a grey's codes run from the first to the last, as a JPEG's do.
+
+    An RGB's do too, but its YUV is limited unless asked.
+    """
+    said = video.color_range == "pc" or video.pixels.startswith("yuvj")
+    return said and _RGB.search(video.pixels) is None
 
 
 def deep(video: Video) -> bool:

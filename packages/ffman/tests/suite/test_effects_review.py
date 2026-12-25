@@ -9,14 +9,10 @@ import pytest
 
 from ffman.cli import main
 from tests.support.measures import (
-    colour_edge,
     crt_line,
     edge_width,
     halation_tint,
-    head_switching,
     lateral_shift,
-    vhs_noise,
-    vhs_response,
 )
 from tests.support.media import ff, tool
 
@@ -110,43 +106,7 @@ def test_crt_brighter_lines_are_wider(
     assert crt_lines[200][2] < crt_lines[90][2] - 0.1  # shallower gaps
 
 
-def sine_through_vhs(
-    ffmpeg: str, capsys: pytest.CaptureFixture[str], cycles: int, plane: int
-) -> float:
-    """run.sh's vhsresp: a sine of ``cycles`` across 1080 lines on one plane, its amplitude kept."""
-    wave = f"128+100*sin(2*PI*X*{cycles}/1080)"
-    planes = f"lum=128:cb='{wave}':cr=128" if plane else f"lum='{wave}':cb=128:cr=128"
-    _ = tool(
-        *GEN,
-        "-f",
-        "lavfi",
-        "-i",
-        "color=gray:s=1920x1080:r=10:d=1",
-        "-vf",
-        f"format=yuv444p,geq={planes}",
-        "-c:v",
-        "ffv1",
-        "gr.mkv",
-    )
-    assert ff(capsys, "-i", "gr.mkv", "--vfx", "vhs", "-o", "grv.mkv", "-y")[0] == 0
-    return vhs_response(ffmpeg, "grv.mkv", "gr.mkv", plane)
-
-
-@pytest.mark.ffmpeg
-@pytest.mark.usefixtures("here")
-def test_vhs_luma_bandwidth(ffmpeg: str, capsys: pytest.CaptureFixture[str]) -> None:  # S273
-    kept = sine_through_vhs(ffmpeg, capsys, 120, 0)  # 240 TVL: about -3 dB (0.708)
-    assert 0.66 < kept < 0.78, kept
-
-
-@pytest.mark.ffmpeg
-@pytest.mark.usefixtures("here")
-def test_vhs_chroma_bandwidth(ffmpeg: str, capsys: pytest.CaptureFixture[str]) -> None:  # S274
-    kept = sine_through_vhs(ffmpeg, capsys, 15, 1)  # 30 TVL: about -3 dB
-    assert 0.66 < kept < 0.76, kept
-
-
-# -- bar blur at 4:4:4; VHS as the format
+# -- bar blur at 4:4:4
 @pytest.mark.ffmpeg
 @pytest.mark.usefixtures("here")
 def test_a_bar_blurs_colour_as_far_as_detail(
@@ -178,73 +138,3 @@ def test_a_bar_blurs_colour_as_far_as_detail(
     luma = edge("bbl.mkv", "lum='if(lt(X,W/2),60,190)':cb=128:cr=128")
     colour = edge("bbc.mkv", "lum=128:cb='if(lt(X,W/2),60,196)':cr=128")
     assert luma * 0.9 <= colour <= luma * 1.1, (luma, colour)
-
-
-@pytest.mark.ffmpeg
-@pytest.mark.usefixtures("here")
-@pytest.mark.parametrize(
-    ("width", "height"), [pytest.param(640, 360, id="S277"), pytest.param(1920, 1080, id="S278")]
-)
-def test_vhs_noise_is_the_same_at_any_size(
-    ffmpeg: str, capsys: pytest.CaptureFixture[str], width: int, height: int
-) -> None:
-    # 43 dB luma (1.55 RMS), about 40 dB chroma (2.24): within 1.5 dB
-    _ = tool(
-        *GEN,
-        "-f",
-        "lavfi",
-        "-i",
-        f"color=0x808080:s={width}x{height}:r=10:d=0.4",
-        "-c:v",
-        "ffv1",
-        "-pix_fmt",
-        "yuv444p",
-        "vg.mkv",
-    )
-    assert ff(capsys, "-i", "vg.mkv", "--vfx", "vhs", "-o", "vgo.mkv", "-y")[0] == 0
-    luma, chroma = vhs_noise(ffmpeg, "vgo.mkv", width, height)
-    assert 1.31 < luma < 1.84, luma
-    assert 1.89 < chroma < 2.66, chroma
-
-
-@pytest.mark.ffmpeg
-@pytest.mark.usefixtures("here")
-def test_vhs_colour_droops(ffmpeg: str, capsys: pytest.CaptureFixture[str]) -> None:  # S279
-    # the 1H comb smears colour down half a line pair (h/480): 2 px at 1080
-    edge = "format=yuv444p,geq=lum=128:cb='if(lt(Y,H/2),60,196)':cr=128"
-    _ = tool(
-        *GEN,
-        "-f",
-        "lavfi",
-        "-i",
-        "color=gray:s=1920x1080:r=10:d=0.4",
-        "-vf",
-        edge,
-        "-c:v",
-        "ffv1",
-        "vd.mkv",
-    )
-    assert ff(capsys, "-i", "vd.mkv", "--vfx", "vhs", "-o", "vdo.mkv", "-y")[0] == 0
-    moved = colour_edge(ffmpeg, "vdo.mkv") - colour_edge(ffmpeg, "vd.mkv")
-    assert 1.5 < moved < 2.5, moved
-
-
-@pytest.mark.ffmpeg
-@pytest.mark.usefixtures("here")
-def test_vhs_head_switching(ffmpeg: str, capsys: pytest.CaptureFixture[str]) -> None:  # S280
-    # 6.5 H before vertical sync: the bottom 7 of 480 lines (16 of 1080) jump w/50
-    bar = "format=yuv444p,drawbox=x=900:y=0:w=120:h=ih:c=white:t=fill"
-    _ = tool(
-        *GEN,
-        "-f",
-        "lavfi",
-        "-i",
-        "color=black:s=1920x1080:r=10:d=0.4",
-        "-vf",
-        bar,
-        "-c:v",
-        "ffv1",
-        "vb.mkv",
-    )
-    assert ff(capsys, "-i", "vb.mkv", "--vfx", "vhs", "-o", "vbo.mkv", "-y")[0] == 0
-    assert head_switching(ffmpeg, "vbo.mkv") == (16, 24)

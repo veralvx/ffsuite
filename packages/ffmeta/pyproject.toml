@@ -76,8 +76,9 @@ markers = [ # the root's, as each rule here (test_workspace)
 # `just mutation ffmeta` (tests/mutation, ffman's): run from here, on a copy of it in mutants/
 source_paths = ["src/"]
 also_copy = ["README.md"]
-# one seed: a mutant's verdict is the same each run
-pytest_add_cli_args = ["--hypothesis-seed=0", "-p", "no:cacheprovider"]
+# Hypothesis's own profile: the same examples each run, and none failed by the machine's time (past
+# 200 ms, a mutant's equivalent counted as killed)
+pytest_add_cli_args = ["--hypothesis-profile=ci", "-p", "no:cacheprovider"]
 # not what reads the source as written, which mutmut's is not, nor the repository's skills
 pytest_add_cli_args_test_selection = [
     "tests/",

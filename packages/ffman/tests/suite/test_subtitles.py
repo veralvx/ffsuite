@@ -15,7 +15,6 @@ from typing import Final, cast
 
 import pytest
 
-from ffman.fmt import calc
 from ffman.subs.ass import Style, script
 from tests.support.ingesting import ingested
 from tests.support.measures import pop, sync, text_band
@@ -914,12 +913,12 @@ def test_a_raw_stream_has_its_bar_found(
 
 def test_a_tall_block_in_a_tall_bar() -> None:  # S209
     # centred regardless, an 11-line sentence in a 9:16 frame had lines at y 1134..1294
-    bar_y = calc(1080 - 0.3438 * 1080 / 2)
+    # the bar's centre: 1080 - 0.3438 * 1080 / 2
     text = script(
         ingested(fixture("sentences.ojf.json")),
         360,
         640,
-        Style("chunk-word", bar_y=Fraction(bar_y)),
+        Style("chunk-word", bar_y=Fraction("894.348")),
     )[0]
     found: list[tuple[str, str]] = POS.findall(text)
     ys = [float(y) for _, y in found]

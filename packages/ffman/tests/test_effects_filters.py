@@ -100,11 +100,6 @@ def test_each_effect_builds() -> None:
     assert "blend=c0_opacity=0.980392157:c1_opacity=1:c2_opacity=0.925925926" in built(["halation"])
 
 
-def test_vhs_noise_takes_two_passes_at_1080() -> None:
-    assert built(["vhs"], 1920, 1080).count("noise=") == 2  # one pass tops out at strength 99
-    assert built(["vhs"]).count("noise=") == 1
-
-
 def test_crt_at_720_needs_no_rescale() -> None:
     assert ":flags=area,format=gbrp16le,lutrgb" not in built(["crt"], 960, 720)
     assert "scale=320:180:flags=area,format=gbrp16le" in built(["crt"])

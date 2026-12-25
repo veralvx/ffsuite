@@ -707,6 +707,10 @@ JOBS: Final[dict[str, _Job]] = {
     "burn-clear": _j(
         *("-i", "clear.mkv", "--burn-subs", "cues.srt", "--vfx", "camcorder", "-o", "x.mkv")
     ),
+    "burn-clear-taped": _j(
+        *("-i", "clear.mkv", "--burn-subs", "cues.srt", "--vfx", "camcorder"),
+        *("--vfx", "vhs", "-o", "x.mkv"),
+    ),
     "burn-clear-unsaid": _j("-i", "clear-unsaid.mkv", "--burn-subs", "cues.srt"),
     "burn-clear-reserved": _j("-i", "clear-reserved.mkv", "--burn-subs", "cues.srt"),
     "burn-clear-rgb": _j("-i", "clear-rgb.mkv", "--burn-subs", "cues.srt", "--vfx", "invert"),

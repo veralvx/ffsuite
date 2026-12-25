@@ -18,6 +18,7 @@ from ffman.graph.source import (
     deep,
     depth,
     fields_note,
+    full_range,
     grey,
     halved,
     held_in,
@@ -127,6 +128,25 @@ def test_the_colours_names_a_merge_is_given(
 ) -> None:
     held = video(color_primaries=primaries, color_transfer=transfer)
     assert [f.render() for f in tagged(held)] == ([] if said is None else [said])
+
+
+@pytest.mark.ffmpeg
+def test_every_full_range(ffprobe: str) -> None:
+    """Said full, each format but an RGB's is; said nothing, a JPEG's alone."""
+    shown = tool(ffprobe, "-v", "error", "-show_pixel_formats", "-of", "json")
+    formats = cast("dict[str, list[dict[str, object]]]", json.loads(shown))["pixel_formats"]
+    seen = 0
+    for each in formats:
+        name, flags = str(each["name"]), cast("dict[str, int]", each["flags"])
+        if flags["hwaccel"] or flags["bitstream"] or name.startswith(("bayer", "xyz")):
+            continue
+        held = replace(video(), pix_fmt=name)
+        rgb = bool(flags["rgb"] or flags["palette"])
+        assert full_range(replace(held, color_range="pc")) is not rgb, name
+        assert full_range(held) is name.startswith("yuvj"), name
+        assert full_range(replace(held, color_range="tv")) is name.startswith("yuvj"), name
+        seen += 1
+    assert seen > 200
 
 
 @pytest.mark.ffmpeg

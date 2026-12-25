@@ -12,7 +12,7 @@ from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Request, Stage
 from ffman.graph import Filter, Labels, Open
 from ffman.graph.light import HDR, HLG, HLG_WHITE, PQ, WHITE, through
-from ffman.graph.source import depth, opaque, rounded
+from ffman.graph.source import depth, full_range, opaque, rounded
 from ffman.media.probe import Video
 
 EFFECT: Final = Effect("invert", Stage.PICTURE, "invert the colours")
@@ -83,8 +83,7 @@ def as_it_is(video: Video) -> tuple[Filter, ...]:
     if unfit:
         return ()
     bits = depth(video)
-    full = said == "pc" or held.startswith("yuvj")
-    luma = (1 << bits) - 1 if full else _LIMITED << bits - 8
+    luma = (1 << bits) - 1 if full_range(video) else _LIMITED << bits - 8
     others = luma if alike else _CHROMA << bits - 8
     codes = (luma,) if held.startswith("gray") else (luma, others, others)
     return (named, Filter("lut", tuple((f"c{i}", f"{code}-val") for i, code in enumerate(codes))))
