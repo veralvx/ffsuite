@@ -109,6 +109,20 @@ def test_a_full_range_pictures_noise_is_as_strong(capsys: pytest.CaptureFixture[
     assert spread(planes[:, 0, 60:400, 100:-100]) == pytest.approx(255 / 10 ** (43 / 20), rel=0.05)
 
 
+@pytest.mark.parametrize("codec", ["ffv1", "h264", "hevc", "vp9"])
+def test_a_full_range_stays(capsys: pytest.CaptureFixture[str], ffprobe: str, codec: str) -> None:
+    """Said of the output, black its 0; a white of 255, made limited in 16 bits, came out 254."""
+    white = "format=yuv420p,setparams=range=pc,geq=lum=250:cb=128:cr=128"
+    still = f"color=gray:s=320x480:r=10:d=0.4,{white}"
+    held = drawn("in.mkv", still, *FFV1, "-frames:v", "4", "-color_range", "pc")
+    how = ("--vfx", "vhs", "--video-codec", codec)
+    assert ff(capsys, "-i", held, *how, "-o", "out.mkv", "-y")[0] == 0
+    assert probe(ffprobe, "out.mkv", "stream=color_range") == "pc"
+    light = frames_of("ffmpeg", "out.mkv", "gray", (480, 320), 4)
+    assert mean(light[:, :460], (0, 1, 2)) == pytest.approx(250, abs=0.2)
+    assert float(light[:, 474, :8].max()) < 8
+
+
 def test_the_depth_is_kept(capsys: pytest.CaptureFixture[str]) -> None:
     """Greys a code of 10 bits apart are a quarter of 8's, at each pixel: their noise is the same."""
     lower, upper = (
@@ -250,3 +264,29 @@ def test_a_videos_colours_keep_their_names(
     assert ff(capsys, "-i", held, "--vfx", "vhs", "-o", "out.mkv", "-y")[0] == 0
     asked = "stream=pix_fmt,color_range,color_space,color_transfer,color_primaries"
     assert probe(ffprobe, "out.mkv", asked) == f"{pix}xtvxbt2020ncxarib-std-b67xbt2020"
+
+
+@pytest.mark.parametrize("after", [(), ("--vfx", "crt"), ("--burn-subs", "c.srt")], ids=str)
+def test_a_stamp_on_a_clear_part_is_taped(
+    capsys: pytest.CaptureFixture[str], after: tuple[str, ...]
+) -> None:
+    """The camcorder's, seen past the picture's shape: as clear as the two one after the other.
+
+    Drawn under the picture's own alpha it was gone there; counted again after, hard at its edges.
+    """
+    _ = Path("c.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nHello\n")
+    square = "lum=400:cb=512:cr=512:a='1023*between(X,192,448)*between(Y,144,336)'"
+    held = drawn("in.mkv", f"color=black:s=640x480,format=yuva444p10le,geq={square}", *FFV1)
+    stamp = ("--vfx", "camcorder:date=1999-07-04,time=17:30:00")
+
+    def alpha(source: str, out: str, *how: str) -> Image:
+        assert ff(capsys, "-i", source, *how, "-o", out, "-y")[0] == 0
+        return rgba("ffmpeg", out, (640, 480))[..., 3].astype(np.float64)
+
+    _ = alpha(held, "stamped.mkv", *stamp)
+    _ = alpha("stamped.mkv", "taped.mkv", "--vfx", "vhs")
+    apart = alpha("taped.mkv", "apart.mkv", *(after or ("--vfx", "invert")))  # of no alpha
+    at_once = alpha(held, "at_once.mkv", *stamp, "--vfx", "vhs", *after)
+    assert at_once[20:60, 20:120].max() > 250  # PLAY, over a clear part
+    # but the foot, where a burned line keeps off the stamp
+    assert np.abs(at_once - apart)[:400].max() <= 2

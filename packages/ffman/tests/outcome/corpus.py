@@ -687,6 +687,10 @@ def _effects() -> list[Case]:
         _conv("vfx/deep", "-i", "deep.mkv", "--vfx", "halation"),
         _conv("vfx/deep-clear", "-i", "deepclear.mkv", "--vfx", "invert"),
         _conv("vfx/clear-drawn", "-i", "clear.mkv", "--vfx", "camcorder"),
+        _conv(
+            *("vfx/clear-taped", "-i", "clear.mkv", "--burn-subs", "regular.srt"),
+            *("--vfx", "camcorder", "--vfx", "vhs"),
+        ),
         _conv("vfx/hdr", "-i", "hdr.mp4", "--vfx", "blur", "--vfx", "halation"),
     ]
     return [

@@ -131,4 +131,5 @@ Moved from that run-book; nixos-config's own couplings stay there.
     alpha unwritten (`vf_chromashift.c`: `_softened` steps around it), and `vstack`
     still drops the profile and the primaries' and transfer's names:
     `python3 .agents/skills/vfx-vhs/scripts/measure.py` measures the first and the third, and
-    `test_tapes.py` the outcome of each.
+    `test_tapes.py` the outcome of each. swscale still makes a full range's 8 bits limited ones of
+    16 a 256th dark: else `build` could be of one range.

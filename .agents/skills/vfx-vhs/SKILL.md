@@ -43,12 +43,12 @@ line of the field. Other machines jump otherwise.
 A line plays in 52.856 µs across four thirds of the picture's height, so 1 MHz is 39.64 cycles a picture
 height, at any resolution. A Gaussian is at -3 dB at `f` cycles a height with `sigma = 0.1325 × height / f`:
 
-|                | Cycles a height                  | sigma                                                                                                                                                                 | At 1080 |
-| -------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Light, across  | -3 dB at 2 MHz, chosen           | Beeching, *Domestic Videocassette Recorders*, p. 32, of PAL's: a recorder's 2 MHz at -3 dB, its edges then sharpened to look like 3 MHz (-10 dB); and see below       |         |
-| Light, down    | 240                              | height / 1811                                                                                                                                                         | 0.60    |
-| Colour, across | -3 dB at 0.4 MHz, chosen         | between the 0.5 MHz either side of its carrier that is recorded (SMPTE 32M-1998, p. 11) and the 0.35 a patent gives the band of home S-VHS (US 5,465,158)             |         |
-| Colour, down   | the mean of two lines of a field | the comb filter that cancels the next track's colour: soft, and half a line of the field lower. Worked from PAL's, of twice the delay and a line lower (US 4,510,530) |         |
+|                | Cycles a height | sigma         | At 1080 |
+| -------------- | --------------- | ------------- | ------- |
+| Light, across  | 79.3            | height / 598  | 1.81    |
+| Light, down    | 240             | height / 1811 | 0.60    |
+| Colour, across | 15.9            | height / 120  | 9.03    |
+| Colour, down   | 60              | height / 453  | 2.39    |
 
 - **By the height, never the width**: a 16:9 picture is a wider tape's, not a finer one's.
 - Pixels that are not square: divide the sigma across, and every shift, by their shape (`sar`).
@@ -77,6 +77,8 @@ lutyuv=y='32768+(val-32768)*0.144':u='32768+(val-32768)*1.26':v='32768+(val-3276
 - **Then made as strong as it should be**: 43 dB under 219 steps is 1.55 of them, 40 dB under 224 is 2.24. A
   blur leaves less of it the wider it is: a noise tuned at one size is wrong at another. 1.14 and 9.16
   leave 0.38 and 0.062.
+- A full-range video keeps its range: `out_range=pc`, and the noise 255 / 219 and 255 / 224 stronger. Made
+  limited in 16 bits by swscale, its 8 bits come out a 256th dark.
 - 16 bits for the picture; `noise` takes 8 or 16, not 10.
 - `noise` draws each row from one table of 5120 numbers, whose mean is not quite none: a tint of up to
   a step at 1080. ffman takes four, less themselves a quarter of the picture away.

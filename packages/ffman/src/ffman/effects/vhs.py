@@ -13,7 +13,7 @@ from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Request, Stage
 from ffman.graph import Chain, Filter, Labels, Open
 from ffman.graph.light import STEPS, gaussian, with_profile
-from ffman.graph.source import packed
+from ffman.graph.source import full_range, packed
 from ffman.values import round_half_up
 
 EFFECT: Final = Effect("vhs", Stage.TAPE, "a VHS tape: its bandwidth, noise and head switching")
@@ -36,8 +36,10 @@ _ROWS: Final = Fraction(_LINES, 2)
 _COMBED: Final = Fraction(_LINES, 8)
 
 # below the picture's range, rms: SP's luma (43 dB, of makers' 40 to 45); the colour's, chosen
-_LUMA_NOISE: Final = Fraction(219) / Fraction(10 ** (43 / 20))
-_COLOUR_NOISE: Final = Fraction(224) / Fraction(10 ** (40 / 20))
+_LUMA_NOISE: Final = 1 / 10 ** (43 / 20)
+_COLOUR_NOISE: Final = 1 / 10 ** (40 / 20)
+_LIMITED: Final = (219, 224)  # its steps, of 8 bits: BT.601's, the light's and a colour's
+_FULL: Final = (255, 255)
 # noises of tables of their own, added: one's 5120 values hold some 80 grains of a 4K frame's
 # colour, a sixth stronger or weaker by chance
 _TABLES: Final = 4
@@ -65,10 +67,11 @@ _CLEAR: Final = "yuva444p16le"
 
 def build(graph: Open, _request: Request, frame: Frame, labels: Labels) -> Open:
     """The picture through the tape, then its noise."""
-    limited = Filter("scale", (("out_range", "tv"),))  # the noise's levels are its
+    # its own: swscale's limited, of a full one's 8 bits in 16, is a 256th dark (9.0.2; measured)
+    ranged = Filter("scale", (("out_range", "pc" if full_range(frame.video) else "tv"),))
     held = _CLEAR if frame.clear else _DEEP
     named, own, hiss, noise, picture = (labels.new(n) for n in ("vq", "va", "vb", "vc", "vd"))
-    deep = (*packed(frame.video), limited, Filter("format", (held,)))
+    deep = (*packed(frame.video), ranged, Filter("format", (held,)))
     split = graph.then(*deep, Filter("split", ("3",))).end((named, own, hiss))
     made = _noise(Open((hiss,), (), split), frame, labels).end((noise,))
     taped = _switched(_softened(Open((own,), (), made), frame, labels), frame, labels)
@@ -159,10 +162,12 @@ def _noise(graph: Open, frame: Frame, labels: Labels) -> Open:
         Filter("split"),
     ).end((first, second))
     fine, coarse = _sigmas(frame, _HISS, _ROWS), _sigmas(frame, _COLOUR, _COMBED)
-    each = {"y": (_LUMA_NOISE, fine), **dict.fromkeys("uv", (_COLOUR_NOISE, coarse))}
+    luma, colour = _FULL if full_range(frame.video) else _LIMITED
+    hue = (colour * _COLOUR_NOISE, coarse)
+    each = {"y": (luma * _LUMA_NOISE, fine), "u": hue, "v": hue}
     rms = math.sqrt(2 * _TABLES * (_STRENGTH**2 - 1) / 12)
     gains = tuple(
-        (c, f"{_CENTRE}+(val-{_CENTRE})*{float(level) / rms / _left(*sigmas):.9g}")
+        (c, f"{_CENTRE}+(val-{_CENTRE})*{level / rms / _left(*sigmas):.9g}")
         for c, (level, sigmas) in each.items()
     )
     return Open(
