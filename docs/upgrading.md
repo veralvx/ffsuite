@@ -122,6 +122,6 @@ Moved from that run-book; nixos-config's own couplings stay there.
     expressions still nest 100 deep (`libavutil/eval.c`, `MAX_DEPTH`):
     `python3 .agents/skills/vfx-datamosh/scripts/measure.py` measures them.
 36. ffprobe still tells 25 frames a second of a raw H.264 at any rate, and twice its own as
-    `r_frame_rate` (`jobs/convert/passes.py`, `_length`), and gives an iPhone's date as
+    `r_frame_rate` (a raw HEVC's: its own) (`jobs/convert/passes.py`, `_length`), and gives an iPhone's date as
     `com.apple.quicktime.creationdate` (`mov.c`):
     `python3 .agents/skills/vfx-camcorder/scripts/measure.py` measures them.

@@ -2,6 +2,7 @@
 
 import re
 from itertools import groupby, pairwise
+from pathlib import Path
 from typing import Final
 
 import pytest
@@ -63,15 +64,39 @@ def test_the_marks_are_as_shown_on_any_pixels(capsys: pytest.CaptureFixture[str]
     assert all(abs(a - b) <= 4 for a, b in zip(square, wide, strict=True))
 
 
-@pytest.mark.parametrize("rate", ["15", "24", "50"])
-def test_a_raw_streams_stamp_lasts(capsys: pytest.CaptureFixture[str], rate: str) -> None:
-    """ffprobe tells 25 a second of each: at 15, the stamp was gone after three fifths."""
-    black = f"color=black:s=160x90:r={rate}:d=30"
-    _ = tool(*GEN, "-f", "lavfi", "-i", black, "-c:v", "libx264", "in.h264")
-    stamped(capsys, "in.h264")
+def lasting(capsys: pytest.CaptureFixture[str], source: str, count: int) -> None:
+    """The stamp is on each of the ``count`` frames."""
+    stamped(capsys, source)
     told = "signalstats,metadata=mode=print:key=lavfi.signalstats.YMAX:file=-"
     peaks = re.findall(
         r"YMAX=(\d+)", raw(*GEN, "-i", "o.mkv", "-vf", told, "-f", "null", "-").decode()
     )
-    assert len(peaks) == 30 * int(rate)
+    assert len(peaks) == count
     assert min(map(int, peaks)) > 150
+
+
+@pytest.mark.parametrize("rate", [5, 15, 50])
+def test_a_raw_streams_stamp_lasts(capsys: pytest.CaptureFixture[str], rate: int) -> None:
+    """ffprobe tells 25 a second of each: at 15, the stamp was gone after three fifths."""
+    black = f"color=black:s=160x90:r={rate}:d=10"
+    _ = tool(*GEN, "-f", "lavfi", "-i", black, "-c:v", "libx264", "in.h264")
+    lasting(capsys, "in.h264", 10 * rate)
+
+
+def test_a_live_files_stamp_lasts(capsys: pytest.CaptureFixture[str]) -> None:
+    """One of no length, its frames ever slower, its packets with side data: turned a quarter."""
+    slower = "color=black:s=160x90:r=25:d=4,setpts='(N+N*N/50)/25/TB'"
+    coded = ("-fps_mode", "passthrough", "-c:v", "libx264", "-pix_fmt", "yuv420p")
+    _ = tool(*GEN, "-f", "lavfi", "-i", slower, *coded, "up.mp4")
+    turned = ("-display_rotation", "90", "-i", "up.mp4", "-c", "copy", "-f", "matroska", "-")
+    _ = Path("in.mkv").write_bytes(raw(*GEN, *turned))  # through a pipe: nothing goes back
+    lasting(capsys, "in.mkv", 100)
+
+
+def test_the_stamp_is_white_on_rgb(capsys: pytest.CaptureFixture[str]) -> None:
+    """A script that names no matrix is libass's old one's, limited: 235."""
+    black = "color=black:s=640x360,format=rgb24"
+    _ = tool(*GEN, "-f", "lavfi", "-i", black, "-frames:v", "1", "in.png")
+    assert ff(capsys, "-i", "in.png", "--vfx", AT, "-o", "o.png", "-y")[0] == 0
+    whole = raw(*GEN, "-i", "o.png", "-f", "rawvideo", "-pix_fmt", "rgb24", "-")
+    assert max(whole) == 255

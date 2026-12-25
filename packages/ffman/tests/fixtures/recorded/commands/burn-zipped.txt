@@ -15,6 +15,7 @@ $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:v.mp4 -filter_c
 | PlayResY: 1080
 | WrapStyle: 2
 | ScaledBorderAndShadow: yes
+| YCbCr Matrix: None
 | 
 | [V4+ Styles]
 | Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding

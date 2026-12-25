@@ -7,10 +7,10 @@ from typing import Final
 
 from ffman.effects import camcorder
 from ffman.effects.frame import Frame
-from ffman.media.probe import Video
 from ffman.subs.ass import Style, script
 from ffman.subs.colorize import MOTIONS, RECTANGLE, Colour
 from ffman.subs.transcript import Chunk, Transcript, Word
+from tests.support.probed import video
 
 # a sentence of two lines, its words timed; one untimed; unspaced text; a speaker's lead, its words
 # after a space; one timed word, and a gap under 400 ms before the next, then one over it
@@ -67,23 +67,7 @@ def _stamped(width: int, height: int) -> Frame:
     return Frame.resized(
         width,
         height,
-        Video(
-            "h264",
-            width,
-            height,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-        ),
+        video(width, height),
     )
 
 

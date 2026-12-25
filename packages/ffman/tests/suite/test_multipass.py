@@ -14,8 +14,9 @@ import pytest
 
 from ffman.effects.camcorder import clock, recorded, script
 from ffman.effects.frame import Frame
-from ffman.media.probe import Media, Video
+from ffman.media.probe import Media
 from tests.support.media import ff, raw, tool
+from tests.support.probed import video
 
 NEVER = datetime(2000, 1, 1)  # noqa: DTZ001 -- each clock here is given, or from the file
 
@@ -146,9 +147,7 @@ def test_every_effect_at_once(capsys: pytest.CaptureFixture[str]) -> None:  # S2
 # -- the camcorder
 def stamps(created: str | None, day: str | None, hour: str | None, count: int = 4) -> list[str]:
     """run.sh's clock(): the date-and-time events' text, in order (c4.mp4: 4 s, 640x360)."""
-    picture = Video(
-        "h264", 640, 360, None, None, None, None, None, None, None, None, None, None, None, None
-    )
+    picture = video(640, 360)
     began = recorded(Media(picture, (), (), (), None, created)) or NEVER
     text = script(clock(began, day, hour), Fraction(4), Frame.resized(640, 360, picture))
     return [re.sub(r".*\}", "", line) for line in text.splitlines() if "an3" in line][:count]

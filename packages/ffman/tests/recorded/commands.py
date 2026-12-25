@@ -308,7 +308,7 @@ class _Job:
     cuts: tuple[str, ...] = ()  # scene cuts' times
     varying: bool = False  # the frames come half as often from 1 s on
     rows: tuple[int, ...] = ()  # each sample's lowest row with picture (a bar under it)
-    packets: str = "200\n"  # a picture's, counted
+    packets: str = "N/A\n" * 200  # a picture's times: a raw stream's has none
     zipped: bool = False  # ffman held in a zip: its folders copied out for the tools
 
 
@@ -392,7 +392,7 @@ class _Tools:
             held = {"TITLE": "A Title", "mood": "calm"}
             tags = {name: v for name, v in held.items() if name.lower() not in self.job.lost}
             return json.dumps({"streams": [{"tags": tags}], "format": {"tags": tags}})
-        if "-count_packets" in argv:
+        if "packet=pts_time" in argv:
             return self.job.packets
         name = Path(argv[-1].removeprefix("file:")).name
         streams, tags = MEDIA[name]
@@ -738,7 +738,11 @@ JOBS: Final[dict[str, _Job]] = {
     "camcorder-raw-slow": _j("-i", "raw-slow.h264", "--vfx", "camcorder", "-o", "x.mkv"),
     "camcorder-raw": _j("-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv"),
     "camcorder-raw-uncounted": _j(
-        "-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv", packets="N/A\n"
+        "-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv", packets=""
+    ),
+    # a live file's: each with a comma, for its side data
+    "camcorder-live": _j(
+        *("-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv"), packets="0.000,\n2.500,\n1.200,\n"
     ),
     "camcorder-raw-unrated": _j("-i", "raw-unrated.h264", "--vfx", "camcorder", "-o", "x.mkv"),
     "blur-grey": _j("-i", "grey.png", "--vfx", "blur:0.001", "-o", "x.png"),

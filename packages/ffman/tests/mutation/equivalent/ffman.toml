@@ -145,12 +145,6 @@ to = "self.outline if (isinstance(highlight, Rectangle)) and False else outline 
 why = "a rectangle's is never read: the lit word's fade is a colour's or a motion's"
 
 [[equivalent]]
-in = "ffman.effects.camcorder.clock"
-from = "day, _, hour = start.partition(\" \")"
-to = "day, _, hour = start.rpartition(\" \")"
-why = "a date, one space, a time"
-
-[[equivalent]]
 in = "ffman.effects.vhs._vhs_noise"
 from = "if s < 0.3:  # noqa: PLR2004 -- bash's: no blur to speak of"
 to = "if s <= 0.3:  # noqa: PLR2004 -- bash's: no blur to speak of"

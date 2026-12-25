@@ -1,7 +1,8 @@
 """The camcorder's stamp, a tape played back: PLAY, SP, the counter and a running clock, as ASS.
 
 The clock starts when the file says it was recorded, else now; ``date`` and ``time`` replace their
-part. Its text is a late camcorder's (Sony's, Panasonic's manuals), in English whatever the locale.
+part. Its words are Sony's of the late 1990s, in English whatever the locale; the time stays above
+the date, as Panasonic's (docs/decisions.md).
 """
 
 import math
@@ -74,13 +75,11 @@ def build(graph: Open, _request: Request, frame: Frame, _: Labels) -> Open:
     return graph.then(frame.ass(frame.camcorder.script, frame.camcorder.fonts))
 
 
-RECORDED: Final = (
-    "com.apple.quicktime.creationdate"  # as ffmpeg names it: a phone's own time, zoned
-)
-SHORTER: Final = (
-    1080  # the frame's shorter side as shown, in the script's pixels: sizes are in them
-)
-MARGIN: Final = 60  # from its edges: past EBU R 95's 5% for graphics
+# a phone's own time, with its zone: the name ffmpeg gives it, in capitals in a Matroska
+RECORDED: Final = "com.apple.quicktime.creationdate"
+# the frame's shorter side as shown, in the script's pixels: its sizes are in them
+SHORTER: Final = 1080
+MARGIN: Final = 60  # from its edges: down, past EBU R 95's 5% for graphics
 _BREAK: Final = r"\N"  # a line's, in an event's text
 _MONTHS: Final = (
     *("JAN", "FEB", "MAR", "APR", "MAY", "JUN"),
@@ -93,6 +92,7 @@ PlayResX: {width}
 PlayResY: {height}
 WrapStyle: 2
 ScaledBorderAndShadow: yes
+YCbCr Matrix: None
 
 [V4+ Styles]
 Format: {styles}
@@ -109,7 +109,7 @@ def recorded(media: Media) -> datetime | None:
     A phone's own time as it is, where it was; else the creation time -- UTC, by its
     specification -- in this machine's zone.
     """
-    there = _moment(dict(media.tags).get(RECORDED))
+    there = _moment({name.lower(): text for name, text in media.tags}.get(RECORDED))
     if there is not None:
         return there.replace(tzinfo=None)
     created = _moment(media.creation_time)
@@ -117,7 +117,7 @@ def recorded(media: Media) -> datetime | None:
         return created
     try:
         return created.astimezone().replace(tzinfo=None)
-    except OverflowError:  # a zone away from the first year, or the last
+    except OverflowError, ValueError:  # past the calendar's ends; a zone a day away, or more
         return None
 
 
@@ -132,7 +132,7 @@ def clock(began: datetime, day: str | None, hour: str | None) -> int:
     """The stamp's first second, its wall-clock time counted as UTC's: no zone moves it."""
     on = began.date() if day is None else date.fromisoformat(day.replace(":", "-"))
     at = began.time() if hour is None else time.fromisoformat(hour)
-    return int(datetime.combine(on, at, UTC).timestamp())
+    return int(datetime.combine(on, at.replace(microsecond=0), UTC).timestamp())
 
 
 def script(epoch: int, duration: Fraction | None, frame: Frame) -> str:

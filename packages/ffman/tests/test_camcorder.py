@@ -13,16 +13,11 @@ from ffman.effects.camcorder import build, clock, recorded, script
 from ffman.effects.frame import Frame
 from ffman.effects.spec import between
 from ffman.graph import Labels, Open
-from ffman.media.probe import Media, Video
+from ffman.media.probe import Media
+from tests.support.probed import video
 
 APPLE: Final = "com.apple.quicktime.creationdate"
 BEGAN: Final = datetime(2020, 5, 6, 7, 8, 9)  # noqa: DTZ001 -- a wall's clock
-
-
-def video() -> Video:
-    return Video(
-        "h264", 320, 180, None, None, None, None, None, None, None, None, None, None, None, None
-    )
 
 
 def media(created: str | None, there: str | None = None) -> Media:
@@ -70,9 +65,19 @@ def test_when_the_file_says_it_was_recorded(
     assert recorded(media(created, there)) == (began and datetime.fromisoformat(began))
 
 
-def test_a_creation_time_out_of_the_calendar(zone: Callable[[str], None]) -> None:
-    zone("WEST+5")
-    assert recorded(media("0001-01-01T00:00:00Z")) is None
+def test_a_matroskas_name_in_capitals() -> None:
+    held = Media(video(), (), (), (), None, None, ((APPLE.upper(), "2001-02-03T12:05:05+0800"),))
+    assert recorded(held) == datetime.fromisoformat("2001-02-03 12:05:05")
+
+
+@pytest.mark.parametrize(
+    ("far", "created"),
+    [("WEST+5", "0001-01-01T00:00:00Z"), ("FAR-24", "2001-02-03T04:05:06Z")],
+    ids=["out of the calendar", "a zone a day away"],
+)
+def test_a_creation_time_no_zone_gives(zone: Callable[[str], None], far: str, created: str) -> None:
+    zone(far)
+    assert recorded(media(created)) is None
 
 
 @pytest.mark.parametrize(
@@ -90,6 +95,13 @@ def test_the_clock_starts_at_the_wall_clock_read_as_utc(
 ) -> None:
     zone("CET-1CEST,M3.5.0,M10.5.0/3")
     assert clock(BEGAN, day, hour) == epoch(start)
+
+
+def test_a_part_of_a_second_is_left_out() -> None:
+    """Before 1970, counted down from there, it began a second late."""
+    late = datetime.fromisoformat("2020-05-06 23:59:59.500000")
+    assert clock(late, "1965-07-04", None) == epoch("1965-07-04 23:59:59")
+    assert clock(late, "1975-07-04", None) == epoch("1975-07-04 23:59:59")
 
 
 def test_the_counter_runs_past_an_hour() -> None:

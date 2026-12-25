@@ -24,6 +24,7 @@ from ffman.media.probe import Media, Video
 from ffman.media.run import AUTO_THREADS_CAP, Runner, ffmpeg_args, note
 from ffman.plan.request import ConvertOptions
 from ffman.subs import hdr
+from ffman.values import is_num
 
 # the effects with a gblur
 _BLURRING: Final = frozenset({"blur", "halation", "vhs"})
@@ -49,7 +50,7 @@ def frame_for(source: Displayed, size: Target | None, video: Video, *, clear: bo
 
 
 def camcorder(o: ConvertOptions, runner: Runner, media: Media, frame: Frame) -> Frame:
-    """The camcorder's script written, when it runs (bash's cam_prepare), and the frame told."""
+    """The camcorder's script written, when it runs, and the frame told."""
     stamp = _requested(o, "camcorder")
     if stamp is None:
         return frame
@@ -69,18 +70,22 @@ def coded(script: Path, video: Video) -> None:
 
 
 def _length(runner: Runner, path: str, video: Video) -> Fraction | None:
-    """The picture's length by its packets, where the file holds none (a raw H.264), or more.
+    """How long the picture is shown, by its packets, where the file holds no length; or longer.
 
-    ffprobe tells 25 a second of a raw H.264 at any rate, and twice its own as the shortest
-    frame's (its fields'): by the slower of 25 and its own, no frame is left without its stamp.
+    To a second past the last one's time. A raw stream's have none: by their number then, at the
+    slower of two rates -- ffprobe tells 25 a second of a raw H.264 at any, and twice its own as
+    the shortest frame's (its fields') -- so that no frame is left without its stamp.
     """
-    shown = ("-select_streams", "V:0", "-count_packets", "-show_entries", "stream=nb_read_packets")
+    shown = ("-select_streams", "V:0", "-show_entries", "packet=pts_time")
     argv = ["ffprobe", "-v", "error", *shown, "-of", "csv=p=0", "--", file_url(path)]
-    count = runner.capture(argv).stdout.strip()
+    told = [line.partition(",")[0] for line in runner.capture(argv).stdout.split()]
+    times = [Fraction(at) for at in told if is_num(at)]
+    if times:
+        return max(times) + 1
     frame, shortest = video.frame_time(), video.base_rate()
-    if frame is None or not count.isdecimal():
+    if frame is None:
         return None
-    return int(count) * (frame if shortest is None else max(frame, 2 / shortest))
+    return len(told) * (frame if shortest is None else max(frame, 2 / shortest))
 
 
 def effects(

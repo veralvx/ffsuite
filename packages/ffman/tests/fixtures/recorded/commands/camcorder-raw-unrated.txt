@@ -1,7 +1,7 @@
 ? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:raw-unrated.h264
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:raw-unrated.h264 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.mkv
-? ffprobe -v error -select_streams V:0 -count_packets -show_entries stream=nb_read_packets -of csv=p=0 -- file:raw-unrated.h264
+? ffprobe -v error -select_streams V:0 -show_entries packet=pts_time -of csv=p=0 -- file:raw-unrated.h264
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:raw-unrated.h264 -filter_complex '[0:V:0]ass=filename=$WORK/camcorder.ass:fontsdir=fonts,format=yuv420p[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.mkv
 | [Script Info]
 | ScriptType: v4.00+
@@ -9,6 +9,7 @@ $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:raw-unrated.h26
 | PlayResY: 1080
 | WrapStyle: 2
 | ScaledBorderAndShadow: yes
+| YCbCr Matrix: None
 | 
 | [V4+ Styles]
 | Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
