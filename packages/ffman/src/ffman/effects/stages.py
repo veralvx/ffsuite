@@ -220,9 +220,10 @@ def _averaged(graph: Open, fx: Effects) -> tuple[Open, Effects]:
 def _weighed(fx: Effects) -> set[str]:
     """The effects asked for that draw a transparent picture's alpha, and those before them."""
     names = {r.effect.name for r in fx.requests}
-    order = [*PRE]
-    last = max((order.index(name) for name in names.intersection(_WEIGHED)), default=-1)
-    return names.intersection(order[: last + 1])
+    order = [name for name in PRE if name in names]
+    while order and order[-1] not in _WEIGHED:
+        _ = order.pop()
+    return {*order}
 
 
 def _scripts(fx: Effects) -> list[Filter]:

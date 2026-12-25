@@ -174,6 +174,9 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     "halation-clear-image": lambda: _effects(
         SMALL, "halation", video=replace(CLEAR, codec="png", pix_fmt="rgba")
     ),
+    # what follows the last that draws the alpha is drawn under it
+    "pixelate-clear-inverted": lambda: _effects(SMALL, "pixelate", "invert", video=CLEAR),
+    "halation-clear-taped": lambda: _effects(SMALL, "halation", "vhs", video=CLEAR),
     "halation-clear-inverted": lambda: _effects(SMALL, "halation", "invert", video=CLEAR),
     "halation-deep": lambda: _effects(SMALL, "halation", video=PQ),
     "vhs": lambda: _effects(SMALL, "vhs"),
