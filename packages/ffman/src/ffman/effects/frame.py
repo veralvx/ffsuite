@@ -55,14 +55,16 @@ class Frame:
         return f"{round_half_up(self.width * self.sar)}x{self.height}"
 
     @property
-    def shorter(self) -> int:
-        """The shorter side (bash's ``m``)."""
-        return min(self.width, self.height)
-
-    @property
     def shown_shorter(self) -> Fraction:
         """The shorter side as displayed, in pixels down the frame."""
         return min(self.width * self.sar, Fraction(self.height))
+
+    def round_on_screen(self, down: Fraction) -> tuple[Fraction, Fraction]:
+        """A blur's sigmas, across and ``down``, that are one as displayed.
+
+        But for a line blurred by its width and more, all but flat: no filter past it.
+        """
+        return min(down / self.sar, Fraction(max(self.width, down))), down
 
     @property
     def shown_longer(self) -> Fraction:

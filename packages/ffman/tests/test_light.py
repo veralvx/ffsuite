@@ -112,6 +112,12 @@ def test_a_sigma_s_digits() -> None:
     assert "sigma=0.333333333:" in rendered(*gaussian(Fraction(1, 3), Fraction(1, 3)))
 
 
+def test_the_planes_blurred() -> None:
+    for sigma, filters in ((100, 1), (101, 2)):
+        made = gaussian(Fraction(sigma), Fraction(sigma), planes=5)
+        assert [dict(cast_options(blur))["planes"] for blur in made] == ["5"] * filters
+
+
 @pytest.mark.parametrize(
     ("size", "broken"),
     [((16, 1080), True), ((17, 1080), False), ((1920, 20), True), ((1920, 21), False)],

@@ -1,22 +1,22 @@
 """What the effects need before the render: their frame, the camcorder's script, their passes."""
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 from typing import Final
 
 from ffman.effects.camcorder import STAMP_FONT, clock, script, width
-from ffman.effects.datamosh import MOSH_CODEC, SCENE_CUTS, cuts, mosh
+from ffman.effects.datamosh import CODEC, SCENE_SCORES, TICKED, Scenes, melted, notes, resumed
 from ffman.effects.dither import dithered, palette_graph
 from ffman.effects.frame import Frame, Stamp
-from ffman.effects.spec import Request
+from ffman.effects.spec import Request, Stage, asked
 from ffman.effects.stages import ALL, STAGE_A, STAGE_B, Effects, before_dither, chain, keeps_alpha
 from ffman.graph import Open
 from ffman.graph.light import HDR, outpaced
 from ffman.graph.resize import blurred_fit
 from ffman.graph.sizes import Displayed, Target
-from ffman.graph.source import DEINTERLACE, fields_note, interlaced, reserved
+from ffman.graph.source import DEINTERLACE, fields_note, interlaced, reserved, without_alpha
 from ffman.jobs.convert import render
 from ffman.jobs.convert.fonts import fonts_dir
 from ffman.media.paths import file_url
@@ -24,7 +24,6 @@ from ffman.media.probe import Media, Video
 from ffman.media.run import AUTO_THREADS_CAP, Runner, ffmpeg_args, note
 from ffman.plan.request import ConvertOptions
 from ffman.subs import hdr
-from ffman.values import decimal
 
 # the effects with a gblur
 _BLURRING: Final = frozenset({"blur", "halation", "vhs"})
@@ -82,45 +81,66 @@ def _length(runner: Runner, path: str, video: Video) -> Fraction | None:
 def effects(
     o: ConvertOptions, runner: Runner, fx: Effects, headed: Open, *, restore: bool
 ) -> render.Passes:
-    """The mosh and palette passes, as bash ran them (mosh_prepare, fx_palette), and the chain."""
+    """The mosh and palette passes, and the chain."""
     plain = _plain(o, runner, fx)
-    inputs: list[str] = []
-    output: list[str] = []
-    start, stages, reads = headed, ALL, file_url(o.input)
-    mosh_request = _requested(o, "datamosh")
-    if mosh_request is not None:
-        if keeps_alpha(fx, ALL):
-            note("--datamosh: the picture's transparency: its MPEG-4 holds none: left out")
-        moshed = runner.workdir / "mosh.mkv"
-        picture = before_dither(fx, headed, STAGE_A)  # the head, the picture's and the lens's
-        seconds = mosh_request.values.get("seconds")
-        heal = None if seconds in (None, "auto") else seconds
-        plan = mosh(
-            _scene_cuts(runner, [*plain, "-i", file_url(o.input)], picture),
-            heal,
-            fx.frame.video.avg_frame_rate,
-        )
-        keys = ["-force_key_frames", plan.keys] if plan.keys else []
-        melt = [*MOSH_CODEC, *keys, "-bsf:v", plan.drop, str(moshed)]
-        runner.ffmpeg([*plain, "-i", file_url(o.input), *render.mapped(picture), *melt])
-        output = plan.output
-        late = fx.frame.video.begins  # which ffmpeg takes off a file of the picture alone
-        inputs = [*(["-itsoffset", decimal(late)] if late else []), "-i", str(moshed)]
-        start, stages, reads = Open(("1:v:0",)), STAGE_B, file_url(moshed)
+    mosh = _requested(o, "datamosh")
+    begun = (
+        _Begun(headed, headed, ALL, file_url(o.input), ())
+        if mosh is None
+        else _moshed(o.input, runner, fx, headed, plain, mosh)
+    )
+    inputs = [*begun.inputs]
     colours = dithered(o.effects)
-    palette = None
-    if colours is not None:
-        palette = f"{1 + inputs.count('-i')}:v"
-    graph = chain(fx, start, restore=restore, stages=stages, palette=palette)
+    palette = f"{1 + inputs.count('-i')}:v"  # the dither's, if asked
+    graph = chain(fx, begun.graph, restore=restore, stages=begun.stages, palette=palette)
     if colours is not None:  # after the chain, before the render, as bash's fx_palette
-        before = before_dither(fx, Open(("0:V:0",)) if mosh_request else headed, stages)
+        before = before_dither(fx, begun.alone, begun.stages)
         made = palette_graph(before, colours).render()
         path = str(runner.workdir / "palette.png")
-        runner.ffmpeg(
-            [*plain, "-i", reads, "-filter_complex", made, "-map", "[p]", *render.ONE_FRAME, path]
-        )
+        source = [*plain, "-i", begun.reads]
+        runner.ffmpeg([*source, "-filter_complex", made, "-map", "[p]", *render.ONE_FRAME, path])
         inputs += ["-i", path]
-    return render.Passes(plain, inputs, graph, output)
+    return render.Passes(plain, inputs, graph)
+
+
+@dataclass(frozen=True, slots=True)
+class _Begun:
+    """The picture the effects left to draw begin from, after a mosh or without one."""
+
+    graph: Open  # in the render, whose first input is the source
+    alone: Open  # the same where ``reads`` is the one input: the palette's pass
+    stages: frozenset[Stage]
+    reads: str
+    inputs: tuple[str, ...]  # the render's, after the source
+
+
+def _moshed(  # noqa: PLR0913, PLR0917 -- the pass's own: a class of them would be made for it alone
+    path: str, runner: Runner, fx: Effects, headed: Open, plain: list[str], request: Request
+) -> _Begun:
+    """The mosh's passes: its scenes found, then melted -- or the picture as it is, without one."""
+    video = fx.frame.video
+    picture = before_dither(fx, headed, STAGE_A)  # the head, the picture's and the lens's
+    if keeps_alpha(fx, ALL):
+        note("--datamosh: the picture's transparency: its MPEG-4 holds none: left out")
+        picture = picture.then(*without_alpha(video))
+    source = [*plain, "-i", file_url(path)]
+    ticked = picture.then(*TICKED)
+    scenes = _scenes(runner, source, ticked)
+    if not scenes.cuts:
+        note("--datamosh: no scene cut found, so nothing melts")
+        return _Begun(picture, picture, STAGE_B, file_url(path), ())
+    for line in notes(video):
+        note(line)
+    moshed = str(runner.workdir / "mosh.mkv")
+    encoder = [*CODEC]
+    for option, text in melted(scenes, asked(request, "seconds")).items():
+        given = runner.workdir / f"{option}.txt"
+        _ = given.write_bytes(text.encode())
+        encoder += [f"-/{option}", str(given)]
+    runner.ffmpeg([*source, *render.mapped(ticked), *encoder, moshed])
+    back = resumed(scenes, fx.frame)
+    graph, alone = (Open((label,)).then(*back) for label in ("1:v:0", "0:V:0"))
+    return _Begun(graph, alone, STAGE_B, file_url(moshed), ("-i", moshed))
 
 
 def _plain(o: ConvertOptions, runner: Runner, fx: Effects) -> list[str]:
@@ -133,19 +153,16 @@ def _plain(o: ConvertOptions, runner: Runner, fx: Effects) -> list[str]:
     return ["-cpuflags", "0"] if outpaced(frame.width, frame.height, threads) else []
 
 
-def _scene_cuts(runner: Runner, source: list[str], picture: Open) -> list[str]:
-    """The scene cuts, found on the picture the mosh melts (read-only: --dry-run runs it too)."""
-    analysis = [*source, "-filter_complex", picture.then(SCENE_CUTS).close().render()]
+def _scenes(runner: Runner, source: list[str], picture: Open) -> Scenes:
+    """The scenes of the picture the mosh melts (read-only: --dry-run runs it too)."""
+    analysis = [*source, "-filter_complex", picture.then(*SCENE_SCORES).close().render()]
     argv = [
         "ffmpeg",
         "-hide_banner",
         "-nostdin",
         *ffmpeg_args([*analysis, "-f", "null", "-"], runner.cores),
     ]
-    found = cuts(runner.capture(argv).stderr)  # bash: || true -- a failed analysis finds none
-    if not found:
-        note("--datamosh: no scene cut found, so nothing melts")
-    return found
+    return Scenes.read(runner.capture(argv).stdout)  # a failed analysis finds none
 
 
 def _requested(o: ConvertOptions, name: str) -> Request | None:

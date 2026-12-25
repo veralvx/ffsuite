@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from tests.support.measures import frames_of, light
+from tests.support.measures import frames_of, light, srgb_light
 from tests.support.media import GEN, drawn, ff, tool
 
 type Image = NDArray[np.float64]
@@ -96,7 +96,7 @@ def test_the_last_blocks_are_the_mean_of_their_own_pixels(
     noise = drawn("n.png", "color=black:s=20x20,format=gray,geq=lum='mod(X*X*7+Y*31+X*Y\\,256)'")
     assert ff(capsys, "-i", noise, "--vfx", "pixelate:16", "-o", "o.png", "-y")[0] == 0
     before, after = (first(ffmpeg, name, "gray", (20, 20)) / 255 for name in (noise, "o.png"))
-    lit = np.where(before <= 0.04045, before / 12.92, ((before + 0.055) / 1.055) ** 2.4)
+    lit = srgb_light(before)
     for rows in (slice(0, 16), slice(16, 20)):
         for columns in (slice(0, 16), slice(16, 20)):
             mean = float(np.mean(lit[rows, columns]))

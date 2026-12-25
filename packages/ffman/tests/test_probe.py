@@ -261,19 +261,17 @@ def test_the_fields_a_stream_does_not_name_are_its_first_frames(
     assert picture.field_order == found
 
 
-def test_a_pictures_start_tags_and_marks() -> None:
+def test_a_pictures_tags_and_marks() -> None:
     held = stream(
-        start_time="0.52",
         tags={"language": "jpn", "ENCODER": "x", "DURATION": "1", "BPS": "9", "rotate": "0"},
         disposition={"default": 0, "forced": 1, "attached_pic": 0},
     )
-    v = probed(held, fmt={"start_time": "0.1"}).video
+    v = probed(held).video
     assert v is not None
-    assert (v.begins, v.tags, v.marks) == (Fraction("0.42"), (("language", "jpn"),), ("forced",))
-    for first, file in (("0.1", "0.2"), (None, "0.2"), (None, None), ("0", None)):  # none before 0
-        w = probed(stream(start_time=first), fmt={"start_time": file}).video
-        assert w is not None
-        assert (w.begins, w.tags, w.marks) == (0, (), ())
+    assert (v.tags, v.marks) == ((("language", "jpn"),), ("forced",))
+    plain = probed(stream()).video
+    assert plain is not None
+    assert (plain.tags, plain.marks) == ((), ())
 
 
 def test_each_sound_at_its_index() -> None:

@@ -1,5 +1,6 @@
 """The resize flow: bash's convert -w/-H/-a, effects, a GIF or a still."""
 
+from ffman.effects.datamosh import check_size
 from ffman.effects.stages import Effects, check_restorable
 from ffman.graph import Labels
 from ffman.graph.resize import Picture, head
@@ -36,6 +37,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     headed = passes.source(video)
     clear = render.clear(o, encoded, video, out_ext)
     sized = passes.frame_for(source, size, video, clear=clear)
+    check_size(o.effects, sized)
     if size is not None and o.resize_mode == "fit":
         check_fit(source, size, video=moving)
     if size is not None:  # bash: no size, no head -- the effects see the frame as it is

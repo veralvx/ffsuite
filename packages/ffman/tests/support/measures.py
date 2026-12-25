@@ -370,7 +370,22 @@ def head_switching(ffmpeg: str, path: str) -> tuple[int, int]:
     return sum(1 for x in edges if x == 938), sum(1 for x in edges if x == 900)
 
 
-def _srgb_to_linear(values: Image) -> Image:
+def planes(ffmpeg: str, name: str, size: tuple[int, int]) -> Image:
+    """The first frame's red, green and blue, of 1."""
+    how = ("-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gbrp16le", "-")
+    held = np.frombuffer(raw(ffmpeg, "-v", "error", "-i", name, *how), np.dtype("<u2"))
+    ordered = held.reshape(3, size[1], size[0])[[2, 0, 1]]
+    return ordered.astype(np.float64) / 65535
+
+
+def rgba(ffmpeg: str, name: str, size: tuple[int, int]) -> NDArray[np.int64]:
+    """The first frame's pixels, and their alpha: a clear image is of 8 bits."""
+    how = ("-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "-")
+    held = np.frombuffer(raw(ffmpeg, "-v", "error", "-i", name, *how), np.uint8)
+    return held.reshape(size[1], size[0], 4).astype(np.int64)
+
+
+def srgb_light(values: Image) -> Image:
     """sRGB's transfer, decoded (the PNGs here are sRGB)."""
     return np.where(values <= 0.04045, values / 12.92, ((values + 0.055) / 1.055) ** 2.4)
 
@@ -379,13 +394,13 @@ def light(ffmpeg: str, ffprobe: str, path: str, rows: tuple[int, int] | None = N
     """run.sh's light: the mean light (sRGB decoded) of the frame, or of rows a:b."""
     video = next(s for s in _streams(ffprobe, path) if s["codec_type"] == "video")
     w, h = cast("int", video["width"]), cast("int", video["height"])
-    linear = _srgb_to_linear(_row(frames_of(ffmpeg, path, "rgb48le", (h, w, 3), 1), 0) / 65535)
+    linear = srgb_light(_row(frames_of(ffmpeg, path, "rgb48le", (h, w, 3), 1), 0) / 65535)
     return _mean(linear[rows[0] : rows[1]] if rows else linear)
 
 
 def red_green_dip(ffmpeg: str, path: str) -> tuple[float, float]:
     """run.sh's: across a red|green edge (row 180, 640x360), the lowest luminance, and red's own."""
-    rgb = _srgb_to_linear(_row(frames_of(ffmpeg, path, "rgb48le", (360, 640, 3), 1), 0) / 65535)
+    rgb = srgb_light(_row(frames_of(ffmpeg, path, "rgb48le", (360, 640, 3), 1), 0) / 65535)
     line = _row(rgb, 180)
     y = 0.2126 * line[:, 0] + 0.7152 * line[:, 1] + 0.0722 * line[:, 2]
     return _min(y[250:390]), cast("float", y[100])

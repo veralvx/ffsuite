@@ -6,11 +6,11 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from tests.support.media import drawn, ff, raw
+from tests.support.measures import Image, planes, rgba, srgb_light
+from tests.support.media import drawn, ff
 
 FFV1: Final = ("--video-codec", "ffv1")
-DEEP: Final = ("-c:v", "ffv1", "-pix_fmt", "gbrp16le", "-color_trc", "iec61966-2-1")
-type Planes = NDArray[np.float64]
+DEEP: Final = ("-c:v", "ffv1", "-pix_fmt", "gbrp16le")
 
 
 def aberrated(capsys: pytest.CaptureFixture[str], held: str, out: str, *more: str) -> str:
@@ -18,32 +18,12 @@ def aberrated(capsys: pytest.CaptureFixture[str], held: str, out: str, *more: st
     return out
 
 
-def planes(ffmpeg: str, name: str, size: tuple[int, int]) -> Planes:
-    """The first frame's red, green and blue, of 1."""
-    how = ("-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gbrp16le", "-")
-    held = np.frombuffer(raw(ffmpeg, "-v", "error", "-i", name, *how), np.dtype("<u2"))
-    ordered = held.reshape(3, size[1], size[0])[[2, 0, 1]]
-    return ordered.astype(np.float64) / 65535
-
-
-def rgba(ffmpeg: str, name: str, size: tuple[int, int]) -> NDArray[np.int64]:
-    """The first frame's pixels, and their alpha: a clear image is of 8 bits."""
-    how = ("-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "-")
-    held = np.frombuffer(raw(ffmpeg, "-v", "error", "-i", name, *how), np.uint8)
-    return held.reshape(size[1], size[0], 4).astype(np.int64)
-
-
-def centre(plane: Planes) -> tuple[float, float]:
+def centre(plane: Image) -> tuple[float, float]:
     """A light's, across and down."""
     total = float(np.sum(plane))
     sums = (np.sum(plane, axis=0), np.sum(plane, axis=1))
     across, down = (float(np.sum(s * (np.arange(len(s)) + 0.5))) for s in sums)
     return across / total, down / total
-
-
-def light(coded: Planes) -> Planes:
-    """An sRGB code's (IEC 61966-2-1)."""
-    return np.where(coded <= 0.04045, coded / 12.92, ((coded + 0.055) / 1.055) ** 2.4)
 
 
 @pytest.mark.ffmpeg
@@ -73,14 +53,14 @@ def test_each_colour_goes_where_asked(
     source = (
         f"nullsrc=s={width}x{height}:d=0.04,format=gbrp16le,geq=g='{code}':b='{code}':r='{code}'"
     )
-    held = drawn("s.mkv", f"{source},setsar={sar}", *DEEP)
+    held = drawn("s.mkv", f"{source},setsar={sar},setparams=color_trc=iec61966-2-1", *DEEP)
     asked = ("--vfx", f"chromatic-aberration:{px}", *FFV1)
-    lit = light(planes(ffmpeg, aberrated(capsys, held, "o.mkv", *asked), size))
+    lit = srgb_light(planes(ffmpeg, aberrated(capsys, held, "o.mkv", *asked), size))
     longer = max(width * sar, height)
     for times in range(3):
         scale = 1 + times * px / longer
         wanted = (width / 2 * (1 + scale / 2), height / 2 * (1 + scale / 2))
-        assert centre(cast("Planes", lit[times])) == pytest.approx(wanted, abs=0.03), times
+        assert centre(cast("Image", lit[times])) == pytest.approx(wanted, abs=0.03), times
 
 
 @pytest.mark.ffmpeg
@@ -89,7 +69,7 @@ def test_a_thin_line_keeps_its_light(ffmpeg: str, capsys: pytest.CaptureFixture[
     """Moved by half a pixel as codes, green and blue lost a fifth of theirs: a line went red."""
     held = drawn("l.png", "color=black:s=640x360,format=gray,geq=lum=255*eq(mod(X\\,20)\\,10)")
     out = aberrated(capsys, held, "o.png", "--vfx", "chromatic-aberration:3")
-    means = light(planes(ffmpeg, out, (640, 360)))[:, :, 100:540].mean(axis=(1, 2)) * 20
+    means = srgb_light(planes(ffmpeg, out, (640, 360)))[:, :, 100:540].mean(axis=(1, 2)) * 20
     assert means == pytest.approx([1, 1.09, 1.09], abs=0.02)  # its ringing clipped at black
 
 

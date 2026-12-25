@@ -28,9 +28,7 @@ GEN = ("ffmpeg", "-v", "error", "-y")
 def test_halation_glows_the_films_colour(
     ffmpeg: str, capsys: pytest.CaptureFixture[str]
 ) -> None:  # S268
-    # a bright cyan light (red low): per channel it glowed blue-green; through the film's red
-    # layer, from luminance, red-orange
-    light = "drawbox=x=280:y=140:w=80:h=80:c=0x40FFFF:t=fill"
+    light = "drawbox=x=280:y=140:w=80:h=80:c=white:t=fill"
     _ = tool(
         *GEN,
         "-f",

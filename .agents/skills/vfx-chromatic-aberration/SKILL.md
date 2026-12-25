@@ -97,15 +97,16 @@ zscale=transferin=bt709:transfer=linear,format=gbrpf32le,split=3[r][g][b];\
 [b]zscale=1924:1924:filter=bicubic,crop=1920:1080[b2];\
 [g2][b2]blend=c0_opacity=1:c1_opacity=0:c2_opacity=0[gb];\
 [r2][gb]blend=c0_opacity=0:c1_opacity=0:c2_opacity=1,\
-zscale=transferin=linear:transfer=bt709,format=yuv420p[v]" \
+zscale=transferin=linear:transfer=bt709,format=gbrp16le,format=yuv420p[v]" \
   -map "[v]" -map "0:a?" -c:a copy out.mp4
 ```
 
 Planar RGB is stored g, b, r, so `c0` is green; `blend` keeps its first input's plane where the
 opacity is 1, the second's where it is 0, and the first's SAR. `zscale`'s `bt709` is a display's 2.4
-(BT.1886); for an image give `iec61966-2-1`, for HDR10 `smpte2084`, for HLG `arib-std-b67`, and keep
-the source's depth at the end. For less than a pixel of green at the sides, a larger square: of
-`2n`, one pixel is half of one.
+(BT.1886); for an image give `iec61966-2-1`, for HDR10 `smpte2084`, for HLG `arib-std-b67`, and end
+in the source's own format (an image's `rgb24`), after `gbrp16le`: without that, `zscale` is asked
+for Y'CbCr itself and refuses a picture of no matrix ("no path between colorspaces"). For less than
+a pixel of green at the sides, a larger square: of `2n`, one pixel is half of one.
 
 The usual graph, `extractplanes`, `scale` and `mergeplanes`, works on codes. It must keep the
 planes' order (`extractplanes` gives r, g, b however its flags are written) and give each plane one

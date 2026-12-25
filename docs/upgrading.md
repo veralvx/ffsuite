@@ -40,7 +40,7 @@ Moved from that run-book; nixos-config's own couplings stay there.
 14. mpv's sub_style_conf defaults (sub/osd.c) and its 720-line canvas -- ffman's plain style
     copies them -- and cropdetect's log line (y1/y2) and options round/reset/skip.
 15. gblur's sigma is still the Gaussian's standard deviation in pixels, to 1024, and steps still
-    runs 1-6 (the blur and the bar blur use steps=6, or several of 3; halation and VHS 3;
+    runs 1-6 (the blur, the bar blur and halation use steps=6, or several of 3; VHS 3;
     `ffmpeg -h filter=gblur`), and its floats still overflow past sigma 113 at 6 for PQ's peak
     (`graph/light.py`: 100): `python3 .agents/skills/vfx-blur/scripts/measure.py` measures it.
     zscale still weighs a frame's colours by its alpha unless its `alpha_mode` says so, and drops an
@@ -51,10 +51,10 @@ Moved from that run-book; nixos-config's own couplings stay there.
     range, lut's `negval` still by the format's name, and both still take the formats
     `effects/invert.py` names (a test asks):
     `python3 .agents/skills/vfx-invert/scripts/measure.py` measures them; gblur still
-    one sigma for all planes; zscale still resizes floats, evenly from the centre, its `bicubic` still given `param_a` and
-    `param_b`, and blend still keeps its first input's SAR and frames, and a plane's own opacity and
-    expression: `python3 .agents/skills/vfx-chromatic-aberration/scripts/measure.py` measures it;
-    -enc_time_base demux still
+    one sigma for all planes; zscale still resizes floats, evenly from the centre, its
+    `bicubic` still Catmull-Rom's, and blend still keeps its first input's SAR and frames, and a plane's own opacity and
+    expression: `python3 .agents/skills/vfx-chromatic-aberration/scripts/measure.py` and `vfx-halation`'s,
+    with gblur's `planes`, measure it; -enc_time_base demux still
     fails on split-and-merged graphs.
 18. noise's uniform mode still adds RAND_N(s) - s/2 (odd s unbiased), chromashift still reads
     y - offset (positive: down), and swscale still dithers when it reduces bit depth.
@@ -114,7 +114,10 @@ Moved from that run-book; nixos-config's own couplings stay there.
     opens it by its content (`media/paths.py`).
 34. what ffman steps around in ffmpeg 9.0.2, dropped once it is mended: swscale still loses rows
     from a deep `gbrap` to the `gbrp` of its depth and back (`ff_copyPlane`: `graph/source.py`'s
-    `PACKED`); what codec holds an alpha (`plan/encode.py`, `holds_alpha`); blend's
-    16-bit screen still overflows (`effects/halation.py`); mergeplanes still drops the primaries'
-    and transfer's names (`tagged`); the `ass` filter's `alpha` still thins an opaque picture's; swscale's
+    `PACKED`); what codec holds an alpha (`plan/encode.py`, `holds_alpha`); mergeplanes still drops
+    the primaries' and transfer's names (`tagged`); the `ass` filter's `alpha` still thins an opaque picture's; swscale's
     RGB to a deep grey is still a 256th too light, and dithers (`grey`).
+35. the MPEG-4 encoder still takes a `-g` past 600 only with `-strict experimental`, scdet still
+    scores of 100, 10 a cut, the `noise` bitstream filter still drops by `n`, and ffmpeg's
+    expressions still nest 100 deep (`libavutil/eval.c`, `MAX_DEPTH`):
+    `python3 .agents/skills/vfx-datamosh/scripts/measure.py` measures them.

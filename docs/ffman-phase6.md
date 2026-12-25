@@ -4623,8 +4623,28 @@ tests with 6.8.3's converters.*
   - [x] the colour hidden under a clear part shown at its edge, and the fringes cut there: weighed by the
         alpha, which moves with each colour;
   - [x] an opaque image's ICC profile dropped.
-- [ ] `halation`
-- [ ] `datamosh`
+- [x] `halation`. *Done: `.agents/skills/vfx-halation`, measured by its script; its sources Kodak's guide
+      and data sheets, US 2,481,770 and 5,998,114, the halo's law (Coatings 2021), SMPTE 59, Dehancer,
+      spektrafilm's code. Its code boxes, each with a test that fails on the code before it:*
+  - [x] a luminance mask past a threshold, tinted: even bright areas went pink, a red or a green light had
+        no glow; now each colour's own light, and no threshold;
+  - [x] screened as codes, not light; HDR's too;
+  - [x] wider across on pixels of another shape: now round on screen, its sigma exact;
+  - [x] the light hidden under a clear part glowed, and a shape cut its own glow: weighed by the alpha,
+        which grows by it.
+- [x] `datamosh`. *Done: `.agents/skills/vfx-datamosh`, measured by its script; its sources ffmpeg's
+      encoder, `scdet`, `noise` and expression code, moshy, Electronic Arts Intermix, Wikipedia. Its code
+      boxes, each with a test that fails on the code before it:*
+  - [x] keyframes by a cut's time as text (F2): 6 of 16 cuts did not melt; now by the frame's number,
+        the heals too, and no tolerance;
+  - [x] a keyframe of ffmpeg's own each 600 frames, dropped: a stutter; more than about a hundred heals
+        refused by ffmpeg;
+  - [x] a heal past the next cut healed that scene too soon;
+  - [x] a varying rate re-timed to its average: frames lost; now each at its time;
+  - [x] a pixel shape past MPEG-4's terms changed; a picture with no cut encoded in MPEG-4 all the same;
+  - [x] a picture begun amid a scene (a broadcast's) ahead of its sound; a raw H.264 at 25 a second,
+        whatever its rate;
+  - [x] the depth and the colours it loses not said; a picture too large for it failed at work, not refused.
 - [ ] `camcorder`
 - [ ] `vhs`
 - [ ] `dither`

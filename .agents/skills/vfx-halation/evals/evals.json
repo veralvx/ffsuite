@@ -1,0 +1,23 @@
+{
+  "skill_name": "vfx-halation",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I want the CineStill 800T red glow around street lights in my 1080p clip with ffmpeg. My graph thresholds the highlights, blurs them, tints them red and blends with screen, but the sky and white walls turn pink. What should I do?",
+      "expected_output": "Halation is linear and has no threshold: each colour's light plus a few percent of itself blurred, balanced by 1 + a so that even areas do not change. Gives a graph in linear light and floats (zscale, split, gblur of green and red, blend with an opacity a plane) or ffman --vfx halation, a sigma near a 40th of the height (27 px), and stronger shares for film without remjet (30, 10 and 1.5%), saying they are a simulator's and none is published.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "In my halation shader, should a saturated blue neon sign get a red halo too?",
+      "expected_output": "No, or hardly: the red-sensitive layer does not see blue light, so what comes back exposes it little. Blur each channel from itself, not from the luminance. A real neon's light may hold some red, which then glows.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "ffmpeg: black areas become grey when I use blend=all_mode=screen:all_opacity=0.6 on gbrp16le for a glow. Why?",
+      "expected_output": "blend's 16-bit screen overflows its integers in ffmpeg 9.0.2; use gbrpf32le. Better, screen is not how light adds: decode to linear light and add, or mix by opacity.",
+      "files": []
+    }
+  ]
+}
