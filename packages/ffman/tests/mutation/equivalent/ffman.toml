@@ -253,6 +253,18 @@ to = "audio_codec = parsed.value(\"audio_codec\", \"COPY\").lower()"
 why = "lowered at once"
 
 [[equivalent]]
+in = "ffman.effects.stages._averaged"
+from = "first, own, lambda bare: camcorder.build(bare, request, frame, labels), held, scripts"
+to = "first, own, lambda bare: camcorder.build(bare, None, frame, labels), held, scripts"
+why = "the stamp's builder reads neither: every effect's takes them"
+
+[[equivalent]]
+in = "ffman.effects.stages._averaged"
+from = "first, own, lambda bare: camcorder.build(bare, request, frame, labels), held, scripts"
+to = "first, own, lambda bare: camcorder.build(bare, request, frame, None), held, scripts"
+why = "the stamp's builder reads neither: every effect's takes them"
+
+[[equivalent]]
 in = "ffman.graph.Filter.__post_init__"
 from = "keyed = False"
 to = "keyed = None"

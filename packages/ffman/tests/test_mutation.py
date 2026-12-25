@@ -2,6 +2,7 @@
 
 import os
 import runpy
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -151,6 +152,28 @@ def test_each_run_s_temporary_folders_are_apart(
     assert (made.parent, made.is_dir()) == (tmp_path, True)
     apart.pytest_unconfigure()
     assert (os.environ.get(root), made.exists()) == (before, False)
+
+
+@pytest.mark.parametrize("plugin", [(), ("-p", "registered")])
+def test_a_property_passes_in_a_worker(plugin: tuple[str, ...]) -> None:
+    """By ``registered``: without it, a run after mutmut's ``gc.freeze`` fails at its first one."""
+    prop = "tests/test_values.py::test_round_half_up_is_the_nearest_halves_up"
+    args = ["-q", "-p", "no:cacheprovider", *plugin, prop]
+    code = "import gc, pytest, sys; "
+    code += f"_ = pytest.main(['--collect-only', *{args}]); gc.freeze(); "
+    code += f"sys.exit(pytest.main({args}))"
+    package = Path(__file__).parents[1]
+    ran = subprocess.run(  # noqa: S603 -- this Python
+        [sys.executable, "-c", code],
+        cwd=package,
+        env=os.environ | {"PYTHONPATH": str(package / "tests" / "mutation")},
+        stdout=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    assert (ran.returncode, "`register_random`" in ran.stdout) == (
+        (0, False) if plugin else (1, True)
+    )
 
 
 def test_mutmut_s_timer_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
