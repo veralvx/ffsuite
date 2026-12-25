@@ -158,7 +158,7 @@ def test_each_run_s_temporary_folders_are_apart(
 def test_a_property_passes_in_a_worker(plugin: tuple[str, ...]) -> None:
     """By ``registered``: without it, a run after mutmut's ``gc.freeze`` fails at its first one."""
     prop = "tests/test_values.py::test_round_half_up_is_the_nearest_halves_up"
-    args = ["-q", "-p", "no:cacheprovider", *plugin, prop]
+    args = ["-q", "--hypothesis-profile=ci", "-p", "no:cacheprovider", *plugin, prop]
     code = "import gc, pytest, sys; "
     code += f"_ = pytest.main(['--collect-only', *{args}]); gc.freeze(); "
     code += f"sys.exit(pytest.main({args}))"

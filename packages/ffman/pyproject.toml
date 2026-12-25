@@ -102,8 +102,9 @@ markers = [
 # `just mutation ffman` (tests/mutation, ffman's): run from here, on a copy of it in mutants/
 source_paths = ["src/"]
 also_copy = ["README.md"]
-# one seed: a mutant's verdict is the same each run
-pytest_add_cli_args = ["--hypothesis-seed=0", "-p", "no:cacheprovider"]
+# Hypothesis's own profile: the same examples each run, and none failed by the machine's time (past
+# 200 ms, a mutant's equivalent counted as killed)
+pytest_add_cli_args = ["--hypothesis-profile=ci", "-p", "no:cacheprovider"]
 # the quick tests: not what takes half a second or more (``heavy``, ``tests/suite``:
 # 170 s a function, measured, so days for a run); nor what reads the source as written, which
 # mutmut's is not; nor the repository's own
