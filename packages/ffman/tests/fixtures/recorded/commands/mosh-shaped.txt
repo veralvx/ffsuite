@@ -1,0 +1,10 @@
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:shaped.mkv
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:shaped.mkv -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.mkv
+? ffmpeg -hide_banner -nostdin -i file:shaped.mkv -filter_complex '[0:V:0]null,settb=1/60000,select=isnan(prev_selected_pts)+gt(pts\,prev_selected_pts),scdet,metadata=mode=print:key=lavfi.scd.score:file=-' -f null -
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:shaped.mkv -filter_complex '[0:V:0]null,settb=1/60000,select=isnan(prev_selected_pts)+gt(pts\,prev_selected_pts)[v]' -map '[v]' -an -sn -c:v mpeg4 -q:v 2 -bf 0 -g 2147483647 -strict experimental -sc_threshold 1000000000 -fps_mode passthrough -enc_time_base:v 1/60000 -/force_key_frames $WORK/force_key_frames.txt -/bsf $WORK/bsf.txt $WORK/mosh.mkv
+| noise=drop='not((n-38))'
+| expr:not((n-38))
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:shaped.mkv -i $WORK/mosh.mkv -filter_complex '[1:v:0]fps=25,setsar=r=427/320:max=427,format=yuv420p[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.mkv
+shaped.ffman.mkv
+exit 0

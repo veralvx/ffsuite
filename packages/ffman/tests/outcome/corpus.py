@@ -63,6 +63,15 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
         *(*_LAVFI, "smptehdbars=s=320x180:r=25:d=1"),
         *("-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0[v]", "-map", "[v]", *_H264),
     ),
+    "shaped.mkv": (  # a cut at 0.4 s, after 0.52 s of sound; 10 bits, a shape past MPEG-4's
+        *(*_SOUND, "-itsoffset", "0.52", "-i", "cuts.mp4", "-filter_complex"),
+        "[1:v]trim=start_frame=15:end_frame=35,format=yuv420p10le,setsar=427/320:max=427[v]",
+        *("-map", "[v]", "-map", "0:a", "-c:v", "ffv1", "-c:a", "flac"),
+    ),
+    "varying.mkv": (  # a cut at 1 s, from which half as many frames come
+        *("-i", "cuts.mp4", "-vf", "setpts='if(lt(N,25),N,2*N-25)/25/TB'"),
+        *("-fps_mode", "passthrough", "-c:v", "ffv1"),
+    ),
     "bars.mp4": (*_PICTURE, *_SOUND, "-vf", "pad=320:240:0:0", *_H264, *_AAC),  # a black bar
     "sar.mp4": (*_PICTURE, *_SOUND, "-vf", "setsar=4/3", *_H264, *_AAC),  # anamorphic
     "rot.mp4": ("-display_rotation", "90", "-i", "v.mp4", "-c", "copy"),
@@ -681,6 +690,9 @@ def _effects() -> list[Case]:
         _conv("vfx/crt-hd", "-i", "hd.mp4", "--vfx", "crt"),
         _conv("vfx/datamosh", "-i", "cuts.mp4", "--vfx", "datamosh"),
         _conv("vfx/datamosh-heal", "-i", "cuts.mp4", "--vfx", "datamosh:0.5"),
+        _conv("vfx/datamosh-shaped", "-i", "shaped.mkv", "--vfx", "datamosh"),
+        _conv("vfx/datamosh-varying", "-i", "varying.mkv", "--vfx", "datamosh:0.3"),
+        _conv("vfx/datamosh-wide", "-i", "cuts.mp4", "-w", "8192", "--vfx", "datamosh"),
         _conv("vfx/datamosh-late", "-i", "late.mkv", "--vfx", "datamosh"),
         _conv("vfx/datamosh-png", "-i", "p.png", "--vfx", "datamosh"),
         _conv("vfx/datamosh-zero", "-i", "cuts.mp4", "--vfx", "datamosh:0"),

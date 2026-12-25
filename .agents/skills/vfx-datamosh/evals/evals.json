@@ -1,0 +1,23 @@
+{
+  "skill_name": "vfx-datamosh",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I want the cuts in my 29.97 fps clip to melt into each other with ffmpeg, keeping the audio in sync. How?",
+      "expected_output": "An mpeg4 pass without B-frames, scdet with -force_key_frames scd_metadata (or frame numbers, not times), -g huge with -strict experimental, -sc_threshold 1000000000, the noise bitstream filter dropping every keyframe but the first; then a second command reading it back with fps=30000/1001 so the dropped frame is filled, with the source's audio copied. Or ffman --vfx datamosh.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "My datamosh script uses -g 9999 -sc_threshold 1000000000 and drops all keyframes, but long shots stutter every 20 seconds at 30 fps. Why?",
+      "expected_output": "ffmpeg's MPEG-4 encoder reduces any -g past 600 to 600 unless -strict experimental is given; the keyframe made each 600 frames is dropped too. Add -strict experimental, or drop only the cuts' own frame numbers.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "I force keyframes with the times scdet logs and drop them, but about half of my cuts don't melt on 23.976 fps footage.",
+      "expected_output": "The times are rounded text: where they round up past the frame's exact time, the keyframe goes to the next frame and the cut's own frame is a P-frame that stores the new scene whole. Use -force_key_frames scd_metadata or an expression on n.",
+      "files": []
+    }
+  ]
+}

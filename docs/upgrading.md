@@ -117,3 +117,7 @@ Moved from that run-book; nixos-config's own couplings stay there.
     `PACKED`); what codec holds an alpha (`plan/encode.py`, `holds_alpha`); mergeplanes still drops
     the primaries' and transfer's names (`tagged`); the `ass` filter's `alpha` still thins an opaque picture's; swscale's
     RGB to a deep grey is still a 256th too light, and dithers (`grey`).
+35. the MPEG-4 encoder still takes a `-g` past 600 only with `-strict experimental`, scdet still
+    scores of 100, 10 a cut, the `noise` bitstream filter still drops by `n`, and ffmpeg's
+    expressions still nest 100 deep (`libavutil/eval.c`, `MAX_DEPTH`):
+    `python3 .agents/skills/vfx-datamosh/scripts/measure.py` measures them.

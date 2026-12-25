@@ -105,7 +105,6 @@ class Video:
     color_transfer: str | None
     color_range: str | None
     color_space: str | None
-    begins: Fraction = Fraction(0)  # s after the file does: its sound, or another, came first
     tags: tuple[tuple[str, str], ...] = ()  # its own: none that measures it as coded
     marks: tuple[str, ...] = ()  # its dispositions set
 
@@ -228,7 +227,7 @@ def parse(text: str) -> Media:
     shape = _object(root.get("format"))
     ogg = shape.get("format_name") == "ogg"
     begins = _seconds(shape.get("start_time")) or Fraction(0)
-    pictures = [_video(s, begins) for s in videos if _attached_pic(s) == 0]
+    pictures = [_video(s) for s in videos if _attached_pic(s) == 0]
     tags = _comments(streams) if ogg else _object(shape.get("tags"))
     return Media(
         video=pictures[0] if pictures else None,
@@ -361,7 +360,7 @@ def _first_frame(path: str, runner: Capturing) -> _Json:
     return _object(frames[0]) if frames else {}
 
 
-def _video(s: _Json, begins: Fraction) -> Video:
+def _video(s: _Json) -> Video:
     return Video(
         codec=_text(s.get("codec_name")),
         width=_int(s.get("width")),
@@ -378,7 +377,6 @@ def _video(s: _Json, begins: Fraction) -> Video:
         color_transfer=_text(s.get("color_transfer")),
         color_range=_text(s.get("color_range")),
         color_space=_text(s.get("color_space")),
-        begins=max((_seconds(s.get("start_time")) or begins) - begins, Fraction(0)),
         tags=tuple(tag for tag in _pairs(s.get("tags")) if not _MEASURED.fullmatch(tag[0])),
         marks=_marks(s),
     )

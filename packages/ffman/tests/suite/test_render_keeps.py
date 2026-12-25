@@ -69,9 +69,10 @@ def test_a_mosh_keeps_a_late_pictures_start(
     late = ("-f", "lavfi", "-i", "sine=d=1", "-itsoffset", "0.52", *CLIP)
     _ = tool(*GEN, *late, "-map", "1:v", "-map", "0:a", *X264, "-c:a", "aac", "late.mkv")
     _ = converted(capsys, "-i", "late.mkv", "--vfx", "datamosh", "-o", "o.mkv")
-    # a constant rate: the 13 frames of 0.52 s before its 10 are filled (it had 10, from 0)
-    assert packets(ffprobe, "o.mkv") == 23
-    assert float(probe(ffprobe, "o.mkv", "stream=start_time")) == 0
+    # its own 10 frames from its own start, as every effect's: nothing fills the time before
+    assert packets(ffprobe, "o.mkv") == 10
+    start = float(probe(ffprobe, "o.mkv", "stream=start_time"))
+    assert start == 0.52
 
 
 def text_width(path: str) -> int:

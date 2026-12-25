@@ -6,6 +6,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Final
 
+from ffman.effects.datamosh import check_size
 from ffman.effects.stages import Effects, check_restorable
 from ffman.errors import refuse
 from ffman.graph import Labels, Open
@@ -64,6 +65,7 @@ def run(o: ConvertOptions, subs: str, runner: Runner) -> None:
     headed = passes.source(video)
     clear = render.clear(o, encoded, video, out_ext)
     sized = passes.frame_for(source, size, video, clear=clear)
+    check_size(o.effects, sized)
     picture = Picture(source, size, video, moving=True, clear=clear) if size is not None else None
     if picture is not None:
         if o.resize_mode == "fit":

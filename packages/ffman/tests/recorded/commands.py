@@ -18,6 +18,7 @@ import zipfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, tzinfo
+from fractions import Fraction
 from functools import partial
 from importlib import resources
 from pathlib import Path
@@ -92,6 +93,7 @@ MEDIA: Final[dict[str, tuple[list[Json], dict[str, str]]]] = {
     "coverless.mkv": ([V, A, _cover("png", 32, 32) | {"codec_name": None}], {}),
     "v.webm": ([V | {"codec_name": "vp9"}, OPUS], {}),
     "hevc.mov": ([V | {"codec_name": "hevc"}, A], {}),
+    "shaped.mkv": ([V | {"sample_aspect_ratio": "427:320"}, A], {}),
     "wide.mkv": ([V | {"sample_aspect_ratio": "4:3", "codec_name": "ffv1"}, FLAC], {}),
     "inter.mp4": ([V | {"field_order": "tt"}, A | {"channels": 6}], {}),
     "subs.mkv": (
@@ -295,6 +297,7 @@ class _Job:
     cores: int = 4
     lost: tuple[str, ...] = ()  # tags the output holds not
     cuts: tuple[str, ...] = ()  # scene cuts' times
+    varying: bool = False  # the frames come half as often from 1 s on
     rows: tuple[int, ...] = ()  # each sample's lowest row with picture (a bar under it)
     packets: str = "200\n"  # a picture's, counted
     zipped: bool = False  # ffman held in a zip: its folders copied out for the tools
@@ -318,23 +321,22 @@ class _Tools:
         if refused:
             said = "\n" if self.job.silently else "\n  refused by the case\nthen more\n"
             return subprocess.CompletedProcess(argv, 1, "", said)
-        out, err = self._answer(argv, line)
-        return subprocess.CompletedProcess(argv, 0, out, err)
+        return subprocess.CompletedProcess(argv, 0, self._answer(argv, line), "")
 
     def _inputs(self, argv: Sequence[str]) -> None:
         """The text ffman wrote for this command, once: metadata, subtitles, a sheet."""
         line = " ".join(argv)
         for path in sorted(self.work.glob("ffman.*/*")):
-            if path.suffix in {".ass", ".cue", ".ffmeta", ".srt"} and path.name in line:
+            if path.suffix in {".ass", ".cue", ".ffmeta", ".srt", ".txt"} and path.name in line:
                 text = path.read_text(encoding="utf-8")
                 if self.seen.get(path.name) != text:
                     self.seen[path.name] = text
                     _ = self.told.writelines(f"| {held}\n" for held in text.splitlines())
 
-    def _answer(self, argv: Sequence[str], line: str) -> tuple[str, str]:
-        """What the tool prints, and logs; the file it makes, made."""
+    def _answer(self, argv: Sequence[str], line: str) -> str:
+        """What the tool prints; the file it makes, made."""
         last = argv[-1]
-        out, err = "", ""
+        out = ""
         if argv[0] == "ffprobe":
             out = self._probed(argv)
         elif argv[0] == "metaflac":
@@ -342,13 +344,29 @@ class _Tools:
         elif last == "-encoders":
             out = "".join(f" V....D {name}  a name\n" for name in ENCODERS)
         elif "scdet" in line:
-            err = "".join(f"lavfi.scd.time: {at}\n" for at in self.job.cuts)
+            out = self._scored(line)
         elif "cropdetect" in line:
             row, self.sampled = self.sampled, self.sampled + 1
             out = _BAR.format(row=self.job.rows[row]) if row < len(self.job.rows) else ""
         else:
             self._make(argv)
-        return out, err
+        return out
+
+    def _scored(self, line: str) -> str:
+        """Each frame of 8 s, scored as scdet and metadata print it."""
+        held = next(name for name in MEDIA if f"file:{name}" in line)
+        rate = Fraction(str(MEDIA[held][0][0]["avg_frame_rate"]))
+        times = [n / rate for n in range(int(8 * rate))]
+        if self.job.varying:
+            times = [max(at, 2 * at - 1) for at in times]
+        cuts = {next(at for at in times if at >= Fraction(cut)) for cut in self.job.cuts}
+        begins = Fraction(str(MEDIA[held][0][0].get("start_time", 0)))
+        told = "frame:{:<4}  pts:{:<7} pts_time:{:.6f}\nlavfi.scd.score={}\n"
+        scored = ("12.500" if at in cuts else "0.125" for at in times)
+        return "".join(
+            told.format(n, round((begins + at) * 60000), float(begins + at), score)
+            for n, (at, score) in enumerate(zip(times, scored, strict=True))
+        )
 
     @staticmethod
     def _make(argv: Sequence[str]) -> None:
@@ -654,6 +672,17 @@ JOBS: Final[dict[str, _Job]] = {
         "dither",
         *SMALL,
         cuts=("1.5",),
+    ),
+    "mosh-varying": _j("-i", "v.mp4", "--vfx", "datamosh:0.5", cuts=("1.5",), varying=True),
+    "mosh-overtaken": _j("-i", "v.mp4", "--vfx", "datamosh:1", cuts=("1.5", "2", "7.5")),
+    "mosh-deep": _j("-i", "pq.mkv", "--vfx", "datamosh", cuts=("1.5",)),
+    "mosh-shaped": _j("-i", "shaped.mkv", "--vfx", "datamosh", cuts=("1.5",)),
+    "mosh-too-wide": _j("-i", "v.mp4", "-w", "8192", "-H", "180", "--vfx", "datamosh"),
+    "burn-mosh-too-wide": _j(
+        *("-i", "v.mp4", "--burn-subs", "cues.srt", "-w", "8192", "-H", "180", "--vfx", "datamosh")
+    ),
+    "mosh-uncut-clear": _j(
+        *("-i", "clear.mkv", "--vfx", "datamosh", "--vfx", "vhs", "--vfx", "dither"),
     ),
     "mosh-auto": _j("-i", "v.mp4", "--vfx", "datamosh:auto", cuts=("1.5",)),
     "camcorder-given": _j("-i", "dated.mp4", "--vfx", "camcorder:date=1999-12-31,time=23:59:58"),

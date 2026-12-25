@@ -5,14 +5,13 @@ import pytest
 
 from ffman.effects import parse_specs
 from ffman.effects.crt import crt_frame_height
-from ffman.effects.datamosh import mosh
 from ffman.effects.frame import Frame
 from ffman.effects.stages import Effects, chain, check_restorable
 from ffman.errors import FfmanError
 from ffman.graph import Labels, Open
 from ffman.graph.sizes import Displayed, Target
 from ffman.jobs.convert.passes import frame_for
-from ffman.media.probe import Rational, Video
+from ffman.media.probe import Video
 
 
 def video(pix: str | None = "yuv420p") -> Video:
@@ -130,27 +129,3 @@ def test_an_auto_size_is_the_shorter_side_s_share(name: str, shorter: int, given
     assert drawn(name, 1000, shorter) == drawn(f"{name}:{given}", 1000, shorter)
     assert drawn(f"{name}:auto", 1000, shorter) == drawn(name, 1000, shorter)
     assert drawn(f"{name}:{int(given) + 1}", 1000, shorter) != drawn(name, 1000, shorter)
-
-
-@pytest.mark.parametrize(
-    ("rate", "kept"),
-    [
-        (Rational(1, 1), True),
-        (Rational(30000, 1001), True),
-        (Rational(0, 1), False),
-        (Rational(1, 0), False),
-        (Rational(-1, 1), False),
-        (None, False),
-    ],
-)
-def test_a_mosh_s_rate_is_the_source_s_when_positive(rate: Rational | None, kept: bool) -> None:
-    assert mosh(["1.5"], None, rate).rate == (rate if kept else Rational(25, 1))
-
-
-def test_a_mosh_heals_each_cut() -> None:
-    """Every cut a keyframe dropped; ``seconds`` later one kept, within half a frame."""
-    made = mosh(["1.5", "4"], "0.5", Rational(25, 1))
-    assert made.keys == "1.5,4,2,4.5"
-    assert made.drop == (
-        "noise=drop='key*gt(n\\,0)*not(0+lt(abs(pts*tb-2)\\,0.02)+lt(abs(pts*tb-4.5)\\,0.02))'"
-    )

@@ -6,7 +6,7 @@ from typing import Final
 
 from ffman.effects.stages import Effects
 from ffman.graph import Open
-from ffman.graph.gif import FASTEST, gif_tail
+from ffman.graph.gif import gif_tail
 from ffman.graph.source import opaque_format, transparent, without_alpha
 from ffman.jobs.convert import covers, output, subtitles, tagging
 from ffman.media.paths import ext_of, file_url
@@ -40,12 +40,11 @@ ONE_FRAME: Final = ("-frames:v", "1", "-update", "1")  # one picture, written ov
 
 @dataclass(frozen=True, slots=True)
 class Passes:
-    """What the effects' own passes give the render: its inputs, its picture, its output options."""
+    """What the effects' own passes give the render: its inputs, its picture."""
 
     plain: list[str]  # before the source: ffmpeg's C alone, for a small picture's blur
     inputs: list[str]  # after the source: the mosh pass's file, the palette
     graph: Open
-    output: list[str]  # after the mosh: a constant frame rate
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,8 +140,7 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
             for line in () if _moshed(o) else alpha_notes(r.video, "gif", "gif"):
                 note(line)
             frames = gif_tail(r.passes.graph, o.loop, r.fx.labels, rate=rate, clear=clear)
-            constant = r.passes.output if rate is None or rate <= FASTEST else []
-            args = [*_filtered(inputs, frames), *gif_args(o.loop), *constant]
+            args = [*_filtered(inputs, frames), *gif_args(o.loop)]
         case ImageEncoding(encoder):
             for line in lost_notes(r.video, encoder, ext_of(str(r.target))):
                 note(line)
@@ -199,7 +197,6 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
                 *audio_args(audio.codec, audio.encoder, audio.channels),
                 *cover.args,  # after the encoder: its -c:v:1 copy the cover's alone
                 *container_flags(ext_of(str(r.target))),
-                *r.passes.output,
             ]
             args = subtitles.read_first(runner, r.media, file_url(o.input), args)
     output.write(runner, r.target, args)
