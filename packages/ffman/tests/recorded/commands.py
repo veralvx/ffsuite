@@ -154,6 +154,14 @@ MEDIA: Final[dict[str, tuple[list[Json], dict[str, str]]]] = {
         ],
         {},
     ),
+    "phone.mov": (  # filmed at 11:59:58 where it was, eight hours ahead of UTC
+        [V | {"width": 1080, "height": 2400}, A],
+        {
+            "creation_time": "2001-02-03T03:59:58.000000Z",
+            "com.apple.quicktime.creationdate": "2001-02-03T11:59:58+0800",
+        },
+    ),
+    "raw-slow.h264": ([V | {"duration": None, "r_frame_rate": "30/1"}], {}),
     "begun.mkv": ([V | {"start_time": "1.500000"}, A], {}),
     "raw.h264": ([V | {"duration": None}], {}),
     "raw-unrated.h264": ([_rated("0/0") | {"duration": None}], {}),
@@ -186,6 +194,7 @@ UNTIMED: Final = {
     "untimed.mkv",
     "endless.mkv",
     "raw.h264",
+    "raw-slow.h264",
     "raw-unrated.h264",
 }  # their format's duration unknown
 FFMETA: Final = (
@@ -725,6 +734,8 @@ JOBS: Final[dict[str, _Job]] = {
     "mosh-gif": _j("-i", "v.mp4", "--vfx", "datamosh", "-o", "x.gif", cuts=("1.5",)),
     "mosh-gif-fastest": _j("-i", "fastest.mp4", "--vfx", "datamosh", "-o", "x.gif", cuts=("1.5",)),
     "mosh-gif-too-fast": _j("-i", "fast.mp4", "--vfx", "datamosh", "-o", "x.gif", cuts=("1.5",)),
+    "camcorder-phone": _j("-i", "phone.mov", "--vfx", "camcorder"),
+    "camcorder-raw-slow": _j("-i", "raw-slow.h264", "--vfx", "camcorder", "-o", "x.mkv"),
     "camcorder-raw": _j("-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv"),
     "camcorder-raw-uncounted": _j(
         "-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv", packets="N/A\n"

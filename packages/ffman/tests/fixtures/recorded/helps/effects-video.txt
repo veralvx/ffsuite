@@ -11,8 +11,8 @@ Video effects, in the order they run (--vfx NAME[:VALUE]):
   datamosh              melt each scene cut into the next (a moving source)
                           seconds: auto or the seconds each mosh lasts (auto: never heals)
   camcorder             a camcorder's stamp: PLAY, the counter, SP, a running clock
-                          date: a real date, YYYY-MM-DD or YYYY:MM:DD (left out: the file's creation date, else today)
-                          time: HH:MM:SS (24-hour) (left out: the file's creation time, else now)
+                          date: a real date, YYYY-MM-DD or YYYY:MM:DD (left out: the day it was recorded, else today)
+                          time: HH:MM:SS (24-hour) (left out: the time it was recorded, else now)
   vhs                   a VHS tape: its bandwidth, noise and head switching
   dither                an N-colour palette made for the content, ordered dither
                           colours: auto or a palette size from 2 to 256 colours (auto: 16)

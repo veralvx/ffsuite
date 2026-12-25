@@ -1,21 +1,14 @@
 import re
-import time
 from dataclasses import replace
-from datetime import datetime
-from fractions import Fraction
 
 import pytest
 
 from ffman.effects import parse_specs
-from ffman.effects.camcorder import clock, script, width
 from ffman.effects.dither import dithered, palette_graph
 from ffman.effects.frame import Frame
 from ffman.effects.stages import STAGE_A, STAGE_B, Effects, before_dither, chain
-from ffman.errors import FfmanError
 from ffman.graph import Filter, Labels, Open
 from ffman.media.probe import Video
-
-NOON: datetime = datetime(2021, 3, 4, 12, 0, 5)  # noqa: DTZ001 -- a local wall clock, as bash's date gave it
 
 
 def video() -> Video:
@@ -36,23 +29,6 @@ def video() -> Video:
         None,
         None,
     )
-
-
-def test_the_clock() -> None:
-    assert clock(None, "2020-02-29", "23:59:30", NOON) == 1583020770  # given: read as UTC
-    assert clock(None, "2020:02:29", None, NOON) == 1582977605  # the date's colons; now's time
-    assert clock(None, None, None, NOON) == 1614859205  # now
-    assert clock("not a time", None, None, NOON) == 1614859205  # unreadable: now, as bash's date
-    with pytest.raises(FfmanError, match="the camcorder clock could not be set"):
-        _ = clock(None, "2021-02-30", "00:00:00", NOON)
-
-
-def test_the_script() -> None:
-    text = script(1583020770, Fraction("1.5"), width(1920, 1080))
-    assert "PlayResX: 1920\nPlayResY: 1080\n" in text
-    assert text.count("Dialogue:") == 2 + 2 * 2  # PLAY and SP, then a counter and a clock a second
-    assert r"{\an3\pos(1860,1020)}11:59:30 PM\NFEB. 29 2020" in text
-    assert script(0, None, 1440).count("Dialogue:") == 4  # no duration: one second
 
 
 def test_the_dither_and_its_palette() -> None:
@@ -78,19 +54,6 @@ def test_the_camcorder_needs_its_script_written() -> None:
     fx = Effects(parse_specs(["camcorder"]), Frame.resized(320, 180, video()), Labels())
     with pytest.raises(ValueError, match="the camcorder's script must be written first"):
         _ = chain(fx, Open(("0:v:0",)), restore=False)
-
-
-def test_the_clock_from_the_files_creation_time(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("TZ", "UTC")
-    time.tzset()
-    try:
-        assert clock("2019-06-01T12:34:56.000000Z", None, None, NOON) == 1559392496  # in local time
-        assert (
-            clock("2019-06-01T12:34:56", None, "00:00:00", NOON) == 1559347200
-        )  # no zone: as it is
-    finally:
-        monkeypatch.undo()
-        time.tzset()
 
 
 def test_the_subtitles_are_not_moshed() -> None:

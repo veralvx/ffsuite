@@ -6,7 +6,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Final
 
-from ffman.effects.camcorder import STAMP_FONT, clock, script, width
+from ffman.effects.camcorder import STAMP_FONT, clock, recorded, script
 from ffman.effects.datamosh import CODEC, SCENE_SCORES, TICKED, Scenes, melted, notes, resumed
 from ffman.effects.dither import dithered, palette_graph
 from ffman.effects.frame import Frame, Stamp
@@ -53,12 +53,11 @@ def camcorder(o: ConvertOptions, runner: Runner, media: Media, frame: Frame) -> 
     stamp = _requested(o, "camcorder")
     if stamp is None:
         return frame
-    now = datetime.now()  # noqa: DTZ005 -- bash's date: local wall-clock time, read as UTC
-    start = clock(media.creation_time, stamp.values.get("date"), stamp.values.get("time"), now)
+    began = recorded(media) or datetime.now()  # noqa: DTZ005 -- a wall's clock, here
+    start = clock(began, stamp.values.get("date"), stamp.values.get("time"))
     path = runner.workdir / "camcorder.ass"
     seconds = media.duration or _length(runner, o.input, frame.video)
-    text = script(start, seconds, width(frame.width, frame.height))
-    _ = path.write_bytes(text.encode())
+    _ = path.write_bytes(script(start, seconds, frame).encode())
     coded(path, frame.video)
     return replace(frame, camcorder=Stamp(str(path), fonts_dir(runner, STAMP_FONT)))
 
@@ -70,12 +69,18 @@ def coded(script: Path, video: Video) -> None:
 
 
 def _length(runner: Runner, path: str, video: Video) -> Fraction | None:
-    """The picture's length by its packets, where the file holds none (a raw H.264)."""
+    """The picture's length by its packets, where the file holds none (a raw H.264), or more.
+
+    ffprobe tells 25 a second of a raw H.264 at any rate, and twice its own as the shortest
+    frame's (its fields'): by the slower of 25 and its own, no frame is left without its stamp.
+    """
     shown = ("-select_streams", "V:0", "-count_packets", "-show_entries", "stream=nb_read_packets")
     argv = ["ffprobe", "-v", "error", *shown, "-of", "csv=p=0", "--", file_url(path)]
     count = runner.capture(argv).stdout.strip()
-    frame = video.frame_time()
-    return int(count) * frame if frame is not None and count.isdecimal() else None
+    frame, shortest = video.frame_time(), video.base_rate()
+    if frame is None or not count.isdecimal():
+        return None
+    return int(count) * (frame if shortest is None else max(frame, 2 / shortest))
 
 
 def effects(

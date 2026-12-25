@@ -1,30 +1,45 @@
 """The camcorder's stamp: its clock's start, and its counter past an hour (its script: recorded)."""
 
 import time
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from datetime import UTC, datetime
 from fractions import Fraction
+from typing import Final
 
 import pytest
 
 from ffman.effects import parse_specs
-from ffman.effects.camcorder import build, clock, script
+from ffman.effects.camcorder import build, clock, recorded, script
 from ffman.effects.frame import Frame
 from ffman.effects.spec import between
-from ffman.errors import FfmanError
 from ffman.graph import Labels, Open
-from ffman.media.probe import Video
+from ffman.media.probe import Media, Video
 
-NOW = datetime(2020, 5, 6, 7, 8, 9)  # noqa: DTZ001 -- the local wall clock, as the job reads it
+APPLE: Final = "com.apple.quicktime.creationdate"
+BEGAN: Final = datetime(2020, 5, 6, 7, 8, 9)  # noqa: DTZ001 -- a wall's clock
+
+
+def video() -> Video:
+    return Video(
+        "h264", 320, 180, None, None, None, None, None, None, None, None, None, None, None, None
+    )
+
+
+def media(created: str | None, there: str | None = None) -> Media:
+    tags = () if there is None else ((APPLE, there),)
+    return Media(video(), (), (), (), None, created, tags)
 
 
 @pytest.fixture
-def berlin(monkeypatch: pytest.MonkeyPatch) -> Generator[None]:
-    """A zone that is not UTC, given whole: the sandbox has no zone files."""
+def zone(monkeypatch: pytest.MonkeyPatch) -> Generator[Callable[[str], None]]:
+    """Sets the machine's zone, given whole: the sandbox has no zone files."""
     with monkeypatch.context() as patched:
-        patched.setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3")
-        time.tzset()
-        yield
+
+        def put(name: str) -> None:
+            patched.setenv("TZ", name)
+            time.tzset()
+
+        yield put
     time.tzset()
 
 
@@ -33,38 +48,59 @@ def epoch(text: str) -> int:
     return int(datetime.fromisoformat(text).replace(tzinfo=UTC).timestamp())
 
 
-@pytest.mark.usefixtures("berlin")
 @pytest.mark.parametrize(
-    ("created", "date", "of_day", "start"),
+    ("created", "there", "began"),
     [
-        ("2001-02-03T04:05:06Z", None, None, "2001-02-03 05:05:06"),  # shown in local time
-        ("2001-02-03T04:05:06", None, None, "2001-02-03 04:05:06"),  # no zone: as it is
-        ("2001-03-25T02:30:00", None, None, "2001-03-25 02:30:00"),  # even one Berlin skipped
-        ("2001-02-03T04:05:06Z", "1999:12:31", None, "1999-12-31 05:05:06"),
-        ("2001-02-03T04:05:06Z", None, "23:59:58", "2001-02-03 23:59:58"),
-        ("no time", None, None, "2020-05-06 07:08:09"),  # unreadable: now
-        (None, "1999-12-31", None, "1999-12-31 07:08:09"),
+        ("2001-02-03T04:05:06Z", None, "2001-02-03 05:05:06"),  # UTC, in the machine's zone
+        ("2001-02-03T04:05:06", None, "2001-02-03 04:05:06"),  # of no zone: as it is
+        ("2001-03-25T02:30:00", None, "2001-03-25 02:30:00"),  # even one Berlin skipped
+        # a phone's: its own time where it was, whatever the machine's zone; its offset's forms
+        ("2001-02-03T04:05:06Z", "2001-02-03T12:05:05+0800", "2001-02-03 12:05:05"),
+        (None, "2001-02-03T12:05:05+08:00", "2001-02-03 12:05:05"),
+        (None, "2001-02-03T12:05:05-08", "2001-02-03 12:05:05"),
+        ("2001-02-03T04:05:06Z", "4/21/2012", "2001-02-03 05:05:06"),  # unreadable: Apple's example
+        ("no time", None, None),
+        (None, None, None),
+    ],
+)
+def test_when_the_file_says_it_was_recorded(
+    zone: Callable[[str], None], created: str | None, there: str | None, began: str | None
+) -> None:
+    zone("CET-1CEST,M3.5.0,M10.5.0/3")
+    assert recorded(media(created, there)) == (began and datetime.fromisoformat(began))
+
+
+def test_a_creation_time_out_of_the_calendar(zone: Callable[[str], None]) -> None:
+    zone("WEST+5")
+    assert recorded(media("0001-01-01T00:00:00Z")) is None
+
+
+@pytest.mark.parametrize(
+    ("day", "hour", "start"),
+    [
+        (None, None, "2020-05-06 07:08:09"),
+        ("1999:12:31", None, "1999-12-31 07:08:09"),
+        ("1999-12-31", None, "1999-12-31 07:08:09"),
+        (None, "23:59:58", "2020-05-06 23:59:58"),
+        ("2020-02-29", "23:59:30", "2020-02-29 23:59:30"),
     ],
 )
 def test_the_clock_starts_at_the_wall_clock_read_as_utc(
-    created: str | None, date: str | None, of_day: str | None, start: str
+    zone: Callable[[str], None], day: str | None, hour: str | None, start: str
 ) -> None:
-    assert clock(created, date, of_day, NOW) == epoch(start)
-
-
-def test_a_clock_that_cannot_be_set_is_refused() -> None:
-    with pytest.raises(FfmanError, match=r"^the camcorder clock could not be set$"):
-        _ = clock(None, "2023-02-29", None, NOW)
+    zone("CET-1CEST,M3.5.0,M10.5.0/3")
+    assert clock(BEGAN, day, hour) == epoch(start)
 
 
 def test_the_counter_runs_past_an_hour() -> None:
     """Hours, then minutes and seconds in two digits; each stamp a second, midnight 12 AM."""
-    lines = script(epoch("2001-12-31 22:59:59"), Fraction(3662), 1920).splitlines()
+    frame = Frame.resized(1920, 1080, video())
+    lines = script(epoch("2001-12-31 22:59:59"), Fraction(3662), frame).splitlines()
     assert lines[-4:] == [
         r"Dialogue: 0,1:01:00.00,1:01:01.00,Cam,,0,0,0,,{\an9\pos(1860,60)}1:01:00",
-        r"Dialogue: 0,1:01:00.00,1:01:01.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}12:00:59 AM\NJAN. 01 2002",
+        r"Dialogue: 0,1:01:00.00,1:01:01.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}12:00:59 AM\NJAN  1 2002",
         r"Dialogue: 0,1:01:01.00,1:01:02.00,Cam,,0,0,0,,{\an9\pos(1860,60)}1:01:01",
-        r"Dialogue: 0,1:01:01.00,1:01:02.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}12:01:00 AM\NJAN. 01 2002",
+        r"Dialogue: 0,1:01:01.00,1:01:02.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}12:01:00 AM\NJAN  1 2002",
     ]
     at_an_hour = [line for line in lines if line.endswith("}1:00:00")]
     assert at_an_hour == [
@@ -72,11 +108,44 @@ def test_the_counter_runs_past_an_hour() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("at", "said"),
+    [
+        ("1999-07-04 17:30:00", r"5:30:00 PM\NJUL  4 1999"),  # no zero before an hour or a day
+        ("1999-12-31 11:59:59", r"11:59:59 AM\NDEC 31 1999"),
+        ("1999-05-10 12:00:00", r"12:00:00 PM\NMAY 10 1999"),
+        ("1999-05-09 00:00:00", r"12:00:00 AM\NMAY  9 1999"),
+    ],
+)
+def test_the_time_over_the_date(at: str, said: str) -> None:
+    lines = script(epoch(at), None, Frame.resized(1920, 1080, video())).splitlines()
+    assert len([line for line in lines if line.startswith("Dialogue")]) == 4  # one second
+    assert lines[-1].endswith("}" + said)
+
+
+@pytest.mark.parametrize(
+    ("size", "sar", "played"),
+    [
+        ((1920, 1080), "1", (1920, 1080)),
+        ((1080, 1920), "1", (1080, 1920)),  # by its shorter side, as every effect
+        ((1080, 2400), "1", (1080, 2400)),
+        ((640, 720), "2", (1920, 1080)),  # as shown
+        ((720, 480), "8/9", (1440, 1080)),
+        ((853, 480), "1", (1919, 1080)),  # 1919.25
+        ((321, 180), "1", (1926, 1080)),
+    ],
+)
+def test_the_scripts_size(size: tuple[int, int], sar: str, played: tuple[int, int]) -> None:
+    width, height = played
+    lines = script(0, Fraction(1), Frame(*size, Fraction(sar), video())).splitlines()
+    assert lines[2:4] == [f"PlayResX: {width}", f"PlayResY: {height}"]
+    placed = [line.partition("pos(")[2].partition(")")[0] for line in lines if "pos(" in line]
+    right, bottom = width - 60, height - 60
+    assert placed == ["60,60", f"60,{bottom}", f"{right},60", f"{right},{bottom}"]
+
+
 def test_its_script_comes_first() -> None:
-    video = Video(
-        "h264", 320, 180, None, None, None, None, None, None, None, None, None, None, None, None
-    )
-    frame = Frame.resized(320, 180, video)
+    frame = Frame.resized(320, 180, video())
     with pytest.raises(ValueError, match=r"^the camcorder's script must be written first$"):
         _ = build(Open(("0:v:0",)), parse_specs(["camcorder"])[0], frame, Labels())
 

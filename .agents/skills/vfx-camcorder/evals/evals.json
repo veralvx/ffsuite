@@ -1,0 +1,23 @@
+{
+  "skill_name": "vfx-camcorder",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Burn a 1990s camcorder timestamp into my clip with ffmpeg, starting July 4 1998 5:30 PM and ticking. What format is authentic?",
+      "expected_output": "No leading zeros: 5:30:00 PM and JUL  4 1998 (day padded with a blank), white with a black edge, in a bottom corner. drawtext with %{pts:gmtime:EPOCH:...} where the epoch is the wall-clock time read as UTC (899573400), %-I and %e, or an ASS script, or ffman --vfx camcorder:date=1998-07-04,time=17:30:00.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "ffman's camcorder stamp shows a time hours off from when I filmed on my Android phone abroad. Why, and how do I fix it?",
+      "expected_output": "creation_time is UTC shown in this machine's zone, not the place filmed; Android writes it as the file is closed, so it is the recording's end too. Give date and time: --vfx camcorder:date=...,time=....",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Should a VHS home video overlay show REC with a battery icon?",
+      "expected_output": "No: those are the viewfinder's and were not recorded. A played tape shows the recorded date and time, and the player's PLAY, SP and counter over it.",
+      "files": []
+    }
+  ]
+}
