@@ -163,10 +163,12 @@ def test_a_property_passes_in_a_worker(plugin: tuple[str, ...]) -> None:
     code += f"_ = pytest.main(['--collect-only', *{args}]); gc.freeze(); "
     code += f"sys.exit(pytest.main({args}))"
     package = Path(__file__).parents[1]
+    # Nix's Python holds none of its packages: this run's path given on
+    path = os.pathsep.join((str(package / "tests" / "mutation"), *filter(None, sys.path)))
     ran = subprocess.run(  # noqa: S603 -- this Python
         [sys.executable, "-c", code],
         cwd=package,
-        env=os.environ | {"PYTHONPATH": str(package / "tests" / "mutation")},
+        env=os.environ | {"PYTHONPATH": path},
         stdout=subprocess.PIPE,
         text=True,
         check=False,
