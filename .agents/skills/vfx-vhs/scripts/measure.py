@@ -135,11 +135,12 @@ def switched() -> None:
 
 def clipped() -> None:
     """Noise drawn on the picture, at the strength the colour needs at 2160 lines."""
-    drawn = "noise=c2s=99:c2f=t+u,noise=c2s=99:c2f=t+u,noise=c2s=99:c2f=t+u,noise=c2s=99:c2f=t+u"
+    # 2.24 / 0.031 = 72 rms: four of one seed, so of one table, add as they are
+    drawn = ",".join(["noise=c2s=63:c2f=t+u"] * 4)
     still("in.mkv", "lum=81:cb=90:cr=240")
     ffmpeg("-i", "in.mkv", "-vf", drawn, "-c:v", "ffv1", "o.mkv")
     level = planes("o.mkv")[:, 2].mean()
-    check("noise on the picture: Cr 240 comes out", level, 197, 3)
+    check("noise on the picture: Cr 240 comes out", level, 215, 3)
 
 
 def alpha() -> None:

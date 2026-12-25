@@ -16,14 +16,14 @@ imports ffman; it needs numpy).
 
 ## The figures
 
-| What                  | Figure                                | From                                                                                                                                                                                                    |
-| --------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Light, across         | -3 dB at 2 MHz, chosen                | Beeching, *Domestic Videocassette Recorders*, p. 32, of PAL's: a recorder's 2 MHz at -3 dB, its edges then sharpened to look like 3 MHz (-10 dB); and see below                                         |
-| Colour, across        | -3 dB at 0.4 MHz, chosen              | between the 0.5 MHz either side of its carrier that is recorded (SMPTE 32M-1998, p. 11) and the 0.35 a patent gives the band of home S-VHS (US 5,465,158)                                               |
-| Colour, down          | the mean of two lines of a field      | the comb filter that cancels the next track's colour: soft, and half a line of the field lower. Worked from PAL's, of twice the delay and a line lower (US 4,510,530)                                   |
-| Noise under the light | 43 dB                                 | makers' data sheets, 40 to 45 dB: NTSC's Panasonic PV-1200 (40), JVC HR-S4700U and Hitachi VT-M281A (45), PAL's Panasonic AG-500 and Aiwa HV-GX910 (43); only JVC's names its meter, none its weighting |
-| Head switching        | 5 to 8 lines before the vertical sync | IEC 774-1:1994, 5.5.2; 6.5 is the middle, and the last 3 are blank (Sencore, Tech Tip 108): 3.5 lines of each field, 7 of 480                                                                           |
-| A line's picture      | 52.856 µs                             | SMPTE 170M-2004, table 2: 63.556 less 1.5 and 9.2                                                                                                                                                       |
+| What                  | Figure                                | From                                                                                                                                                                                                            |
+| --------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Light, across         | -3 dB at 2 MHz, chosen                | Beeching, *Domestic Videocassette Recorders*, p. 32, of PAL's: a recorder's 2 MHz at -3 dB, its edges then sharpened to look like 3 MHz (-10 dB); and see below                                                 |
+| Colour, across        | -3 dB at 0.4 MHz, chosen              | between the 0.5 MHz either side of its carrier that is recorded (SMPTE 32M-1998, p. 11) and the 0.35 a patent gives the band of home S-VHS (US 5,465,158)                                                       |
+| Colour, down          | the mean of two lines of a field      | the comb filter that cancels the next track's colour: soft, and half a line of the field lower. Worked from PAL's, of twice the delay and a line lower (US 4,510,530)                                           |
+| Noise under the light | 43 dB                                 | makers' data sheets, 40 to 45 dB: NTSC's Panasonic PV-1200 (40), JVC HR-S4700U (S-VHS) and Hitachi VT-M281A (45), PAL's Panasonic AG-500 and Aiwa HV-GX910 (43); only JVC's names its meter, none its weighting |
+| Head switching        | 5 to 8 lines before the vertical sync | IEC 774-1:1994, 5.5.2; 6.5 is the middle, and the last 3 are blank (Sencore, Tech Tip 108): 3.5 lines of each field, 7 of 480                                                                                   |
+| A line's picture      | 52.856 µs                             | SMPTE 170M-2004, table 2: 63.556 less 1.5 and 9.2                                                                                                                                                               |
 
 **"240 lines" and "3 MHz"** are the same claim (2 × 52.856 × 3 × 3/4 = 238 lines a picture height), and
 lines are counted to the last still told apart, where little is left: the -3 dB point lies below. How
@@ -35,7 +35,7 @@ NTSC one flat to 3 MHz on a scope. So 2 is a choice, of a plain machine unsharpe
 lag of a 240th of a line to the right (0.22 µs; a machine's own, by its delay line's setting).
 
 **From one capture** (AV Artifact Atlas, *Head switching noise*, a Sony SLV-779HF), measured on its image:
-below the switch the picture jumps right by 76, 50, then 34 samples of 13.5 MHz, about a third less each
+below the switch the picture jumps right by 76, 50, then 34 samples of 13.5 MHz (its two fields' mean), about a third less each
 line of the field. Other machines jump otherwise.
 
 ## Into pixels
@@ -71,17 +71,17 @@ lutyuv=y='32768+(val-32768)*0.144':u='32768+(val-32768)*1.26':v='32768+(val-3276
 
 - **The noise is made apart**, on a grey, then added. Drawn on the picture it is cut off at the ends of the
   scale, and what is left is all on one side: with the strength the colour needs at 2160 lines, a full
-  red (`Cr` 240) comes out at about 197.
+  red (`Cr` 240) comes out at about 215.
 - **It is softened as the tape softens**, or it is digital snow. Demodulated noise rises with frequency; past
   the tape's de-emphasis and its 2 MHz it is as fine as an even noise to 3.3 MHz: the light's `1.14`.
 - **Then made as strong as it should be**: 43 dB under 219 steps is 1.55 of them, 40 dB under 224 is 2.24. A
   blur leaves less of it the wider it is: a noise tuned at one size is wrong at another. 1.14 and 9.16
-  leave 0.38 and 0.062.
+  leave 0.38 and 0.062; at 2160, 2.23:1.23 and 18.3:4.85 leave 0.18 and 0.031, for gains of 0.30 and 2.53.
 - A full-range video keeps its range: `out_range=pc`, and the noise 255 / 219 and 255 / 224 stronger. Made
   limited in 16 bits by swscale, its 8 bits come out a 256th dark.
 - 16 bits for the picture; `noise` takes 8 or 16, not 10.
-- `noise` draws each row from one table of 5120 numbers, whose mean is not quite none: a tint of up to
-  a step at 1080. ffman takes four, less themselves a quarter of the picture away.
+- `noise` draws each row from one table of 5120 numbers, whose mean is not quite none: a tint of about
+  a step at 1080. Several must differ by `all_seed` (`c2_seed` and its like are ignored). ffman takes four, less themselves a quarter of the picture away.
 
 ## Transparent pictures
 

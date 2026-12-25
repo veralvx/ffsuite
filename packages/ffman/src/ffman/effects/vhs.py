@@ -1,7 +1,7 @@
 """``--vfx vhs``: an NTSC tape played back and digitised (decisions.md: VHS).
 
 Its bandwidth, each figure of the picture's height as shown, whatever its shape; its noise, made
-apart, so that none is cut off at black or at a full colour; the head switching at its foot.
+apart, so that none is cut off before it is softened; the head switching at its foot.
 """
 
 import math
