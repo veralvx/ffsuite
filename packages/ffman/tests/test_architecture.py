@@ -102,7 +102,6 @@ LAYERS: Final[dict[str, int]] = {
     "ffman.media.run": 1,
     "ffman": 0,
     "ffman.errors": 0,
-    "ffman.fmt": 0,
     "ffman.values": 0,
 }
 MEDIA: Final = 1

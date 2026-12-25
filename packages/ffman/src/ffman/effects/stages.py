@@ -2,9 +2,7 @@
 
 Each builder extends the open graph, in the registry's order -- the order the
 bash ffman ran them (picture, lens and film, the tape; the display after the
-subtitles). Numbers are the bash ffman's text (fmt.calc, fmt.round_int): each
-step read the last one's %.6g text, not the exact value -- stage A's scaffolding,
-which phase 6 replaces with exact arithmetic.
+subtitles).
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -60,8 +58,13 @@ PRE: Final[dict[str, Builder]] = {  # fx_pre's, in the registry's (bash's) order
 }
 # the picture's own that average it, first of PRE's: their alpha with their colours, where kept
 AVERAGING: Final = {name: PRE[name] for name in (blur.EFFECT.name, pixelate.EFFECT.name)}
-# with the lens's and the film's, which draw the alpha too
-_WEIGHED: Final = (*AVERAGING, chromatic_aberration.EFFECT.name, halation.EFFECT.name)
+# with the lens's, the film's and the tape's, which draw the alpha too
+_WEIGHED: Final = (
+    *AVERAGING,
+    chromatic_aberration.EFFECT.name,
+    halation.EFFECT.name,
+    vhs.EFFECT.name,
+)
 POST: Final[dict[str, Builder]] = {crt.EFFECT.name: crt.build}  # fx_post's: after the subtitles
 
 

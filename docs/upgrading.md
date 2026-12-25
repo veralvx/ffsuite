@@ -40,7 +40,7 @@ Moved from that run-book; nixos-config's own couplings stay there.
 14. mpv's sub_style_conf defaults (sub/osd.c) and its 720-line canvas -- ffman's plain style
     copies them -- and cropdetect's log line (y1/y2) and options round/reset/skip.
 15. gblur's sigma is still the Gaussian's standard deviation in pixels, to 1024, and steps still
-    runs 1-6 (the blur, the bar blur and halation use steps=6, or several of 3; VHS 3;
+    runs 1-6 (the blur, the bar blur, halation and VHS use steps=6, or several of 3;
     `ffmpeg -h filter=gblur`), and its floats still overflow past sigma 113 at 6 for PQ's peak
     (`graph/light.py`: 100): `python3 .agents/skills/vfx-blur/scripts/measure.py` measures it.
     zscale still weighs a frame's colours by its alpha unless its `alpha_mode` says so, and drops an
@@ -125,3 +125,10 @@ Moved from that run-book; nixos-config's own couplings stay there.
     `r_frame_rate` (a raw HEVC's: its own) (`jobs/convert/passes.py`, `_length`), and gives an iPhone's date as
     `com.apple.quicktime.creationdate` (`mov.c`):
     `python3 .agents/skills/vfx-camcorder/scripts/measure.py` measures them.
+37. for `--vfx vhs` (`effects/vhs.py`): gblur's response is still `(1 + s^2/n (1 - cos w))^-n` for `n`
+    steps, by which its sigmas and its noise's strength are solved; `noise` still draws each row from one
+    table of 5120 a component and takes 8 and 16 bits alone (`vf_noise.c`); chromashift still leaves an
+    alpha unwritten (`vf_chromashift.c`: once mended, `_lagged` needs no `mergeplanes`), and `vstack`
+    still drops the profile and the colours' names:
+    `python3 .agents/skills/vfx-vhs/scripts/measure.py` measures the first and the third, and
+    `test_tapes.py` the outcome of each.

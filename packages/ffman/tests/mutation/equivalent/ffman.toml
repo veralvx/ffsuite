@@ -31,24 +31,6 @@ to = "return found[\"Version\"], found[\"SUMMARY\"]"
 why = "metadata's fields are an email message's: found in any case"
 
 [[equivalent]]
-in = "ffman.fmt.awk_print"
-from = "return f\"{'-' if math.copysign(1, x) < 0 else '+'}{abs(x)}\""
-to = "return f\"{'-' if math.copysign(2, x) < 0 else '+'}{abs(x)}\""
-why = "the sign alone is read: of 2 or of 1, the same"
-
-[[equivalent]]
-in = "ffman.fmt.awk_print"
-from = "return f\"{'-' if math.copysign(1, x) < 0 else '+'}{abs(x)}\""
-to = "return f\"{'-' if math.copysign(1, x) <= 0 else '+'}{abs(x)}\""
-why = "copysign's of 1 is 1 or -1: neither 0 nor between 0 and 1"
-
-[[equivalent]]
-in = "ffman.fmt.awk_print"
-from = "return f\"{'-' if math.copysign(1, x) < 0 else '+'}{abs(x)}\""
-to = "return f\"{'-' if math.copysign(1, x) < 1 else '+'}{abs(x)}\""
-why = "copysign's of 1 is 1 or -1: neither 0 nor between 0 and 1"
-
-[[equivalent]]
 in = "ffman.options.parse"
 from = "token.partition(\"=\") if token.startswith(\"--\") else (token, \"\", \"\")"
 to = "token.partition(\"=\") if token.startswith(\"--\") else (token, \"\", \"XXXX\")"
@@ -143,24 +125,6 @@ in = "ffman.subs.paint.Painter.__init__"
 from = "self.outline if isinstance(highlight, Rectangle) else outline or outline_for(highlight)"
 to = "self.outline if (isinstance(highlight, Rectangle)) and False else outline or outline_for(highlight)"
 why = "a rectangle's is never read: the lit word's fade is a colour's or a motion's"
-
-[[equivalent]]
-in = "ffman.effects.vhs._vhs_noise"
-from = "if s < 0.3:  # noqa: PLR2004 -- bash's: no blur to speak of"
-to = "if s <= 0.3:  # noqa: PLR2004 -- bash's: no blur to speak of"
-why = "the blurs of heights 1 to 16384: none meets the bound (measured)"
-
-[[equivalent]]
-in = "ffman.effects.vhs._vhs_noise"
-from = "while math.sqrt(v / n) > 99:  # noqa: PLR2004 -- noise's highest odd strength (0-100), bash's"
-to = "while math.sqrt(v / n) >= 99:  # noqa: PLR2004 -- noise's highest odd strength (0-100), bash's"
-why = "the blurs of heights 1 to 16384: none meets the bound (measured)"
-
-[[equivalent]]
-in = "ffman.effects.vhs._vhs_noise"
-from = "a += g"
-to = "a -= g"
-why = "the sum is squared: its sign is lost"
 
 [[equivalent]]
 in = "ffman.jobs.convert.remux.run"
