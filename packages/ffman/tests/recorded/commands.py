@@ -164,6 +164,7 @@ MEDIA: Final[dict[str, tuple[list[Json], dict[str, str]]]] = {
     "raw-slow.h264": ([V | {"duration": None, "r_frame_rate": "30/1"}], {}),
     "begun.mkv": ([V | {"start_time": "1.500000"}, A], {}),
     "raw.h264": ([V | {"duration": None}], {}),
+    "raw-unbased.h264": ([V | {"duration": None, "r_frame_rate": "0/0"}], {}),
     "raw-unrated.h264": ([_rated("0/0") | {"duration": None}], {}),
     "fast.mp4": ([_rated("60/1"), A], {}),
     "fastest.mp4": ([_rated("50/1"), A], {}),
@@ -195,6 +196,7 @@ UNTIMED: Final = {
     "endless.mkv",
     "raw.h264",
     "raw-slow.h264",
+    "raw-unbased.h264",
     "raw-unrated.h264",
 }  # their format's duration unknown
 FFMETA: Final = (
@@ -740,10 +742,15 @@ JOBS: Final[dict[str, _Job]] = {
     "camcorder-raw-uncounted": _j(
         "-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv", packets=""
     ),
-    # a live file's: each with a comma, for its side data
+    # a live file's: those of side data with a comma
     "camcorder-live": _j(
-        *("-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv"), packets="0.000,\n2.500,\n1.200,\n"
+        *("-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv"),
+        packets="0.000,\n1.200\n4.500,\n3.200\n",
     ),
+    "camcorder-live-plain": _j(
+        *("-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv"), packets="0.000\n2.500\n1.200\n"
+    ),
+    "camcorder-raw-unbased": _j("-i", "raw-unbased.h264", "--vfx", "camcorder", "-o", "x.mkv"),
     "camcorder-raw-unrated": _j("-i", "raw-unrated.h264", "--vfx", "camcorder", "-o", "x.mkv"),
     "blur-grey": _j("-i", "grey.png", "--vfx", "blur:0.001", "-o", "x.png"),
     "blur-grey-tinted": _j("-i", "grey.png", "--vfx", "blur", "--vfx", "halation", "-o", "x.png"),

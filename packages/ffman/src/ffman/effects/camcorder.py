@@ -122,8 +122,10 @@ def recorded(media: Media) -> datetime | None:
 
 
 def _moment(text: str | None) -> datetime | None:
+    if text is None:
+        return None
     try:
-        return datetime.fromisoformat(text or "")
+        return datetime.fromisoformat(text)
     except ValueError:
         return None
 
@@ -137,7 +139,7 @@ def clock(began: datetime, day: str | None, hour: str | None) -> int:
 
 def script(epoch: int, duration: Fraction | None, frame: Frame) -> str:
     """The ASS script: the fixed marks for the whole clip, a counter and clock a second."""
-    n = max(math.ceil(duration or 0), 1)
+    n = math.ceil(duration or 1)
     scale = SHORTER / frame.shown_shorter
     width = round_half_up(frame.width * frame.sar * scale)
     height = round_half_up(frame.height * scale)
