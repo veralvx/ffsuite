@@ -506,14 +506,8 @@ why = "half of 1 is 0 too"
 
 [[equivalent]]
 in = "ffman.effects.vhs._left"
-from = "n = 4096  # turns of the circle, past a picture's blurs in length: their mean is the integral"
-to = "n = 4097  # turns of the circle, past a picture's blurs in length: their mean is the integral"
-why = "one more turn has the same mean: the integral's, to a double's last digits"
-
-[[equivalent]]
-in = "ffman.effects.vhs._left"
-from = "math.fsum((1 + sigma**2 / STEPS * (1 - turn)) ** (-2 * STEPS) for turn in turns) / n"
-to = "math.fsum((1 + sigma**2 / STEPS * (1 + turn)) ** (-2 * STEPS) for turn in turns) / n"
+from = "math.fsum((1 + sigma**2 / STEPS * (1 - turn)) ** (-2 * STEPS) for turn in turns) / _TURNS"
+to = "math.fsum((1 + sigma**2 / STEPS * (1 + turn)) ** (-2 * STEPS) for turn in turns) / _TURNS"
 why = "the circle's turns are each other's opposites: the same sum"
 
 [[equivalent]]

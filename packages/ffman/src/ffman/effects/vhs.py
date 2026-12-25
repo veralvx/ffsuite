@@ -41,6 +41,9 @@ _LUMA_NOISE: Final = 1 / 10 ** (43 / 20)
 _COLOUR_NOISE: Final = 1 / 10 ** (40 / 20)
 _LIMITED: Final = (219, 224)  # its steps, of 8 bits: BT.601's, the light's and a colour's
 _FULL: Final = (255, 255)
+# the points of the circle a blur's response is averaged at: the integral to a part in 10^7 for a
+# sigma to some 400 pixels; 3% of a grain's strength off at 1100 (pixels of 1:60 on a 4K frame)
+_TURNS: Final = 4096
 # noises of tables of their own, added: one's 5120 values hold some 80 grains of a 4K frame's
 # colour, a sixth stronger or weaker by chance
 _TABLES: Final = 4
@@ -195,10 +198,9 @@ def _left(across: float, down: float) -> float:
 
     A step's response is 1 / (1 + s (1 - cos w)), s its sigma's square over the steps (vf_gblur.c).
     """
-    n = 4096  # turns of the circle, past a picture's blurs in length: their mean is the integral
-    turns = [math.cos(2 * math.pi * k / n) for k in range(n)]
+    turns = [math.cos(2 * math.pi * k / _TURNS) for k in range(_TURNS)]
     powers = (
-        math.fsum((1 + sigma**2 / STEPS * (1 - turn)) ** (-2 * STEPS) for turn in turns) / n
+        math.fsum((1 + sigma**2 / STEPS * (1 - turn)) ** (-2 * STEPS) for turn in turns) / _TURNS
         for sigma in (across, down)
     )
     return math.sqrt(math.prod(powers))
