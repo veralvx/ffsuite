@@ -12,6 +12,7 @@ $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:dated.mp4 -filt
 | PlayResY: 1080
 | WrapStyle: 2
 | ScaledBorderAndShadow: yes
+| YCbCr Matrix: None
 | 
 | [V4+ Styles]
 | Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
@@ -22,20 +23,20 @@ $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:dated.mp4 -filt
 | Dialogue: 0,0:00:00.00,0:00:08.00,Cam,,0,0,0,,{\an7\pos(60,60)}PLAY {\p1}m 0 10 l 36 30 0 50{\p0}
 | Dialogue: 0,0:00:00.00,0:00:08.00,Cam,,0,0,0,,{\an1\pos(60,1020)}SP
 | Dialogue: 0,0:00:00.00,0:00:01.00,Cam,,0,0,0,,{\an9\pos(1860,60)}0:00:00
-| Dialogue: 0,0:00:00.00,0:00:01.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}01:02:03 AM\NFEB. 03 2001
+| Dialogue: 0,0:00:00.00,0:00:01.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}1:02:03 AM\NFEB  3 2001
 | Dialogue: 0,0:00:01.00,0:00:02.00,Cam,,0,0,0,,{\an9\pos(1860,60)}0:00:01
-| Dialogue: 0,0:00:01.00,0:00:02.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}01:02:04 AM\NFEB. 03 2001
+| Dialogue: 0,0:00:01.00,0:00:02.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}1:02:04 AM\NFEB  3 2001
 | Dialogue: 0,0:00:02.00,0:00:03.00,Cam,,0,0,0,,{\an9\pos(1860,60)}0:00:02
-| Dialogue: 0,0:00:02.00,0:00:03.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}01:02:05 AM\NFEB. 03 2001
+| Dialogue: 0,0:00:02.00,0:00:03.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}1:02:05 AM\NFEB  3 2001
 | Dialogue: 0,0:00:03.00,0:00:04.00,Cam,,0,0,0,,{\an9\pos(1860,60)}0:00:03
-| Dialogue: 0,0:00:03.00,0:00:04.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}01:02:06 AM\NFEB. 03 2001
+| Dialogue: 0,0:00:03.00,0:00:04.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}1:02:06 AM\NFEB  3 2001
 | Dialogue: 0,0:00:04.00,0:00:05.00,Cam,,0,0,0,,{\an9\pos(1860,60)}0:00:04
-| Dialogue: 0,0:00:04.00,0:00:05.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}01:02:07 AM\NFEB. 03 2001
+| Dialogue: 0,0:00:04.00,0:00:05.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}1:02:07 AM\NFEB  3 2001
 | Dialogue: 0,0:00:05.00,0:00:06.00,Cam,,0,0,0,,{\an9\pos(1860,60)}0:00:05
-| Dialogue: 0,0:00:05.00,0:00:06.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}01:02:08 AM\NFEB. 03 2001
+| Dialogue: 0,0:00:05.00,0:00:06.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}1:02:08 AM\NFEB  3 2001
 | Dialogue: 0,0:00:06.00,0:00:07.00,Cam,,0,0,0,,{\an9\pos(1860,60)}0:00:06
-| Dialogue: 0,0:00:06.00,0:00:07.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}01:02:09 AM\NFEB. 03 2001
+| Dialogue: 0,0:00:06.00,0:00:07.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}1:02:09 AM\NFEB  3 2001
 | Dialogue: 0,0:00:07.00,0:00:08.00,Cam,,0,0,0,,{\an9\pos(1860,60)}0:00:07
-| Dialogue: 0,0:00:07.00,0:00:08.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}01:02:10 AM\NFEB. 03 2001
+| Dialogue: 0,0:00:07.00,0:00:08.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}1:02:10 AM\NFEB  3 2001
 dated.ffman.mp4
 exit 0

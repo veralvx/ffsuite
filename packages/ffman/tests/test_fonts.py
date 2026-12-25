@@ -11,11 +11,13 @@ import pytest
 
 from ffman.cli import main
 from ffman.effects.camcorder import STAMP_FILE, STAMP_FONT, script
+from ffman.effects.frame import Frame
 from ffman.errors import FfmanError
 from ffman.jobs.convert import fonts
 from ffman.media.run import Runner
 from ffman.subs.ass import FONT, FONT_FILES
 from tests.support.media import tool
+from tests.support.probed import video
 from tests.support.transcripts import ASS_HEAD
 
 OWN = Path(str(resources.files("ffman") / "fonts"))
@@ -194,7 +196,12 @@ def test_another_family_missing_plex_is_not_told(
 
 
 def test_the_stamp_font_is_the_scripts() -> None:
-    assert f"Style: Cam,{STAMP_FONT}," in script(1577934245, Fraction(1), 64)  # its Style names it
+    shown = Frame.resized(
+        64,
+        64,
+        video(64, 64),
+    )
+    assert f"Style: Cam,{STAMP_FONT}," in script(0, Fraction(1), shown)  # its Style names it
 
 
 @pytest.mark.heavy

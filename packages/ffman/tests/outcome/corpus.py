@@ -91,6 +91,11 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
     "m4v.avi": (*_PICTURE, "-c:v", "mpeg4"),  # a codec with no lossless encoder
     # a timecode and a chapter, each a track of data; two pictures
     "coded.mp4": (*_PICTURE, *_H264, "-timecode", "01:00:00:00"),
+    "phone.mov": (  # upright, 9:20, with an iPhone's own date
+        *(*_LAVFI, "testsrc2=s=90x200:r=25:d=2", *_H264, "-movflags", "use_metadata_tags"),
+        *("-metadata", "com.apple.quicktime.creationdate=2023-07-04T17:30:00+0800"),
+    ),
+    "slow.h264": (*_LAVFI, "testsrc2=s=160x90:r=15:d=4", *_H264),  # ffprobe tells 25 a second
     "two.mkv": (*_PICTURE, "-map", "0", "-map", "0", *_H264),
     "wide.mp4": (*_LAVFI, "testsrc2=s=1000x4:r=25:d=0.2", *_H264),
     "v601.mp4": (*_PICTURE, *_H264, *_colour(6, 6, 6)),  # BT.601 (smpte170m) throughout
@@ -698,6 +703,15 @@ def _effects() -> list[Case]:
         _conv("vfx/datamosh-zero", "-i", "cuts.mp4", "--vfx", "datamosh:0"),
         _conv("vfx/camcorder", *_CAM, "camcorder"),
         _conv("vfx/camcorder-sar", "-i", "sar.mp4", "--vfx", "camcorder"),
+        _conv("vfx/camcorder-phone", "-i", "phone.mov", "--vfx", "camcorder"),
+        _conv(
+            *("vfx/camcorder-raw", "-i", "slow.h264", "-o", "x.mkv"),
+            *("--vfx", "camcorder:date=2020-01-02,time=13:14:15"),
+        ),
+        _conv(
+            *("burn/camcorder-phone", "-i", "phone.mov", "--burn-subs", "regular.srt"),
+            *("--vfx", "camcorder"),
+        ),
         _conv("vfx/camcorder-date", *_CAM, "camcorder:date=2020-01-02"),
         _conv(
             "vfx/camcorder-png", "-i", "p.png", "--vfx", "camcorder:date=2020-01-02,time=13:14:15"

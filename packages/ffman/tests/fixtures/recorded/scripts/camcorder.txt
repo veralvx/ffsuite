@@ -4,6 +4,7 @@ PlayResX: 1920
 PlayResY: 1080
 WrapStyle: 2
 ScaledBorderAndShadow: yes
+YCbCr Matrix: None
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
@@ -14,10 +15,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 Dialogue: 0,0:00:00.00,0:00:04.00,Cam,,0,0,0,,{\an7\pos(60,60)}PLAY {\p1}m 0 10 l 36 30 0 50{\p0}
 Dialogue: 0,0:00:00.00,0:00:04.00,Cam,,0,0,0,,{\an1\pos(60,1020)}SP
 Dialogue: 0,0:00:00.00,0:00:01.00,Cam,,0,0,0,,{\an9\pos(1860,60)}0:00:00
-Dialogue: 0,0:00:00.00,0:00:01.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}11:59:58 AM\NFEB. 03 2001
+Dialogue: 0,0:00:00.00,0:00:01.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}11:59:58 AM\NFEB  3 2001
 Dialogue: 0,0:00:01.00,0:00:02.00,Cam,,0,0,0,,{\an9\pos(1860,60)}0:00:01
-Dialogue: 0,0:00:01.00,0:00:02.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}11:59:59 AM\NFEB. 03 2001
+Dialogue: 0,0:00:01.00,0:00:02.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}11:59:59 AM\NFEB  3 2001
 Dialogue: 0,0:00:02.00,0:00:03.00,Cam,,0,0,0,,{\an9\pos(1860,60)}0:00:02
-Dialogue: 0,0:00:02.00,0:00:03.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}12:00:00 PM\NFEB. 03 2001
+Dialogue: 0,0:00:02.00,0:00:03.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}12:00:00 PM\NFEB  3 2001
 Dialogue: 0,0:00:03.00,0:00:04.00,Cam,,0,0,0,,{\an9\pos(1860,60)}0:00:03
-Dialogue: 0,0:00:03.00,0:00:04.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}12:00:01 PM\NFEB. 03 2001
+Dialogue: 0,0:00:03.00,0:00:04.00,Cam,,0,0,0,,{\an3\pos(1860,1020)}12:00:01 PM\NFEB  3 2001

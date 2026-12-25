@@ -154,8 +154,17 @@ MEDIA: Final[dict[str, tuple[list[Json], dict[str, str]]]] = {
         ],
         {},
     ),
+    "phone.mov": (  # filmed at 11:59:58 where it was, eight hours ahead of UTC
+        [V | {"width": 1080, "height": 2400}, A],
+        {
+            "creation_time": "2001-02-03T03:59:58.000000Z",
+            "com.apple.quicktime.creationdate": "2001-02-03T11:59:58+0800",
+        },
+    ),
+    "raw-slow.h264": ([V | {"duration": None, "r_frame_rate": "30/1"}], {}),
     "begun.mkv": ([V | {"start_time": "1.500000"}, A], {}),
     "raw.h264": ([V | {"duration": None}], {}),
+    "raw-unbased.h264": ([V | {"duration": None, "r_frame_rate": "0/0"}], {}),
     "raw-unrated.h264": ([_rated("0/0") | {"duration": None}], {}),
     "fast.mp4": ([_rated("60/1"), A], {}),
     "fastest.mp4": ([_rated("50/1"), A], {}),
@@ -186,6 +195,8 @@ UNTIMED: Final = {
     "untimed.mkv",
     "endless.mkv",
     "raw.h264",
+    "raw-slow.h264",
+    "raw-unbased.h264",
     "raw-unrated.h264",
 }  # their format's duration unknown
 FFMETA: Final = (
@@ -299,7 +310,7 @@ class _Job:
     cuts: tuple[str, ...] = ()  # scene cuts' times
     varying: bool = False  # the frames come half as often from 1 s on
     rows: tuple[int, ...] = ()  # each sample's lowest row with picture (a bar under it)
-    packets: str = "200\n"  # a picture's, counted
+    packets: str = "N/A\n" * 200  # a picture's times: a raw stream's has none
     zipped: bool = False  # ffman held in a zip: its folders copied out for the tools
 
 
@@ -383,7 +394,7 @@ class _Tools:
             held = {"TITLE": "A Title", "mood": "calm"}
             tags = {name: v for name, v in held.items() if name.lower() not in self.job.lost}
             return json.dumps({"streams": [{"tags": tags}], "format": {"tags": tags}})
-        if "-count_packets" in argv:
+        if "packet=pts_time" in argv:
             return self.job.packets
         name = Path(argv[-1].removeprefix("file:")).name
         streams, tags = MEDIA[name]
@@ -725,10 +736,21 @@ JOBS: Final[dict[str, _Job]] = {
     "mosh-gif": _j("-i", "v.mp4", "--vfx", "datamosh", "-o", "x.gif", cuts=("1.5",)),
     "mosh-gif-fastest": _j("-i", "fastest.mp4", "--vfx", "datamosh", "-o", "x.gif", cuts=("1.5",)),
     "mosh-gif-too-fast": _j("-i", "fast.mp4", "--vfx", "datamosh", "-o", "x.gif", cuts=("1.5",)),
+    "camcorder-phone": _j("-i", "phone.mov", "--vfx", "camcorder"),
+    "camcorder-raw-slow": _j("-i", "raw-slow.h264", "--vfx", "camcorder", "-o", "x.mkv"),
     "camcorder-raw": _j("-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv"),
     "camcorder-raw-uncounted": _j(
-        "-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv", packets="N/A\n"
+        "-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv", packets=""
     ),
+    # a live file's: those of side data with a comma
+    "camcorder-live": _j(
+        *("-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv"),
+        packets="0.000,\n1.200\n4.500,\n3.200\n",
+    ),
+    "camcorder-live-plain": _j(
+        *("-i", "raw.h264", "--vfx", "camcorder", "-o", "x.mkv"), packets="0.000\n2.500\n1.200\n"
+    ),
+    "camcorder-raw-unbased": _j("-i", "raw-unbased.h264", "--vfx", "camcorder", "-o", "x.mkv"),
     "camcorder-raw-unrated": _j("-i", "raw-unrated.h264", "--vfx", "camcorder", "-o", "x.mkv"),
     "blur-grey": _j("-i", "grey.png", "--vfx", "blur:0.001", "-o", "x.png"),
     "blur-grey-tinted": _j("-i", "grey.png", "--vfx", "blur", "--vfx", "halation", "-o", "x.png"),

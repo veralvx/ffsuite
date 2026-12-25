@@ -12,8 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from ffman.effects.camcorder import clock, script, width
+from ffman.effects.camcorder import clock, recorded, script
+from ffman.effects.frame import Frame
+from ffman.media.probe import Media
 from tests.support.media import ff, raw, tool
+from tests.support.probed import video
 
 NEVER = datetime(2000, 1, 1)  # noqa: DTZ001 -- each clock here is given, or from the file
 
@@ -142,20 +145,20 @@ def test_every_effect_at_once(capsys: pytest.CaptureFixture[str]) -> None:  # S2
 
 
 # -- the camcorder
-def stamps(
-    creation_time: str | None, date: str | None, hour: str | None, count: int = 4
-) -> list[str]:
+def stamps(created: str | None, day: str | None, hour: str | None, count: int = 4) -> list[str]:
     """run.sh's clock(): the date-and-time events' text, in order (c4.mp4: 4 s, 640x360)."""
-    text = script(clock(creation_time, date, hour, NEVER), Fraction("4.000000"), width(640, 360))
+    picture = video(640, 360)
+    began = recorded(Media(picture, (), (), (), None, created)) or NEVER
+    text = script(clock(began, day, hour), Fraction(4), Frame.resized(640, 360, picture))
     return [re.sub(r".*\}", "", line) for line in text.splitlines() if "an3" in line][:count]
 
 
 def test_the_clock_runs_and_midnight_turns_the_date() -> None:  # S248
     assert stamps(None, "1999-12-31", "23:59:58") == [
-        r"11:59:58 PM\NDEC. 31 1999",
-        r"11:59:59 PM\NDEC. 31 1999",
-        r"12:00:00 AM\NJAN. 01 2000",
-        r"12:00:01 AM\NJAN. 01 2000",
+        r"11:59:58 PM\NDEC 31 1999",
+        r"11:59:59 PM\NDEC 31 1999",
+        r"12:00:00 AM\NJAN  1 2000",
+        r"12:00:01 AM\NJAN  1 2000",
     ]
     assert stamps(None, "1999:12:31", "23:59:58") == stamps(None, "1999-12-31", "23:59:58")  # S249
 
@@ -164,12 +167,9 @@ def test_the_clock_from_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TZ", "UTC")  # as run.sh ran them
     time.tzset()
     try:
-        assert stamps("2003-07-14T09:05:00Z", None, None, 1) == [
-            r"09:05:00 AM\NJUL. 14 2003"
-        ]  # S250
-        assert stamps("2003-07-14T09:05:00Z", None, "21:30:00", 1) == [
-            r"09:30:00 PM\NJUL. 14 2003"
-        ]  # S251
+        made = "2003-07-14T09:05:00Z"
+        assert stamps(made, None, None, 1) == [r"9:05:00 AM\NJUL 14 2003"]  # S250
+        assert stamps(made, None, "21:30:00", 1) == [r"9:30:00 PM\NJUL 14 2003"]  # S251
     finally:
         monkeypatch.undo()
         time.tzset()

@@ -4645,7 +4645,17 @@ tests with 6.8.3's converters.*
   - [x] a picture begun amid a scene (a broadcast's) ahead of its sound; a raw H.264 at 25 a second,
         whatever its rate;
   - [x] the depth and the colours it loses not said; a picture too large for it failed at work, not refused.
-- [ ] `camcorder`
+- [x] `camcorder`. *Done: `.agents/skills/vfx-camcorder`, measured by its script; its sources the manuals
+      of Sony's, Panasonic's, JVC's, RCA's, GE's and Canon's, NEC's character generators' data sheets,
+      SMPTE RP 27.3, EBU R 95, Apple's file format, Android's writer, ffmpeg's `mov.c`. Its code boxes,
+      each with a test that fails on the code before it:*
+  - [x] sized by the height as stored: on a tall picture the marks ran into each other, on pixels of
+        another shape they were stretched; now by the shorter side as shown, exact (its width was
+        rounded twice);
+  - [x] an hour and a day with a zero no camcorder gave; gawk's `strftime` (F3), and `May.`;
+  - [x] a phone's own time passed over for UTC in this machine's zone;
+  - [x] on a raw H.264 slower than 25 a second, gone before the end;
+  - [x] a creation time at the calendar's edge a traceback.
 - [ ] `vhs`
 - [ ] `dither`
 - [ ] `crt`

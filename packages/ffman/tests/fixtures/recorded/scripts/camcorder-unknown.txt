@@ -1,9 +1,10 @@
 [Script Info]
 ScriptType: v4.00+
-PlayResX: 607
-PlayResY: 1080
+PlayResX: 1080
+PlayResY: 1920
 WrapStyle: 2
 ScaledBorderAndShadow: yes
+YCbCr Matrix: None
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
@@ -12,6 +13,6 @@ Style: Cam,IBM Plex Mono,64,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 Dialogue: 0,0:00:00.00,0:00:01.00,Cam,,0,0,0,,{\an7\pos(60,60)}PLAY {\p1}m 0 10 l 36 30 0 50{\p0}
-Dialogue: 0,0:00:00.00,0:00:01.00,Cam,,0,0,0,,{\an1\pos(60,1020)}SP
-Dialogue: 0,0:00:00.00,0:00:01.00,Cam,,0,0,0,,{\an9\pos(547,60)}0:00:00
-Dialogue: 0,0:00:00.00,0:00:01.00,Cam,,0,0,0,,{\an3\pos(547,1020)}12:00:00 AM\NJAN. 01 1970
+Dialogue: 0,0:00:00.00,0:00:01.00,Cam,,0,0,0,,{\an1\pos(60,1860)}SP
+Dialogue: 0,0:00:00.00,0:00:01.00,Cam,,0,0,0,,{\an9\pos(1020,60)}0:00:00
+Dialogue: 0,0:00:00.00,0:00:01.00,Cam,,0,0,0,,{\an3\pos(1020,1860)}12:00:00 AM\NJAN  1 1970

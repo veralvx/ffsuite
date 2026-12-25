@@ -6,7 +6,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Final
 
-from ffman.effects.camcorder import STAMP_FONT, clock, script, width
+from ffman.effects.camcorder import STAMP_FONT, clock, recorded, script
 from ffman.effects.datamosh import CODEC, SCENE_SCORES, TICKED, Scenes, melted, notes, resumed
 from ffman.effects.dither import dithered, palette_graph
 from ffman.effects.frame import Frame, Stamp
@@ -24,6 +24,7 @@ from ffman.media.probe import Media, Video
 from ffman.media.run import AUTO_THREADS_CAP, Runner, ffmpeg_args, note
 from ffman.plan.request import ConvertOptions
 from ffman.subs import hdr
+from ffman.values import is_num
 
 # the effects with a gblur
 _BLURRING: Final = frozenset({"blur", "halation", "vhs"})
@@ -49,16 +50,15 @@ def frame_for(source: Displayed, size: Target | None, video: Video, *, clear: bo
 
 
 def camcorder(o: ConvertOptions, runner: Runner, media: Media, frame: Frame) -> Frame:
-    """The camcorder's script written, when it runs (bash's cam_prepare), and the frame told."""
+    """The camcorder's script written, when it runs, and the frame told."""
     stamp = _requested(o, "camcorder")
     if stamp is None:
         return frame
-    now = datetime.now()  # noqa: DTZ005 -- bash's date: local wall-clock time, read as UTC
-    start = clock(media.creation_time, stamp.values.get("date"), stamp.values.get("time"), now)
+    began = recorded(media) or datetime.now()  # noqa: DTZ005 -- a wall's clock, here
+    start = clock(began, stamp.values.get("date"), stamp.values.get("time"))
     path = runner.workdir / "camcorder.ass"
     seconds = media.duration or _length(runner, o.input, frame.video)
-    text = script(start, seconds, width(frame.width, frame.height))
-    _ = path.write_bytes(text.encode())
+    _ = path.write_bytes(script(start, seconds, frame).encode())
     coded(path, frame.video)
     return replace(frame, camcorder=Stamp(str(path), fonts_dir(runner, STAMP_FONT)))
 
@@ -70,12 +70,22 @@ def coded(script: Path, video: Video) -> None:
 
 
 def _length(runner: Runner, path: str, video: Video) -> Fraction | None:
-    """The picture's length by its packets, where the file holds none (a raw H.264)."""
-    shown = ("-select_streams", "V:0", "-count_packets", "-show_entries", "stream=nb_read_packets")
+    """How long the picture is shown, by its packets, where the file holds no length; or longer.
+
+    To a second past the last one's time. A raw stream's have none: by their number then, at the
+    slower of two rates -- ffprobe tells 25 a second of a raw H.264 at any, and twice its own as
+    the shortest frame's (its fields') -- so that no frame is left without its stamp.
+    """
+    shown = ("-select_streams", "V:0", "-show_entries", "packet=pts_time")
     argv = ["ffprobe", "-v", "error", *shown, "-of", "csv=p=0", "--", file_url(path)]
-    count = runner.capture(argv).stdout.strip()
-    frame = video.frame_time()
-    return int(count) * frame if frame is not None and count.isdecimal() else None
+    told = [line.partition(",")[0] for line in runner.capture(argv).stdout.split()]
+    times = [Fraction(at) for at in told if is_num(at)]
+    if times:
+        return max(times) + 1
+    frame, shortest = video.frame_time(), video.base_rate()
+    if frame is None:
+        return None
+    return len(told) * (frame if shortest is None else max(frame, 2 / shortest))
 
 
 def effects(
