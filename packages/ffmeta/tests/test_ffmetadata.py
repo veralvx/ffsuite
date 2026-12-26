@@ -7,7 +7,7 @@ import pytest
 from ffmeta import ffmetadata
 from ffmeta.model import Chapter, Disc, Metadata, Tag, Tags, Written
 from ffmeta_support.examples import FFMETADATA as EXAMPLE
-from ffmeta_support.media import Seen, metadata_seen
+from ffmeta_support.media import Seen, ffmpeg_major, metadata_seen
 from ffmeta_support.metadata import ffmetadata_models
 from hypothesis import given, settings
 
@@ -467,3 +467,17 @@ def test_a_chapters_number_of_no_digit_is_refused(line: str) -> None:
     broken = "\n".join(line if at.startswith(name) else at for at in text.split("\n"))
     with pytest.raises(ffmeta.Error):
         _ = read(broken)
+
+
+@pytest.mark.parametrize(
+    ("version", "major"),
+    [
+        ("ffmpeg version 9.0.2 Copyright (c) 2000-2026", 9),
+        ("ffmpeg version 9.1 Copyright", 9),
+        ("ffmpeg version n10.0-3-gabcdef Copyright", 10),
+        ("ffmpeg version 8.1.2-static Copyright", 8),
+        ("ffmpeg version N-118000-gabcdef Copyright", 0),  # a git build: no release named
+    ],
+)
+def test_an_ffmpegs_major_is_read(version: str, major: int) -> None:
+    assert ffmpeg_major(version) == major

@@ -5,7 +5,7 @@ from typing import cast
 import pytest
 
 from tests.support.measures import frames_of
-from tests.support.media import tool
+from tests.support.media import ffmpeg_major, tool
 
 
 @pytest.mark.ffmpeg
@@ -46,3 +46,17 @@ def test_a_frame_decodes_at_its_depth(
     frames = frames_of(ffmpeg, str(png), pix_fmt, shape, 1)
     assert frames.shape == (1, *shape)
     assert cast("float", frames.max()) == int.from_bytes(sample)
+
+
+@pytest.mark.parametrize(
+    ("version", "major"),
+    [
+        ("ffmpeg version 9.0.2 Copyright (c) 2000-2026", 9),
+        ("ffmpeg version 9.1 Copyright", 9),
+        ("ffmpeg version n10.0-3-gabcdef Copyright", 10),
+        ("ffmpeg version 8.1.2-static Copyright", 8),
+        ("ffmpeg version N-118000-gabcdef Copyright", 0),  # a git build: no release named
+    ],
+)
+def test_an_ffmpegs_major_is_read(version: str, major: int) -> None:
+    assert ffmpeg_major(version) == major

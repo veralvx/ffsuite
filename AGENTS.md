@@ -58,8 +58,8 @@ and the lock before a commit, and its message conventional (`cog.toml`).
 On NixOS, the wheels' executables (ruff, ty, basedpyright's node) need `programs.nix-ld.enable`,
 and numpy's libraries the dev shell's `LD_LIBRARY_PATH`: run the checks in it. Without Nix,
 `uv sync --locked` gives the same tools, and ffmpeg and the runtime are the host's (the tests that
-run ffmpeg and metaflac hold them to the pins' 9.0 and 1.5; `-m "not ffmpeg"` leaves each out, the
-conftests marking every test that takes either fixture). `nix fmt` formats the Nix files.
+run ffmpeg and metaflac ask for ffmpeg 9 or later and the pin's metaflac 1.5; `-m "not ffmpeg"`
+leaves each out, the conftests marking every test that takes either fixture). `nix fmt` formats the Nix files.
 
 `nix flake check` (`just nix`) runs the same, each on Python 3.14 and 3.15 (pytest against the
 installed packages): `tests-*`, `matrix-*`, `types-*`, `vulture-*`, and `installed-*` -- the built

@@ -7,7 +7,7 @@ from typing import Final
 import pytest
 from hypothesis import settings
 
-from tests.support.media import CD_SECONDS, tool
+from tests.support.media import CD_SECONDS, ffmpeg_major, tool
 
 # Reproducible everywhere, the Nix sandbox included: the same examples each run,
 # and no example database. Hypothesis still caches the constants it reads from the
@@ -17,7 +17,7 @@ settings.load_profile("ffman")
 
 # The pinned tools' fixtures: a test taking one (ffprobe's takes ffmpeg's) is marked ``ffmpeg``
 # however it asks, so ``-m "not ffmpeg"`` leaves no test needing a pin -- CI's checks.yml, where
-# a runner's own ffmpeg would fail the pin's check rather than skip.
+# a runner's own ffmpeg, too old, would fail its check rather than skip.
 _PINNED: Final = frozenset({"ffmpeg", "metaflac"})
 
 
@@ -41,12 +41,12 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 
 @pytest.fixture(scope="session")
 def ffmpeg() -> str:
-    """The ffmpeg on PATH, which must be the pin: these tests make claims about ffmpeg 9.0."""
+    """The ffmpeg on PATH, 9 or later: these tests' claims are measured on 9.0.2, the pin."""
     found = shutil.which("ffmpeg")
     if found is None:
         pytest.skip("no ffmpeg")
     version = tool(found, "-version")  # the ffmpeg on PATH, checked below
-    assert version.startswith("ffmpeg version 9.0."), "the pin is ffmpeg 9.0.2"
+    assert ffmpeg_major(version) >= 9, f"ffmpeg 9 or later: {version.splitlines()[0]}"
     return found
 
 
