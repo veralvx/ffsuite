@@ -140,7 +140,8 @@ def _voiced(runs: list[Run]) -> tuple[Run, ...]:
 def _is_rtl(text: str) -> bool:
     """Whether a text's base direction is right to left: its first strong character's.
 
-    Past the isolates, each to its own end or its line's (UAX #9, P2, BD9).
+    Past the isolates, each to its own end or its line's (UAX #9, P2, BD9). The directions are the
+    running Python's Unicode's: a letter new in 17.0 has none on 3.14 (16.0), and is passed over.
     """
     depth = 0
     for kind in map(unicodedata.bidirectional, text):
