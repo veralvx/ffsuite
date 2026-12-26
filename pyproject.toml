@@ -38,7 +38,7 @@ required-version = "==0.13.13"
 members = ["packages/*"]
 
 [tool.ruff]
-target-version = "py315"
+target-version = "py314"
 line-length = 100
 # first-party: ffman and its `tests` package, from their import roots (pytest's pythonpath); the
 # libraries, other distributions, sort as third-party
@@ -89,6 +89,10 @@ convention = "google"
 # The copies' test: the libraries' private copies of ffman's helpers are its subject.
 "packages/ffman/tests/test_copies.py" = ["SLF001"]
 
+[tool.ty.environment]
+# the floor, as basedpyright's
+python-version = "3.14"
+
 [tool.ty.src]
 # as ruff's: the skills' scripts and the planning-era docs are reference, not the packages' code
 exclude = [".agents", "docs"]
@@ -105,7 +109,8 @@ extraPaths = [
     "packages/ffmeta/tests",
     "packages/subverter/tests",
 ]
-pythonVersion = "3.15"
+# the floor; the flake's types check and checks.yml name each Python they run on
+pythonVersion = "3.14"
 include = [
     "packages/ffman/src",
     "packages/ffman/tests",
