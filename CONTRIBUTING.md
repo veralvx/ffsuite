@@ -6,13 +6,13 @@ Thank you for considering contributing to ffsuite: ffman, ffmeta and subverter.
 
 - **Nix** with flakes. `nix develop` gives every tool at the flake's pin: Python, uv, ruff,
   basedpyright, just, dprint, cocogitto, pre-commit, and ffman's runtime (ffmpeg 9.0, FLAC
-  1.5, which the tests hold it to). Run the checks in it. On NixOS, the wheels' executables
+  1.5). Run the checks in it. On NixOS, the wheels' executables
   (ruff, ty, basedpyright's node) need `programs.nix-ld.enable`; numpy's libraries come from the
   shell.
 - **Without Nix**: uv 0.13.13 (`pyproject.toml`'s `required-version`: nixpkgs', as every pin
   here), just, dprint, cocogitto and pre-commit on your `PATH`. The tests marked
-  `ffmpeg` need ffmpeg 9.0 and metaflac 1.5, which `just checks` runs. Without them, run the
-  suite as GitHub's `checks.yml` does: `uv run pytest -m "not ffmpeg and not slow"`. `just
+  `ffmpeg` need ffmpeg 9 or later (their claims are measured on 9.0.2) and metaflac 1.5,
+  which `just checks` runs. Without them, run the suite as GitHub's `checks.yml` does: `uv run pytest -m "not ffmpeg and not slow"`. `just
   checks` ends with the flake's checks, so without Nix it stops there, every other check passed.
 
 ## Setup

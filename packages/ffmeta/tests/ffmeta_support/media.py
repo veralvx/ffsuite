@@ -1,6 +1,7 @@
 """The tools ffmeta's oracles run -- ffmpeg, ffprobe, metaflac: test oracles, never its runtime."""
 
 import json
+import re
 import subprocess
 from fractions import Fraction
 from typing import cast
@@ -11,6 +12,12 @@ CD_SECONDS = 600  # conftest's cd_flac: its length
 def tool(*argv: str) -> str:
     """A tool's stdout; it must succeed."""
     return subprocess.run(list(argv), capture_output=True, text=True, check=True).stdout  # noqa: S603 -- the pinned tools
+
+
+def ffmpeg_major(version: str) -> int:
+    """The major of ``ffmpeg -version``'s first line; 0 for a git build's (``N-...``), which says none."""
+    found = re.match(r"ffmpeg version n?(\d+)\.", version)  # a release tag's build says n9.0.2
+    return int(found[1]) if found else 0
 
 
 type Seen = tuple[

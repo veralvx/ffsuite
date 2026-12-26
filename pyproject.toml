@@ -135,7 +135,7 @@ strict = true
 filterwarnings = ["error"] # a warning fails the suite: a leaked pipe went unseen for long
 timeout = 600
 markers = [
-    "ffmpeg: needs a pinned tool, ffmpeg 9.0 or metaflac 1.5 (integration)",
+    "ffmpeg: needs a pinned tool, ffmpeg 9 or later or metaflac 1.5 (integration)",
     "slow: the combination matrix",
     "heavy: half a second or more: not the mutation run's",
 ]
