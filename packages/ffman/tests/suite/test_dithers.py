@@ -1,10 +1,19 @@
 """The dither's palette and threshold, on what they give (decisions.md: A dither's threshold)."""
 
+import subprocess
+from pathlib import Path
+from typing import TYPE_CHECKING
+
 import numpy as np
 import pytest
 
-from tests.support.measures import frames_of, rgba
+from ffman.effects.dither import use_palette
+from ffman.graph import Labels, Open
+from tests.support.measures import frames_of, rgba, srgb_light
 from tests.support.media import drawn, ff, probe
+
+if TYPE_CHECKING:
+    from numpy.typing import NDArray
 
 SIZE = (96, 64)
 INSIDE = "between(X\\,20\\,75)*between(Y\\,16\\,47)"
@@ -323,3 +332,36 @@ def test_a_faint_colour_is_seen(ffmpeg: str, capsys: pytest.CaptureFixture[str],
     pixels = rgba(ffmpeg, "o.png", (640, 360))
     faint = pixels[pixels[..., 3] == 120][:, :3]
     assert np.unique(faint, axis=0).tolist() == [[255, 0, 0]]
+
+
+@pytest.mark.usefixtures("here")
+def test_the_lightest_codes_are_moved_as_the_rest(ffmpeg: str) -> None:
+    """By Oklab's scale worked out here, white its 1: read as past what lutrgb gives, it was dark.
+
+    Reds over a palette of every red, each of a green the picture has none of: none is left alone.
+    """
+    reds = np.arange(256, dtype=np.uint8)
+    none = np.zeros_like(reds)
+    planes = [none.repeat(8), none.repeat(8), reds.repeat(8)]  # g, b, r
+    raw = b"".join(plane.tobytes() * 8 for plane in planes)
+    own = ("-f", "rawvideo", "-pix_fmt", "gbrp")
+    _ = Path("palette.raw").write_bytes(b"".join(p.tobytes() for p in (none + 2, none, reds)))
+    graph = use_palette(Open(("0:v",)), "1:v", "16", Labels()).close("v").render()
+    sources = (*own, "-s", "2048x8", "-i", "-", *own, "-s", "16x16", "-i", "palette.raw")
+    made = subprocess.run(  # noqa: S603 -- ffmpeg, on ffman's own graph
+        [ffmpeg, "-v", "error", *sources, "-filter_complex", graph, "-map", "[v]", *own, "-"],
+        input=raw,
+        capture_output=True,
+        check=True,
+    )
+    out: NDArray[np.uint8] = np.frombuffer(made.stdout, np.uint8)
+    red = np.split(out, 3)[2].reshape(8, 256, 8)
+
+    bayer = np.zeros((1, 1))
+    for _ in range(3):
+        bayer = np.block([[4 * bayer, 4 * bayer + 2], [4 * bayer + 3, 4 * bayer + 1]])
+    threshold = 0.32 * 16 ** (-2 / 3) * ((bayer + 0.5) / 64 - 0.5)
+    root = np.cbrt(srgb_light(reds / 255))[None, :, None] + threshold[:, None, :]
+    light = np.clip(root, 0, 1) ** 3
+    code = np.where(light <= 0.0031308, 12.92 * light, 1.055 * light ** (1 / 2.4) - 0.055)
+    assert np.allclose(red[:, 200:], np.round(255 * code[:, 200:]), rtol=0, atol=1)

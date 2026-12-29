@@ -94,6 +94,7 @@ LAYERS: Final[dict[str, int]] = {
     "ffman.graph.palette": 2,
     "ffman.graph.light": 2,
     "ffman.graph.resize": 2,
+    "ffman.graph.script": 2,
     "ffman.graph.sizes": 2,
     "ffman.graph.source": 2,
     "ffman.media": 1,

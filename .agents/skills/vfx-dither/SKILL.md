@@ -78,10 +78,11 @@ At 16 colours (`0.0504`; 0.2016 for 2, 0.127 for 4, 0.08 for 8):
 ```sh
 ffmpeg -i in.mp4 -vf "palettegen=max_colors=16:reserve_transparent=0" -frames:v 1 -update 1 palette.png
 C="val/65535"
-ROOT="65535*pow(if(lte($C,0.04045),$C/12.92,pow(($C+0.055)/1.055,2.4)),1/3)"
-CODE="256*round(255*if(lte($C,0.1463),12.92*pow($C,3),1.055*pow($C,3/2.4)-0.055))"
+ROOT="65280*pow(if(lte($C,0.04045),$C/12.92,pow(($C+0.055)/1.055,2.4)),1/3)+0.5"
+R="min(val/65280,1)"
+CODE="256*round(255*if(lte($R,0.1463),12.92*pow($R,3),1.055*pow($R,3/2.4)-0.055))"
 BITS="st(0,bitor(X,Y)-bitand(X,Y))*0+bitand(ld(0),1)*32+bitand(Y,1)*16+bitand(ld(0),2)*4"
-TILE="32768+65535*0.0504*(($BITS+bitand(Y,2)*2+bitand(ld(0),4)/2+bitand(Y,4)/4+0.5)/64-0.5)"
+TILE="32768+65280*0.0504*(($BITS+bitand(Y,2)*2+bitand(ld(0),4)/2+bitand(Y,4)/4+0.5)/64-0.5)"
 ffmpeg -i in.mp4 -i palette.png -filter_complex "
 [0:v]format=gbrp,zscale,format=gbrp16le,split[picture][first];
 [first]trim=end_frame=1,geq=r='$TILE':g='$TILE':b='$TILE'[tile];
@@ -95,6 +96,8 @@ This is ffman's pixel for pixel but for flat art's colours, which ffman leaves.
 - The tile is drawn once: `blend` holds its one frame. `geq` on every frame would be far slower.
 - **swscale makes 8-bit white 65280 of 65535**: `zscale` widens it whole. Back, whole codes times 256: swscale would
   dither what is between.
+- **`lutrgb` gives a planar RGB of 16 bits no more than 65280** (`vf_lut.c`: `255 << 8`), so that is white
+  between: read as 65535, white and the lightest codes came out up to two dark.
 - A video of 4:2:0 halves the colours again after it, and its codec smooths the dots: `-crf` low, or
   `yuv444p`. A PNG or a GIF keeps the palette exactly.
 - One pixel a dot is the finest, the least seen. For large dots, make the picture small first, dither, then enlarge it

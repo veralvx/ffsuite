@@ -7,6 +7,7 @@ hidden colours took entries, and a logo of two came out in the two's mean.
 from typing import Final
 
 from ffman.graph import Chain, Filter, Labels, Open
+from ffman.graph.source import merged
 
 # Bayer's 8x8 (1973), the bits of X xor Y and of Y taken in turn: 0 to 63
 BAYER: Final = (
@@ -74,7 +75,6 @@ def seen(graph: Open, labels: Labels, *, whole: bool) -> Open:
     own, bare, alpha, size = (labels.new(n) for n in ("pe", "pc", "pa", "pz"))
     drawn, weight, strip, stays = (labels.new(n) for n in ("ph", "pw", "ps", "pb"))
     others, kept, mask = (labels.new(n) for n in ("pf", "pg", "pk"))
-    planes = tuple(pair for n in "012" for pair in ((f"map{n}s", "0"), (f"map{n}p", "0")))
     # each row of the sample again and again, to the picture's height
     stretched = Filter("scale", (("w", "rw"), ("h", "rh"), ("flags", "neighbor")))
     four = Filter("split", ("4",))
@@ -82,7 +82,7 @@ def seen(graph: Open, labels: Labels, *, whole: bool) -> Open:
         *graph.then(Filter("format", ("gbrap",)), four).end((own, bare, alpha, size)),
         Chain((Filter("extractplanes", ("a",)), Filter("split")), (alpha,), (drawn, weight)),
         *_kept(drawn, labels, whole=whole).end((stays,)),
-        Chain((Filter("mergeplanes", (*planes, ("format", "gbrp"))),), (stays,), (mask,)),
+        Chain((merged(((0, 0),) * 3, "gbrp"),), (stays,), (mask,)),
         *_sampled(bare, weight, labels, whole=whole).end((strip,)),
         Chain((stretched, _RGB), (strip, size), (others,)),
         Chain((_RGB,), (own,), (kept,)),

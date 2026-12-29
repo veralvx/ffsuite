@@ -29,13 +29,16 @@ EFFECT: Final = Effect(
 
 # the threshold's reach, over the palette's size to the power 2/3: measured (vfx-dither)
 _REACH: Final = 0.32
+# white between lutrgb's: of planar RGB past 8 bits it gives no more (vf_lut.c, n9.0.2)
+_WHITE: Final = 255 << 8
 # a code, taken as sRGB's, to the cube root of its light and back: the scale of Oklab, by which
 # paletteuse takes the nearest colour, whatever the picture's own curve (palette.c, n9.0.2)
 _CODE: Final = "val/65535"
 _LIGHT: Final = f"if(lte({_CODE},0.04045),{_CODE}/12.92,pow(({_CODE}+0.055)/1.055,2.4))"
-_EVEN: Final = f"65535*pow({_LIGHT},1/3)"
+_EVEN: Final = f"{_WHITE}*pow({_LIGHT},1/3)+0.5"
+_ROOT: Final = f"min(val/{_WHITE},1)"
 _CODED: Final = (
-    f"if(lte({_CODE},pow(0.0031308,1/3)),12.92*pow({_CODE},3),1.055*pow({_CODE},3/2.4)-0.055)"
+    f"if(lte({_ROOT},pow(0.0031308,1/3)),12.92*pow({_ROOT},3),1.055*pow({_ROOT},3/2.4)-0.055)"
 )
 _BACK: Final = f"256*round(255*{_CODED})"  # whole 8-bit codes: swscale would dither to them
 
@@ -114,7 +117,7 @@ def _moved(graph: Open, colours: int, labels: Labels) -> Open:
     """
     even, first, root, tile = (labels.new(n) for n in ("de", "df", "dr", "dt"))
     reach = _REACH * math.pow(colours, -2 / 3)
-    threshold = _each("geq", f"32768+65535*{reach:.6g}*(({BAYER}+0.5)/64-0.5)")
+    threshold = _each("geq", f"32768+{_WHITE}*{reach:.6g}*(({BAYER}+0.5)/64-0.5)")
     chains = (
         *graph.then(*_WIDENED, Filter("split")).end((even, first)),
         # one frame, held under the others by blend

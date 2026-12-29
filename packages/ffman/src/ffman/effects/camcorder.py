@@ -16,7 +16,7 @@ from subverter import script as libass
 
 from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Param, Request, Stage
-from ffman.graph import Labels, Open
+from ffman.graph import Filter, Labels, Open
 from ffman.media.probe import Media
 from ffman.values import round_half_up
 
@@ -68,11 +68,16 @@ EFFECT: Final = Effect(
 
 
 def build(graph: Open, _request: Request, frame: Frame, _: Labels) -> Open:
-    """The stamp's script, burned, with its fonts folder."""
+    """The stamp, burned."""
+    return graph.then(stamp(frame))
+
+
+def stamp(frame: Frame) -> Filter:
+    """The stamp's script, with its fonts folder."""
     if frame.camcorder is None:
         msg = "the camcorder's script must be written first"
         raise ValueError(msg)
-    return graph.then(frame.ass(frame.camcorder.script, frame.camcorder.fonts))
+    return frame.ass(frame.camcorder.script, frame.camcorder.fonts)
 
 
 # a phone's own time, with its zone: the name ffmpeg gives it, in capitals in a Matroska

@@ -47,13 +47,13 @@ def test_a_squared_frame_has_sar_1() -> None:
     assert Frame.resized(160, 90, video()) == Frame(160, 90, Fraction(1), video(), squared=True)
 
 
-def test_the_display_alone_starts_with_null() -> None:
+def test_the_display_alone_is_drawn_at_once() -> None:
     graph = chain(
         Effects(parse_specs(["crt"]), Frame.resized(320, 180, video()), Labels()),
         Open(("0:v:0",)),
         restore=False,
     )
-    assert graph.close("v").render().startswith("[0:v:0]null,format=gbrp16le,")
+    assert graph.close("v").render().startswith("[0:v:0]format=gbrp16le,")
 
 
 def test_nothing_asked_nothing_added() -> None:

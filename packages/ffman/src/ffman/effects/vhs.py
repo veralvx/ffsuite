@@ -13,7 +13,7 @@ from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Request, Stage
 from ffman.graph import Chain, Filter, Labels, Open
 from ffman.graph.light import STEPS, gaussian, with_profile
-from ffman.graph.source import full_range, packed
+from ffman.graph.source import full_range, merged, packed
 from ffman.media.probe import Video
 from ffman.values import round_half_up
 
@@ -117,17 +117,7 @@ def _softened(graph: Open, frame: Frame, labels: Labels) -> Open:
             (tint,),
         ),
     )
-    return Open((light, tint), (_planes("0110", "0123"),), chains)
-
-
-def _planes(streams: str, planes: str) -> Filter:
-    """A transparent picture's four, each of which stream, and its which."""
-    each = tuple(
-        pair
-        for n, (stream, plane) in enumerate(zip(streams, planes, strict=True))
-        for pair in ((f"map{n}s", stream), (f"map{n}p", plane))
-    )
-    return Filter("mergeplanes", (*each, ("format", _CLEAR)))
+    return Open((light, tint), (merged(((0, 0), (1, 1), (1, 2), (0, 3)), _CLEAR),), chains)
 
 
 def _across(frame: Frame, time: Fraction) -> int:
@@ -247,7 +237,7 @@ def _begun(graph: Open, by: int, frame: Frame, labels: Labels) -> Open:
             (Filter("fillborders", (("left", str(by)), ("mode", "smear"))),), (edge,), (smeared,)
         ),
     )
-    return Open((black, smeared), (_planes("0001", "0123"),), chains)
+    return Open((black, smeared), (merged(((0, 0), (0, 1), (0, 2), (1, 3)), _CLEAR),), chains)
 
 
 def _crop(width: str, height: str, x: str, y: str) -> Filter:

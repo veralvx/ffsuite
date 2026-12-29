@@ -34,26 +34,14 @@ UNSAID: Final = frozenset({"unknown", "reserved"})  # ffprobe's names for no tag
 PACKED: Final = Filter("format", ("rgb48le",))
 _LOSSY: Final = "gbrap16le"
 # four planes, the last an alpha: its depth and byte order
-_PLANES: Final = re.compile(r"(?:yuva4\d\dp|gbrap)((?:9|1[0246])le|)$")
-# every colour the first input's fourth plane, copied: a conversion would round it
-_ALPHA_ONLY: Final = tuple(
-    pair for plane in "012" for pair in ((f"map{plane}s", "0"), (f"map{plane}p", "3"))
-)
-_BLACK: Final = Filter("lutrgb", (("r", "0"), ("g", "0"), ("b", "0")))  # drawbox: 8 bits
-_NO_MATRIX: Final = ("colorspace", "unknown")
-_LEVEL: Final = Filter("setparams", (("range", "pc"), _NO_MATRIX))
+PLANES: Final = re.compile(r"(?:yuva4\d\dp|gbrap)((?:9|1[0246])le|)$")
+LEVEL: Final = Filter("setparams", (("range", "pc"), ("colorspace", "unknown")))
 # a format with an alpha, its name without one (libavutil/pixdesc.c); a packed one's by its depth
 _NO_ALPHA: Final = (("yuva4", "yuv4"), ("gbrap", "gbrp"), ("ya8", "gray"), ("ya", "gray"))
 _WHOLE: Final = re.compile(r"(?:p|a8|(?:9|1[0246])le)$")  # its samples whole, 16 bits at most
 _PACKED_YUV: Final = ("ayuv", "vuya", "uyva")
 # green made the luma: BT.601's (2.5.1), as swscale's grey is
 _LUMA: Final = (("gr", "0.299"), ("gg", "0.587"), ("gb", "0.114"))
-# mergeplanes' map: the drawn picture's G, B and R, then the other input's one plane
-_FOUR: Final = tuple(
-    (f"map{plane}{part}", str(at))
-    for plane, taken in enumerate(((0, 0), (0, 1), (0, 2), (1, 0)))
-    for part, at in zip("sp", taken, strict=True)
-)
 
 
 def halved(video: Video) -> bool:
@@ -174,72 +162,59 @@ def held_in(video: Video, *, own: bool = False) -> str:
     ``own``: the source's, for a script draws on that, and what it leaves is then exact.
     """
     held = video.pixels
-    return held if own and _PLANES.match(held) else _rgba(video)
+    return held if own and PLANES.match(held) else _rgba(video)
 
 
-def aside(
-    graph: Open, held: str, labels: Labels, scripts: Sequence[Filter] = ()
-) -> tuple[Open, str]:
-    """``graph``'s colours, open, and the label its alpha waits on (``rejoined``).
-
-    ``held``: ``held_in``'s. ``scripts``: what draws on the picture past its own shape, seen in the
-    alpha too (``_over``).
-    """
-    colour, whole, alpha = (labels.new(n) for n in ("ac", "aw", "aa"))
-    split = graph.then(Filter("format", (held,)), Filter("split")).end((colour, whole))
-    bare = Filter("extractplanes", ("a",))
-    kept = (
-        _over(whole, alpha, held, labels, scripts)
-        if scripts
-        else (Chain((bare,), (whole,), (alpha,)),)
-    )
-    return Open((colour,), (PACKED,) if held == _LOSSY else (), (*split, *kept)), alpha
-
-
-def _over(
-    whole: str, alpha: str, held: str, labels: Labels, scripts: Sequence[Filter]
-) -> tuple[Chain, ...]:
-    """The alpha of ``whole`` under ``scripts``: what shows through both is what neither covers.
-
-    Drawn on a grey of how clear the picture is, less the same drawn on black, is that grey through
-    the drawing alone. (The ``ass`` filter's own ``alpha`` blends the picture's with a glyph's: a
-    half-clear glyph makes an opaque picture clear.)
-    """
-    grey, black, seen, own = (labels.new(n) for n in ("ae", "af", "ag", "ah"))
-    # an alpha has no matrix: under a rare one (YCgCo) swscale would refuse it, asked between
-    bare = (Filter("setparams", (_NO_MATRIX,)),) if held.startswith("yuva") else ()
-    bits = _PLANES.sub(r"\1", held)
-    clear = Filter("mergeplanes", (*_ALPHA_ONLY, ("format", f"gbrp{bits}")))
-    return (
-        Chain((*bare, clear, Filter("negate"), Filter("split")), (whole,), (grey, black)),
-        Chain(tuple(scripts), (grey,), (seen,)),
-        Chain((_BLACK, *scripts), (black,), (own,)),
-        Chain(
-            (
-                Filter("blend", (("all_mode", "subtract"),)),
-                Filter("extractplanes", ("g",)),
-                Filter("negate"),
+def merged(taken: Sequence[tuple[int, int]], into: str) -> Filter:
+    """A picture in the format ``into`` whose every plane is a (input, plane) ``taken``, copied."""
+    return Filter(
+        "mergeplanes",
+        (
+            *(
+                (f"map{plane}{part}", str(at))
+                for plane, one in enumerate(taken)
+                for part, at in zip("sp", one, strict=True)
             ),
-            (seen, own),
-            (alpha,),
+            ("format", into),
         ),
     )
 
 
-def rejoined(graph: Open, alpha: str, held: str, video: Video, labels: Labels) -> Open:
-    """``graph``'s colours under the alpha ``aside`` left, in ``held``.
+def aside(graph: Open, held: str, labels: Labels) -> tuple[Open, str]:
+    """``graph``'s colours, open, and the label its alpha waits on (``rejoined``).
 
-    A YUV's colours are called full range, of no matrix, as the alpha is, until they are one:
+    ``held``: ``held_in``'s.
+    """
+    colour, whole, alpha = (labels.new(n) for n in ("ac", "aw", "aa"))
+    chains = (
+        *graph.then(Filter("format", (held,)), Filter("split")).end((colour, whole)),
+        Chain((Filter("extractplanes", ("a",)),), (whole,), (alpha,)),
+    )
+    return Open((colour,), (PACKED,) if held == _LOSSY else (), chains), alpha
+
+
+def rejoined(graph: Open, alpha: str, held: str, video: Video, labels: Labels) -> Open:
+    """``graph``'s colours, in RGB, under the alpha ``aside`` left, in ``held``."""
+    drawn = labels.new("ad")
+    chains = graph.then(Filter("format", (rgb(video),))).end((drawn,))
+    return joined((drawn, alpha), ((0, 0), (0, 1), (0, 2), (1, 0)), held, video, chains)
+
+
+def joined(
+    inputs: tuple[str, ...],
+    taken: Sequence[tuple[int, int]],
+    held: str,
+    video: Video,
+    chains: tuple[Chain, ...],
+) -> Open:
+    """The picture in ``held`` of the planes ``taken`` (``merged``), named as the source is.
+
+    A YUV's are called full range, of no matrix (``LEVEL``), as its alpha is, until they are one:
     mergeplanes takes one range and one matrix, and swscale would round the alpha into theirs.
     """
-    drawn = labels.new("ad")
-    yuv = held.startswith("yuva")
-    drawn_in = rgb(video) if held == _rgba(video) else held
-    colours = (Filter("format", (drawn_in,)), *((_LEVEL,) if yuv else ()))
-    joined = Filter("mergeplanes", (*_FOUR, ("format", held)))
     own = (("range", video.color_range or "unknown"), ("colorspace", _matrix(video)))
-    chains = graph.then(*colours).end((drawn,))
-    return Open((drawn, alpha), (joined, *tagged(video, own if yuv else ())), chains)
+    named = tagged(video, own if held.startswith("yuva") else ())
+    return Open(inputs, (merged(taken, held), *named), chains)
 
 
 def reserved(video: Video) -> tuple[Filter, ...]:

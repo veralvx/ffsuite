@@ -1,0 +1,165 @@
+"""A script over a transparent picture, against "over" worked out in numpy (graph/script.py)."""
+
+import subprocess
+from dataclasses import replace
+from importlib.resources import files
+from pathlib import Path
+from typing import TYPE_CHECKING, Final
+
+import numpy as np
+import pytest
+
+from ffman.graph import Filter, Labels, Open
+from ffman.graph.script import Held, burned
+from tests.support.measures import rgba
+from tests.support.media import drawn, ff
+from tests.support.probed import video
+
+if TYPE_CHECKING:
+    from numpy.typing import NDArray
+
+SCRIPT: Final = r"""[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: S,IBM Plex Mono,60,&H000000FF,&H000000FF,&H00FF0000,&H80000000,-1,0,0,0,100,100,0,7,1,3,4,5,10,10,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:10.00,S,,0,0,0,,Soft {\alpha&H60&}edges
+"""
+FONTS: Final = files("ffman") / "fonts"
+FFV1: Final = ("-c:v", "ffv1")
+HALVED: Final = {"yuva420p": (2, 2), "yuva422p": (2, 1)}
+
+type Planes = list[NDArray[np.float64]]
+
+
+def filtered(ffmpeg: str, given: Planes, form: str, graph: str) -> Planes:
+    """The four planes of a picture through ``graph``."""
+    dtype = "<u2" if form.endswith("le") else "u1"
+    height = len(given[3])
+    width = given[3].size // height
+    named = ("tv", "bt709") if form.startswith("yuva") else ("pc", "rgb")
+    raw = ("-f", "rawvideo", "-pix_fmt", form)
+    said = ("-color_range", named[0], "-colorspace", named[1], "-s", f"{width}x{height}")
+    made = subprocess.run(  # noqa: S603 -- ffmpeg, on a graph the test made
+        [
+            *(ffmpeg, "-v", "error", *raw, *said, "-i", "-"),
+            *("-filter_complex", graph, "-map", "[v]", *raw, "-"),
+        ],
+        input=b"".join(plane.astype(dtype).tobytes() for plane in given),
+        capture_output=True,
+        check=True,
+    )
+    assert made.stderr == b""
+    codes = np.frombuffer(made.stdout, dtype).astype(np.float64)
+    ends = np.cumsum([plane.size for plane in given])[:-1]
+    return [
+        part.reshape(plane.shape) for part, plane in zip(np.split(codes, ends), given, strict=True)
+    ]
+
+
+def meaned(
+    plane: NDArray[np.float64], shape: tuple[int, int], down: int, across: int
+) -> NDArray[np.float64]:
+    """``plane``, its edges repeated, by the mean of each block of ``down`` by ``across``."""
+    height, width = shape
+    past = (height * down - plane.shape[0], width * across - plane.shape[1])
+    whole = np.pad(plane, ((0, past[0]), (0, past[1])), mode="edge")
+    return whole.reshape(height, down, width, across).mean(axis=(1, 3))
+
+
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("size", [(384, 288), (385, 287)], ids=str)
+@pytest.mark.parametrize(
+    "form",
+    [
+        *("gbrap", "gbrap10le", "gbrap16le", "yuva444p", "yuva444p12le"),
+        *("yuva422p", "yuva420p", "yuva420p10le"),
+    ],
+)
+def test_a_script_is_over_a_transparent_picture(
+    ffmpeg: str, form: str, size: tuple[int, int]
+) -> None:
+    """Its own colour where the picture is clear, both by their share where it is half there."""
+    width, height = size
+    bits = int(form[-4:-2]) if form.endswith("le") else 8
+    most = (1 << bits) - 1
+    across, down = HALVED.get(form.removesuffix(f"{bits}le"), (1, 1))
+    _ = Path("s.ass").write_text(SCRIPT)
+    script = Filter("ass", (("filename", "s.ass"), ("fontsdir", str(FONTS))))
+    alone = Open(("0:v",), (script,)).close("v").render()
+    # clear, opaque, then some of each alpha
+    alpha = np.zeros((height, width))
+    alpha[:, width // 4 : width // 2] = most
+    alpha[:, width // 2 :] = np.random.default_rng(1).integers(0, most + 1, (height, 1))
+    small = (-(-height // down), -(-width // across))
+    under = [
+        np.full(shape, float(int(most * level)))
+        for shape, level in zip((alpha.shape, small, small), (0.9, 0.2, 0.3), strict=True)
+    ]
+    shades = [
+        [*(np.full_like(plane, code) for plane in under), np.full_like(alpha, most)]
+        for code in (0, most)
+    ]
+    black, white = (filtered(ffmpeg, shade, form, alone) for shade in shades)
+    named = replace(
+        video(*size),
+        pix_fmt=form,
+        color_range="tv" if form.startswith("yuva") else "pc",
+        color_space="bt709" if form.startswith("yuva") else None,
+    )
+    graph = burned(Open(("0:v",)), script, Held(form, *size), named, Labels()).close("v").render()
+    out = filtered(ffmpeg, [*under, alpha], form, graph)
+    naive = filtered(ffmpeg, [*under, alpha], form, alone)
+
+    near = 3 / 255 if bits == 8 else 1 / 255  # a few codes of 8 bits, each step rounded
+    for plane, one in enumerate(under):
+        # what the script lets be seen: its layers cover halved colours by means of their own
+        through = (white[plane] - black[plane]) / most
+        block = (1, 1) if plane == 0 else (down, across)
+        clear = meaned(alpha, (one.shape[0], one.shape[1]), *block)
+        own = through * clear / most
+        there = 1 - through + own
+        if plane == 0:
+            assert np.abs(out[3] / most - there).max() <= near
+        wanted = black[plane] / most + own * one / most
+        assert np.abs(out[plane] / most * there - wanted).max() <= near
+        # what it corrects: the hidden colour, some 50 codes of 255
+        assert np.abs(naive[plane] / most * there - wanted).max() > 20 / 255
+        for exact in (np.equal(naive[plane], one), np.equal(clear, most)):
+            assert np.array_equal(out[plane][exact], naive[plane][exact])
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize(
+    "how",
+    [
+        ("--burn-subs", "c.srt"),
+        ("--vfx", "camcorder:date=1999-07-04,time=17:30:00"),
+        ("--vfx", "camcorder:date=1999-07-04,time=17:30:00", "--vfx", "invert", "--vfx", "dither"),
+        ("--burn-subs", "c.srt", "--vfx", "invert"),
+        ("--burn-subs", "c.srt", "--vfx", "dither:8"),
+    ],
+    ids=str,
+)
+def test_no_hidden_colour_at_a_scripts_edges(
+    capsys: pytest.CaptureFixture[str], how: tuple[str, ...]
+) -> None:
+    """White and black on a clear picture, green hidden: greys alone, as each is seen."""
+    _ = Path("c.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nHello there\n")
+    held = drawn(
+        "in.mkv", "color=0x00ff00:s=640x480:d=0.1,format=gbrap,geq=r=0:g=255:b=0:a=0", *FFV1
+    )
+    assert ff(capsys, "-i", held, *how, "-o", "o.mkv", "-y")[0] == 0
+    pixels = rgba("ffmpeg", "o.mkv", (640, 480)).astype(np.float64)
+    alpha = pixels[..., 3]
+    assert alpha.max() == 255
+    tint = (pixels[..., :3].max(axis=-1) - pixels[..., :3].min(axis=-1)) * alpha / 255
+    assert tint.max() <= 3
