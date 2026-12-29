@@ -29,17 +29,12 @@ EFFECT: Final = Effect(
 
 # the threshold's reach, over the palette's size to the power 2/3: measured (vfx-dither)
 _REACH: Final = 0.32
-# a code, taken as sRGB's, to the cube root of its light and back: the scale of Oklab, by which
-# paletteuse takes the nearest colour, whatever the picture's own curve (palette.c, n9.0.2)
-_CODE: Final = "val/65535"
-_LIGHT: Final = f"if(lte({_CODE},0.04045),{_CODE}/12.92,pow(({_CODE}+0.055)/1.055,2.4))"
-_EVEN: Final = f"65535*pow({_LIGHT},1/3)"
-_CODED: Final = (
-    f"if(lte({_CODE},pow(0.0031308,1/3)),12.92*pow({_CODE},3),1.055*pow({_CODE},3/2.4)-0.055)"
-)
-_BACK: Final = f"256*round(255*{_CODED})"  # whole 8-bit codes: swscale would dither to them
+# a code x, taken as sRGB's, to the cube root of its light, moved by a threshold y, and back: the
+# scale of Oklab, by which paletteuse takes the nearest colour, whatever the picture's own curve
+# (palette.c, n9.0.2)
+_LIGHT: Final = "if(lte(x/255,0.04045),x/255/12.92,pow((x/255+0.055)/1.055,2.4))"
+_CODED: Final = "if(lte(ld(0),pow(0.0031308,1/3)),12.92*pow(ld(0),3),1.055*pow(ld(0),3/2.4)-0.055)"
 
-_WIDENED: Final = (Filter("zscale"), Filter("format", ("gbrp16le",)))  # white whole: not swscale's
 # another colour, and not palettegen's own rounding of it: of all 2^24, those its Oklab gives back
 # changed are so in two planes at most, by a code (palette.c, n9.0.2; one is by 2). A third for a
 # plane a code off, summed in each: white where all three are, as a grey's next, or one by more
@@ -112,17 +107,18 @@ def _moved(graph: Open, colours: int, labels: Labels) -> Open:
     Added where a step looks the same in the dark as in the light, and less for more colours, which
     lie closer: paletteuse's own is added to the codes, whatever the palette.
     """
-    even, first, root, tile = (labels.new(n) for n in ("de", "df", "dr", "dt"))
+    picture, first, tile = (labels.new(n) for n in ("de", "df", "dt"))
     reach = _REACH * math.pow(colours, -2 / 3)
-    threshold = _each("geq", f"32768+65535*{reach:.6g}*(({BAYER}+0.5)/64-0.5)")
+    root = f"clip(pow({_LIGHT},1/3)+{reach:.6g}*((y+0.5)/64-0.5),0,1)"
+    moved = f"st(0,{root});round(255*{_CODED})"
     chains = (
-        *graph.then(*_WIDENED, Filter("split")).end((even, first)),
-        # one frame, held under the others by blend
-        Chain((Filter("trim", (("end_frame", "1"),)), threshold), (first,), (tile,)),
-        Chain((_each("lutrgb", _EVEN),), (even,), (root,)),
+        *graph.then(Filter("split")).end((picture, first)),
+        # one frame, held under the others by lut2
+        Chain((Filter("trim", (("end_frame", "1"),)), _each("geq", BAYER)), (first,), (tile,)),
     )
-    added = Filter("blend", (("all_mode", "grainmerge"),))
-    return Open((root, tile), (added, _each("lutrgb", _BACK), _CODES), chains)
+    return Open(
+        (picture, tile), (Filter("lut2", tuple((f"c{i}", moved) for i in range(3))),), chains
+    )
 
 
 def _each(name: str, value: str) -> Filter:

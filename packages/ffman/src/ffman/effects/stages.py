@@ -23,8 +23,9 @@ from ffman.effects import (
 from ffman.effects.frame import Frame
 from ffman.effects.spec import Request, Stage
 from ffman.errors import refuse
-from ffman.graph import NULL, Filter, Labels, Open
-from ffman.graph.light import profiled, with_profile
+from ffman.graph import Filter, Labels, Open
+from ffman.graph.light import through
+from ffman.graph.script import Held, burned
 from ffman.graph.source import aside, grey, held_in, planar, rejoined, transparent
 from ffman.media.probe import Video
 
@@ -56,16 +57,9 @@ PRE: Final[dict[str, Builder]] = {  # fx_pre's, in the registry's (bash's) order
     camcorder.EFFECT.name: camcorder.build,
     vhs.EFFECT.name: vhs.build,
 }
-# the picture's own that average it, first of PRE's: their alpha with their colours, where kept
-AVERAGING: Final = {name: PRE[name] for name in (blur.EFFECT.name, pixelate.EFFECT.name)}
-# with the lens's, the film's and the tape's, which draw the alpha too
-_WEIGHED: Final = (
-    *AVERAGING,
-    chromatic_aberration.EFFECT.name,
-    halation.EFFECT.name,
-    vhs.EFFECT.name,
-)
+AVERAGING: Final = {blur.EFFECT.name, pixelate.EFFECT.name}  # the picture's own that average it
 POST: Final[dict[str, Builder]] = {crt.EFFECT.name: crt.build}  # fx_post's: after the subtitles
+_OPAQUE: Final = {dither.EFFECT.name, *POST}  # what draws a transparent picture's colours alone
 
 
 def apply(
@@ -87,26 +81,46 @@ def apply(
 
 
 def before_dither(fx: Effects, graph: Open, stages: frozenset[Stage] = ALL) -> Open:
-    """The effects up to the display's, then the subtitles (bash's DITHER_PRE); ``null`` if none.
+    """The effects up to the display's, then the subtitles (bash's DITHER_PRE).
 
     A transparency that is kept is there, for the palette's pass to weigh the colours by.
     """
     graph, fx = _as_it_is(graph, fx, stages)
-    if not fx.frame.clear:
-        return _drawn(fx, graph, stages)
-    graph, fx = _averaged(graph, fx)
-    if fx.subtitles is not None or any(r.effect.name in PRE for r in fx.requests):
-        held = held_in(fx.frame.video)
-        graph = _under(fx, graph, lambda own: _drawn(fx, own, stages), held, _scripts(fx))
-    return graph if graph.filters or graph.chains else graph.then(NULL)
+    return _drawn(fx, graph, stages, clear=fx.frame.clear)
 
 
-def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage]) -> Open:
-    """The effects of ``PRE`` left to draw, then the subtitles; ``null`` where there is nothing."""
-    graph = apply(PRE, fx, graph, stages)
+def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage], *, clear: bool = False) -> Open:
+    """The effects of ``PRE`` left to draw, then the subtitles.
+
+    ``clear``: a transparent picture's, each with its alpha: the next sees what the last left.
+    """
+    video, labels = fx.frame.video, fx.labels
+    names = {r.effect.name for r in fx.requests}
+    held = held_in(video, own=names <= {camcorder.EFFECT.name})
+    waiting: list[Filter] = []  # the stamp, where no tape is between it and the subtitles
+
+    def written(own: Open, *scripts: Filter) -> Open:
+        here = Held(held, fx.frame.width, fx.frame.height)
+        return through(
+            own, lambda bare: burned(bare, scripts, here, video, labels), video, labels, held
+        )
+
+    def inverted(own: Open, _request: Request, _frame: Frame, _labels: Labels) -> Open:
+        return _under(fx, own, lambda bare: invert.in_rgb(bare, video))
+
+    def stamped(own: Open, _request: Request, frame: Frame, _: Labels) -> Open:
+        if vhs.EFFECT.name in names:
+            return written(own, camcorder.stamp(frame))
+        waiting.append(camcorder.stamp(frame))
+        return own
+
+    seen = {invert.EFFECT.name: inverted, camcorder.EFFECT.name: stamped} if clear else {}
+    graph = apply({**PRE, **seen}, fx, graph, stages)
     if fx.subtitles is not None and stages >= STAGE_B:  # drawn after the tape's: never in the mosh
-        graph = graph.then(fx.subtitles)
-    return graph if graph.filters or graph.chains else graph.then(NULL)
+        waiting.append(fx.subtitles)
+    if not waiting:
+        return graph
+    return written(graph, *waiting) if clear else graph.then(*waiting)
 
 
 def chain(
@@ -126,19 +140,19 @@ def chain(
     if not fx.requests and fx.subtitles is None:
         return graph
     graph, fx = _as_it_is(graph, fx, stages)
-    asked = fx.requests
-    clear = keeps_alpha(fx, stages)
-    if clear and fx.frame.clear:
-        graph, fx = _averaged(graph, fx)
-    held = held_in(fx.frame.video, own=not fx.requests)
-    apart = clear and bool(fx.requests or fx.subtitles)
+    alpha = keeps_alpha(fx, stages)
+    clear = alpha and fx.frame.clear
+    if clear:
+        graph = _drawn(fx, graph, stages, clear=True)
 
-    def drawn(colours: Open) -> Open:
-        return _dithered(fx, _drawn(fx, colours, stages), stages, palette)
+    def shown(own: Open) -> Open:
+        own = own if clear else _drawn(fx, own, stages)
+        return _dithered(fx, own, stages, palette)
 
-    # they draw opaque: a transparent one's colours under its alpha
-    graph = _under(fx, graph, drawn, held, _scripts(fx)) if apart else drawn(graph)
-    return _given_back(graph, asked, fx.frame.video, restore=restore, merged=apart)
+    # these draw opaque: a transparent one's colours under its alpha
+    opaque = not clear or any(r.effect.name in _OPAQUE for r in fx.requests)
+    graph = _under(fx, graph, shown) if alpha and fx.requests and opaque else shown(graph)
+    return _given_back(graph, fx.requests, fx.frame.video, restore=restore, merged=alpha)
 
 
 def _dithered(fx: Effects, graph: Open, stages: frozenset[Stage], palette: str | None) -> Open:
@@ -151,21 +165,16 @@ def _dithered(fx: Effects, graph: Open, stages: frozenset[Stage], palette: str |
     return apply(POST, fx, graph, stages)
 
 
-def _under(
-    fx: Effects,
-    graph: Open,
-    draw: Callable[[Open], Open],
-    held: str,
-    scripts: Sequence[Filter] = (),
-) -> Open:
+def _under(fx: Effects, graph: Open, draw: Callable[[Open], Open]) -> Open:
     """``graph`` as ``draw`` leaves its colours, opaque, under its own alpha: ``aside``'s."""
-    video, labels, own = fx.frame.video, fx.labels, None
-    if profiled(video):
-        own, bare = labels.new("ap"), labels.new("ab")
-        graph = Open((bare,), (), graph.then(Filter("split")).end((own, bare)))
-    graph, alpha = aside(graph, held, labels, scripts)
-    graph = rejoined(draw(graph), alpha, held, video, labels)
-    return graph if own is None else with_profile(graph, Open((own,)), labels, held)
+    video, labels = fx.frame.video, fx.labels
+    held = held_in(video)
+
+    def apart(own: Open) -> Open:
+        colours, alpha = aside(own, held, labels)
+        return rejoined(draw(colours), alpha, held, video, labels)
+
+    return through(graph, apart, video, labels, held)
 
 
 def _given_back(
@@ -177,7 +186,7 @@ def _given_back(
         if kept:
             return graph
         # a grey one averaged is grey: each of three planes rounded its own way, it was tinted
-        if video.pixels.startswith("gray") and {r.effect.name for r in asked} <= {*AVERAGING}:
+        if video.pixels.startswith("gray") and {r.effect.name for r in asked} <= AVERAGING:
             return graph.then(*grey(video), Filter("format", (video.pixels,)))
         return graph.then(Filter("format", (planar(video),)))
     if not (asked or merged):  # subtitles on an opaque one keep the format
@@ -202,46 +211,6 @@ def _as_it_is(graph: Open, fx: Effects, stages: frozenset[Stage]) -> tuple[Open,
         return graph, fx
     rest = tuple(r for r in fx.requests if r.effect.name != invert.EFFECT.name)
     return turned, replace(fx, requests=rest)
-
-
-def _averaged(graph: Open, fx: Effects) -> tuple[Open, Effects]:
-    """A transparent picture through what averages it, its alpha too; and what is left to draw."""
-    names = _weighed(fx)
-    first = replace(
-        fx, requests=tuple(r for r in fx.requests if r.effect.name in names), subtitles=None
-    )
-    rest = tuple(r for r in fx.requests if r.effect.name not in names)
-
-    def inverted(own: Open, _request: Request, frame: Frame, _: Labels) -> Open:
-        video = frame.video
-        return _under(fx, own, lambda bare: invert.in_rgb(bare, video), held_in(video))
-
-    def stamped(own: Open, request: Request, frame: Frame, labels: Labels) -> Open:
-        held, scripts = held_in(frame.video), _scripts(first)
-        return _under(
-            first, own, lambda bare: camcorder.build(bare, request, frame, labels), held, scripts
-        )
-
-    # before one that draws its alpha: under it, the stamp seen in it too
-    builders = {**PRE, invert.EFFECT.name: inverted, camcorder.EFFECT.name: stamped}
-    return apply(builders, first, graph, ALL), replace(fx, requests=rest)
-
-
-def _weighed(fx: Effects) -> set[str]:
-    """The effects asked for that draw a transparent picture's alpha, and those before them."""
-    names = {r.effect.name for r in fx.requests}
-    order = [name for name in PRE if name in names]
-    while order and order[-1] not in _WEIGHED:
-        _ = order.pop()
-    return {*order}
-
-
-def _scripts(fx: Effects) -> list[Filter]:
-    """What is drawn on the picture past its own shape: the camcorder's stamp, the subtitles."""
-    asked = any(r.effect.name == camcorder.EFFECT.name for r in fx.requests)  # not drawn yet
-    stamp = fx.frame.camcorder if asked else None
-    drawn = [] if stamp is None else [fx.frame.ass(stamp.script, stamp.fonts)]
-    return drawn if fx.subtitles is None else [*drawn, fx.subtitles]
 
 
 def keeps_alpha(fx: Effects, stages: frozenset[Stage]) -> bool:

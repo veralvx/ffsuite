@@ -1,4 +1,4 @@
-[0:v:0]null,format=gbrp16le,lutrgb=r=pow(val/65535\,2.4)*65535:g=pow(val/65535\,2.4)*65535:b=pow(val/65535\,2.4)*65535,scale=iw:240:flags=area,split=3[kcl0][kclu0][kcld0]
+[0:v:0]format=gbrp16le,lutrgb=r=pow(val/65535\,2.4)*65535:g=pow(val/65535\,2.4)*65535:b=pow(val/65535\,2.4)*65535,scale=iw:240:flags=area,split=3[kcl0][kclu0][kcld0]
 [kclu0]pad=iw:241:0:1,crop=iw:240:0:0[kclu]
 [kcld0]crop=iw:239:0:1,pad=iw:240:0:0[kcld]
 [kcl0]split=5[kcs0][kcs1][kcs2][kcs3][kcs4]

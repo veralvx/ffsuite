@@ -298,18 +298,18 @@ Ten effects (`ffman effects`): `blur`, `pixelate`, `invert`,
 
 Already flagged, to fold into each effect's research:
 
-| Effect                 | Flagged                                                                                                                                                                                                                               |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| all                    | resizing in gamma, not linear light (every resize, effects or none)                                                                                                                                                                   |
-| `blur`                 | its SAR and sigma through `calc` (F1)                                                                                                                                                                                                 |
-| `pixelate`             | ignores SAR (a review finding); averages codes, not light, and the colours hidden under clear parts (`blur`'s box)                                                                                                                    |
-| `chromatic-aberration` | its scale `k = px / w` and sizes through `calc`; `px`'s auto `(shorter + 67) // 135`; prints `setsar=1` resized, `1/1` not (bash's text: `Frame.squared`, 6.0); drops an opaque image's ICC profile (`mergeplanes`; `pixelate`'s box) |
-| `halation`             | ignores SAR; its sigma through `calc`; the colours hidden under clear parts glow too (`blur`'s box: to measure)                                                                                                                       |
-| `datamosh`             | the half-frame tolerance and time-text keyframes (F2)                                                                                                                                                                                 |
-| `camcorder`            | its width rounded twice; gawk's `strftime` (F3)                                                                                                                                                                                       |
-| `vhs`                  | four sigmas and three sizes through `calc`; constants inline, against their source                                                                                                                                                    |
-| `dither`               | auto 16 colours: the reason, against the source                                                                                                                                                                                       |
-| `crt`                  | decodes images with 2.4, not sRGB (a review finding); the gain's undocumented 1.01 (F2); its light in 16 bits, the darkest codes black, and an ICC profile dropped (`blur`'s box)                                                     |
+| Effect                 | Flagged                                                                                                                                                                                                                                                                |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| all                    | resizing in gamma, not linear light (every resize, effects or none)                                                                                                                                                                                                    |
+| `blur`                 | its SAR and sigma through `calc` (F1)                                                                                                                                                                                                                                  |
+| `pixelate`             | ignores SAR (a review finding); averages codes, not light, and the colours hidden under clear parts (`blur`'s box)                                                                                                                                                     |
+| `chromatic-aberration` | its scale `k = px / w` and sizes through `calc`; `px`'s auto `(shorter + 67) // 135`; prints `setsar=1` resized, `1/1` not (bash's text: `Frame.squared`, 6.0); drops an opaque image's ICC profile (`mergeplanes`; `pixelate`'s box)                                  |
+| `halation`             | ignores SAR; its sigma through `calc`; the colours hidden under clear parts glow too (`blur`'s box: to measure)                                                                                                                                                        |
+| `datamosh`             | the half-frame tolerance and time-text keyframes (F2)                                                                                                                                                                                                                  |
+| `camcorder`            | its width rounded twice; gawk's `strftime` (F3)                                                                                                                                                                                                                        |
+| `vhs`                  | four sigmas and three sizes through `calc`; constants inline, against their source                                                                                                                                                                                     |
+| `dither`               | auto 16 colours: the reason, against the source                                                                                                                                                                                                                        |
+| `crt`                  | decodes images with 2.4, not sRGB (a review finding); the gain's undocumented 1.01 (F2); `lutrgb` gives its 16-bit RGB no more than 65280, read as 65535 (as `dither`'s was); its light in 16 bits, the darkest codes black, and an ICC profile dropped (`blur`'s box) |
 
 ## 5. Skills
 
@@ -4573,7 +4573,7 @@ tests with 6.8.3's converters.*
       ffman's). Found in ffmpeg 9.0.2 on the way and stepped around: `docs/upgrading.md`'s last
       item. The outcome report's job had stopped before its first case since `d4cdc37`, a test tool
       imported; it is held by a test. Left, recorded: a half-clear glyph over a clear part takes
-      some of the colour hidden there; a progressive DV in an AVI is taken for interlaced; a
+      some of the colour hidden there (mended in 6.9); a progressive DV in an AVI is taken for interlaced; a
       picture turned a quarter keeps its fields, noted.*
 
 **6.9 The effects** (§4; each box is research and skill, its code boxes added after)
@@ -4678,8 +4678,16 @@ tests with 6.8.3's converters.*
         came out in one mean; a GIF's dither, by the pixels it draws;
   - [x] the same in a GIF, of any job: 112 of its 255 colours used, now all;
   - [x] a datamosh's GIF of a transparent picture kept a slot for a transparency it has none of.
-- [ ] A script's soft edges over a clear part (the camcorder's stamp, burned subtitles) show a little of the
+- [x] A script's soft edges over a clear part (the camcorder's stamp, burned subtitles) show a little of the
       colour hidden there: older than `dither`, whose review found it (`effects/stages.py`, `_under`).
+      *Done: "over" solved for the colour (`graph/script.py`; decisions, What a source holds), up to 58 codes
+      of 255 now within 3. Found on the way: `lutrgb` gives a planar RGB of 16 bits 65280 for white, by which
+      `dither` left it up to two codes dark; mended (`lut2`).*
+- [ ] A burned line's place over a transparent picture is found by the colours hidden under its clear part:
+      two pictures seen alike, black and white hidden, have it at two heights (`burn.py`, `_bar`): older than the
+      soft edges' box, whose review found it, and the next.
+- [ ] A burn fails on a picture whose matrix the `ass` filter cannot draw in (SMPTE ST 2085, ICtCp, chroma-derived,
+      IPT-C2, YCgCo-R): "Failed to initialize FFDrawContext".
 - [ ] `crt`
 - [ ] Resizing in linear light (every resize): researched as the effects are, after those sharing its light handling.
 

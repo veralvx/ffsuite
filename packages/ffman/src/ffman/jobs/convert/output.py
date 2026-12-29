@@ -10,7 +10,7 @@ from typing import Final
 
 from ffman.errors import refuse
 from ffman.graph import Filter, Open
-from ffman.graph.source import transparent, without_alpha
+from ffman.graph.source import straight, transparent, without_alpha
 from ffman.media.paths import ext_of, partial_output
 from ffman.media.probe import Audio, Data, Media, Video, stream_tags, tag_names
 from ffman.media.run import Runner, first_line, missing, note, put
@@ -179,7 +179,7 @@ def lossless_picture(runner: Runner, media: Media, codec: str, ext: str) -> list
     """The source's pictures (an attached one left: ``0:V``), encoded losslessly in ``codec``."""
     own: list[str] = []
     for n, video in enumerate(media.pictures):
-        if bared := opaque(video, codec, ext):
+        if bared := (*straight(video), *opaque(video, codec, ext)):
             own += [f"-filter:v:{n}", Open(()).then(*bared).close().render()]
         if n > 0:  # what the encoder is told below is the first's
             own += [f"-enc_time_base:v:{n}", enc_time_base(video.time_base)]

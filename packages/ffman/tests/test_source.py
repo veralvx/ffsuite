@@ -13,6 +13,7 @@ from ffman.effects.stages import ALL, STAGE_A, Effects, chain, keeps_alpha
 from ffman.errors import FfmanError
 from ffman.graph import Labels, Open
 from ffman.graph.gif import gif_tail
+from ffman.graph.script import Held, halving
 from ffman.graph.sizes import Displayed, Target
 from ffman.graph.source import (
     deep,
@@ -25,6 +26,7 @@ from ffman.graph.source import (
     interlaced,
     opaque,
     rgb,
+    straight,
     tagged,
     transparent,
     without_alpha,
@@ -199,17 +201,22 @@ def test_a_format_without_its_alpha(held: str, left: list[str]) -> None:
 def test_a_script_alone_is_drawn_on_the_sources_own_format() -> None:
     clear = video(pix_fmt="yuva420p10le", color_range="tv", color_primaries="bt709")
     clear = replace(clear, color_space="bt709", sar=Rational(1, 1))
-    fx = Effects((), frame := Frame.resized(64, 36, clear), Labels(), frame.ass("s", "f"))
+    frame = Frame.resized(64, 36, clear, clear=True)
+    fx = Effects((), frame, Labels(), frame.ass("s", "f"))
     made = chain(fx, Open(("0:V:0",)), restore=True).close("v").render()
-    alone = "map0s=0:map0p=3:map1s=0:map1p=3:map2s=0:map2p=3:format=gbrp10le"
     ends = "format=yuva420p10le,setparams=range=tv:colorspace=bt709:color_primaries=bt709,format=yuva420p10le[v]"
-    assert made.startswith("[0:V:0]format=yuva420p10le,split[ac][aw];")
-    assert f"[aw]setparams=colorspace=unknown,mergeplanes={alone},negate,split" in made
-    assert (
-        "[ac]ass=filename=s:fontsdir=f,format=yuva420p10le,setparams=range=pc:colorspace=unknown[ad]"
-        in made
-    )
+    level = "setparams=range=pc:colorspace=unknown"
+    assert made.startswith("[0:V:0]format=yuva420p10le,split=3[su][sb][sa];")
+    assert "[sb]ass=filename=s:fontsdir=f[so];" in made
+    # the picture's transparency as a grey of its own format, the colours' its pixels' mean
+    grey = "map0s=0:map0p=3:map1s=0:map1p=3:map2s=0:map2p=3:format=yuv444p10le"
+    mean = "scale=flags=area:out_h_chr_pos=128:out_v_chr_pos=128,format=yuv420p10le"
+    assert f"[sa]{level},mergeplanes={grey},{mean},negate,split" in made
     assert made.endswith(ends)
+    # an output that holds no alpha: on the colours as they are
+    opaque = Effects((), Frame.resized(64, 36, clear), Labels(), frame.ass("s", "f"))
+    made = chain(opaque, Open(("0:V:0",)), restore=True).close("v").render()
+    assert made == "[0:V:0]ass=filename=s:fontsdir=f,format=yuva420p10le[v]"
     assert held_in(video(pix_fmt="gbrap12le"), own=True) == "gbrap12le"
     assert held_in(video(pix_fmt="gbrap12le"), own=False) == "gbrap16le"
     assert held_in(video(pix_fmt="rgba"), own=True) == "gbrap"
@@ -346,3 +353,46 @@ def test_a_fit_too_thin(
     shapes = f"{size[0]}x{size[1]} into {target[0]}x{target[1]}"
     why = f"a fit of {shapes} leaves no picture: --resize-mode cover or stretch"
     assert str(refused.value) == why
+
+
+@pytest.mark.parametrize(
+    ("codec", "form", "divided"),
+    [
+        ("jpegxl", "rgba", True),
+        ("jpegxl_anim", "rgba", True),
+        ("exr", "gbrapf32le", True),
+        ("exr", "gbrpf32le", False),
+        ("png", "rgba", False),
+        (None, "rgba", False),
+    ],
+)
+def test_colours_that_may_come_multiplied_are_made_straight(
+    codec: str | None, form: str, *, divided: bool
+) -> None:
+    said = tuple(f.render() for f in straight(replace(video(pix_fmt=form), codec=codec)))
+    assert said == ((f"format=pix_fmts={form}:alpha_modes=straight",) if divided else ())
+
+
+@pytest.mark.parametrize(
+    ("size", "pair", "padded"),
+    [
+        ((64, 48), (2, 2), None),
+        ((65, 48), (2, 2), (66, 48)),
+        ((3, 5), (2, 2), (4, 6)),
+        ((2, 40), (2, 2), (4, 40)),  # swscale makes no mean of a side's only two
+        ((1, 1), (2, 2), (2, 2)),
+        ((1, 1), (2, 1), (2, 1)),  # a side not halved: as it is
+        ((4, 2), (2, 1), None),
+    ],
+)
+def test_a_halved_grey_is_padded_to_its_pairs(
+    size: tuple[int, int], pair: tuple[int, int], padded: tuple[int, int] | None
+) -> None:
+    made = [f.render() for f in halving(Held("", *size), pair, "yuv420p")]
+    if padded is None:
+        assert [f.partition("=")[0] for f in made] == ["scale", "format"]
+        return
+    right, bottom = padded[0] - size[0], padded[1] - size[1]
+    assert made[0] == f"pad={padded[0]}:{padded[1]}"
+    assert made[1] == f"fillborders=right={right}:bottom={bottom}"
+    assert made[-1] == f"crop=w={size[0]}:h={size[1]}:x=0:y=0:exact=1"

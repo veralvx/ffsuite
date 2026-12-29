@@ -1,0 +1,30 @@
+? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:clear-420-10.mkv
+? ffmpeg -hide_banner -encoders
+? ffmpeg -hide_banner -nostdin -v error -i file:clear-420-10.mkv -map '0:V?' -c:v ffv1 -level 3 -g 1 -slicecrc 1 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.mkv
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 1 -i file:clear-420-10.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 2 -i file:clear-420-10.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 3 -i file:clear-420-10.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 4 -i file:clear-420-10.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 5 -i file:clear-420-10.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 6 -i file:clear-420-10.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 7 -i file:clear-420-10.mkv -map 0:V:0 -frames:v 5 -vf cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=- -f null -
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:clear-420-10.mkv -filter_complex '[0:V:0]format=yuva420p10le,split=3[su][sb][sa];[sb]ass=filename=$WORK/subs.ass:fontsdir=fonts[so];[sa]setparams=range=pc:colorspace=unknown,mergeplanes=map0s=0:map0p=3:map1s=0:map1p=3:map2s=0:map2p=3:format=yuv444p10le,scale=flags=area:out_h_chr_pos=128:out_v_chr_pos=128,format=yuv420p10le,negate,split[ae][af];[ae]ass=filename=$WORK/subs.ass:fontsdir=fonts[ag];[af]lut=c0=0:c1=0:c2=0,ass=filename=$WORK/subs.ass:fontsdir=fonts[ah];[ag][ah]blend=all_mode=subtract,negate,split[sh][sn];[sh]extractplanes=y[sk];[su]setparams=range=pc:colorspace=unknown,extractplanes=y+u+v[sl][sp][sq];[sl]split=3[tp][tp2][tp3];[so]setparams=range=pc:colorspace=unknown,extractplanes=y+u+v[sl2][sp2][sq2];[sl2]split[td][td2];[sn]extractplanes=y+u+v[sl3][sp3][sq3];[sl3]setparams=range=pc:alpha_mode=premultiplied,split[ta][ta2];[td][tp]blend=all_mode=subtract,setparams=range=pc:alpha_mode=premultiplied[tm];[tm][ta]unpremultiply[tg];[tp2][td2]blend=all_mode=subtract,setparams=range=pc:alpha_mode=premultiplied[tl];[tl][ta2]unpremultiply[tf];[tp3][tg]blend=all_mode=addition[tr];[tr][tf]blend=all_mode=subtract[sc];[sp]split=3[tp4][tp5][tp6];[sp2]split[td3][td4];[sp3]setparams=range=pc:alpha_mode=premultiplied,split[ta3][ta4];[td3][tp4]blend=all_mode=subtract,setparams=range=pc:alpha_mode=premultiplied[tm2];[tm2][ta3]unpremultiply[tg2];[tp5][td4]blend=all_mode=subtract,setparams=range=pc:alpha_mode=premultiplied[tl2];[tl2][ta4]unpremultiply[tf2];[tp6][tg2]blend=all_mode=addition[tr2];[tr2][tf2]blend=all_mode=subtract[sc2];[sq]split=3[tp7][tp8][tp9];[sq2]split[td5][td6];[sq3]setparams=range=pc:alpha_mode=premultiplied,split[ta5][ta6];[td5][tp7]blend=all_mode=subtract,setparams=range=pc:alpha_mode=premultiplied[tm3];[tm3][ta5]unpremultiply[tg3];[tp8][td6]blend=all_mode=subtract,setparams=range=pc:alpha_mode=premultiplied[tl3];[tl3][ta6]unpremultiply[tf3];[tp9][tg3]blend=all_mode=addition[tr3];[tr3][tf3]blend=all_mode=subtract[sc3];[sc][sc2][sc3][sk]mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:map3s=3:map3p=0:format=yuva420p10le,setparams=range=unknown:colorspace=unknown,format=yuva420p10le[v]' -map '[v]' -map '0:a?' -map_metadata 0 -map_chapters 0 -c:v ffv1 -level 3 -g 1 -slicecrc 1 -enc_time_base:v 1/12800 -c:a copy $HERE/.ffman.PARTIAL.mkv
+| [Script Info]
+| ScriptType: v4.00+
+| PlayResX: 1920
+| PlayResY: 1080
+| WrapStyle: 2
+| ScaledBorderAndShadow: yes
+| Kerning: yes
+| YCbCr Matrix: None
+| 
+| [V4+ Styles]
+| Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+| Style: Default,IBM Plex Sans,57,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.475,0,2,96,96,60,-1
+| 
+| [Events]
+| Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+| Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hello there
+| Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,you
+clear-420-10.ffman.mkv
+exit 0
