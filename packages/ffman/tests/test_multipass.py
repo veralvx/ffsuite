@@ -36,7 +36,8 @@ def test_the_dither_and_its_palette() -> None:
     assert dithered(fx.requests) == "8"
     assert dithered(parse_specs(["dither"])) == "16"
     assert dithered(()) is None
-    made = palette_graph(before_dither(fx, Open(("0:v:0",))), "8").render()
+    before = before_dither(fx, Open(("0:v:0",)))
+    made = palette_graph(before, "8", Labels(), clear=False, whole=False).render()
     assert made == "[0:v:0]null,palettegen=max_colors=8:stats_mode=full:reserve_transparent=0[p]"
     with pytest.raises(ValueError, match=r"^a dither needs its palette's stream$"):
         _ = chain(fx, Open(("0:v:0",)), restore=False)

@@ -4668,7 +4668,18 @@ tests with 6.8.3's converters.*
   - [x] the switch one block: now a step, less with each line, as captured;
   - [x] a transparent picture's hidden colours at its edge, its foot's alpha left behind;
   - [x] four sigmas and three sizes through `calc` (F1), exact now: the last of `fmt.py`'s, which goes.
-- [ ] `dither`
+- [x] `dither`. *Done: `.agents/skills/vfx-dither`, measured by its script; its sources Bouman's notes on
+      Bayer, Orchard and Bouman 1991, Heckbert 1982, Knoll's patent, Bœsch, ffmpeg's `palettegen`, `paletteuse`
+      and `geq` code. `auto` stays 16, what EGA, the Amiga, the Atari ST and VGA showed at 640
+      wide (the ST at 320), by their manuals and the press of the time. Its code boxes, each with a test that fails on the code before it:*
+  - [x] the threshold 16 codes whatever the palette: too little at 2 colours, dots in the dark, and from 64
+        worse than none; now on the scale of the nearest colour, less for more colours;
+  - [x] a transparent picture's hidden colours, and its clear frames, in the palette: a logo of two colours
+        came out in one mean; a GIF's dither, by the pixels it draws;
+  - [x] the same in a GIF, of any job: 112 of its 255 colours used, now all;
+  - [x] a datamosh's GIF of a transparent picture kept a slot for a transparency it has none of.
+- [ ] A script's soft edges over a clear part (the camcorder's stamp, burned subtitles) show a little of the
+      colour hidden there: older than `dither`, whose review found it (`effects/stages.py`, `_under`).
 - [ ] `crt`
 - [ ] Resizing in linear light (every resize): researched as the effects are, after those sharing its light handling.
 

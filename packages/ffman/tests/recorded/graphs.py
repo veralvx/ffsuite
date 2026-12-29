@@ -66,7 +66,7 @@ def _all() -> Graph:
 def _palette() -> Graph:
     """The dither's own pass: the picture as the dither sees it, its palette made."""
     fx = Effects(parse_specs(["dither"]), Frame.resized(*SMALL, VIDEO), Labels())
-    return palette_graph(before_dither(fx, START), "16")
+    return palette_graph(before_dither(fx, START), "16", fx.labels, clear=False, whole=False)
 
 
 def _resized(

@@ -243,16 +243,19 @@ def test_an_image_keeps_its_depth(
 
 @pytest.mark.ffmpeg
 @pytest.mark.usefixtures("here")
-def test_a_dither_colours_a_faint_picture_as_an_opaque_one(
+def test_a_dither_colours_a_faint_picture_as_well_as_an_opaque_one(
     ffmpeg: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    # paletteuse gave every pixel under half clear one colour
-    seen: list[bytes] = []
+    # paletteuse gave every pixel under half clear one colour; the palettes differ a little, a
+    # faint pixel being counted by its alpha (decisions.md: A palette's hidden colours)
+    off: list[float] = []
     for name, alpha in (("faint.png", 100), ("whole.png", 255)):
         held = drawn(name, f"testsrc2=s=96x64,format=gbrap,lutrgb=a={alpha}")
         assert ff(capsys, "-i", held, "--vfx", "dither", "-o", "o.png", "-y")[0] == 0
-        seen.append(frames_of(ffmpeg, "o.png", "rgb24", (64, 96, 3)).tobytes())
-    assert seen[0] == seen[1]
+        given, made = (frames_of(ffmpeg, path, "rgb24", (64, 96, 3)) for path in (held, "o.png"))
+        assert len(np.unique(made.reshape(-1, 3), axis=0)) == 16
+        off.append(float(np.abs(made - given).mean()))
+    assert off[0] < 1.1 * off[1]
 
 
 @pytest.mark.ffmpeg

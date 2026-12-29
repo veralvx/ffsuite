@@ -133,3 +133,9 @@ Moved from that run-book; nixos-config's own couplings stay there.
     `python3 .agents/skills/vfx-vhs/scripts/measure.py` measures the first and the third, and
     `test_tapes.py` the outcome of each. swscale still makes a full range's 8 bits limited ones of
     16 a 256th dark: else `build` could be of one range.
+38. for `--vfx dither` (`effects/dither.py`, `graph/palette.py`): paletteuse still takes the nearest colour in
+    Oklab, its codes read as sRGB, and leaves pixels undithered with `dither=none`; palettegen still counts a
+    clear pixel, else `seen` could go; geq's `alphasum` still fails from a colour's plane; metadata's `less`
+    is still at most; swscale still widens white to 65280: `python3 .agents/skills/vfx-dither/scripts/measure.py`
+    measures the clear pixels, `alphasum` and the white; `test_dithers.py`
+    holds the `less`, and palettegen's rounding of a colour (`_OFF`).

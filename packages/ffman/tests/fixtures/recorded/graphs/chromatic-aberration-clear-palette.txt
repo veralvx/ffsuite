@@ -3,4 +3,4 @@
 [cg]zscale=482:482:filter=bicubic,crop=320:180[cg2]
 [cb]zscale=484:484:filter=bicubic,crop=320:180[cb2]
 [cg2][cb2]blend=c0_opacity=1:c1_opacity=0:c2_opacity=0:c3_expr=min(max(A\,B)\,1)[cgb]
-[cr2][cgb]blend=c0_opacity=0:c1_opacity=0:c2_opacity=1:c3_expr=min(max(A\,B)\,1),unpremultiply=inplace=1,setparams=alpha_mode=premultiplied,zscale=transferin=linear:transfer=bt709,format=gbrap16le,setparams=alpha_mode=straight,setparams=color_trc=unknown,format=rgb48le,format=gbrp[v]
+[cr2][cgb]blend=c0_opacity=0:c1_opacity=0:c2_opacity=1:c3_expr=min(max(A\,B)\,1),unpremultiply=inplace=1,setparams=alpha_mode=premultiplied,zscale=transferin=linear:transfer=bt709,format=gbrap16le,setparams=alpha_mode=straight,setparams=color_trc=unknown[v]

@@ -25,7 +25,7 @@ from ffman.effects.spec import Request, Stage
 from ffman.errors import refuse
 from ffman.graph import NULL, Filter, Labels, Open
 from ffman.graph.light import profiled, with_profile
-from ffman.graph.source import PACKED, aside, grey, held_in, planar, rejoined, rgb, transparent
+from ffman.graph.source import aside, grey, held_in, planar, rejoined, transparent
 from ffman.media.probe import Video
 
 STAGE_A: Final = frozenset({Stage.PICTURE, Stage.LENS})  # baked into the datamosh pass
@@ -87,13 +87,18 @@ def apply(
 
 
 def before_dither(fx: Effects, graph: Open, stages: frozenset[Stage] = ALL) -> Open:
-    """The effects up to the display's, then the subtitles (bash's DITHER_PRE); ``null`` if none."""
+    """The effects up to the display's, then the subtitles (bash's DITHER_PRE); ``null`` if none.
+
+    A transparency that is kept is there, for the palette's pass to weigh the colours by.
+    """
     graph, fx = _as_it_is(graph, fx, stages)
-    if fx.frame.clear and _weighed(fx):
-        graph, fx = _averaged(graph, fx)
-        # packed between: swscale loses rows from one planar form to the other (``PACKED``)
-        graph = graph.then(PACKED, Filter("format", (rgb(fx.frame.video),)))
-    return _drawn(fx, graph, stages)
+    if not fx.frame.clear:
+        return _drawn(fx, graph, stages)
+    graph, fx = _averaged(graph, fx)
+    if fx.subtitles is not None or any(r.effect.name in PRE for r in fx.requests):
+        held = held_in(fx.frame.video)
+        graph = _under(fx, graph, lambda own: _drawn(fx, own, stages), held, _scripts(fx))
+    return graph if graph.filters or graph.chains else graph.then(NULL)
 
 
 def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage]) -> Open:
@@ -129,27 +134,20 @@ def chain(
     apart = clear and bool(fx.requests or fx.subtitles)
 
     def drawn(colours: Open) -> Open:
-        return _dithered(fx, _drawn(fx, colours, stages), stages, palette, apart=apart)
+        return _dithered(fx, _drawn(fx, colours, stages), stages, palette)
 
     # they draw opaque: a transparent one's colours under its alpha
     graph = _under(fx, graph, drawn, held, _scripts(fx)) if apart else drawn(graph)
     return _given_back(graph, asked, fx.frame.video, restore=restore, merged=apart)
 
 
-def _dithered(
-    fx: Effects, graph: Open, stages: frozenset[Stage], palette: str | None, *, apart: bool
-) -> Open:
-    """``graph`` in its palette's colours, where asked, then through the display's effects.
-
-    ``apart``: its alpha is.
-    """
-    if dither.dithered(fx.requests) is not None:
+def _dithered(fx: Effects, graph: Open, stages: frozenset[Stage], palette: str | None) -> Open:
+    """``graph`` in its palette's colours, where asked, then through the display's effects."""
+    if (colours := dither.dithered(fx.requests)) is not None:
         if palette is None:
             msg = "a dither needs its palette's stream"
             raise ValueError(msg)
-        if apart:  # paletteuse gives a pixel under half clear one colour for all
-            graph = graph.then(Filter("format", (rgb(fx.frame.video),)))
-        graph = dither.use_palette(graph, palette, fx.labels)
+        graph = dither.use_palette(graph, palette, colours, fx.labels)
     return apply(POST, fx, graph, stages)
 
 

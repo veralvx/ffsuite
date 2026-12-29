@@ -49,8 +49,7 @@ def run(o: ConvertOptions, subs: str, runner: Runner) -> None:
     tags = tagging.metadata_file(
         o, runner, media, out_ext
     )  # after the flow's refusals, before any pass (F6)
-    restore = kind is Output.VIDEO  # the effects give the picture its format back
-    check_restorable(o.effects, video, restore=restore)
+    check_restorable(o.effects, video, restore=kind is Output.VIDEO)
     fonts = fonts_dir(runner, None if ext_of(subs) in PASSED_THROUGH else o.font)  # an ASS: its own
     size = target_size(source, video=True, width=o.width, height=o.height, aspect=o.aspect_text)
     data = read_file(subs)
@@ -96,7 +95,7 @@ def run(o: ConvertOptions, subs: str, runner: Runner) -> None:
     )
     passes.coded(burned, video)
     fx = replace(fx, subtitles=fx.frame.ass(str(burned), fonts))
-    prepared = passes.effects(o, runner, fx, headed, restore=restore)
+    prepared = passes.effects(o, runner, fx, headed, kind)
     render.run(o, runner, render.Render(target, encoded, media, video, fx, prepared, tags))
 
 
