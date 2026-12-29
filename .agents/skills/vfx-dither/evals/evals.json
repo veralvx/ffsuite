@@ -1,0 +1,23 @@
+{
+  "skill_name": "vfx-dither",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Give me an ffmpeg command that turns my clip into a 16-colour dithered retro video, with no crawling dots.",
+      "expected_output": "Two passes: palettegen with max_colors=16 and reserve_transparent=0 over the whole clip, then an ordered (Bayer) dither, never error diffusion, which changes still areas from frame to frame. Best with the threshold on the cube root of light and a reach of about 0.05 (0.32/16^(2/3)), added by geq once, blend=grainmerge and lutrgb, then paletteuse=dither=none; paletteuse=dither=bayer:bayer_scale=2 or 3 is the simpler answer and its cost is told (speckles in the dark). Warns that 4:2:0 and a low quality smooth the dots. Or ffman --vfx dither.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "I reduced a transparent PNG logo, just red and white, to 2 colours with palettegen and paletteuse, and it came out as one pink. Why, and how do I fix it?",
+      "expected_output": "palettegen counts the pixels under the clear parts too, their hidden colours taking the entries, so the seen red and white share one box and come out as its mean. Count only what is seen: crop to it, fill the clear part with one of the logo's own colours, or sample by the alpha, as ffman --vfx dither:2 does; reserve_transparent=0, or one of the two colours goes to a transparency. Dither the colours apart from their alpha and give it back.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "With paletteuse bayer_scale=2 and 64 colours the black areas of my film are full of dots. Should I raise the palette size?",
+      "expected_output": "No: the offset is fixed, -8 to 7 codes whatever the palette, a small step in the light and a large one next to black; at 64 colours it is worse than no dither. Weaken it as the palette grows (reach 0.32/N^(2/3), 0.02 at 64) and add it on a perceptual scale, the cube root of light; or a higher bayer_scale (4 or 5), or none.",
+      "files": []
+    }
+  ]
+}
