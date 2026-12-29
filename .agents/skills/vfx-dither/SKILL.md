@@ -102,9 +102,9 @@ This is ffman's pixel for pixel but for flat art's colours, which ffman leaves.
 
 ## Transparent pictures
 
-Give `palettegen` the colours seen alone, and no frame that is wholly clear. ffman leaves each pixel of half its alpha
-and more as it is, and puts in place of the fainter ones a sample of the picture by its alpha: pixel `k` of `n` where the
-alpha's running sum passes `k / n` of the whole. (`geq`'s `psum` on the alpha, a binary search, two maps for `remap`; the
+Give `palettegen` the colours seen alone, and no frame that is wholly clear. ffman leaves each pixel of half its
+alpha and more as it is, and of the fainter as many as their alpha weighs (alpha over a Bayer threshold of 0 to 126); in place of the others,
+a sample of the picture by its alpha: pixel `k` where the alpha's running sum passes `k` golden ratios, modulo 1, of the whole. (`geq`'s `psum` on the alpha, a binary search, two maps for `remap`; the
 few rows stretched over the picture, `maskedmerge`.) Not the sample alone: it misses a small detail. `alphasum` read from a colour's plane crashes ffmpeg. For a logo by hand, crop to what is
 seen, or lay it over one of its own colours.
 

@@ -11,7 +11,7 @@ from typing import Final
 
 from ffman.effects.spec import Effect, Param, Request, Stage, asked, between
 from ffman.graph import Chain, Filter, Graph, Labels, Open
-from ffman.graph.palette import seen, shown
+from ffman.graph.palette import BAYER, seen, shown
 
 EFFECT: Final = Effect(
     "dither",
@@ -29,11 +29,6 @@ EFFECT: Final = Effect(
 
 # the threshold's reach, over the palette's size to the power 2/3: measured (vfx-dither)
 _REACH: Final = 0.32
-# Bayer's 8x8 (1973), the bits of X xor Y and of Y taken in turn
-_BAYER: Final = (
-    "(st(0,bitor(X,Y)-bitand(X,Y))*0+bitand(ld(0),1)*32+bitand(Y,1)*16+bitand(ld(0),2)*4"
-    "+bitand(Y,2)*2+bitand(ld(0),4)/2+bitand(Y,4)/4)"
-)
 # a code, taken as sRGB's, to the cube root of its light and back: the scale of Oklab, by which
 # paletteuse takes the nearest colour, whatever the picture's own curve (palette.c, n9.0.2)
 _CODE: Final = "val/65535"
@@ -121,7 +116,7 @@ def _moved(graph: Open, colours: int, labels: Labels) -> Open:
     """
     even, first, root, tile = (labels.new(n) for n in ("de", "df", "dr", "dt"))
     reach = _REACH * math.pow(colours, -2 / 3)
-    threshold = _each("geq", f"32768+65535*{reach:.6g}*(({_BAYER}+0.5)/64-0.5)")
+    threshold = _each("geq", f"32768+65535*{reach:.6g}*(({BAYER}+0.5)/64-0.5)")
     chains = (
         *graph.then(*_WIDENED, Filter("split")).end((even, first)),
         # one frame, held under the others by blend

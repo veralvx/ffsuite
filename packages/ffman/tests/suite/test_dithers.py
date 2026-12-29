@@ -305,3 +305,21 @@ def test_an_alpha_that_hides_nothing_changes_nothing(
         assert ff(capsys, "-i", name, "--vfx", "dither", "-o", "o.png", "-y")[0] == 0
         pictures.append(rgba(ffmpeg, "o.png", (320, 240)))
     assert np.array_equal(pictures[0], pictures[1])
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize(
+    "red", ["between(Y\\,0\\,8)*gte(X\\,320)", "between(X\\,500\\,519)*between(Y\\,99\\,118)"]
+)
+def test_a_faint_colour_is_seen(ffmpeg: str, capsys: pytest.CaptureFixture[str], red: str) -> None:
+    """A strip, then a square, of alpha 120 by a blue gradient: red, whichever of it is sampled."""
+    planes = f"r='255*{red}':g='255*(1-{red})*gte(X\\,320)':b='(1-{red})*lt(X\\,320)*X/2'"
+    held = drawn(
+        "f.png",
+        f"color=black:s=640x360,format=gbrap,geq={planes}:a='if({red}\\,120\\,255*lt(X\\,320))'",
+    )
+    assert ff(capsys, "-i", held, "--vfx", "dither", "-o", "o.png", "-y")[0] == 0
+    pixels = rgba(ffmpeg, "o.png", (640, 360))
+    faint = pixels[pixels[..., 3] == 120][:, :3]
+    assert np.unique(faint, axis=0).tolist() == [[255, 0, 0]]
