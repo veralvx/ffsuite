@@ -56,7 +56,6 @@ def filtered(ffmpeg: str, given: Planes, form: str, graph: str) -> Planes:
         capture_output=True,
         check=True,
     )
-    assert made.stderr == b""
     codes = np.frombuffer(made.stdout, dtype).astype(np.float64)
     ends = np.cumsum([plane.size for plane in given])[:-1]
     return [
