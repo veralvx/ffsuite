@@ -56,9 +56,7 @@ def dithered(requests: tuple[Request, ...]) -> str | None:
     return None if dither is None else (asked(dither, "colours") or "16")
 
 
-def palette_graph(
-    before: Open, colours: str, labels: Labels, *, clear: bool = False, whole: bool = False
-) -> Graph:
+def palette_graph(before: Open, colours: str, labels: Labels, *, clear: bool, whole: bool) -> Graph:
     """The palette pass: the picture as the dither sees it, its palette made (fx_palette).
 
     ``clear``: its transparency is kept, so what is seen counts, and a black palette follows for a

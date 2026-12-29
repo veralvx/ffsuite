@@ -26,22 +26,19 @@ _PHI: Final = "0.6180339887"  # the golden ratio's fraction: its multiples fill 
 
 # geq's: 0 what is sought of the alpha's running sum, 1 and 2 the bounds, 3 between them, 4 the row
 _SOUGHT: Final = f"st(0,mod((Y*W+X+0.5)*{_PHI},1)*psum(W-1,H-1))"
-
-
-def _first(summed: str, last: str) -> str:
-    """The first place, of 0 to ``last``, where ``summed`` (of ``ld(3)``) is past what is sought."""
-    halved = f"st(3,trunc((ld(1)+ld(2))/2));if(gt({summed},ld(0)),st(2,ld(3)),st(1,ld(3)+1))"
-    return f"st(1,0);st(2,{last});while(lt(ld(1),ld(2)),{halved});ld(1)"
-
-
-_ROW: Final = f"{_SOUGHT};{_first('psum(W-1,ld(3))', 'H-1')}"
+# the first place, of 0 to ``last``, where ``summed`` (of ld(3)) is past what is sought
+_FIRST: Final = (
+    "st(1,0);st(2,{last});while(lt(ld(1),ld(2)),st(3,trunc((ld(1)+ld(2))/2));"
+    "if(gt({summed},ld(0)),st(2,ld(3)),st(1,ld(3)+1)));ld(1)"
+)
+_ROW: Final = f"{_SOUGHT};{_FIRST.format(summed='psum(W-1,ld(3))', last='H-1')}"
 _COLUMN: Final = (
     f"{_ROW};st(4,ld(1));st(0,ld(0)-psum(W-1,ld(4)-1));"
-    f"{_first('psum(ld(3),ld(4))-psum(ld(3),ld(4)-1)', 'W-1')}"
+    f"{_FIRST.format(summed='psum(ld(3),ld(4))-psum(ld(3),ld(4)-1)', last='W-1')}"
 )
 
 
-def shown(graph: Open, labels: Labels, *, whole: bool = False) -> Open:
+def shown(graph: Open, labels: Labels, *, whole: bool) -> Open:
     """``graph`` without its wholly clear frames, whose hidden colours alone are left to count.
 
     ``whole``: ``seen``'s.
@@ -67,7 +64,7 @@ def shown(graph: Open, labels: Labels, *, whole: bool = False) -> Open:
     return Open((told, every), (taken, Filter("metadata", (("mode", "select"), *less))), chains)
 
 
-def seen(graph: Open, labels: Labels, *, whole: bool = False) -> Open:
+def seen(graph: Open, labels: Labels, *, whole: bool) -> Open:
     """``graph``'s colours, opaque, those under its clear parts others of its own.
 
     A pixel of half its alpha and more is itself, so none is missed however small, and of the

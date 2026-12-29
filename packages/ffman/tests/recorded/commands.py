@@ -765,6 +765,7 @@ JOBS: Final[dict[str, _Job]] = {
     "resize-blurred-image": _j("-i", "p.png", *SMALL, "-a", "9:16", "-b", "-o", "x.png"),
     "blur-reserved": _j("-i", "reserved.png", "--vfx", "blur", "-o", "x.png"),
     "blur-image": _j("-i", "p.png", "--vfx", "blur", "-o", "x.png"),
+    "dither-clear-gif": _j("-i", "clear.png", "--vfx", "dither", "-o", "x.gif"),
     "dither-clear": _j("-i", "clear-rgb.mkv", "--vfx", "dither"),
     "mosh-clear-blurred": _j("-i", "clear.mkv", "--vfx", "blur", "--vfx", "datamosh"),
     "blur-clear": _j("-i", "clear.mkv", "--vfx", "blur"),
@@ -942,6 +943,7 @@ JOBS: Final[dict[str, _Job]] = {
         env={"FFMAN_FONTS_DIR": ""},
         zipped=True,
     ),
+    "burn-clear-dithered": _j("-i", "clear.mkv", "--burn-subs", "cues.srt", "--vfx", "dither"),
     "burn-dithered": _j("-i", "v.mp4", "--burn-subs", "cues.srt", "--vfx", "dither"),
     "burn-untimed-media": _j("-i", "untimed.mkv", "--burn-subs", "cues.srt"),
     "burn-fonts-missing": _j(

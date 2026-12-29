@@ -737,6 +737,7 @@ def _effects() -> list[Case]:
         _conv("vfx/ca-resized", "-i", "v.mp4", "-w", "160", "--vfx", "chromatic-aberration"),
         _conv("vfx/ca-sar-resized", "-i", "sar.mp4", "-w", "160", "--vfx", "chromatic-aberration"),
         _conv("vfx/to-gif", "-i", "v.mp4", "--vfx", "dither", "-o", "x.gif"),
+        _conv("vfx/clear-to-gif", "-i", "clear.png", "--vfx", "dither", "-o", "x.gif"),
         _conv("vfx/unknown", "-i", "v.mp4", "--vfx", "sepia"),
         _conv("vfx/bad-value", "-i", "v.mp4", "--vfx", "blur:0"),
         _conv("vfx/blur-abc", "-i", "v.mp4", "--vfx", "blur:abc"),
