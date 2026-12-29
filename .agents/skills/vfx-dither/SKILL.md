@@ -77,27 +77,24 @@ At 16 colours (`0.0504`; 0.2016 for 2, 0.127 for 4, 0.08 for 8):
 
 ```sh
 ffmpeg -i in.mp4 -vf "palettegen=max_colors=16:reserve_transparent=0" -frames:v 1 -update 1 palette.png
-C="val/65535"
-ROOT="65280*pow(if(lte($C,0.04045),$C/12.92,pow(($C+0.055)/1.055,2.4)),1/3)+0.5"
-R="min(val/65280,1)"
-CODE="256*round(255*if(lte($R,0.1463),12.92*pow($R,3),1.055*pow($R,3/2.4)-0.055))"
 BITS="st(0,bitor(X,Y)-bitand(X,Y))*0+bitand(ld(0),1)*32+bitand(Y,1)*16+bitand(ld(0),2)*4"
-TILE="32768+65280*0.0504*(($BITS+bitand(Y,2)*2+bitand(ld(0),4)/2+bitand(Y,4)/4+0.5)/64-0.5)"
+TILE="$BITS+bitand(Y,2)*2+bitand(ld(0),4)/2+bitand(Y,4)/4"
+LIGHT="if(lte(x/255,0.04045),x/255/12.92,pow((x/255+0.055)/1.055,2.4))"
+ROOT="clip(pow($LIGHT,1/3)+0.0504*((y+0.5)/64-0.5),0,1)"
+CODE="st(0,$ROOT);round(255*if(lte(ld(0),0.1463),12.92*pow(ld(0),3),1.055*pow(ld(0),3/2.4)-0.055))"
 ffmpeg -i in.mp4 -i palette.png -filter_complex "
-[0:v]format=gbrp,zscale,format=gbrp16le,split[picture][first];
+[0:v]format=gbrp,split[picture][first];
 [first]trim=end_frame=1,geq=r='$TILE':g='$TILE':b='$TILE'[tile];
-[picture]lutrgb=r='$ROOT':g='$ROOT':b='$ROOT'[root];
-[root][tile]blend=all_mode=grainmerge,lutrgb=r='$CODE':g='$CODE':b='$CODE'[in];
+[picture][tile]lut2=c0='$CODE':c1='$CODE':c2='$CODE'[in];
 [in][1:v]paletteuse=dither=none,format=yuv420p" -c:a copy out.mp4
 ```
 
 This is ffman's pixel for pixel but for flat art's colours, which ffman leaves.
 
-- The tile is drawn once: `blend` holds its one frame. `geq` on every frame would be far slower.
-- **swscale makes 8-bit white 65280 of 65535**: `zscale` widens it whole. Back, whole codes times 256: swscale would
-  dither what is between.
-- **`lutrgb` gives a planar RGB of 16 bits no more than 65280** (`vf_lut.c`: `255 << 8`), so that is white
-  between: read as 65535, white and the lightest codes came out up to two dark.
+- The tile, Bayer's 0 to 63, is drawn once: `lut2` holds its one frame. `geq` on every frame would be far slower.
+- `lut2` holds the whole step as a table of code and threshold, worked out in doubles: exact, and faster than 16
+  bits between two `lutrgb`, which gives a planar RGB no more than 65280 there (`vf_lut.c`: `255 << 8`), so that
+  white and the lightest codes, read as of 65535, came out up to two dark.
 - A video of 4:2:0 halves the colours again after it, and its codec smooths the dots: `-crf` low, or
   `yuv444p`. A PNG or a GIF keeps the palette exactly.
 - One pixel a dot is the finest, the least seen. For large dots, make the picture small first, dither, then enlarge it

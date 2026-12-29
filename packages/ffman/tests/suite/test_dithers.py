@@ -336,7 +336,7 @@ def test_a_faint_colour_is_seen(ffmpeg: str, capsys: pytest.CaptureFixture[str],
 
 @pytest.mark.usefixtures("here")
 def test_the_lightest_codes_are_moved_as_the_rest(ffmpeg: str) -> None:
-    """By Oklab's scale worked out here, white its 1: read as past what lutrgb gives, it was dark.
+    """By Oklab's scale worked out here, white its 1: in 16 bits lutrgb's, short of it, was dark.
 
     Reds over a palette of every red, each of a green the picture has none of: none is left alone.
     """
@@ -364,4 +364,4 @@ def test_the_lightest_codes_are_moved_as_the_rest(ffmpeg: str) -> None:
     root = np.cbrt(srgb_light(reds / 255))[None, :, None] + threshold[:, None, :]
     light = np.clip(root, 0, 1) ** 3
     code = np.where(light <= 0.0031308, 12.92 * light, 1.055 * light ** (1 / 2.4) - 0.055)
-    assert np.allclose(red[:, 200:], np.round(255 * code[:, 200:]), rtol=0, atol=1)
+    assert np.array_equal(red[:, 200:], np.round(255 * code[:, 200:]))

@@ -115,9 +115,9 @@ Moved from that run-book; nixos-config's own couplings stay there.
 34. what ffman steps around in ffmpeg 9.0.2, dropped once it is mended: swscale still loses rows
     from a deep `gbrap` to the `gbrp` of its depth and back (`ff_copyPlane`: `graph/source.py`'s
     `PACKED`); what codec holds an alpha (`plan/encode.py`, `holds_alpha`); mergeplanes still drops
-    the primaries' and transfer's names (`tagged`); the `ass` filter's `alpha` still thins an opaque picture's; blend's
-    divide still calls 0 of 0 white, `ff_blend_mask` still covers a halved colour by its pixels' mean, and zscale's
-    floats still come back whole, swscale's not (`graph/script.py`); swscale's
+    the primaries' and transfer's names (`tagged`); the `ass` filter's `alpha` still thins an opaque picture's; `unpremultiply` still lets a
+    frame through that is called straight, and gives its two inputs one mode (`graph/script.py`, `_SEEN`: ffmpeg
+    puts an `auto_premultiply_dynamic` in where two modes meet, `-v verbose` tells); swscale's
     RGB to a deep grey is still a 256th too light, and dithers (`grey`).
 35. the MPEG-4 encoder still takes a `-g` past 600 only with `-strict experimental`, scdet still
     scores of 100, 10 a cut, the `noise` bitstream filter still drops by `n`, and ffmpeg's
@@ -138,7 +138,11 @@ Moved from that run-book; nixos-config's own couplings stay there.
 38. for `--vfx dither` (`effects/dither.py`, `graph/palette.py`): paletteuse still takes the nearest colour in
     Oklab, its codes read as sRGB, and leaves pixels undithered with `dither=none`; palettegen still counts a
     clear pixel, else `seen` could go; geq's `alphasum` still fails from a colour's plane; metadata's `less`
-    is still at most; swscale still widens white to 65280, and `lutrgb`
-    still gives a planar RGB of 16 bits no more (`vf_lut.c`: `_WHITE`): `python3 .agents/skills/vfx-dither/scripts/measure.py`
+    is still at most; `lutrgb` still gives a planar RGB of
+    16 bits no more than 65280 (`vf_lut.c`: else `lut2` would be a choice, not a need): `python3 .agents/skills/vfx-dither/scripts/measure.py`
     measures the clear pixels, `alphasum` and the white; `test_dithers.py`
     holds the `less`, and palettegen's rounding of a colour (`_OFF`).
+39. what a script over a transparent picture holds to (`graph/script.py`): `ass` still covers a halved colour by the
+    mean of its pixels' cover (`drawutils.c`, `ff_blend_mask`), swscale still makes of two pixels by `area` their
+    mean, but of a side's only two not (`_paired`), and `unpremultiply` still leaves as it is what it is to
+    divide by 0 or by all (`vf_premultiply.c`): `test_scripts.py` measures each.

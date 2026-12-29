@@ -4682,7 +4682,12 @@ tests with 6.8.3's converters.*
       colour hidden there: older than `dither`, whose review found it (`effects/stages.py`, `_under`).
       *Done: "over" solved for the colour (`graph/script.py`; decisions, What a source holds), up to 58 codes
       of 255 now within 3. Found on the way: `lutrgb` gives a planar RGB of 16 bits 65280 for white, by which
-      `dither` left it up to two codes dark; mended.*
+      `dither` left it up to two codes dark; mended (`lut2`).*
+- [ ] A burned line's place over a transparent picture is found by the colours hidden under its clear part:
+      two pictures seen alike, black and white hidden, have it at two heights (`burn.py`, `_bar`): older than the
+      soft edges' box, whose review found it, and the next.
+- [ ] A burn fails on a picture whose matrix the `ass` filter cannot draw in (SMPTE ST 2085, ICtCp, chroma-derived,
+      IPT-C2, YCgCo-R): "Failed to initialize FFDrawContext".
 - [ ] `crt`
 - [ ] Resizing in linear light (every resize): researched as the effects are, after those sharing its light handling.
 

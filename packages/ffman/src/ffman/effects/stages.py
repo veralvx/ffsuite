@@ -23,7 +23,7 @@ from ffman.effects import (
 from ffman.effects.frame import Frame
 from ffman.effects.spec import Request, Stage
 from ffman.errors import refuse
-from ffman.graph import NULL, Filter, Labels, Open
+from ffman.graph import Filter, Labels, Open
 from ffman.graph.light import through
 from ffman.graph.script import Held, burned
 from ffman.graph.source import aside, grey, held_in, planar, rejoined, transparent
@@ -57,8 +57,7 @@ PRE: Final[dict[str, Builder]] = {  # fx_pre's, in the registry's (bash's) order
     camcorder.EFFECT.name: camcorder.build,
     vhs.EFFECT.name: vhs.build,
 }
-# the picture's own that average it, first of PRE's: their alpha with their colours, where kept
-AVERAGING: Final = {name: PRE[name] for name in (blur.EFFECT.name, pixelate.EFFECT.name)}
+AVERAGING: Final = {blur.EFFECT.name, pixelate.EFFECT.name}  # the picture's own that average it
 POST: Final[dict[str, Builder]] = {crt.EFFECT.name: crt.build}  # fx_post's: after the subtitles
 _OPAQUE: Final = {dither.EFFECT.name, *POST}  # what draws a transparent picture's colours alone
 
@@ -82,13 +81,12 @@ def apply(
 
 
 def before_dither(fx: Effects, graph: Open, stages: frozenset[Stage] = ALL) -> Open:
-    """The effects up to the display's, then the subtitles (bash's DITHER_PRE); ``null`` if none.
+    """The effects up to the display's, then the subtitles (bash's DITHER_PRE).
 
     A transparency that is kept is there, for the palette's pass to weigh the colours by.
     """
     graph, fx = _as_it_is(graph, fx, stages)
-    graph = _drawn(fx, graph, stages, clear=fx.frame.clear)
-    return graph if graph.filters or graph.chains else graph.then(NULL)
+    return _drawn(fx, graph, stages, clear=fx.frame.clear)
 
 
 def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage], *, clear: bool) -> Open:
@@ -97,25 +95,32 @@ def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage], *, clear: bool) -
     ``clear``: a transparent picture's, each with its alpha: the next sees what the last left.
     """
     video, labels = fx.frame.video, fx.labels
-    held = held_in(video, own=not fx.requests)
+    names = {r.effect.name for r in fx.requests}
+    held = held_in(video, own=names <= {camcorder.EFFECT.name})
+    waiting: list[Filter] = []  # the stamp, where no tape is between it and the subtitles
 
-    def written(own: Open, script: Filter) -> Open:
+    def written(own: Open, *scripts: Filter) -> Open:
         here = Held(held, fx.frame.width, fx.frame.height)
         return through(
-            own, lambda bare: burned(bare, script, here, video, labels), video, labels, held
+            own, lambda bare: burned(bare, scripts, here, video, labels), video, labels, held
         )
 
     def inverted(own: Open, _request: Request, _frame: Frame, _labels: Labels) -> Open:
         return _under(fx, own, lambda bare: invert.in_rgb(bare, video))
 
     def stamped(own: Open, _request: Request, frame: Frame, _: Labels) -> Open:
-        return written(own, camcorder.stamp(frame))
+        if vhs.EFFECT.name in names:
+            return written(own, camcorder.stamp(frame))
+        waiting.append(camcorder.stamp(frame))
+        return own
 
-    own = {invert.EFFECT.name: inverted, camcorder.EFFECT.name: stamped} if clear else {}
-    graph = apply({**PRE, **own}, fx, graph, stages)
+    seen = {invert.EFFECT.name: inverted, camcorder.EFFECT.name: stamped} if clear else {}
+    graph = apply({**PRE, **seen}, fx, graph, stages)
     if fx.subtitles is not None and stages >= STAGE_B:  # drawn after the tape's: never in the mosh
-        graph = written(graph, fx.subtitles) if clear else graph.then(fx.subtitles)
-    return graph
+        waiting.append(fx.subtitles)
+    if not waiting:
+        return graph
+    return written(graph, *waiting) if clear else graph.then(*waiting)
 
 
 def chain(
@@ -181,7 +186,7 @@ def _given_back(
         if kept:
             return graph
         # a grey one averaged is grey: each of three planes rounded its own way, it was tinted
-        if video.pixels.startswith("gray") and {r.effect.name for r in asked} <= {*AVERAGING}:
+        if video.pixels.startswith("gray") and {r.effect.name for r in asked} <= AVERAGING:
             return graph.then(*grey(video), Filter("format", (video.pixels,)))
         return graph.then(Filter("format", (planar(video),)))
     if not (asked or merged):  # subtitles on an opaque one keep the format

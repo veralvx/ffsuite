@@ -10,9 +10,9 @@ import numpy as np
 import pytest
 
 from ffman.graph import Filter, Labels, Open
-from ffman.graph.script import Held, burned
+from ffman.graph.script import Held, burned, halving
 from tests.support.measures import rgba
-from tests.support.media import drawn, ff
+from tests.support.media import drawn, ff, probe, raw
 from tests.support.probed import video
 
 if TYPE_CHECKING:
@@ -45,12 +45,12 @@ def filtered(ffmpeg: str, given: Planes, form: str, graph: str) -> Planes:
     height = len(given[3])
     width = given[3].size // height
     named = ("tv", "bt709") if form.startswith("yuva") else ("pc", "rgb")
-    raw = ("-f", "rawvideo", "-pix_fmt", form)
+    plain = ("-f", "rawvideo", "-pix_fmt", form)
     said = ("-color_range", named[0], "-colorspace", named[1], "-s", f"{width}x{height}")
     made = subprocess.run(  # noqa: S603 -- ffmpeg, on a graph the test made
         [
-            *(ffmpeg, "-v", "error", *raw, *said, "-i", "-"),
-            *("-filter_complex", graph, "-map", "[v]", *raw, "-"),
+            *(ffmpeg, "-v", "error", *plain, *said, "-i", "-"),
+            *("-filter_complex", graph, "-map", "[v]", *plain, "-"),
         ],
         input=b"".join(plane.astype(dtype).tobytes() for plane in given),
         capture_output=True,
@@ -114,7 +114,9 @@ def test_a_script_is_over_a_transparent_picture(
         color_range="tv" if form.startswith("yuva") else "pc",
         color_space="bt709" if form.startswith("yuva") else None,
     )
-    graph = burned(Open(("0:v",)), script, Held(form, *size), named, Labels()).close("v").render()
+    graph = (
+        burned(Open(("0:v",)), (script,), Held(form, *size), named, Labels()).close("v").render()
+    )
     out = filtered(ffmpeg, [*under, alpha], form, graph)
     naive = filtered(ffmpeg, [*under, alpha], form, alone)
 
@@ -163,3 +165,66 @@ def test_no_hidden_colour_at_a_scripts_edges(
     assert alpha.max() == 255
     tint = (pixels[..., :3].max(axis=-1) - pixels[..., :3].min(axis=-1)) * alpha / 255
     assert tint.max() <= 3
+
+
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("form", ["yuva420p", "yuva420p10le", "yuva422p", "yuva444p", "gbrap"])
+def test_a_stamp_leaves_the_rest_as_it_is(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], form: str
+) -> None:
+    """The source's codes where nothing is drawn: a trip through RGB moved nine in ten."""
+    noise = f"color=gray:s=640x480:d=0.1,format={form},noise=alls=60:allf=t:all_seed=1"
+    held = drawn("in.mkv", noise, *FFV1)
+    stamp = ("--vfx", "camcorder:date=1999-07-04,time=17:30:00")
+    assert ff(capsys, "-i", held, *stamp, "-o", "o.mkv", "-y")[0] == 0
+    # between PLAY and the date
+    middle = "crop=640:200:0:140"
+    codes = [
+        raw(ffmpeg, "-v", "error", "-i", name, "-vf", middle, "-f", "rawvideo", "-")
+        for name in (held, "o.mkv")
+    ]
+    assert codes[0] == codes[1]
+
+
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("sar", ["0", "1", "32/27"])
+def test_a_script_on_colours_halved_across_keeps_its_shape(
+    ffprobe: str, capsys: pytest.CaptureFixture[str], sar: str
+) -> None:
+    """Said or not: a plane scaled across alone is of another, which mergeplanes refuses."""
+    _ = Path("c.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nHello\n")
+    source = f"testsrc2=s=64x48:d=0.1,format=yuva422p,setsar={sar}"
+    held = drawn("in.mkv", source, *FFV1)
+    assert ff(capsys, "-i", held, "--burn-subs", "c.srt", "-o", "o.mkv", "-y")[0] == 0
+    shaped = "stream=pix_fmt,sample_aspect_ratio"
+    assert probe(ffprobe, "o.mkv", shaped) == probe(ffprobe, held, shaped)
+
+
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("form", ["yuv420p", "yuv422p16le"])
+@pytest.mark.parametrize(
+    "size", [(2, 40), (40, 2), (2, 2), (1, 1), (1, 6), (7, 5), (64, 48)], ids=str
+)
+def test_a_halved_grey_is_its_pixels_mean(ffmpeg: str, form: str, size: tuple[int, int]) -> None:
+    """At every size: swscale's own mean of the only two pixels of a side was up to half off."""
+    width, height = size
+    deep = form.endswith("le")
+    pair = (2, 2) if form.startswith("yuv420p") else (2, 1)
+    grey = np.random.default_rng(2).integers(0, 65536 if deep else 256, (height, width))
+    given = "yuv444p16le" if deep else "yuv444p"
+    halved = halving(Held("", width, height), pair, form)
+    made = subprocess.run(  # noqa: S603 -- ffmpeg, on ffman's own filters
+        [
+            *(ffmpeg, "-v", "error", "-f", "rawvideo", "-pix_fmt", given, "-s"),
+            *(f"{width}x{height}", "-i", "-", "-vf", ",".join(f.render() for f in halved)),
+            *("-f", "rawvideo", "-"),
+        ],
+        input=grey.astype("<u2" if deep else "u1").tobytes() * 3,
+        capture_output=True,
+        check=True,
+    )
+    out = np.frombuffer(made.stdout, "<u2" if deep else "u1").astype(np.float64)
+    small = (-(-height // pair[1]), -(-width // pair[0]))
+    mean = meaned(grey.astype(np.float64), small, pair[1], pair[0])
+    assert np.array_equal(out[: grey.size], grey.ravel())
+    assert np.allclose(out[grey.size :], np.tile(mean.ravel(), 2), rtol=0, atol=0.5)

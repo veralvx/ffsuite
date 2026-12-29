@@ -206,10 +206,10 @@ def test_a_script_alone_is_drawn_on_the_sources_own_format() -> None:
     level = "setparams=range=pc:colorspace=unknown"
     assert made.startswith("[0:V:0]format=yuva420p10le,split=3[su][sb][sa];")
     assert "[sb]ass=filename=s:fontsdir=f[so];" in made
-    # the picture's transparency as a grey of its own format, the colours' halved
-    assert f"[sa]{level},extractplanes=a,split[ai][aj];[aj]scale=32:18:flags=area[ak]" in made
-    grey = "map0s=0:map0p=0:map1s=1:map1p=0:map2s=1:map2p=0:format=yuv420p10le"
-    assert f"[ai][ak]mergeplanes={grey},negate,split" in made
+    # the picture's transparency as a grey of its own format, the colours' its pixels' mean
+    grey = "map0s=0:map0p=3:map1s=0:map1p=3:map2s=0:map2p=3:format=yuv444p10le"
+    mean = "scale=flags=area:out_h_chr_pos=128:out_v_chr_pos=128,format=yuv420p10le"
+    assert f"[sa]{level},mergeplanes={grey},{mean},negate,split" in made
     assert made.endswith(ends)
     # an output that holds no alpha: on the colours as they are
     opaque = Effects((), Frame.resized(64, 36, clear), Labels(), frame.ass("s", "f"))

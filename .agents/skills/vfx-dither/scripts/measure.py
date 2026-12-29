@@ -123,10 +123,10 @@ def hidden() -> None:
 
 
 def widened() -> None:
-    """8-bit white, in 16."""
+    """16-bit white, through lutrgb as it is."""
     held = drawn("white.png", "color=white:s=16x16,format=gbrp")
-    for name, by, said in (("swscale", "", 65280), ("zscale", "zscale,", 65535)):
-        check(f"{name}: white", float(read(held, (16, 16, 3), f"format=gbrp,{by}format=gbrp16le", "rgb48le").mean()), said, 4)
+    white = read(held, (16, 16, 3), "format=gbrp,zscale,format=gbrp16le,lutrgb=r=val:g=val:b=val", "rgb48le")
+    check("lutrgb: white", float(white.mean()), 65280, 4)
 
 
 def recipe() -> None:

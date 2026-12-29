@@ -11,13 +11,13 @@ from ffman.graph.source import LEVEL, PLANES, joined, merged
 from ffman.media.probe import Video
 
 _NONE: Final = Filter("lut", (("c0", "0"), ("c1", "0"), ("c2", "0")))
-# zscale's: swscale's floats do not come back to the codes they were, past 8 bits (9.0.2; measured)
-_FLOATS: Final = (Filter("zscale"), Filter("format", ("gbrpf32le",)))
-# a clear pixel's 0 of 0 made 0 of 1: blend's divide calls it white
-_SOME: Final = Filter("limiter", (("min", "1"),))
+# what unpremultiply divides, and by what: a frame called straight it lets through; and its two
+# share one mode, by which, the other unsaid, the picture itself came multiplied by its alpha
+# (vf_premultiply.c; avfiltergraph.c's own premultiply_dynamic, n9.0.2)
+_SEEN: Final = Filter("setparams", (("range", "pc"), ("alpha_mode", "premultiplied")))
+_DIVIDED: Final = Filter("unpremultiply")  # by the other's first plane; by 0 or all, as it is
 _SPLIT: Final = Filter("split")
 _THREE: Final = ((0, 0), (0, 1), (0, 2))
-_LIGHT: Final = ((0, 0),) * 3
 # how many pixels, across and down, share one of the colours halved
 _HALVED: Final = {"yuva420p": (2, 2), "yuva422p": (2, 1)}
 
@@ -30,112 +30,116 @@ class Held(NamedTuple):
     height: int
 
 
-def burned(graph: Open, script: Filter, held: Held, video: Video, labels: Labels) -> Open:
-    """``graph`` under ``script``, its alpha too, as ``held``.
+def burned(
+    graph: Open, scripts: tuple[Filter, ...], held: Held, video: Video, labels: Labels
+) -> Open:
+    """``graph`` under ``scripts``, one over the other, its alpha too, as ``held``.
 
     Drawn on alone, it has at a soft edge some of the colour the picture's alpha hides. Drawn D on
     P, seen at A, it is P + (D - P) / A: "over" (Porter and Duff, 1984) solved for the colour, and
     exact where nothing is drawn (D is P) and where all is opaque (A is 1).
     """
-    bits = PLANES.sub(r"\1", form := held.form)
-    half = _halved(held, form.removesuffix(bits))
+    form = held.form
+    bits = PLANES.sub(r"\1", form)
+    pair = _HALVED.get(form.removesuffix(bits))
     # as they are: one range, and no matrix a filter would undo
-    level = () if form.startswith("gbrap") else (LEVEL,)
+    rgb = form.startswith("gbrap")
+    level = () if rgb else (LEVEL,)
     under, bare, own, over = (labels.new(n) for n in ("su", "sb", "sa", "so"))
     shape, seen, kept = (labels.new(n) for n in ("sh", "sn", "sk"))
     chains = (
         *graph.then(Filter("format", (form,)), Filter("split", ("3",))).end((under, bare, own)),
-        Chain((script,), (bare,), (over,)),
-        *_covered(Open((own,), level), form, half, script, labels).then(_SPLIT).end((shape, seen)),
-        Chain((Filter("extractplanes", ("g" if not level else "y",)),), (shape,), (kept,)),
+        Chain(scripts, (bare,), (over,)),
+        *_covered(Open((own,), level), held, scripts, labels).then(_SPLIT).end((shape, seen)),
+        Chain((Filter("extractplanes", ("g" if rgb else "y",)),), (shape,), (kept,)),
     )
     made: list[str] = []
-    pictures = (Open((under,), level), Open((over,), level), Open((seen,), (_SOME,)))
-    below, above, cover = (_parts(p, f"gbrp{bits}", labels, halved=bool(half)) for p in pictures)
+    pictures = (Open((under,), level), Open((over,), level), Open((seen,)))
+    below, above, cover = (
+        _parts(p, f"gbrp{bits}", labels, halved=pair is not None) for p in pictures
+    )
     for p, d, a in zip(below, above, cover, strict=True):
         made.append(labels.new("sc"))
-        chains += _over(p, d, a, bits, labels).end((made[-1],))
-    colours = ((0, 0), (1, 0), (1, 1)) if half else _THREE
+        chains += _over(p, d, a, labels).end((made[-1],))
+    colours = ((0, 0), (1, 0), (2, 0)) if pair else _THREE
     return joined((*made, kept), (*colours, (len(made), 0)), form, video, chains)
 
 
-def _halved(held: Held, planes: str) -> tuple[Filter, ...]:
-    """An alpha to the size of the colours of ``planes``, where they are halved: its pixels' mean.
+def halving(held: Held, pair: tuple[int, int], opaque: str) -> tuple[Filter, ...]:
+    """Three planes as ``opaque``'s, whose colours are halved: each the mean of its ``pair``.
 
-    An odd side's last pixel counts twice, for the one that is not there: opaque, it stays so.
+    At one size, so its pixels' shape stays: mergeplanes takes one shape alone. An odd side's last
+    pixel counts twice, for the one that is not there: opaque, it stays so.
     """
-    if planes not in _HALVED:
-        return ()
-    across, down = _HALVED[planes]
-    more, taller = held.width % across, held.height % down
-    width, height = held.width + more, held.height + taller
-    evened = (
-        Filter("pad", (str(width), str(height))),
-        Filter("fillborders", (("right", str(more)), ("bottom", str(taller)))),
+    width, height = (_paired(s, by) for s, by in zip((held.width, held.height), pair, strict=True))
+    size = (("w", str(held.width)), ("h", str(held.height)), ("x", "0"), ("y", "0"))
+    more = (("right", str(width - held.width)), ("bottom", str(height - held.height)))
+    padded = (width, height) != (held.width, held.height)
+    before = (Filter("pad", (str(width), str(height))), Filter("fillborders", more))
+    centred = (("out_h_chr_pos", "128"), ("out_v_chr_pos", "128"))
+    return (
+        *(before if padded else ()),
+        Filter("scale", (("flags", "area"), *centred)),
+        Filter("format", (opaque,)),
+        *((Filter("crop", (*size, ("exact", "1"))),) if padded else ()),
     )
-    mean = Filter("scale", (str(width // across), str(height // down), ("flags", "area")))
-    return (*(evened if more or taller else ()), mean)
+
+
+def _paired(side: int, by: int) -> int:
+    """``side`` in pairs, where halved; never one alone, whose mean swscale does not take."""
+    return 2 * by if side == by > 1 else side + side % by
 
 
 def _parts(picture: Open, into: str, labels: Labels, *, halved: bool) -> tuple[Open, ...]:
-    """The planes of ``picture``'s colours, as an RGB's; ``halved``: its light's, then the rest."""
+    """What one alpha covers of ``picture``'s colours: all, as ``into``, or a halved one's each."""
     if not halved:
         return (picture.then(merged(_THREE, into)),)
-    light, u, v = (labels.new(n) for n in ("sl", "sp", "sq"))
-    apart = picture.then(Filter("extractplanes", ("y+u+v",))).end((light, u, v))
-    return (
-        Open((light,), (merged(_LIGHT, into),), apart),
-        Open((u, v), (merged(((0, 0), (1, 0), (1, 0)), into),)),
-    )
+    y, u, v = (labels.new(n) for n in ("sl", "sp", "sq"))
+    apart = picture.then(Filter("extractplanes", ("y+u+v",))).end((y, u, v))
+    return Open((y,), (), apart), Open((u,)), Open((v,))
 
 
-def _over(under: Open, over: Open, shape: Open, bits: str, labels: Labels) -> Open:
-    """``under`` + (``over`` - ``under``) / ``shape``, plane by plane: what is gained, then lost."""
+def _over(under: Open, over: Open, shape: Open, labels: Labels) -> Open:
+    """``under`` + (``over`` - ``under``) / ``shape``: what is gained, then what is lost."""
     p, q, r = (labels.new("tp") for _ in range(3))
     drawn, d = labels.new("td"), labels.new("td")
     a, b = labels.new("ta"), labels.new("ta")
     more, less, gained, lost, risen = (labels.new(n) for n in ("tm", "tl", "tg", "tf", "tr"))
     chains = (
-        *under.then(*_FLOATS, Filter("split", ("3",))).end((p, q, r)),
-        *over.then(*_FLOATS, _SPLIT).end((drawn, d)),
-        *shape.then(*_FLOATS, _SPLIT).end((a, b)),
-        Chain((_blend("subtract"),), (drawn, p), (more,)),
-        Chain((_blend("divide"),), (more, a), (gained,)),
-        Chain((_blend("subtract"),), (q, d), (less,)),
-        Chain((_blend("divide"),), (less, b), (lost,)),
+        *under.then(Filter("split", ("3",))).end((p, q, r)),
+        *over.then(_SPLIT).end((drawn, d)),
+        *shape.then(_SEEN, _SPLIT).end((a, b)),
+        Chain((_blend("subtract"), _SEEN), (drawn, p), (more,)),
+        Chain((_DIVIDED,), (more, a), (gained,)),
+        Chain((_blend("subtract"), _SEEN), (q, d), (less,)),
+        Chain((_DIVIDED,), (less, b), (lost,)),
         Chain((_blend("addition"),), (r, gained), (risen,)),
     )
-    back = (Filter("zscale"), Filter("format", (f"gbrp{bits}",)))
-    return Open((risen, lost), (_blend("subtract"), *back), chains)
+    return Open((risen, lost), (_blend("subtract"),), chains)
 
 
 def _blend(mode: str) -> Filter:
     return Filter("blend", (("all_mode", mode),))
 
 
-def _covered(
-    own: Open, form: str, half: tuple[Filter, ...], script: Filter, labels: Labels
-) -> Open:
-    """The alpha of ``own`` under ``script``: what shows through both is what neither covers.
+def _covered(own: Open, held: Held, scripts: tuple[Filter, ...], labels: Labels) -> Open:
+    """The alpha of ``own`` under ``scripts``: what shows through both is what neither covers.
 
     Drawn on a grey of how clear the picture is, less the same drawn on nothing, is that grey
-    through the drawing alone. In the picture's own format, its colours halved (``half``) too: the
-    script's layers cover those by means of their own.
+    through the drawing alone. In the picture's own format, its colours halved too: the script's
+    layers cover those by means of their own.
     """
     clear, none, seen, drawn = (labels.new(n) for n in ("ae", "af", "ag", "ah"))
-    opaque = form.replace("yuva", "yuv").replace("gbrap", "gbrp")
-    if half:
-        alpha, small, halved = (labels.new(n) for n in ("ai", "aj", "ak"))
-        chains = (
-            *own.then(Filter("extractplanes", ("a",)), _SPLIT).end((alpha, small)),
-            Chain(half, (small,), (halved,)),
-        )
-        grey = Open((alpha, halved), (merged(((0, 0), (1, 0), (1, 0)), opaque),), chains)
-    else:
-        grey = own.then(merged(((0, 3),) * 3, opaque))
+    opaque = held.form.replace("yuva", "yuv").replace("gbrap", "gbrp")
+    bits = PLANES.sub(r"\1", held.form)
+    pair = _HALVED.get(held.form.removesuffix(bits))
+    grey = opaque if pair is None else f"yuv444p{bits}"
+    halved = () if pair is None else halving(held, pair, opaque)
     chains = (
-        *grey.then(Filter("negate"), _SPLIT).end((clear, none)),
-        Chain((script,), (clear,), (seen,)),
-        Chain((_NONE, script), (none,), (drawn,)),
+        *own.then(merged(((0, 3),) * 3, grey), *halved, Filter("negate"), _SPLIT).end(
+            (clear, none)
+        ),
+        Chain(scripts, (clear,), (seen,)),
+        Chain((_NONE, *scripts), (none,), (drawn,)),
     )
     return Open((seen, drawn), (_blend("subtract"), Filter("negate")), chains)

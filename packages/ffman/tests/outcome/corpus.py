@@ -119,6 +119,7 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
         "-vf",
         "format=yuva420p,setparams=color_trc=bt709:color_primaries=bt709",
     ),
+    "clearodd.mkv": (*_PICTURE, "-vf", "scale=161:91,format=yuva420p", "-c:v", "ffv1"),
     "grey.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "gray10le"),
     "deepclear.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "gbrap16le"),
     "v.h264": (
@@ -687,6 +688,7 @@ def _effects() -> list[Case]:
         _conv("vfx/deep", "-i", "deep.mkv", "--vfx", "halation"),
         _conv("vfx/deep-clear", "-i", "deepclear.mkv", "--vfx", "invert"),
         _conv("vfx/deep-clear-taped", "-i", "deepclear.mkv", "--vfx", "vhs"),
+        _conv("burn/clear-odd", "-i", "clearodd.mkv", "--burn-subs", "regular.srt"),
         _conv("vfx/clear-drawn", "-i", "clear.mkv", "--vfx", "camcorder"),
         _conv(
             *("vfx/clear-taped", "-i", "clear.mkv", "--burn-subs", "regular.srt"),
