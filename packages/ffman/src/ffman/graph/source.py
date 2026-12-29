@@ -28,6 +28,8 @@ _PER_PIXEL: Final = {
 _RGB: Final = re.compile(r"rgb|bgr|gbr|pal8")  # but a camera's raw mosaic
 # a chroma sample for two or four pixels
 _HALVED: Final = re.compile(r"(?:yuv[aj]?4(?!44)|nv(?!24|42)|p[02]|y21|yuyv|uyvy|uyyv|yvyu|v210)")
+# whose decoders may say the colours come multiplied by the alpha (libjxldec.c, exr.c, n9.0.2)
+_MULTIPLIED: Final = frozenset({"jpegxl", "jpegxl_anim", "exr"})
 UNSAID: Final = frozenset({"unknown", "reserved"})  # ffprobe's names for no tag
 # swscale loses rows between a deep gbrap and the gbrp of its depth, each slice's last its right
 # half (its ff_copyPlane given pixels for bytes, 9.0.2; measured): packed between, exact
@@ -226,6 +228,16 @@ def reserved(video: Video) -> tuple[Filter, ...]:
     )
     unnamed = tuple((key, "unknown") for key, value in tags if value == "reserved")
     return (Filter("setparams", unnamed),) if unnamed else ()
+
+
+def straight(video: Video) -> tuple[Filter, ...]:
+    """Colours that may come multiplied by their alpha divided by it, where their frames say so.
+
+    In their own format: ffmpeg would leave them in the one it divides in.
+    """
+    if video.codec not in _MULTIPLIED or not transparent(video):
+        return ()
+    return (Filter("format", (("pix_fmts", video.pixels), ("alpha_modes", "straight"))),)
 
 
 def tagged(video: Video, own: tuple[tuple[str, str], ...] = ()) -> tuple[Filter, ...]:

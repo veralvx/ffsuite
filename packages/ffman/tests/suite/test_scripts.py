@@ -12,7 +12,7 @@ import pytest
 from ffman.graph import Filter, Labels, Open
 from ffman.graph.script import Held, burned, halving
 from tests.support.measures import rgba
-from tests.support.media import drawn, ff, probe, raw
+from tests.support.media import drawn, ff, probe, raw, tool
 from tests.support.probed import video
 
 if TYPE_CHECKING:
@@ -228,3 +228,32 @@ def test_a_halved_grey_is_its_pixels_mean(ffmpeg: str, form: str, size: tuple[in
     mean = meaned(grey.astype(np.float64), small, pair[1], pair[0])
     assert np.array_equal(out[: grey.size], grey.ravel())
     assert np.allclose(out[grey.size :], np.tile(mean.ravel(), 2), rtol=0, atol=0.5)
+
+
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("asked", ["", "invert", "blur", "halation", "subs", "invert subs"])
+def test_colours_multiplied_by_their_alpha_are_divided_first(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], asked: str
+) -> None:
+    """A JPEG XL of associated alpha comes out as the same picture stored straight."""
+    _ = Path("c.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nHello\n")
+    source = (
+        "testsrc2=s=256x192:d=0.04:r=25,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='64+X/2'"
+    )
+    lossless = ("-frames:v", "1", "-c:v", "libjxl", "-distance", "0")
+    multiplied = "premultiply=inplace=1,setparams=alpha_mode=premultiplied"
+    made = drawn("in.jxl", f"{source},{multiplied}", *lossless)
+    # the same codes, divided by ffmpeg itself
+    args = ("-vf", "format=alpha_modes=straight,format=bgra", *FFV1, "straight.mkv")
+    _ = tool(ffmpeg, "-v", "error", "-y", "-i", made, *args)
+    words = asked.split()
+    effects = [w for w in words if w != "subs"]
+    given = [
+        *(("--vfx", *effects) if effects else ()),
+        *(("--burn-subs", "c.srt") if "subs" in words else ()),
+    ]
+    for held in (made, "straight.mkv"):
+        out = f"{held}.o.mkv"
+        assert ff(capsys, "-i", held, *given, "--video-codec", "ffv1", "-o", out, "-y")[0] == 0
+    ours, theirs = (rgba(ffmpeg, f"{n}.o.mkv", (256, 192)) for n in (made, "straight.mkv"))
+    assert np.allclose(ours, theirs, rtol=0, atol=1)

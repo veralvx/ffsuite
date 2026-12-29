@@ -145,4 +145,5 @@ Moved from that run-book; nixos-config's own couplings stay there.
 39. what a script over a transparent picture holds to (`graph/script.py`): `ass` still covers a halved colour by the
     mean of its pixels' cover (`drawutils.c`, `ff_blend_mask`), swscale still makes of two pixels by `area` their
     mean, but of a side's only two not (`_paired`), and `unpremultiply` still leaves as it is what it is to
-    divide by 0 or by all (`vf_premultiply.c`): `test_scripts.py` measures each.
+    divide by 0 or by all (`vf_premultiply.c`): `test_scripts.py` measures each. libjxl's
+    and exr's are still the only decoders that say `AVALPHA_MODE_PREMULTIPLIED` (`graph/source.py`, `_MULTIPLIED`).

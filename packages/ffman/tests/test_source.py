@@ -25,6 +25,7 @@ from ffman.graph.source import (
     interlaced,
     opaque,
     rgb,
+    straight,
     tagged,
     transparent,
     without_alpha,
@@ -351,3 +352,21 @@ def test_a_fit_too_thin(
     shapes = f"{size[0]}x{size[1]} into {target[0]}x{target[1]}"
     why = f"a fit of {shapes} leaves no picture: --resize-mode cover or stretch"
     assert str(refused.value) == why
+
+
+@pytest.mark.parametrize(
+    ("codec", "form", "divided"),
+    [
+        ("jpegxl", "rgba", True),
+        ("jpegxl_anim", "rgba", True),
+        ("exr", "gbrapf32le", True),
+        ("exr", "gbrpf32le", False),
+        ("png", "rgba", False),
+        (None, "rgba", False),
+    ],
+)
+def test_colours_that_may_come_multiplied_are_made_straight(
+    codec: str | None, form: str, *, divided: bool
+) -> None:
+    said = tuple(f.render() for f in straight(replace(video(pix_fmt=form), codec=codec)))
+    assert said == ((f"format=pix_fmts={form}:alpha_modes=straight",) if divided else ())
