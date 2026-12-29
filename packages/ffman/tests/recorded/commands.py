@@ -186,6 +186,8 @@ MEDIA: Final[dict[str, tuple[list[Json], dict[str, str]]]] = {
     ),
     "grey.png": ([V | {"codec_name": "png", "pix_fmt": "gray"}], {}),
     "clear-420.mkv": ([CLEAR | {"pix_fmt": "yuva420p"}, A], {}),
+    "clear-420-10.mkv": ([CLEAR | {"pix_fmt": "yuva420p10le"}, A], {}),
+    "clear.jxl": ([V | {"codec_name": "jpegxl", "pix_fmt": "rgba"}], {}),
     "clear-odd.mkv": ([CLEAR | {"pix_fmt": "yuva420p", "width": 321, "height": 181}, A], {}),
     "clear-422.mkv": ([CLEAR | {"pix_fmt": "yuva422p", "width": 321, "height": 181}, A], {}),
     "clear.png": ([V | {"codec_name": "png", "pix_fmt": "rgba"}], {}),
@@ -717,6 +719,14 @@ JOBS: Final[dict[str, _Job]] = {
     "burn-clear-reserved": _j("-i", "clear-reserved.mkv", "--burn-subs", "cues.srt"),
     "burn-clear-rgb": _j("-i", "clear-rgb.mkv", "--burn-subs", "cues.srt", "--vfx", "invert"),
     "burn-clear-420": _j("-i", "clear-420.mkv", "--burn-subs", "cues.srt"),
+    "burn-clear-420-10": _j("-i", "clear-420-10.mkv", "--burn-subs", "cues.srt"),
+    "stamp-clear-png": _j(
+        "-i", "clear.png", "--vfx", "camcorder:date=1999-12-31,time=23:59:58", "-o", "x.png"
+    ),
+    "invert-clear-jxl": _j(
+        "-i", "clear.jxl", "--vfx", "invert", "--video-codec", "ffv1", "-o", "x.mkv"
+    ),
+    "remux-clear-jxl": _j("-i", "clear.jxl", "--video-codec", "ffv1", "-o", "x.mkv"),
     "burn-clear-odd": _j("-i", "clear-odd.mkv", "--burn-subs", "cues.srt"),
     "burn-clear-422": _j("-i", "clear-422.mkv", "--burn-subs", "cues.srt"),
     "burn-unsquare": _j("-i", "wide.mkv", "--burn-subs", "cues.srt", "--vfx", "camcorder"),

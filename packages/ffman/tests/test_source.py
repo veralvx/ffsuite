@@ -13,6 +13,7 @@ from ffman.effects.stages import ALL, STAGE_A, Effects, chain, keeps_alpha
 from ffman.errors import FfmanError
 from ffman.graph import Labels, Open
 from ffman.graph.gif import gif_tail
+from ffman.graph.script import Held, halving
 from ffman.graph.sizes import Displayed, Target
 from ffman.graph.source import (
     deep,
@@ -370,3 +371,28 @@ def test_colours_that_may_come_multiplied_are_made_straight(
 ) -> None:
     said = tuple(f.render() for f in straight(replace(video(pix_fmt=form), codec=codec)))
     assert said == ((f"format=pix_fmts={form}:alpha_modes=straight",) if divided else ())
+
+
+@pytest.mark.parametrize(
+    ("size", "pair", "padded"),
+    [
+        ((64, 48), (2, 2), None),
+        ((65, 48), (2, 2), (66, 48)),
+        ((3, 5), (2, 2), (4, 6)),
+        ((2, 40), (2, 2), (4, 40)),  # swscale makes no mean of a side's only two
+        ((1, 1), (2, 2), (2, 2)),
+        ((1, 1), (2, 1), (2, 1)),  # a side not halved: as it is
+        ((4, 2), (2, 1), None),
+    ],
+)
+def test_a_halved_grey_is_padded_to_its_pairs(
+    size: tuple[int, int], pair: tuple[int, int], padded: tuple[int, int] | None
+) -> None:
+    made = [f.render() for f in halving(Held("", *size), pair, "yuv420p")]
+    if padded is None:
+        assert [f.partition("=")[0] for f in made] == ["scale", "format"]
+        return
+    right, bottom = padded[0] - size[0], padded[1] - size[1]
+    assert made[0] == f"pad={padded[0]}:{padded[1]}"
+    assert made[1] == f"fillborders=right={right}:bottom={bottom}"
+    assert made[-1] == f"crop=w={size[0]}:h={size[1]}:x=0:y=0:exact=1"

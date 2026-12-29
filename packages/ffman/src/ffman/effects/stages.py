@@ -89,7 +89,7 @@ def before_dither(fx: Effects, graph: Open, stages: frozenset[Stage] = ALL) -> O
     return _drawn(fx, graph, stages, clear=fx.frame.clear)
 
 
-def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage], *, clear: bool) -> Open:
+def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage], *, clear: bool = False) -> Open:
     """The effects of ``PRE`` left to draw, then the subtitles.
 
     ``clear``: a transparent picture's, each with its alpha: the next sees what the last left.
@@ -146,7 +146,7 @@ def chain(
         graph = _drawn(fx, graph, stages, clear=True)
 
     def shown(own: Open) -> Open:
-        own = own if clear else _drawn(fx, own, stages, clear=False)
+        own = own if clear else _drawn(fx, own, stages)
         return _dithered(fx, own, stages, palette)
 
     # these draw opaque: a transparent one's colours under its alpha
