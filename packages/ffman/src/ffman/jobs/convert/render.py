@@ -136,8 +136,8 @@ def run(o: ConvertOptions, runner: Runner, r: Render) -> None:
     match r.encoding:
         case GifEncoding():
             rate = r.video.base_rate()
-            clear = transparent(r.video)
-            for line in () if _moshed(o) else alpha_notes(r.video, "gif", "gif"):
+            clear = r.fx.frame.clear  # a mosh leaves none
+            for line in alpha_notes(r.video, "gif", "gif") if clear else ():
                 note(line)
             frames = gif_tail(r.passes.graph, o.loop, r.fx.labels, rate=rate, clear=clear)
             args = [*_filtered(inputs, frames), *gif_args(o.loop)]

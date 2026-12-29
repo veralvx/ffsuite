@@ -91,6 +91,7 @@ LAYERS: Final[dict[str, int]] = {
     "ffman.subs.ucd": 3,
     "ffman.graph": 2,
     "ffman.graph.gif": 2,
+    "ffman.graph.palette": 2,
     "ffman.graph.light": 2,
     "ffman.graph.resize": 2,
     "ffman.graph.sizes": 2,

@@ -22,6 +22,7 @@ from ffman.jobs.convert.fonts import fonts_dir
 from ffman.media.paths import file_url
 from ffman.media.probe import Media, Video
 from ffman.media.run import AUTO_THREADS_CAP, Runner, ffmpeg_args, note
+from ffman.plan.outputs import Output
 from ffman.plan.request import ConvertOptions
 from ffman.subs import hdr
 from ffman.values import is_num
@@ -89,7 +90,7 @@ def _length(runner: Runner, path: str, video: Video) -> Fraction | None:
 
 
 def effects(
-    o: ConvertOptions, runner: Runner, fx: Effects, headed: Open, *, restore: bool
+    o: ConvertOptions, runner: Runner, fx: Effects, headed: Open, kind: Output
 ) -> render.Passes:
     """The mosh and palette passes, and the chain."""
     plain = _plain(o, runner, fx)
@@ -99,13 +100,15 @@ def effects(
         if mosh is None
         else _moshed(o.input, runner, fx, headed, plain, mosh)
     )
+    restore = kind is Output.VIDEO  # the effects give the picture its format back
     inputs = [*begun.inputs]
     colours = dithered(o.effects)
     palette = f"{1 + inputs.count('-i')}:v"  # the dither's, if asked
     graph = chain(fx, begun.graph, restore=restore, stages=begun.stages, palette=palette)
     if colours is not None:  # after the chain, before the render, as bash's fx_palette
         before = before_dither(fx, begun.alone, begun.stages)
-        made = palette_graph(before, colours).render()
+        clear, whole = fx.frame.clear, kind is Output.GIF
+        made = palette_graph(before, colours, fx.labels, clear=clear, whole=whole).render()
         path = str(runner.workdir / "palette.png")
         source = [*plain, "-i", begun.reads]
         runner.ffmpeg([*source, "-filter_complex", made, "-map", "[p]", *render.ONE_FRAME, path])

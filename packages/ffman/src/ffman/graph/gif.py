@@ -12,6 +12,7 @@ from fractions import Fraction
 from typing import Final, Literal
 
 from ffman.graph import Filter, Labels, Open
+from ffman.graph.palette import seen
 
 # frames a second: a delay is in centiseconds, and browsers slow one under 2 to 10 (measured,
 # Chromium: a second of 60 a second in 2.8)
@@ -46,7 +47,8 @@ def gif_tail(
         graph = Open((forward, reversed_), (concat,), (*split, *back.end((reversed_,))))
     frames, sampled, palette = (labels.new(n) for n in ("ga", "gb", "gp"))
     split = graph.then(Filter("split")).end((frames, sampled))
-    generated = Open((frames,)).then(
+    counted = seen(Open((frames,)), labels, whole=True) if clear else Open((frames,))
+    generated = counted.then(
         Filter(
             "palettegen", (("stats_mode", "single"), ("reserve_transparent", "1" if clear else "0"))
         )

@@ -738,6 +738,7 @@ JOBS: Final[dict[str, _Job]] = {
     ),
     "mosh-begun-late": _j("-i", "begun.mkv", "--vfx", "datamosh", cuts=("1.5",)),
     "mosh-gif": _j("-i", "v.mp4", "--vfx", "datamosh", "-o", "x.gif", cuts=("1.5",)),
+    "mosh-clear-gif": _j("-i", "clear.mkv", "--vfx", "datamosh", "-o", "x.gif", cuts=("1.5",)),
     "mosh-gif-fastest": _j("-i", "fastest.mp4", "--vfx", "datamosh", "-o", "x.gif", cuts=("1.5",)),
     "mosh-gif-too-fast": _j("-i", "fast.mp4", "--vfx", "datamosh", "-o", "x.gif", cuts=("1.5",)),
     "camcorder-phone": _j("-i", "phone.mov", "--vfx", "camcorder"),

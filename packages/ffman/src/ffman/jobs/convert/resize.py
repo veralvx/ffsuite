@@ -30,8 +30,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     if size is not None and size.note:
         note(size.note)
     check_moving(o, moving=moving)
-    restore = kind is Output.VIDEO  # the effects give the picture its format back
-    check_restorable(o.effects, video, restore=restore)
+    check_restorable(o.effects, video, restore=kind is Output.VIDEO)
     encoded = render.encoding(o, runner, media, kind, out_ext)
     labels = Labels()
     headed = passes.source(video)
@@ -47,5 +46,5 @@ def run(o: ConvertOptions, runner: Runner) -> None:
         if blur_note:
             note(blur_note)
     fx = Effects(o.effects, passes.camcorder(o, runner, media, sized), labels)
-    prepared = passes.effects(o, runner, fx, headed, restore=restore)
+    prepared = passes.effects(o, runner, fx, headed, kind)
     render.run(o, runner, render.Render(target, encoded, media, video, fx, prepared, tags))
