@@ -1,6 +1,7 @@
 """An AVIF's or a HEIC's picture as its boxes name it, and the graph that puts it together."""
 
 import json
+import re
 import struct
 import subprocess
 import time
@@ -148,6 +149,7 @@ def test_the_colours_it_names(tmp_path: Path) -> None:
 def test_boxes_of_either_size_and_what_is_past_them(tmp_path: Path) -> None:
     whole = heif.heif([Item(1, (SIZE, heif.irot(1)))])
     parts = dict(_parts(whole[_at(whole) + 12 : _at(whole) + _size(whole)]))
+    parts[b"iprp"] = box(b"free") + parts[b"iprp"]
     wide = struct.pack(">I4sQ", 1, b"iprp", len(parts[b"iprp"]) + 16) + parts[b"iprp"]
     rest = struct.pack(">I4s", 0, b"iprp") + parts[b"iprp"]
     first = [box(kind, parts[kind]) for kind in (b"pitm", b"iinf")]
@@ -505,8 +507,11 @@ def test_a_grid_with_a_tile_that_is_no_stream_is_none(tmp_path: Path) -> None:
     source = held(tmp_path, heif.heif(GRID, [(b"auxl", 11, (10,))]))
     held_ = told()
     second = '"stream_index": 1,'
-    for at in ("2", "-1", "null"):
-        said = held_.replace(second, f'"stream_index": {at},', 1)
+    none = re.sub(r'"subcomponents": \[.*?\]', '"subcomponents": []', held_, count=1)
+    for said in (
+        none,
+        *(held_.replace(second, f'"stream_index": {at},', 1) for at in (2, -1, "null")),
+    ):
         capture = Mock(return_value=subprocess.CompletedProcess([], 0, said, ""))
         video = read(source, Mock(capture=capture)).video
         assert video is not None
