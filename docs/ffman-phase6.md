@@ -4696,6 +4696,9 @@ tests with 6.8.3's converters.*
   - [x] a 16-bit PNG, or any image as deep whose format `pad` does not take, written in 8 bits between bars, unsaid:
         older, found on the way.
   - [x] an image's halved colours halved again at the size it comes to, in a TIFF, a WebP, blurred bars: older.
+- [ ] Blurred bars (`--bblur`) under a partly transparent picture differ by its format: the same picture in `yuva420p`
+      and in RGBA, up to 18 codes of 255 where its alpha is 84 (`overlay`, which blends the two; found by the AVIF
+      review, older). Which is right is not established.
 - [ ] A burned line's place over a transparent picture is found by the colours hidden under its clear part:
       two pictures seen alike, black and white hidden, have it at two heights (`burn.py`, `_bar`): older than the
       soft edges' box, whose review found it, and the next.
