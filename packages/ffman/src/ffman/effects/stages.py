@@ -26,7 +26,7 @@ from ffman.errors import refuse
 from ffman.graph import Filter, Labels, Open
 from ffman.graph.light import through
 from ffman.graph.script import Held, burned
-from ffman.graph.source import aside, grey, held_in, planar, rejoined, transparent
+from ffman.graph.source import aside, grey, held_in, planar, rejoined, transparent, widened
 from ffman.media.probe import Video
 
 STAGE_A: Final = frozenset({Stage.PICTURE, Stage.LENS})  # baked into the datamosh pass
@@ -58,6 +58,8 @@ PRE: Final[dict[str, Builder]] = {  # fx_pre's, in the registry's (bash's) order
     vhs.EFFECT.name: vhs.build,
 }
 AVERAGING: Final = {blur.EFFECT.name, pixelate.EFFECT.name}  # the picture's own that average it
+# those in light that no other but an inversion of the source's own is drawn before
+_LIT: Final = AVERAGING | {chromatic_aberration.EFFECT.name, halation.EFFECT.name}
 POST: Final[dict[str, Builder]] = {crt.EFFECT.name: crt.build}  # fx_post's: after the subtitles
 
 
@@ -95,6 +97,10 @@ def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage], *, clear: bool = 
     """
     video, labels = fx.frame.video, fx.labels
     names = {r.effect.name for r in fx.requests}
+    # the source's own frames, once: after an effect they are RGB; a mosh's are its file's
+    alone = names == {crt.EFFECT.name} and fx.subtitles is None
+    if stages >= STAGE_A and (alone or not names.isdisjoint(_LIT)):
+        graph = graph.then(*widened(video))
     held = held_in(video, own=names <= {camcorder.EFFECT.name})
     waiting: list[Filter] = []  # the stamp, where no tape is between it and the subtitles
 

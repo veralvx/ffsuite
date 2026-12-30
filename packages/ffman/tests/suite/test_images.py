@@ -4,6 +4,7 @@ The same inputs and assertions; every reference a literal of bash's own
 commands, independent of the code under test. Parameter ids: the bash checks' numbers.
 """
 
+import re
 from pathlib import Path
 from typing import Final
 
@@ -249,26 +250,70 @@ def test_an_opaque_picture_is_as_it_was_between_blurred_bars(
     picture = "crop=64:48:16:0" if size[0] == "96" else "crop=90:66:0:12"
     assert seen("2", picture) == seen("0", picture)
     if pix.startswith(("yuva", "gbrap", "ya", "rgba")):
-        alphas = np.frombuffer(seen("2", "format=ya8,format=ya8"), np.uint8)[1::2]
-        assert alphas.min() == 255
+        bits = int(m[1]) if (m := re.search(r"p(1\d)le$", pix)) else 8
+        alphas = np.frombuffer(seen("2", "extractplanes=a"), np.uint8 if bits == 8 else "<u2")
+        assert alphas.min() == (1 << bits) - 1  # its own codes
 
 
 @pytest.mark.ffmpeg
 @pytest.mark.usefixtures("here")
-@pytest.mark.parametrize("how", [("--bblur", "2"), ("--vfx", "blur"), ("--vfx", "halation")])
-@pytest.mark.parametrize(("pix", "white"), [("gray10le", 1023), ("gray12le", 4095)])
-def test_a_deep_grey_s_white_stays_white(
-    capsys: pytest.CaptureFixture[str], pix: str, white: int, how: tuple[str, str]
+@pytest.mark.parametrize(
+    "how",
+    [
+        *(("--bblur", "2"), ("--vfx", "blur"), ("--vfx", "pixelate")),
+        *(("--vfx", "blur", "--vfx", "pixelate"), ("--vfx", "blur", "--vfx", "invert")),
+    ],
+    ids=" ".join,
+)
+@pytest.mark.parametrize("bits", [10, 12])
+def test_a_deep_grey_keeps_its_codes(
+    capsys: pytest.CaptureFixture[str], bits: int, how: tuple[str, ...]
 ) -> None:
-    """Widened by zeros it was a code lower."""
-    _ = Path("c.raw").write_bytes(np.full((48, 64), white, dtype="<u2").tobytes())
+    """A frame of one code has it still, white too: widened by zeros it came back a code lower."""
+    top = (1 << bits) - 1
+    codes = np.array([0, top // 3, top * 7 // 10, top], dtype="<u2")
+    _ = Path("c.raw").write_bytes(np.repeat(codes, 48 * 64).tobytes())
+    pix = f"gray{bits}le"
     given = ("-f", "rawvideo", "-pix_fmt", pix, "-s", "64x48", "-i", "c.raw")
     _ = tool(*GEN, *given, "-c:v", "ffv1", "c.mkv")
     sized = ("-w", "96", "-H", "48") if how[0] == "--bblur" else ()
     assert ff(capsys, "-i", "c.mkv", *sized, *how, "-o", "o.mkv", "-y")[0] == 0
     asked = ("-f", "rawvideo", "-pix_fmt", pix, "-")
-    seen = np.frombuffer(raw("ffmpeg", "-v", "error", "-i", "o.mkv", *asked), "<u2")
-    assert (seen.min(), seen.max()) == (white, white)
+    seen = np.frombuffer(raw("ffmpeg", "-v", "error", "-i", "o.mkv", *asked), "<u2").reshape(4, -1)
+    want = top - codes if "invert" in how else codes
+    if how[0] == "--bblur":  # white's: the bars round another code by their blur
+        seen, want = seen[-1:], want[-1:]
+    assert (seen.min(axis=1).tolist(), seen.max(axis=1).tolist()) == (want.tolist(), want.tolist())
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("pix", ["yuva420p", "yuva444p", "yuva420p10le", "yuva444p12le"])
+def test_an_effect_keeps_each_alpha(capsys: pytest.CaptureFixture[str], pix: str) -> None:
+    """A frame of one alpha has it still, whatever its depth."""
+    codes = np.full((4, 48, 64, 4), 40000, dtype="<u2")
+    codes[..., 3] = np.array([0, 21000, 45000, 65535], dtype="<u2")[:, None, None]
+    _ = Path("c.raw").write_bytes(codes.tobytes())
+    given = ("-f", "rawvideo", "-pix_fmt", "rgba64le", "-s", "64x48", "-i", "c.raw")
+    _ = tool(*GEN, *given, "-pix_fmt", pix, "-c:v", "ffv1", "c.mkv")
+    assert ff(capsys, "-i", "c.mkv", "--vfx", "blur", "-o", "o.mkv", "-y")[0] == 0
+    asked = ("-vf", "alphaextract", "-f", "rawvideo", "-")
+    before, after = (raw("ffmpeg", "-v", "error", "-i", f, *asked) for f in ("c.mkv", "o.mkv"))
+    assert before == after
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("size", [("151", "121"), ("150", "121")], ids="x".join)
+@pytest.mark.parametrize("effect", ["blur", "pixelate", "halation", "chromatic-aberration", "crt"])
+def test_a_transparent_still_of_an_odd_size_takes_each_effect_in_light(
+    capsys: pytest.CaptureFixture[str], effect: str, size: tuple[str, str]
+) -> None:
+    """Its halved colours named after the resize would reach back to the pad: no odd size there."""
+    look = "testsrc2=s=200x160,format=rgba,colorchannelmixer=aa=0.5"
+    _ = tool(*GEN, "-f", "lavfi", "-i", look, *("-frames:v", "1", "-pix_fmt", "yuva420p", "c.webp"))
+    sized = ("-w", size[0], "-H", size[1], "--vfx", effect, "-o", "o.png", "-y")
+    assert ff(capsys, "-i", "c.webp", *sized) == (0, "")
 
 
 @pytest.mark.ffmpeg

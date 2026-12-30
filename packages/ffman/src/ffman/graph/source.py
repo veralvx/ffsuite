@@ -41,7 +41,6 @@ _PADDED: Final = re.compile(
     r"(yuv[aj]?444p|(?:yuva?444p|gbra?p|gray|ya)(?:9|1[0246])|rgb48)([bl]e)?"
 )
 _SHARED: Final = re.compile(r"(?<=[vaj])4[1-4][0-4](?=p)")  # how many colours for its pixels
-_CLEAR_YUV: Final = re.compile(r"yuva4\d\dp")
 LEVEL: Final = Filter("setparams", (("range", "pc"), ("colorspace", "unknown")))
 # a format with an alpha, its name without one (libavutil/pixdesc.c); a packed one's by its depth
 _NO_ALPHA: Final = (("yuva4", "yuv4"), ("gbrap", "gbrp"), ("ya8", "gray"), ("ya", "gray"))
@@ -117,20 +116,19 @@ def rgb(video: Video) -> str:
 
 def opaque(video: Video) -> tuple[Filter, ...]:
     """The source's own frames made ``rgb``, their alpha gone."""
-    return (*packed(video), *widened(video, clear=False), Filter("format", (rgb(video),)))
+    return (*packed(video), Filter("format", (rgb(video),)))
 
 
-def widened(video: Video, *, clear: bool) -> tuple[Filter, ...]:
-    """The step from its own depth to an RGB of 16 bits; none where straight to it is exact.
+def widened(video: Video) -> tuple[Filter, ...]:
+    """A deep grey's own frames in a grey of 16 bits, which RGB of as many takes whole; else none.
 
-    Straight, swscale fills with zeros the lower bits of a deep grey, and of a YUV's alpha: white or
-    opaque, 255 of 255 is 65280 of 65535 (9.0.2; measured). In 16 bits of its own kind it is whole.
-    ``clear``: its alpha is kept.
+    Straight to it, swscale fills the lower bits with zeros: a 10-bit white is 65472 of 65535, and
+    comes back half its codes one lower (9.0.2; measured). Its own alone: an RGB of it would go
+    through swscale's own luma (``grey``). Named first, for a scale before would do both at once.
     """
-    if video.pixels.startswith("gray") and 8 < depth(video) < 16:  # noqa: PLR2004 -- bits
-        return (Filter("format", ("gray16le",)),)
-    own = _CLEAR_YUV.match(video.pixels)
-    return (Filter("format", (f"{own[0]}16le",)),) if clear and own is not None else ()
+    if not video.pixels.startswith("gray") or not 8 < depth(video) < 16:  # noqa: PLR2004 -- bits
+        return ()
+    return Filter("format", (video.pixels,)), Filter("format", ("gray16le",))
 
 
 def is_grey(video: Video) -> bool:

@@ -165,4 +165,5 @@ Moved from that run-book; nixos-config's own couplings stay there.
 43. what swscale widens short of white, or halves off (`graph/source.py`, `widened`; `graph/resize.py`, `_widening`): a
     deep grey straight to `gbrp16le`, an 8-bit YUV's alpha to `gbrap16le` or to 4:4:4 of 16 bits at once; a chroma
     repeated (`neighbor`) and averaged (`area+accurate_rnd`) is still what it was; `gbrap10le` to `gbrap16le` still
-    needs `rgba64le` between. `test_images.py` (as it was between blurred bars, a deep grey's white) measures them.
+    needs `rgba64le` between; `gbrp16le` to `gray16le` a 256th too light. `test_images.py` (as it was between blurred bars,
+    a deep grey's codes, each alpha) measures them.

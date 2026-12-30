@@ -7,6 +7,7 @@ before the scale, for scaling averages too.
 """
 
 import math
+import re
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Final, Literal
@@ -49,7 +50,7 @@ SCALER: Final = "lanczos+accurate_rnd+full_chroma_int"  # bash's SWS: every resc
 # frame -- the blur-fill recipe's boxblur min(h,w)/20, as a Gaussian (decisions.md)
 AUTO_BLUR_DIVISOR: Final = 34.6
 
-
+_CLEAR_YUV: Final = re.compile(r"yuva4\d\dp")
 _TEN: Final = 10  # bits: the most overlay holds, of a YUV alone (vf_overlay.c)
 # a grey's codes as a luma's, whatever its range says: BT.601's matrix is swscale's grey's
 _LEVEL: Final = (("range", "pc"), ("colorspace", "bt470bg"))
@@ -139,9 +140,7 @@ def head(  # noqa: PLR0913 -- the resize, the picture, its labels, where from; t
     graph = Open(("0:V:0",)) if start is None else start  # Open(()): unlabelled, for -vf
     odd = not picture.moving and rounded(picture.video, target.width, target.height)
     if odd:
-        graph = graph.then(
-            *widened(picture.video, clear=True), Filter("format", (planar(picture.video),))
-        )
+        graph = graph.then(Filter("format", (planar(picture.video),)))
     # an image's halved colours would be halved again at the size it comes to, by the format of pad
     # or of the encoder; and a deep one be padded in 8 bits (9.0.2)
     spread = not (picture.moving or odd) and halved(picture.video)
@@ -300,11 +299,18 @@ def _widening(picture: Picture) -> tuple[tuple[Filter, ...], tuple[Filter, ...]]
 
 
 def _lit_whole(picture: Picture) -> tuple[Filter, ...]:
-    """What is behind widened as what is ahead is: a transparent RGB or grey of 8 bits.
+    """What is behind widened before it is light, as what is ahead is (``_widening``).
 
-    Else white behind is 65283 of 65535, white ahead whole, and what comes of the two a code off.
+    Else white, or opaque, is short of 65535 behind and whole ahead, and what comes of the two a
+    code off. In the source's format, or the planar RGB a still of an odd side is made (``head``).
     """
-    video = picture.video
-    if deep(video) or not (transparent(video) and (is_rgb(video) or is_grey(video))):
+    video, target = picture.video, picture.target
+    odd = not picture.moving and rounded(video, target.width, target.height)
+    if odd or is_rgb(video) or is_grey(video):
+        if deep(video) or not transparent(video):
+            return widened(video)
+        return Filter("format", ("gbrap" if picture.clear else "gbrp",)), _ROUNDED
+    own = _CLEAR_YUV.match(video.pixels)
+    if own is None or not picture.clear:  # its colours are whole: its alpha alone is short
         return ()
-    return Filter("format", ("gbrap" if picture.clear else "gbrp",)), _ROUNDED
+    return Filter("format", (video.pixels,)), Filter("format", (f"{own[0]}16le",))

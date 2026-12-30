@@ -1,4 +1,4 @@
-[0:v:0]scale=1920:1080,format=yuva420p16le,format=gbrap16le,setparams=alpha_mode=premultiplied,zscale=transferin=bt709:transfer=linear,format=gbrapf32le,setparams=alpha_mode=straight,premultiply=inplace=1,gblur=sigma=1.125:sigmaV=0.01:steps=6,split[ka][kb]
+[0:v:0]scale=1920:1080,format=gbrap16le,setparams=alpha_mode=premultiplied,zscale=transferin=bt709:transfer=linear,format=gbrapf32le,setparams=alpha_mode=straight,premultiply=inplace=1,gblur=sigma=1.125:sigmaV=0.01:steps=6,split[ka][kb]
 [kb]zscale=h=240:filter=bilinear,format=gbrapf32le,split[kl][kf]
 [kl]split[kd][ke]
 [ke]crop=iw:1:0:0,geq=r=0:g=0:b=0,format=gbrapf32le,split[kt][ku]
