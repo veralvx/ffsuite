@@ -14,8 +14,8 @@ from fractions import Fraction
 from typing import Final
 
 from ffman.graph import Filter, Labels, Open
-from ffman.graph.source import UNSAID, packed
-from ffman.media.probe import Video
+from ffman.graph.source import packed
+from ffman.media.probe import UNSAID, Video
 
 _IMAGE_CODECS: Final = frozenset(
     {
@@ -92,7 +92,7 @@ def _gblur(across: float, down: float, steps: int, planes: int | None) -> Filter
 
 def profiled(video: Video) -> bool:
     """Whether it may hold an ICC profile: an image."""
-    return video.codec in _IMAGE_CODECS
+    return video.heif or video.codec in _IMAGE_CODECS
 
 
 def in_light(
@@ -134,7 +134,7 @@ def with_profile(drawn: Open, own: Open, labels: Labels, held: str) -> Open:
 def curve(video: Video) -> str:
     """The transfer to undo, as zscale names it: the stream's, or an untagged image's sRGB."""
     tag = video.color_transfer
-    if (tag is None or tag in UNSAID) and video.codec in _IMAGE_CODECS:
+    if (tag is None or tag in UNSAID) and profiled(video):
         return _SRGB
     return tag if tag in _OWN else _DISPLAY
 

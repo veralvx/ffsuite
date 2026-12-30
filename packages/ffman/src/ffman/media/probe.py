@@ -42,6 +42,16 @@ _MEASURED: Final = re.compile(  # of the stream as it was coded: a render's is a
     r"encoder|duration|rotate|(?:BPS|NUMBER_OF_FRAMES|NUMBER_OF_BYTES|_STATISTICS_.*)(?:-\w+)?",
     re.IGNORECASE,
 )
+UNSAID: Final = frozenset({"unknown", "reserved"})  # ffprobe's names for no tag of a colour
+_ASKED: Final = ("interlaced_frame", "top_field_first", "color_transfer", "color_primaries")
+# the major brands of an image in a video's codec: AV1's (AVIF 1.2, 6.2 and 6.3), HEIF's own,
+# HEVC's and H.264's (libheif's heif_brands.h)
+_HEIF: Final = frozenset(
+    {
+        *("avif", "avis", "mif1", "mif2", "mif3", "msf1", "avci", "avcs"),
+        *("heic", "heix", "heim", "heis", "hevc", "hevx", "hevm", "hevs"),
+    }
+)
 _ORIENTED: Final = frozenset({"mjpeg", "png", "tiff", "webp"})  # the decoders that read an EXIF
 # the decoders that mark a frame's fields, their stream saying none (AV_FRAME_FLAG_INTERLACED in
 # libavcodec, 9.0.2): not PNG, whose mark is of its own passes
@@ -107,6 +117,7 @@ class Video:
     color_space: str | None
     tags: tuple[tuple[str, str], ...] = ()  # its own: none that measures it as coded
     marks: tuple[str, ...] = ()  # its dispositions set
+    heif: bool = False  # an AVIF's or a HEIC's: an image, in a video's codec
 
     @property
     def pixels(self) -> str:
@@ -227,7 +238,8 @@ def parse(text: str) -> Media:
     shape = _object(root.get("format"))
     ogg = shape.get("format_name") == "ogg"
     begins = _seconds(shape.get("start_time")) or Fraction(0)
-    pictures = [_video(s) for s in videos if _attached_pic(s) == 0]
+    heif = _object(shape.get("tags")).get("major_brand") in _HEIF
+    pictures = [replace(_video(s), heif=heif) for s in videos if _attached_pic(s) == 0]
     tags = _comments(streams) if ogg else _object(shape.get("tags"))
     return Media(
         video=pictures[0] if pictures else None,
@@ -331,23 +343,27 @@ def read(path: str, runner: Capturing) -> Media:
         return media
     turned = video.codec in _ORIENTED and video.rotation is None
     fielded = video.codec in _FRAMED and video.field_order in {None, "unknown"}
-    if not (turned or fielded):
+    untold = video.heif and video.color_transfer in {None, *UNSAID}
+    if not (turned or fielded or untold):
         return media
     frame = _first_frame(path, runner)
     if turned:
         video = replace(video, rotation=_turn(frame))
     if fielded and _int(frame.get("interlaced_frame")) == 1:
         video = replace(video, field_order="tt" if frame.get("top_field_first") == 1 else "bb")
+    if untold:  # ffmpeg's own AVIF of a PNG: its colr says unknown, its AV1 header sRGB
+        said = {name: _text(frame.get(name)) for name in ("color_transfer", "color_primaries")}
+        video = replace(video, **{name: value for name, value in said.items() if value})
     return replace(media, video=video)
 
 
 def _first_frame(path: str, runner: Capturing) -> _Json:
-    """The picture's first frame: a photo's rotation, its EXIF orientation's; its fields."""
+    """The picture's first frame: a photo's rotation, its EXIF orientation's; fields; colours."""
     first = ("-select_streams", "V:0", "-read_intervals", "%+#1")
     shown = (
         *first,
         "-show_entries",
-        "frame=interlaced_frame,top_field_first:frame_side_data=rotation",
+        "frame=" + ",".join(_ASKED) + ":frame_side_data=rotation",
         "-of",
         "json",
     )

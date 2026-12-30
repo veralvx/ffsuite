@@ -9,7 +9,7 @@ import pytest
 from numpy.typing import NDArray
 
 from tests.support.measures import Image, frames_of, planes, rgba
-from tests.support.media import drawn, ff, probe
+from tests.support.media import GEN, drawn, ff, probe, tool
 
 LINES: Final = 240
 FFV1: Final = ("-c:v", "ffv1")
@@ -167,6 +167,18 @@ def test_a_partly_clear_picture_s_lines_are_an_opaque_s(capsys: pytest.CaptureFi
     assert seen[1][:, :3] == pytest.approx(seen[0][:, :3], abs=1)
     assert seen[1][:, 0].min() > 252
     assert np.array_equal(seen[1][:, 3], np.full(400, 64))
+
+
+def test_an_avif_of_a_png_is_its_srgb(capsys: pytest.CaptureFixture[str]) -> None:
+    """ffmpeg's own names no transfer in its box: its picture does, and an image unnamed is sRGB."""
+    still = drawn("s.png", "color=0x808080:s=64x720,format=rgb24")
+    alone = rgba("ffmpeg", shown(capsys, still, "p.png"), (64, 720))
+    for name, more in (
+        ("a.avif", ()),
+        ("b.avif", ("-bsf:v", "av1_metadata=transfer_characteristics=2")),
+    ):
+        _ = tool(*GEN, "-i", still, "-c:v", "libaom-av1", "-crf", "0", *more, name)
+        assert np.array_equal(rgba("ffmpeg", shown(capsys, name, "o.png"), (64, 720)), alone), name
 
 
 def test_of_fewer_rows_than_lines_it_is_softened(capsys: pytest.CaptureFixture[str]) -> None:

@@ -217,13 +217,14 @@ def test_a_photos_orientation_is_its_first_frames(tmp_path: Path) -> None:
         assert found is not None
         return found.rotation, [arg for argv in asked[1:] for arg in argv]
 
+    asked = "interlaced_frame,top_field_first,color_transfer,color_primaries"
     right = '{"frames": [{"side_data_list": [{}, {"rotation": -90}]}]}'
     assert turned(right, codec_name="mjpeg") == (
         "-90",
         [
             *("ffprobe", "-v", "error", "-select_streams", "V:0", "-read_intervals", "%+#1"),
             "-show_entries",
-            "frame=interlaced_frame,top_field_first:frame_side_data=rotation",
+            f"frame={asked}:frame_side_data=rotation",
             *("-of", "json", "--", f"file:{source}"),
         ],
     )
@@ -259,6 +260,46 @@ def test_the_fields_a_stream_does_not_name_are_its_first_frames(
     picture = read(str(source), Mock(capture=capture)).video
     assert picture is not None
     assert picture.field_order == found
+
+
+@pytest.mark.parametrize(
+    ("brand", "told", "frame", "found"),
+    [
+        ("avif", "unknown", ("iec61966-2-1", "bt709"), ("iec61966-2-1", "bt709")),
+        ("heic", None, ("smpte2084", None), ("smpte2084", "unknown")),
+        ("hevc", None, ("iec61966-2-1", None), ("iec61966-2-1", "unknown")),
+        ("avis", "reserved", (None, None), ("reserved", "unknown")),
+        ("avif", "bt709", ("smpte2084", "bt2020"), ("bt709", "unknown")),  # its stream's word
+        ("isom", "unknown", ("smpte2084", "bt2020"), ("unknown", "unknown")),  # a video
+    ],
+)
+def test_the_colours_an_avifs_stream_does_not_name_are_its_frames(
+    tmp_path: Path,
+    brand: str,
+    told: str | None,
+    frame: tuple[str | None, str | None],
+    found: tuple[str, str],
+) -> None:
+    source = tmp_path / "i.avif"
+    _ = source.write_bytes(b"x")
+    names = ("color_transfer", "color_primaries")
+    held = {"codec_name": "av1", "color_primaries": "unknown"} | (
+        {"color_transfer": told} if told else {}
+    )
+    shape = {"tags": {"major_brand": brand}}
+    seen = {name: value for name, value in zip(names, frame, strict=True) if value}
+    answers = [
+        json.dumps({"streams": [stream(**held)], "format": shape}),
+        json.dumps({"frames": [seen]}),
+    ]
+
+    def capture(argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(argv, 0, answers.pop(0), "")
+
+    picture = read(str(source), Mock(capture=capture)).video
+    assert picture is not None
+    assert (picture.color_transfer, picture.color_primaries) == found
+    assert picture.heif == (brand != "isom")
 
 
 def test_a_pictures_tags_and_marks() -> None:

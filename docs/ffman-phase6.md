@@ -4683,6 +4683,9 @@ tests with 6.8.3's converters.*
       *Done: "over" solved for the colour (`graph/script.py`; decisions, What a source holds), up to 58 codes
       of 255 now within 3. Found on the way: `lutrgb` gives a planar RGB of 16 bits 65280 for white, by which
       `dither` left it up to two codes dark; mended (`lut2`).*
+- [ ] An AVIF or a HEIC of tiles (`avifenc --grid`) is read as its first tile, and one's alpha, a stream of its own, is
+      dropped, both without a note: `0:V:0` is one stream (found by `crt`'s review). ffmpeg names the tiles' places
+      in a stream group.
 - [ ] A burned line's place over a transparent picture is found by the colours hidden under its clear part:
       two pictures seen alike, black and white hidden, have it at two heights (`burn.py`, `_bar`): older than the
       soft edges' box, whose review found it, and the next.
@@ -4697,7 +4700,8 @@ tests with 6.8.3's converters.*
   - [x] five fixed widths blended, up to 17 codes off: now each light's own, by tables, in a third less time;
   - [x] an image's light by 2.4, not sRGB; HDR's too, 1.5 times too bright; the darkest codes black, in 16 bits;
   - [x] a transparent picture's hidden colours at its edges; an image's ICC profile dropped;
-  - [x] sharp across, as no television of 240 lines is.
+  - [x] sharp across, as no television of 240 lines is;
+  - [x] found by its review: an AVIF read as a video, by 2.4 and without its ICC profile: now an image.
 - [ ] Resizing in linear light (every resize): researched as the effects are, after those sharing its light handling.
 
 **6.10 Product** (G4 each; the spec first where the command line changes)

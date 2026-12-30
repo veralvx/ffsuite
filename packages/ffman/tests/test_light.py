@@ -1,17 +1,25 @@
 """Light: the curve undone and redone around a blur, and the blur's filters (graph/light.py)."""
 
 import math
+from dataclasses import replace
 from fractions import Fraction
 
 import pytest
 
 from ffman.graph import Filter, Open
-from ffman.graph.light import curve, from_light, gaussian, most, outpaced, to_light, white
+from ffman.graph.light import curve, from_light, gaussian, most, outpaced, profiled, to_light, white
 from tests.test_source import video
 
 
 def rendered(*filters: Filter) -> str:
     return Open(("a",)).then(*filters).close("b").render()
+
+
+def test_an_avifs_curve_is_an_images() -> None:
+    held = replace(video(codec_name="av1"), heif=True)
+    assert curve(held) == "iec61966-2-1"
+    assert profiled(held)
+    assert curve(replace(held, color_transfer="smpte2084")) == "smpte2084"
 
 
 @pytest.mark.parametrize(
