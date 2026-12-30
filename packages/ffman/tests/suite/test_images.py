@@ -251,7 +251,11 @@ def test_an_opaque_picture_is_as_it_was_between_blurred_bars(
     assert seen("2", picture) == seen("0", picture)
     if pix.startswith(("yuva", "gbrap", "ya", "rgba")):
         bits = int(m[1]) if (m := re.search(r"p(1\d)le$", pix)) else 8
-        alphas = np.frombuffer(seen("2", "extractplanes=a"), np.uint8 if bits == 8 else "<u2")
+        # in planes, for extractplanes reads a ya8's last column as 0 (9.0.2)
+        planes = "format=yuva444p," if pix == "ya8" else ""
+        alphas = np.frombuffer(
+            seen("2", f"{planes}extractplanes=a"), np.uint8 if bits == 8 else "<u2"
+        )
         assert alphas.min() == (1 << bits) - 1  # its own codes
 
 
