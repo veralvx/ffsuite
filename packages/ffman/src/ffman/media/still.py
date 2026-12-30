@@ -153,10 +153,11 @@ def _alpha(
     primary: Primary, colour: Layer, layers: Mapping[int, Layer]
 ) -> tuple[Layer | None, tuple[str, ...]]:
     """The whole's alpha, else its tiles' own (``heif-enc --cut-tiles``) laid as they are."""
-    whole = layers.get(primary.alphas.get(primary.item, -1))
+    clear = {of: layers[item] for of, item in primary.alphas.items() if item in layers}
+    whole = clear.get(primary.item)
     if whole is not None:
         return whole, ()
-    own = [layers.get(primary.alphas.get(tile.item, -1)) for tile in colour.tiles]
+    own = [clear.get(tile.item) for tile in colour.tiles]
     held = [layer for layer in own if layer is not None]
     if not held:
         return None, ()

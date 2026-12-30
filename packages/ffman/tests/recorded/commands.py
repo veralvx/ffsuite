@@ -26,6 +26,7 @@ from typing import Final, Self, cast, override
 from unittest import mock
 
 from ffman.cli import main
+from tests.support import heif
 
 type Json = dict[str, object]
 
@@ -194,6 +195,24 @@ MEDIA: Final[dict[str, tuple[list[Json], dict[str, str]]]] = {
     "p.png": ([V | {"codec_name": "png", "pix_fmt": "rgb24"}], {}),
     "g.gif": ([V | {"codec_name": "gif", "pix_fmt": "bgra"}], {}),
 }
+# an AVIF of two tiles, turned, the alpha of the whole a stream of its own; and the whole's profile,
+# which its tiles have not
+_TILES: Final = V | {"codec_name": "av1", "width": 160, "color_range": "pc"}
+MEDIA["tiled.avif"] = MEDIA["tiled.mp4"] = (
+    [
+        *(_TILES | {"index": n, "id": hex(n + 2)} for n in range(2)),
+        _TILES | {"index": 2, "id": "0x4", "width": 320, "pix_fmt": "gray"},
+    ],
+    {"major_brand": "avif"},
+)
+_LAID: Final = [{"stream_index": n, "tile_horizontal_offset": 160 * n} for n in range(2)]
+_WHOLE: Final = {"width": 320, "height": 180, "coded_width": 320, "coded_height": 180}
+_GROUP: Final[Json] = {
+    "id": "0x1",
+    "streams": [{"index": 0}, {"index": 1}],
+    "components": [_WHOLE | {"subcomponents": _LAID}],
+}
+GROUPS: Final[dict[str, list[Json]]] = {"tiled.avif": [_GROUP], "tiled.mp4": [_GROUP]}
 UNTIMED: Final = {
     "timed.mkv",
     "untimed.mkv",
@@ -287,7 +306,15 @@ FILES: Final[dict[str, bytes]] = {
     "latin.ffmeta": ";FFMETADATA1\ntitle=Caf\xe9\n".encode("latin-1"),
     "styled.ass": STYLED.encode(),
     "exists.mp4": b"",
+    "tiled.mp4": heif.heif(
+        [
+            heif.Item(1, (heif.sized(320, 180), heif.profile(b"icc"), heif.irot(1)), kind=b"grid"),
+            heif.Item(4, (heif.sized(320, 180), heif.aux())),
+        ],
+        [(b"auxl", 4, (1,))],
+    ),
 }  # fmt: skip
+FILES["tiled.avif"] = FILES["tiled.mp4"]
 ATTACHED: Final = {  # by the source and the attachment's index, as ffmpeg dumps it
     "described.mkv": ("bad.cue", "tags.ffmeta", "tags.ffmeta"),
     "annotated.mkv": ("", "tags.ffmeta", "bad.cue", "tags.ffmeta"),
@@ -405,7 +432,8 @@ class _Tools:
         duration = {} if name in UNTIMED else {"duration": "8.000000"}
         chapters = CHAPTERS.get(name, [])
         shape = {**duration, "tags": tags}
-        return json.dumps({"streams": streams, "chapters": chapters, "format": shape})
+        groups = {"stream_groups": GROUPS[name]} if name in GROUPS else {}
+        return json.dumps({"streams": streams, **groups, "chapters": chapters, "format": shape})
 
 
 class _Noon(datetime):
@@ -720,6 +748,9 @@ JOBS: Final[dict[str, _Job]] = {
     "burn-clear-rgb": _j("-i", "clear-rgb.mkv", "--burn-subs", "cues.srt", "--vfx", "invert"),
     "burn-clear-420": _j("-i", "clear-420.mkv", "--burn-subs", "cues.srt"),
     "burn-clear-420-10": _j("-i", "clear-420-10.mkv", "--burn-subs", "cues.srt"),
+    "burn-tiled": _j("-i", "tiled.mp4", "--burn-subs", "cues.srt", "-o", "x.mp4"),
+    "resize-tiled": _j("-i", "tiled.avif", *SMALL, "-o", "x.png"),
+    "dither-tiled": _j("-i", "tiled.avif", "--vfx", "dither", "-o", "x.png"),
     "stamp-clear-png": _j(
         "-i", "clear.png", "--vfx", "camcorder:date=1999-12-31,time=23:59:58", "-o", "x.png"
     ),

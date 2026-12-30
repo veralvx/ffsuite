@@ -168,7 +168,7 @@ def padded(video: Video) -> str:
     Its own, its bytes as ``pad`` takes them, else planar RGB; and its colours one for a pixel: they
     would be halved again at the size it is scaled to.
     """
-    whole = _SHARED.sub("444", video.pixels) if halved(video) else video.pixels
+    whole = _SHARED.sub("444", video.pixels)
     own = _PADDED.fullmatch(whole)
     return planar(video) if own is None else own[1] + ("le" if own[2] else "")
 

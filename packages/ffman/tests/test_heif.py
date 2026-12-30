@@ -44,7 +44,7 @@ def test_the_picture_its_alphas_and_what_is_done_to_it(
     clap = heif.clap(50, 1, 30, 1, 5, 1, -4, 1)
     items = [
         Item(base, (SIZE, clap, heif.irot(1), heif.imir(0), heif.irot(0)), kind=b"grid"),
-        Item(base + 1, (SIZE, heif.aux(b"urn:mpeg:hevc:2015:auxid:1"))),
+        Item(base + 1, (heif.aux(b"urn:mpeg:hevc:2015:auxid:1"), SIZE)),
         Item(base + 2, (SIZE, heif.aux(heif.DEPTH))),
         Item(base + 3, (SIZE, heif.aux(b"urn:mpeg:avc:2015:auxid:1"))),
     ]
@@ -95,6 +95,9 @@ def test_more_properties_than_seven_bits_number(tmp_path: Path) -> None:
         ((199, 2, 60, 1, 0, 1, 0, 1), None),  # half a pixel, kept whole
         ((97, 1, 60, 1, 0, 1, 0, 1), Crop(98, 60, 1, 0)),  # its edges amid two: both kept
         ((1, 1, 1, 1, 1, 2, 1, 2), Crop(1, 1, 50, 30)),
+        ((100, 2, 60, 2, 0, 1, 0, 1), Crop(50, 30, 25, 15)),
+        ((0, 1, 60, 1, 1, 2, 0, 1), None),  # of nothing
+        ((50, 1, 0, 1, 0, 1, 1, 2), None),
         *(((*(50, 1, 30, 1, 0, 1, 0, 1)[:n], 0, *(50, 1, 30, 1, 0, 1, 0, 1)[n + 1:]), None)
           for n in (1, 3, 5, 7)),
     ],
@@ -119,6 +122,28 @@ def test_a_box_before_it_is_passed_however_long(tmp_path: Path) -> None:
     assert primary(held(tmp_path, longer)) == found
 
 
+def test_the_boxes_are_read_and_no_byte_past_them(tmp_path: Path) -> None:
+    whole = heif.heif([Item(1, (SIZE,)), Item(2, (heif.irot(1),))])
+    meta = whole[_at(whole) : _at(whole) + _size(whole)]
+    found = Primary(1, "av01", (), {}, frozenset())
+    # an empty box before it; after it, one that names another picture, but not of its own
+    other = full(b"pitm", struct.pack(">H", 2))
+    assert primary(held(tmp_path, box(b"free") + meta + other)) == found
+    over = struct.pack(">I", len(meta) + 1) + meta[4:]  # past the file, by one
+    assert primary(held(tmp_path, box(b"free") + over)) is None
+
+
+def test_items_properties_may_be_told_in_boxes_apart(tmp_path: Path) -> None:
+    told_ = [full(b"ipma", struct.pack(">IHBB", 1, item, 1, item)) for item in (1, 2)]
+    parts = (
+        full(b"pitm", struct.pack(">H", 1)),
+        full(b"iinf", struct.pack(">H", 1), full(b"infe", bytes([0, 1, 0, 0]), b"av01", version=2)),
+        box(b"iprp", box(b"ipco", heif.irot(3), heif.imir(0)), *told_),
+    )
+    found = primary(held(tmp_path, full(b"meta", *parts)))
+    assert found == Primary(1, "av01", (Turn(3),), {}, frozenset())
+
+
 def test_changes_are_in_miafs_order_however_listed_the_first_of_each(tmp_path: Path) -> None:
     clap = heif.clap(50, 1, 30, 1, 0, 1, 0, 1)
     listed = (heif.imir(1), heif.irot(3), clap, SIZE, heif.irot(1), heif.imir(0))
@@ -139,6 +164,8 @@ def test_the_colours_it_names(tmp_path: Path) -> None:
         ((heif.named(1, 13, 0),), Colours("bt709", "iec61966-2-1", "gbr", "pc"), False),
         ((icc, heif.named(9, 16, 9, whole=False), heif.named(1, 1, 1)),
          Colours("bt2020", "smpte2084", "bt2020nc", "tv"), True),
+        ((box(b"colr", b"nclx", struct.pack(">HHHB", 1, 1, 1, 0x7F)),),  # its other bits, reserved
+         Colours("bt709", "bt709", "bt709", "tv"), False),
         ((heif.named(2, 3, 99),), Colours("unknown", "unknown", "unknown", "pc"), False),
     ):  # fmt: skip
         found = primary(held(tmp_path, heif.heif([Item(1, (SIZE, *boxes))])))
@@ -232,11 +259,11 @@ def test_an_old_items_type_is_not_told_and_a_propertys_number_may_be_none(tmp_pa
         full(b"infe", struct.pack(">HH", 2, 0), b"av01", version=2),
     )
     held_ = full(
-        b"ipma", struct.pack(">IHBBBB", 1, 2, 3, 0x80, 0x81, 0x82)
+        b"ipma", struct.pack(">IHBBBB", 1, 2, 3, 0x80, 0x81, 0x83)
     )  # none, the one, past it
     parts = (
         full(b"iinf", struct.pack(">H", 2), *kinds),
-        box(b"iprp", box(b"ipco", heif.irot(2)), held_),
+        box(b"iprp", box(b"ipco", heif.irot(2), heif.imir(0)), held_),
     )
     first, second = (full(b"meta", full(b"pitm", struct.pack(">H", n)), *parts) for n in (1, 2))
     assert primary(held(tmp_path, first)) is None
@@ -286,7 +313,7 @@ def test_an_alpha_is_found_by_its_item() -> None:
 def test_each_tiles_alpha_lies_where_it_does() -> None:
     colour = replace(layer(0, 2), tiles=(Tile(0, 1, 5, 6), Tile(2, 3, 50, 7)), whole=False)
     layers = {9: colour, 1: layer(0), 3: layer(2)}
-    layers |= {2: layer(1, form="gray"), 4: layer(3, form="gray")}
+    layers |= {2: layer(1, form="gray"), 4: layer(3, form="gray10le")}  # as its first is
     grid = Primary(9, "grid", (), {1: 2, 3: 4}, frozenset())
     found = pictured(grid, layers, 0)
     assert found.still is not None
@@ -399,7 +426,7 @@ def told(**first: object) -> str:
 
     def group(item: int, streams: list[dict[str, object]]) -> dict[str, object]:
         parts = [
-            {"stream_index": n, "tile_horizontal_offset": 64 * n, "tile_vertical_offset": 0}
+            {"stream_index": n, "tile_horizontal_offset": 64 * n, "tile_vertical_offset": 32 * n}
             for n in range(2)
         ]
         size = {"coded_width": 128, "coded_height": 64, "width": 100, "height": 60}
@@ -447,8 +474,8 @@ def test_a_grid_and_its_alpha_probed(tmp_path: Path) -> None:
     media = read(source, Mock(capture=capture))
     video = media.video
     assert video is not None
-    colour = Layer((Tile(0, 20), Tile(2, 22, 64)), 100, 60, "yuv420p", whole=False)
-    alpha = Layer((Tile(3, 23), Tile(4, 24, 64)), 100, 60, "gray", whole=False)
+    colour = Layer((Tile(0, 20), Tile(2, 22, 64, 32)), 100, 60, "yuv420p", whole=False)
+    alpha = Layer((Tile(3, 23), Tile(4, 24, 64, 32)), 100, 60, "gray", whole=False)
     assert video.still == Still(colour, alpha, multiplied=False, changes=(Turn(1),), described=True)
     assert (video.width, video.height, video.rotation, video.pix_fmt) == (60, 100, None, "yuva420p")
     assert (video.color_range, video.color_space, video.color_transfer) == (
@@ -477,7 +504,46 @@ def test_a_picture_not_the_first_stream_is_the_files(tmp_path: Path) -> None:
     source = held(tmp_path, heif.heif([Item(20, (SIZE,))]))
     media = read(source, Mock(capture=capture))
     assert media.video is not None
-    assert (media.video.still, media.video.pix_fmt, len(media.others)) == (None, "yuv420p", 4)
+    assert (media.video.still, media.video.pix_fmt) == (None, "yuv420p")
+    assert [other.pix_fmt for other in media.others] == ["yuvj420p", "yuv420p", "gray", "gray"]
+
+
+def test_what_ffprobe_does_not_say(tmp_path: Path) -> None:
+    """A stream of no number is no item's; one of no size or format is still its item's."""
+    whole = Item(1, (SIZE, heif.clap(50, 1, 30, 1, 0, 1, 0, 1)))
+    source = held(tmp_path, heif.heif([whole]))
+    streams = [
+        {"index": 0, "codec_type": "video"},
+        {"index": 1, "id": "0x1", "codec_type": "video"},
+    ]
+    said = json.dumps({"streams": streams, "format": {"tags": {"major_brand": "avif"}}})
+    capture = Mock(return_value=subprocess.CompletedProcess([], 0, said, ""))
+    video = read(source, Mock(capture=capture)).video
+    assert video is not None
+    assert video.still is not None
+    assert video.still.colour == Layer((Tile(1, 1),), 0, 0, "")
+
+
+@pytest.mark.parametrize("sized", [True, False])
+def test_a_grid_of_one_tile(tmp_path: Path, *, sized: bool) -> None:
+    """Whole where its size is its tiles'; ffprobe's size for it, none where it says none."""
+    clap = heif.clap(50, 1, 30, 1, 0, 1, 0, 1)
+    source = held(tmp_path, heif.heif([Item(1, (SIZE, clap), kind=b"grid")]))
+    size = {"width": 64, "height": 48, "coded_width": 64, "coded_height": 48} if sized else {}
+    group = {
+        "id": "0x1",
+        "streams": [{"index": 0}],
+        "components": [{**size, "subcomponents": [{"stream_index": 0}]}],
+    }
+    stream = {"index": 0, "id": "0x2", "codec_type": "video", "pix_fmt": "gray"}
+    shape = {"tags": {"major_brand": "avif"}}
+    said = json.dumps({"streams": [stream], "stream_groups": [group], "format": shape})
+    capture = Mock(return_value=subprocess.CompletedProcess([], 0, said, ""))
+    video = read(source, Mock(capture=capture)).video
+    assert video is not None
+    assert video.still is not None
+    laid = Layer((Tile(0, 2),), *((64, 48) if sized else (0, 0)), "gray", whole=sized)
+    assert video.still.colour == laid
 
 
 def test_a_sequences_tracks_come_after_its_items(tmp_path: Path) -> None:
@@ -555,14 +621,17 @@ def test_a_file_whose_boxes_cannot_be_read_is_told(tmp_path: Path) -> None:
     assert video.notes == ()
 
 
+@pytest.mark.parametrize("levels", ["tv", ""])
 @pytest.mark.parametrize("profiled", [False, True])
-def test_a_greys_profile_under_an_alpha_is_told(tmp_path: Path, *, profiled: bool) -> None:
+def test_a_greys_profile_under_an_alpha_is_told(
+    tmp_path: Path, *, profiled: bool, levels: str
+) -> None:
     source = held(
         tmp_path,
         heif.heif([Item(20, (SIZE,)), Item(23, (SIZE, heif.aux()))], [(b"auxl", 23, (20,))]),
     )
     icc = {"side_data_list": [{"side_data_type": "ICC Profile"}]} if profiled else {}
-    said = told(color_transfer="bt709", color_space="bt470bg", color_range="tv", **icc)
+    said = told(color_transfer="bt709", color_space="bt470bg", color_range=levels, **icc)
     said = said.replace("yuv420p", "gray")
     capture = Mock(return_value=subprocess.CompletedProcess([], 0, said, ""))
     video = read(source, Mock(capture=capture)).video
@@ -634,6 +703,15 @@ def test_a_transparent_ones_graph() -> None:
         f"[0:1]{UNTURNED},{LEVEL},{clock},format=gray,{LEVEL}[ha]",
         f"[hc][ha]{MERGED.format(1, 2, 'yuva420p')}{OWN}[v]",
     ]
+    assert ",format=gray9le," in text(still, "yuva420p9le")[1]
+    described = text(replace(still, described=True), "yuva420p")[3]  # with its profile
+    assert described == (f"[0:0]{UNTURNED},scale=60:100:flags=neighbor,format=yuva420p[icc]")
+    parted = replace(
+        still, colour=layer(0, form="yuv422p")
+    )  # its colours made whole, without alpha
+    assert text(parted, "yuva444p")[0] == (
+        f"[0:0]{UNTURNED},format=yuv444p,{clock},format=yuv444p,{LEVEL}[hc]"
+    )
     # multiplied, its alpha a YUV's luma of another size
     alpha = replace(layer(1, form="yuv420p10le"), height=30)
     given = replace(still, alpha=alpha, multiplied=True, changes=())

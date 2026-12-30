@@ -196,9 +196,8 @@ def _number(data: bytes, at: int, size: int, *, signed: bool = False) -> int:
     """The number in the ``size`` bytes of ``data`` from ``at``; refused where it is cut."""
     held = data[at : at + size]
     if len(held) < size:
-        msg = f"a box cut at {len(data)} bytes"
-        raise ValueError(msg)
-    return int.from_bytes(held, "big", signed=signed)
+        raise ValueError
+    return int.from_bytes(held, signed=signed)
 
 
 def _meta(file: BinaryIO) -> bytes | None:
@@ -228,8 +227,7 @@ def _boxes(data: bytes) -> Iterator[tuple[bytes, bytes]]:
             size, head = _number(data, at + _HEADER, 8), _LONG
         size = size or left  # to the end
         if not head <= size <= left:
-            msg = f"a box's size: {size}"
-            raise ValueError(msg)
+            raise ValueError
         yield data[at + 4 : at + _HEADER], data[at + head : at + size]
         at += size
 
@@ -238,17 +236,14 @@ def _items(meta: bytes) -> _Items:
     """What ``meta`` says of its items."""
     items = _Items()
     for kind, body in _boxes(meta):
-        match kind:
-            case b"pitm":
-                items.main = _number(body, 4, _wide(body))
-            case b"iinf":
-                items.kinds = _kinds(body)
-            case b"iref":
-                items.links = list(_links(body))
-            case b"iprp":
-                _properties(items, body)
-            case _:
-                pass
+        if kind == b"pitm":
+            items.main = _number(body, 4, _wide(body))
+        elif kind == b"iinf":
+            items.kinds = _kinds(body)
+        elif kind == b"iref":
+            items.links = list(_links(body))
+        elif kind == b"iprp":
+            _properties(items, body)
     return items
 
 
@@ -337,18 +332,21 @@ def _crop(size: tuple[int, int], body: bytes) -> Crop | None:
     )
     if 0 in {wd, hd, xd, yd}:
         return None
-    (left, width) = _span(size[0], Fraction(w, wd), Fraction(x, xd))
-    (top, height) = _span(size[1], Fraction(h, hd), Fraction(y, yd))
-    inside = left >= 0 and top >= 0 and left + width <= size[0] and top + height <= size[1]
-    if not inside or width < 1 or height < 1 or (width, height) == size:
+    across = _span(size[0], Fraction(w, wd), Fraction(x, xd))
+    down = _span(size[1], Fraction(h, hd), Fraction(y, yd))
+    if across is None or down is None:
         return None
-    return Crop(width, height, left, top)
+    (left, width), (top, height) = across, down
+    return None if (width, height) == size else Crop(width, height, left, top)
 
 
-def _span(whole: int, length: Fraction, off: Fraction) -> tuple[int, int]:
-    """Where ``length``, ``off`` the middle of ``whole``, begins, and its whole pixels."""
+def _span(whole: int, length: Fraction, off: Fraction) -> tuple[int, int] | None:
+    """Where ``length``, ``off`` the middle of ``whole``, begins, and its whole pixels.
+
+    None of nothing, or outside.
+    """
     first = Fraction(whole - 1, 2) + off - (length - 1) / 2
     after = whole - 1 - (first + length - 1)
-    if first < 0 or after < 0:
-        return -1, 0
+    if length < 1 or first < 0 or after < 0:
+        return None
     return int(first), whole - int(first) - int(after)
