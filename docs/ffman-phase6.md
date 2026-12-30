@@ -4702,6 +4702,7 @@ tests with 6.8.3's converters.*
       and unseen: every deep transparent picture was wrong. Laid by `maskedmerge` in 16 bits (decisions.md).*
   - [x] a deep opaque picture (a 16-bit PNG, a 12-bit 4:4:4) written in 8 or 10 bits between blurred bars.
   - [x] a 10-bit still's halved colours halved twice there.
+  - [x] a deep grey's white a code lower after an effect in light or between blurred bars (`widened`).
 - [ ] A burned line's place over a transparent picture is found by the colours hidden under its clear part:
       two pictures seen alike, black and white hidden, have it at two heights (`burn.py`, `_bar`): older than the
       soft edges' box, whose review found it, and the next.

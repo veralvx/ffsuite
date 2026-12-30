@@ -241,6 +241,19 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     "fit-blurred-deep-rgb": lambda: _resized(
         "fit", "auto", video=replace(VIDEO, pix_fmt="gbrp10le")
     ),
+    "fit-blurred-deep-rgb-16": lambda: _resized(
+        "fit", "auto", video=replace(VIDEO, pix_fmt="gbrp16le")
+    ),
+    "fit-blurred-deep-grey-clear": lambda: _resized(
+        "fit", "auto", video=replace(DEEP_GREY, pix_fmt="ya16be"), clear=True
+    ),
+    "fit-blurred-clear-422": lambda: _resized(
+        "fit", "auto", video=replace(CLEAR, pix_fmt="yuva422p"), clear=True
+    ),
+    "fit-blurred-deep-440": lambda: _resized(
+        "fit", "auto", video=replace(PQ, pix_fmt="yuv440p12le")
+    ),
+    "fit-blurred-deep-semi": lambda: _resized("fit", "auto", video=replace(PQ, pix_fmt="p012le")),
     "fit-blurred-deep-grey": lambda: _resized("fit", "auto", video=DEEP_GREY),
     # and where it is right
     "fit-blurred-deep-halved": lambda: _resized(

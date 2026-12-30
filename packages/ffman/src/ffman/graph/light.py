@@ -14,7 +14,7 @@ from fractions import Fraction
 from typing import Final
 
 from ffman.graph import Filter, Labels, Open
-from ffman.graph.source import packed
+from ffman.graph.source import packed, widened
 from ffman.media.probe import UNSAID, Video
 
 _IMAGE_CODECS: Final = frozenset(
@@ -160,6 +160,7 @@ def to_light(video: Video, *, clear: bool, padded: tuple[Filter, ...] = ()) -> t
     if clear:
         weighed = Filter("premultiply", (("inplace", "1"),))
         return (
+            *widened(video),
             coded,
             *padded,
             WEIGHED,
@@ -168,7 +169,14 @@ def to_light(video: Video, *, clear: bool, padded: tuple[Filter, ...] = ()) -> t
             STRAIGHT,
             weighed,
         )
-    return (*packed(video), coded, *padded, undone, Filter("format", ("gbrpf32le",)))
+    return (
+        *packed(video),
+        *widened(video),
+        coded,
+        *padded,
+        undone,
+        Filter("format", ("gbrpf32le",)),
+    )
 
 
 def from_light(video: Video, *, clear: bool) -> tuple[Filter, ...]:

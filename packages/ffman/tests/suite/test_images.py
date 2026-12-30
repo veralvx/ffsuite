@@ -220,23 +220,55 @@ def test_a_transparent_picture_is_laid_over_its_blurred_bars(
 
 @pytest.mark.ffmpeg
 @pytest.mark.usefixtures("here")
-@pytest.mark.parametrize("pix", ["rgb48be", "gray16be"])
-def test_a_deep_picture_keeps_its_depth_between_blurred_bars(
-    capsys: pytest.CaptureFixture[str], pix: str
+@pytest.mark.parametrize("size", [("96", "48"), ("90", "90")], ids=["as-it-is", "scaled"])
+@pytest.mark.parametrize(
+    "pix",
+    [
+        *("gbrp", "gbrp10le", "gbrp12le", "gbrp16le", "gray10le", "gray12le", "gray16le"),
+        *("yuv420p", "yuv420p12le", "yuv422p12le", "yuv444p12le", "yuv444p16le", "yuv420p10le"),
+        *("rgba", "gbrap", "gbrap12le", "gbrap16le", "ya8"),
+        *("yuva420p", "yuva422p", "yuva444p", "yuva420p10le", "yuva422p12le", "yuva444p16le"),
+    ],
+)
+def test_an_opaque_picture_is_as_it_was_between_blurred_bars(
+    capsys: pytest.CaptureFixture[str], pix: str, size: tuple[str, str]
 ) -> None:
-    """``overlay`` holds no RGB or grey past 8 bits: a ramp of 160 codes in one of 8 came out flat."""
-    ramp = np.repeat(
-        np.arange(30_000, 30_160, dtype=">u2")[:, None], 200 * (1 + 2 * (pix[0] == "r"))
-    )
-    _ = Path("c.raw").write_bytes(ramp.tobytes())
-    how = ("-f", "rawvideo", "-pix_fmt", pix, "-s", "200x160", "-i", "c.raw")
-    _ = tool(*GEN, *how, "-frames:v", "1", "c.png")
-    sized = ("-w", "240", "-H", "160", "--bblur", "3", "-o", "o.png", "-y")
-    assert ff(capsys, "-i", "c.png", *sized)[0] == 0
-    asked = ("-f", "rawvideo", "-pix_fmt", "gray16le", "-")
-    seen = np.frombuffer(raw("ffmpeg", "-v", "error", "-i", "o.png", *asked), "<u2")
-    middle = seen.reshape(160, 240)[8:152, 120].astype(int)
-    assert len(np.unique(middle)) > 100
+    """Every code of noise is its resize's without them, in its place; and the bars are opaque."""
+    codes = np.random.default_rng(2).integers(0, 65536, (48, 64, 4), dtype="<u2")
+    codes[..., 3] = 65535
+    _ = Path("c.raw").write_bytes(codes.tobytes())
+    how = ("-f", "rawvideo", "-pix_fmt", "rgba64le", "-s", "64x48", "-i", "c.raw")
+    _ = tool(*GEN, *how, "-pix_fmt", pix, "-c:v", "ffv1", "c.mkv")
+
+    def seen(bars: str, kept: str) -> bytes:
+        sized = ("-w", size[0], "-H", size[1], "--bblur", bars, "-o", "o.mkv", "-y")
+        assert ff(capsys, "-i", "c.mkv", *sized)[0] == 0
+        return raw("ffmpeg", "-v", "error", "-i", "o.mkv", "-vf", kept, "-f", "rawvideo", "-")
+
+    # 64x48 at 16, or 90x68 in 90: from 11, or 10 where a chroma is for two rows
+    picture = "crop=64:48:16:0" if size[0] == "96" else "crop=90:66:0:12"
+    assert seen("2", picture) == seen("0", picture)
+    if pix.startswith(("yuva", "gbrap", "ya", "rgba")):
+        alphas = np.frombuffer(seen("2", "format=ya8,format=ya8"), np.uint8)[1::2]
+        assert alphas.min() == 255
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("how", [("--bblur", "2"), ("--vfx", "blur"), ("--vfx", "halation")])
+@pytest.mark.parametrize(("pix", "white"), [("gray10le", 1023), ("gray12le", 4095)])
+def test_a_deep_grey_s_white_stays_white(
+    capsys: pytest.CaptureFixture[str], pix: str, white: int, how: tuple[str, str]
+) -> None:
+    """Widened by zeros it was a code lower."""
+    _ = Path("c.raw").write_bytes(np.full((48, 64), white, dtype="<u2").tobytes())
+    given = ("-f", "rawvideo", "-pix_fmt", pix, "-s", "64x48", "-i", "c.raw")
+    _ = tool(*GEN, *given, "-c:v", "ffv1", "c.mkv")
+    sized = ("-w", "96", "-H", "48") if how[0] == "--bblur" else ()
+    assert ff(capsys, "-i", "c.mkv", *sized, *how, "-o", "o.mkv", "-y")[0] == 0
+    asked = ("-f", "rawvideo", "-pix_fmt", pix, "-")
+    seen = np.frombuffer(raw("ffmpeg", "-v", "error", "-i", "o.mkv", *asked), "<u2")
+    assert (seen.min(), seen.max()) == (white, white)
 
 
 @pytest.mark.ffmpeg

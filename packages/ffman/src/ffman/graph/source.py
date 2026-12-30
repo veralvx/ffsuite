@@ -41,6 +41,7 @@ _PADDED: Final = re.compile(
     r"(yuv[aj]?444p|(?:yuva?444p|gbra?p|gray|ya)(?:9|1[0246])|rgb48)([bl]e)?"
 )
 _SHARED: Final = re.compile(r"(?<=[vaj])4[1-4][0-4](?=p)")  # how many colours for its pixels
+_CLEAR_YUV: Final = re.compile(r"yuva4\d\dp")
 LEVEL: Final = Filter("setparams", (("range", "pc"), ("colorspace", "unknown")))
 # a format with an alpha, its name without one (libavutil/pixdesc.c); a packed one's by its depth
 _NO_ALPHA: Final = (("yuva4", "yuv4"), ("gbrap", "gbrp"), ("ya8", "gray"), ("ya", "gray"))
@@ -101,7 +102,7 @@ def full_range(video: Video) -> bool:
     An RGB's do too, but its YUV is limited unless asked.
     """
     said = video.color_range == "pc" or video.pixels.startswith("yuvj")
-    return said and _RGB.search(video.pixels) is None
+    return said and not is_rgb(video)
 
 
 def deep(video: Video) -> bool:
@@ -116,7 +117,34 @@ def rgb(video: Video) -> str:
 
 def opaque(video: Video) -> tuple[Filter, ...]:
     """The source's own frames made ``rgb``, their alpha gone."""
-    return (*packed(video), Filter("format", (rgb(video),)))
+    return (*packed(video), *widened(video), Filter("format", (rgb(video),)))
+
+
+def widened(video: Video) -> tuple[Filter, ...]:
+    """The step from its own depth to an RGB of 16 bits; none where straight to it is exact.
+
+    Straight, swscale fills with zeros the lower bits of a deep grey, and of a YUV's alpha: white or
+    opaque, 255 of 255 is 65280 of 65535 (9.0.2; measured). In 16 bits of its own kind it is whole.
+    """
+    if video.pixels.startswith("gray") and 8 < depth(video) < 16:  # noqa: PLR2004 -- bits
+        return (Filter("format", ("gray16le",)),)
+    clear = _CLEAR_YUV.match(video.pixels)
+    return () if clear is None else (Filter("format", (f"{clear[0]}16le",)),)
+
+
+def is_grey(video: Video) -> bool:
+    """Whether it holds a luma alone, or that and an alpha."""
+    return video.pixels.startswith(("gray", "ya"))
+
+
+def is_rgb(video: Video) -> bool:
+    """Whether its codes are red, green and blue's, or a palette's: a camera's raw mosaic's too."""
+    return _RGB.search(video.pixels) is not None
+
+
+def halved_down(video: Video) -> bool:
+    """Whether a chroma is for two rows, not across alone (``halved``)."""
+    return video.pixels.startswith("p0") or "420" in video.pixels
 
 
 def grey(video: Video) -> tuple[Filter, ...]:

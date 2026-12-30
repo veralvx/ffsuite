@@ -1,4 +1,4 @@
-[0:v:0]format=gbrap16le,setparams=alpha_mode=premultiplied,zscale=transferin=bt709:transfer=linear,format=gbrapf32le,setparams=alpha_mode=straight,premultiply=inplace=1,split[ha][hb]
+[0:v:0]format=yuva420p16le,format=gbrap16le,setparams=alpha_mode=premultiplied,zscale=transferin=bt709:transfer=linear,format=gbrapf32le,setparams=alpha_mode=straight,premultiply=inplace=1,split[ha][hb]
 [hb]gblur=sigma=4.5:sigmaV=4.5:steps=6:planes=5,split[hd][he]
 [hd]colorchannelmixer=ar=1:aa=0[hf]
 [he]colorchannelmixer=ag=0.264705882:aa=0[hg]
