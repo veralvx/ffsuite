@@ -323,6 +323,7 @@ def _conv(case_id: str, *args: str) -> Case:
     return Case(case_id, ("convert", "--dry-run", *args))
 
 
+_LARGE: Final = ("-w", "640")  # rows enough for the CRT's lines
 _EFFECTS: Final = (
     "blur", "pixelate", "invert", "chromatic-aberration", "halation", "vhs", "dither", "crt",
 )  # fmt: skip
@@ -710,6 +711,18 @@ def _effects() -> list[Case]:
         *cases,
         _conv("vfx/vhs-hd", "-i", "hd.mp4", "--vfx", "vhs"),
         _conv("vfx/crt-hd", "-i", "hd.mp4", "--vfx", "crt"),
+        _conv("vfx/crt-lines-hdr", "-i", "hdr.mp4", *_LARGE, "--vfx", "crt"),
+        _conv("vfx/crt-lines-clear", "-i", "clear.mkv", *_LARGE, "--vfx", "crt"),
+        _conv(
+            "vfx/crt-lines-clear-dither",
+            "-i",
+            "clear.mkv",
+            *_LARGE,
+            "--vfx",
+            "dither",
+            "--vfx",
+            "crt",
+        ),
         _conv("vfx/datamosh", "-i", "cuts.mp4", "--vfx", "datamosh"),
         _conv("vfx/datamosh-heal", "-i", "cuts.mp4", "--vfx", "datamosh:0.5"),
         _conv("vfx/datamosh-shaped", "-i", "shaped.mkv", "--vfx", "datamosh"),

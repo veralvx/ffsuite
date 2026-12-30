@@ -61,13 +61,10 @@ Moved from that run-book; nixos-config's own couplings stay there.
 19. geq's float output is still not clamped (an HDR mosaic's light goes past 1; this list said it
     was, to [0, 1]: no release since 5.1, the first with floats, does), its `psum` still a sum in doubles that goes on mirrored past the edge, and
     pixelize still takes no floats, a block of 1024 at most, `mode=max`:
-    `python3 .agents/skills/vfx-pixelate/scripts/measure.py` measures them; a looped generated
-    source blended in still keeps frames and timestamps; CRT-Royale's beam defaults still
-    0.02-0.3, power 1/3, geometry flat.
+    `python3 .agents/skills/vfx-pixelate/scripts/measure.py` measures them.
 20. MAX_AUTO_THREADS still 16 in libavcodec and libavutil (else `media/run.py`'s threshold
     moves); ffv1enc still starts at 2x2 slices; vp9_set_row_mt still needs GOOD in one pass.
-21. gblur's steps still 1-6 (6 the most accurate); lutrgb still takes 16-bit val
-    (`effects/crt.py`); gblur's vector code still breaks on
+21. gblur's steps still 1-6 (6 the most accurate); gblur's vector code still breaks on
     small pictures (`outpaced`: else drop it; the same script shows it); ffmpeg's
     pixel formats, a test's (`graph/source.py`); color_transfer still 'iec61966-2-1' for sRGB in ffprobe.
 22. the dependency groups' pins and uv's `required-version` (`pyproject.toml`) set to the new
@@ -147,3 +144,9 @@ Moved from that run-book; nixos-config's own couplings stay there.
     mean, but of a side's only two not (`_paired`), and `unpremultiply` still leaves as it is what it is to
     divide by 0 or by all (`vf_premultiply.c`): `test_scripts.py` measures each. libjxl's
     and exr's are still the only decoders that say `AVALPHA_MODE_PREMULTIPLIED` (`graph/source.py`, `_MULTIPLIED`).
+40. for `--vfx crt` (`effects/crt.py`): zimg's 1 is still 100 nits of PQ's and HLG's light, its white 2.03
+    (`graph/light.py`, `white`, `most`); `blend`'s `addition` still gives floats no more than 1 (`blend_modes.c`: else
+    the peak's gain could go), exposure still at most 3 stops, swscale still makes a float 8 bits through 16, taking its
+    256th (`_placed`), a second input of one frame is still held under the first's, and `geq` still takes the format of
+    what follows: `python3 .agents/skills/vfx-crt/scripts/measure.py` measures the zscale, `blend`, swscale and `geq`,
+    and `test_crt.py` the outcome.

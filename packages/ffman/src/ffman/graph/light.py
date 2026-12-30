@@ -44,6 +44,8 @@ _OWN: Final = HDR | {_SRGB, "bt470m", "bt470bg", "linear", "log100", "log316"}
 # (vf_zscale.c, n9.0.2; measured: a grey's edge came out white): said to be weighed, they are left
 _LEFT: Final = Filter("setparams", (("alpha_mode", "premultiplied"),))
 _STRAIGHT: Final = Filter("setparams", (("alpha_mode", "straight"),))
+# colours weighed by their alpha, their own again, for a zscale after
+UNWEIGHED: Final = (Filter("unpremultiply", (("inplace", "1"),)), _LEFT)
 
 STEPS: Final = 6  # gblur's most, its nearest to a Gaussian (decisions.md: Blurs review)
 _LEAST: Final = (
@@ -137,6 +139,16 @@ def curve(video: Video) -> str:
     return tag if tag in _OWN else _DISPLAY
 
 
+def white(video: Video) -> float:
+    """White's light, as ``to_light`` leaves it: 1, or graphics' on an HDR picture."""
+    return WHITE * most(video) if curve(video) in HDR else 1
+
+
+def most(video: Video) -> int:
+    """What no light of ``to_light``'s is past: 1, or an HDR's 100, PQ's 10,000 nits (HLG's 10)."""
+    return 100 if curve(video) in HDR else 1
+
+
 def to_light(video: Video, *, clear: bool, padded: tuple[Filter, ...] = ()) -> tuple[Filter, ...]:
     """The picture as light: linear RGB in floats.
 
@@ -167,6 +179,5 @@ def from_light(video: Video, *, clear: bool) -> tuple[Filter, ...]:
     said = "unknown" if tag is None or tag in UNSAID else tag
     named = () if said == curve(video) else (Filter("setparams", (("color_trc", said),)),)
     if clear:
-        unweighed = Filter("unpremultiply", (("inplace", "1"),))
-        return (unweighed, _LEFT, redone, coded, _STRAIGHT, *named)
+        return (*UNWEIGHED, redone, coded, _STRAIGHT, *named)
     return (redone, coded, *named)

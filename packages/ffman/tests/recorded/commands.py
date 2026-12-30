@@ -812,6 +812,7 @@ JOBS: Final[dict[str, _Job]] = {
     "blur-low-enough": _j("-i", "v.mp4", *("-w", "640", "-H", "18"), "--vfx", "vhs"),
     "blur-low-many-cores": _j("-i", "v.mp4", *("-w", "640", "-H", "32"), "-b", cores=31),
     "blur-low-enough-many-cores": _j("-i", "v.mp4", *("-w", "640", "-H", "34"), "-b", cores=32),
+    "crt-narrow": _j("-i", "v.mp4", *("-w", "16"), "--vfx", "crt"),
     "narrow-unblurred": _j("-i", "v.mp4", *("-w", "16"), "--vfx", "invert"),
     "narrow-fit": _j("-i", "v.mp4", *("-w", "16", "-H", "90")),
     "mosh-blurred-narrow": _j(

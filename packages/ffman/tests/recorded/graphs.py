@@ -53,6 +53,12 @@ def _effects(
     )
 
 
+def _dithered(size: tuple[int, int], *specs: str, video: Video) -> Graph:
+    """The dither, its palette a second input, and ``specs`` over a transparent picture."""
+    fx = Effects(parse_specs(["dither", *specs]), Frame.resized(*size, video, clear=True), Labels())
+    return chain(fx, START, restore=False, palette="1:v").close("v")
+
+
 def _all() -> Graph:
     """Every effect, its stages in order: the subtitles after the tape, the format given back."""
     stamp = Stamp("cam.ass", "fonts")
@@ -189,6 +195,20 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     "crt": lambda: _effects(SMALL, "crt"),
     "crt-720": lambda: _effects((960, 720), "crt"),
     "crt-hd": lambda: _effects(HD, "crt"),
+    "crt-of-as-many-rows": lambda: _effects((320, 240), "crt"),
+    "crt-out-of-step": lambda: _effects((640, 481), "crt"),
+    "crt-anamorphic": lambda: _effects((720, 480), "crt", sar=Fraction(32, 27)),
+    "crt-hdr": lambda: _effects(HD, "crt", video=PQ),
+    "crt-image": lambda: _effects(HD, "crt", video=replace(VIDEO, codec="png", pix_fmt="rgb24")),
+    "crt-image-clear": lambda: _effects(
+        HD, "crt", video=replace(CLEAR, codec="png", pix_fmt="rgba")
+    ),
+    "crt-image-small": lambda: _effects(
+        SMALL, "crt", video=replace(VIDEO, codec="png", pix_fmt="rgb24")
+    ),
+    "crt-clear": lambda: _effects(HD, "crt", video=CLEAR),
+    "crt-clear-small": lambda: _effects(SMALL, "crt", video=CLEAR),
+    "crt-clear-dithered": lambda: _dithered((640, 480), "crt", video=CLEAR),
     "every-effect": _all,
     "dither-palette": _palette,
     "gif-once": lambda: gif_tail(START, "once", Labels()).close("v"),

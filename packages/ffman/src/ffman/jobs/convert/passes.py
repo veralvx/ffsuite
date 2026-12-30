@@ -35,7 +35,7 @@ from ffman.subs import hdr
 from ffman.values import is_num
 
 # the effects with a gblur
-_BLURRING: Final = frozenset({"blur", "halation", "vhs"})
+_BLURRING: Final = frozenset({"blur", "halation", "vhs", "crt"})
 
 
 def source(video: Video) -> Open:
