@@ -36,6 +36,8 @@ PACKED: Final = Filter("format", ("rgb48le",))
 _LOSSY: Final = "gbrap16le"
 # four planes, the last an alpha: its depth and byte order
 PLANES: Final = re.compile(r"(?:yuva4\d\dp|gbrap)((?:9|1[0246])le|)$")
+# what pad takes of more than 8 bits, little-endian alone (libavfilter/drawutils.c, 9.0.2; measured)
+_PADDED: Final = re.compile(r"((?:yuva?4\d\dp|gbra?p|gray|ya)(?:9|1[0246])|rgb48)[bl]e")
 LEVEL: Final = Filter("setparams", (("range", "pc"), ("colorspace", "unknown")))
 # a format with an alpha, its name without one (libavutil/pixdesc.c); a packed one's by its depth
 _NO_ALPHA: Final = (("yuva4", "yuv4"), ("gbrap", "gbrp"), ("ya8", "gray"), ("ya", "gray"))
@@ -155,6 +157,15 @@ def without_alpha(video: Video) -> tuple[Filter, ...]:
 def planar(video: Video) -> str:
     """Planar RGB at the source's depth, its alpha kept."""
     return _rgba(video) if transparent(video) else rgb(video)
+
+
+def padded(video: Video, *, odd: bool) -> str:
+    """The format a deep picture is padded in: its own, its bytes as ``pad`` takes them.
+
+    Else planar RGB, as one ``rounded`` (``odd``) already is.
+    """
+    own = None if odd else _PADDED.fullmatch(video.pixels)
+    return planar(video) if own is None else f"{own[1]}le"
 
 
 def held_in(video: Video, *, own: bool = False) -> str:

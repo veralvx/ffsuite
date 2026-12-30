@@ -7,9 +7,10 @@ commands, independent of the code under test. Parameter ids: the bash checks' nu
 from pathlib import Path
 from typing import Final
 
+import numpy as np
 import pytest
 
-from tests.support.media import ff, probe, tool
+from tests.support.media import GEN, ff, probe, raw, tool
 
 FLAGS: Final = "flags=lanczos+accurate_rnd+full_chroma_int"
 
@@ -184,3 +185,27 @@ def test_an_image_makes_a_one_frame_gif(
 ) -> None:  # S219
     assert ff(capsys, "-i", "g.png", "-w", "160", "-o", "one.gif", "-y")[0] == 0
     assert len(fsums(ffmpeg, "one.gif", "-map", "0:v")) == 1
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize(
+    ("pix", "ext"),
+    [(p, "png") for p in ("rgb48be", "rgba64be", "gray16be", "ya16be")] + [("rgba64le", "tif")],
+)
+def test_a_deep_image_keeps_its_depth_between_bars(
+    capsys: pytest.CaptureFixture[str], pix: str, ext: str
+) -> None:
+    """Every sample as it was, of 16 bits: only the bars are new."""
+    codes = np.random.default_rng(1).integers(0, 65536, (32, 48, 4), dtype=np.uint16)
+    held = codes[..., : {"rgb4": 3, "rgba": 4, "gray": 1, "ya16": 2}[pix[:4]]]
+    order = np.dtype(">u2" if pix.endswith("be") else "<u2")
+    _ = Path("deep.raw").write_bytes(held.astype(order).tobytes())
+    how = ("-f", "rawvideo", "-pix_fmt", pix, "-s", "48x32", "-i", "deep.raw")
+    _ = tool(*GEN, *how, "-frames:v", "1", "-update", "1", f"deep.{ext}")
+    sized = ("-w", "48", "-H", "64", "-o", f"o.{ext}", "-y")
+    assert ff(capsys, "-i", f"deep.{ext}", *sized)[0] == 0
+    assert probe("ffprobe", f"o.{ext}", "stream=pix_fmt") == pix
+    asked = ("-f", "rawvideo", "-pix_fmt", pix, "-")
+    seen = np.frombuffer(raw("ffmpeg", "-v", "error", "-i", f"o.{ext}", *asked), order)
+    assert np.array_equal(seen.reshape(64, 48, -1)[16:48], held)

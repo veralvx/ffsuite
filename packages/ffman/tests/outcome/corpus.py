@@ -134,6 +134,7 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
         "h264_mp4toannexb",
     ),  # no duration
     "p.png": (*_PICTURE, "-frames:v", "1"),
+    "deep.png": (*_PICTURE, "-frames:v", "1", "-pix_fmt", "rgba64be"),
     "p.jpg": (*_PICTURE, "-frames:v", "1"),
     "i.avif": (*_PICTURE, "-frames:v", "1", "-c:v", "libaom-av1", "-cpu-used", "8"),
     "clear.png": (*_PICTURE, "-frames:v", "1", "-vf", "format=rgba,colorchannelmixer=aa=0.5"),
@@ -712,6 +713,7 @@ def _effects() -> list[Case]:
         *cases,
         _conv("vfx/vhs-hd", "-i", "hd.mp4", "--vfx", "vhs"),
         _conv("vfx/crt-hd", "-i", "hd.mp4", "--vfx", "crt"),
+        _conv("resize/deep-image", "-i", "deep.png", "-w", "90"),
         _conv("vfx/blur-avif", "-i", "i.avif", "--vfx", "blur", "-o", "x.png"),
         _conv("vfx/crt-lines-hdr", "-i", "hdr.mp4", *_LARGE, "--vfx", "crt"),
         _conv("vfx/crt-lines-clear", "-i", "clear.mkv", *_LARGE, "--vfx", "crt"),

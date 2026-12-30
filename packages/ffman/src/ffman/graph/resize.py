@@ -14,7 +14,7 @@ from typing import Final, Literal
 from ffman.graph import Filter, Labels, Open
 from ffman.graph.light import coded_in, from_light, gaussian, profiled, to_light, with_profile
 from ffman.graph.sizes import Displayed, Target
-from ffman.graph.source import grey, packed, planar, rounded
+from ffman.graph.source import deep, grey, packed, padded, planar, rounded
 from ffman.media.probe import Video
 from ffman.values import decimal
 
@@ -100,7 +100,8 @@ def head(  # noqa: PLR0913 -- the resize, the picture, its labels, where from; t
     source, target = picture.source, picture.target
     size = (str(target.width), str(target.height))
     graph = Open(("0:V:0",)) if start is None else start  # Open(()): unlabelled, for -vf
-    if not picture.moving and rounded(picture.video, target.width, target.height):
+    odd = not picture.moving and rounded(picture.video, target.width, target.height)
+    if odd:
         graph = graph.then(Filter("format", (planar(picture.video),)))
     if source.sar != 1:
         graph = graph.then(Filter("scale", ("iw*sar", "ih", ("flags", SCALER))), _SQUARE)
@@ -113,7 +114,11 @@ def head(  # noqa: PLR0913 -- the resize, the picture, its labels, where from; t
         case "fit" if not blurred_fit(mode, bblur):
             fit = _scaled(target, ("force_original_aspect_ratio", "decrease"), *picture.even)
             pad = Filter("pad", (*size, "(ow-iw)/2", "(oh-ih)/2", ("color", "black")))
-            return graph.then(fit, pad, _SQUARE), None
+            # pad takes no 16-bit PNG's format: ffmpeg would give an image it pads 8 bits (9.0.2)
+            whole = not picture.moving and deep(picture.video)
+            held = padded(picture.video, odd=odd) if whole else None
+            deepened = () if held is None else (Filter("format", (held,)),)
+            return graph.then(fit, *deepened, pad, _SQUARE), None
         case _:  # fit, the borders the picture blurred
             return _blurred_bars(bblur, picture, graph, labels, measure=measure)
 
