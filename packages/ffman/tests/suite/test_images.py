@@ -189,6 +189,29 @@ def test_an_image_makes_a_one_frame_gif(
 
 @pytest.mark.ffmpeg
 @pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("ext", ["tif", "webp", "png", "jpg"])
+@pytest.mark.parametrize("mode", [("fit",), ("cover",), ("stretch",), ("fit", "--bblur", "9")])
+def test_an_images_halved_colours_are_not_halved_again(
+    capsys: pytest.CaptureFixture[str], mode: tuple[str, ...], ext: str
+) -> None:
+    """Two colours of four pixels each, at half the size: still two, however it is written."""
+    codes = np.zeros((64, 96, 3), dtype=np.uint8)
+    codes[:, np.arange(96) % 8 < 4] = (255, 0, 0)
+    codes[:, np.arange(96) % 8 >= 4] = (0, 0, 255)
+    _ = Path("c.raw").write_bytes(codes.tobytes())
+    how = ("-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "96x64", "-i", "c.raw")
+    _ = tool(*GEN, *how, "-frames:v", "1", "-pix_fmt", "yuvj420p", "-q:v", "1", "c.jpg")
+    sized = ("-w", "48", "-H", "32", "--resize-mode", *mode, "-o", f"o.{ext}", "-y")
+    assert ff(capsys, "-i", "c.jpg", *sized)[0] == 0
+    asked = ("-f", "rawvideo", "-pix_fmt", "rgb24", "-")
+    seen = np.frombuffer(raw("ffmpeg", "-v", "error", "-i", f"o.{ext}", *asked), np.uint8)
+    red = seen.reshape(32, 48, 3)[8:24, 8:40, 0].astype(int)
+    assert red[:, ::4].min() > 190
+    assert red[:, 3::4].max() < 60
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
 @pytest.mark.parametrize(
     ("pix", "ext"),
     [(p, "png") for p in ("rgb48be", "rgba64be", "gray16be", "ya16be")] + [("rgba64le", "tif")],

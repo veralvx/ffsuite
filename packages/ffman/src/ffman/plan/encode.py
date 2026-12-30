@@ -113,6 +113,7 @@ _IMAGE: Final[dict[str, tuple[str, ...]]] = {
         "-lossless", "1",
         "-compression_level", "6",
         "-quality", "100",
+        "-pix_fmt", "bgra",  # what it keeps whole: a YUV's colours it takes halved (libwebpenc.c)
     ),
     "libaom-av1": (
         "-crf", "0",
