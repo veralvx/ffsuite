@@ -24,9 +24,12 @@ def is_image(ext: str) -> bool:
     return ext in IMAGE_INPUTS
 
 
-def check_burn_source(in_ext: str, path: str) -> None:
-    """Burning needs a video (bash's overlay, right after probing)."""
-    if is_image(in_ext):
+def check_burn_source(in_ext: str, path: str, *, still: bool) -> None:
+    """Burning needs a video (bash's overlay, right after probing).
+
+    By its name, or a ``still``: a picture put together of a file's streams, whatever its name.
+    """
+    if still or is_image(in_ext):
         refuse(f"--burn-subs needs a video, not an image: {path}")
 
 

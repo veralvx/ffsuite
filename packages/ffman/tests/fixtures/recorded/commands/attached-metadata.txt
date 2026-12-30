@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:described.mkv
+? ffprobe -v error -show_streams -show_stream_groups -show_format -show_chapters -of json -- file:described.mkv
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -v error -nostdin -y -dump_attachment:t:0 $WORK/attached0.cue -i file:described.mkv
 ? ffmpeg -v error -nostdin -y -dump_attachment:t:1 $WORK/attached1.ffmeta -i file:described.mkv

@@ -68,6 +68,44 @@ def test_each_mode() -> None:
     )  # an image keeps odd sizes
 
 
+def test_a_deep_image_is_padded_in_a_format_as_deep() -> None:
+    """``pad`` takes no format a 16-bit PNG has: ffmpeg's own choice was of 8 bits."""
+    fit = f"scale=320:320:force_original_aspect_ratio=decrease:{FLAGS}"
+    pad = "pad=320:320:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]"
+    size = ["-w", "320", "-H", "320"]
+    for pix, held in (
+        *((own, own) for own in ("yuv444p10le", "yuva444p12le", "gbrap16le", "gray16le")),
+        *(("rgb48be", "rgb48le"), ("gray16be", "gray16le"), ("ya16be", "ya16le")),
+        *(("yuv420p10le", "yuv444p10le"), ("yuva422p10le", "yuva444p10le")),  # not halved twice
+        *(("yuvj420p", "yuvj444p"), ("yuva420p", "yuva444p"), ("nv12", "gbrp")),
+        *(("rgba64be", "gbrap16le"), ("x2rgb10le", "gbrp16le"), ("yuv444p10be", "yuv444p10le")),
+    ):
+        assert text(size, moving=False, pix=pix) == f"[0:V:0]{fit},format={held},{pad}", pix
+        assert "format" not in text(size, pix=pix)
+    assert "format" not in text(size, moving=False, pix="rgb24")
+    odd = Picture(
+        Displayed(640, 360, 640, 360, SQUARE),
+        Target(321, 320, None),
+        video("yuv420p10le"),
+        moving=False,
+    )
+    drawn = head("fit", Fraction(0), odd, Labels())[0].close("v").render()
+    assert drawn.count("format=gbrp16le") == 2
+    assert "yuv420p10le" not in drawn
+
+
+def test_an_images_halved_colours_are_whole_once_scaled() -> None:
+    """Else halved again at the size it comes to: a TIFF's, a WebP's."""
+    for mode, after in (("stretch", "setsar=1"), ("cover", "crop=320:320")):
+        size = ["-w", "320", "-H", "320", "-r", mode]
+        assert f":{FLAGS},format=yuv444p,{after}" in text(size, moving=False)
+        assert "format" not in text(size)
+        assert "format" not in text(size, moving=False, pix="rgb48be")
+    blurred = ["-w", "320", "-H", "320", "-b", "20"]
+    assert "format=auto,format=yuv444p,setsar=1" in text(blurred, moving=False)
+    assert "format=auto,format=yuv420p,setsar=1" in text(blurred)
+
+
 def test_non_square_pixels_are_squared_first() -> None:
     assert text(["-w", "320", "-H", "320", "-r", "stretch"], sar=Fraction(32, 27)).startswith(
         f"[0:V:0]scale=iw*sar:ih:{FLAGS},setsar=1,scale=320"

@@ -42,7 +42,9 @@ AUDIO_ENCODERS: Final = {
 FDK_AAC: Final = "libfdk_aac"
 
 # bash's is_image_ext: what reads as a still picture (bmp too, which nothing writes)
-IMAGE_INPUTS: Final = frozenset({"png", "jpg", "jpeg", "webp", "avif", "tif", "tiff", "bmp"})
+IMAGE_INPUTS: Final = frozenset(
+    {"png", "jpg", "jpeg", "webp", "avif", "heic", "heif", "hif", "tif", "tiff", "bmp"}
+)
 # what a picture can be written as, and by which encoder
 IMAGE_ENCODERS: Final = {
     "png": "png",
@@ -111,6 +113,7 @@ _IMAGE: Final[dict[str, tuple[str, ...]]] = {
         "-lossless", "1",
         "-compression_level", "6",
         "-quality", "100",
+        "-pix_fmt", "bgra",  # what it keeps whole: a YUV's colours it takes halved (libwebpenc.c)
     ),
     "libaom-av1": (
         "-crf", "0",

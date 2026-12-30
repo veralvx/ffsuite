@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:raw-slow.h264
+? ffprobe -v error -show_streams -show_stream_groups -show_format -show_chapters -of json -- file:raw-slow.h264
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:raw-slow.h264 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.mkv
 ? ffprobe -v error -select_streams V:0 -show_entries packet=pts_time -of csv=p=0 -- file:raw-slow.h264

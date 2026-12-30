@@ -14,7 +14,7 @@ from typing import Final, Literal
 from ffman.graph import Filter, Labels, Open
 from ffman.graph.light import coded_in, from_light, gaussian, profiled, to_light, with_profile
 from ffman.graph.sizes import Displayed, Target
-from ffman.graph.source import grey, packed, planar, rounded
+from ffman.graph.source import deep, grey, halved, packed, padded, planar, rounded
 from ffman.media.probe import Video
 from ffman.values import decimal
 
@@ -100,20 +100,28 @@ def head(  # noqa: PLR0913 -- the resize, the picture, its labels, where from; t
     source, target = picture.source, picture.target
     size = (str(target.width), str(target.height))
     graph = Open(("0:V:0",)) if start is None else start  # Open(()): unlabelled, for -vf
-    if not picture.moving and rounded(picture.video, target.width, target.height):
+    odd = not picture.moving and rounded(picture.video, target.width, target.height)
+    if odd:
         graph = graph.then(Filter("format", (planar(picture.video),)))
+    # an image's halved colours would be halved again at the size it comes to, by the format of pad
+    # or of the encoder; and a deep one be padded in 8 bits (9.0.2)
+    spread = not (picture.moving or odd) and halved(picture.video)
+    held = (Filter("format", (padded(picture.video),)),) if spread else ()
     if source.sar != 1:
         graph = graph.then(Filter("scale", ("iw*sar", "ih", ("flags", SCALER))), _SQUARE)
     match mode:
         case "stretch":
-            return graph.then(_scaled(target), _SQUARE), None
+            return graph.then(_scaled(target), *held, _SQUARE), None
         case "cover":
             cover = _scaled(target, ("force_original_aspect_ratio", "increase"))
-            return graph.then(cover, Filter("crop", size), _SQUARE), None
+            return graph.then(cover, *held, Filter("crop", size), _SQUARE), None
         case "fit" if not blurred_fit(mode, bblur):
             fit = _scaled(target, ("force_original_aspect_ratio", "decrease"), *picture.even)
             pad = Filter("pad", (*size, "(ow-iw)/2", "(oh-ih)/2", ("color", "black")))
-            return graph.then(fit, pad, _SQUARE), None
+            if deep(picture.video) and not picture.moving:
+                named = planar(picture.video) if odd else padded(picture.video)
+                held = (Filter("format", (named,)),)
+            return graph.then(fit, *held, pad, _SQUARE), None
         case _:  # fit, the borders the picture blurred
             return _blurred_bars(bblur, picture, graph, labels, measure=measure)
 
@@ -139,7 +147,8 @@ def _blurred_bars(
         note = f"--bblur auto: sigma {sigma} for {into} (set it with --bblur N)"
     # the source's format after the blur and after the overlay: overlay's format=auto
     # chose one with an alpha plane otherwise; a paletted one scale never outputs
-    restore = (Filter("format", (video.pix_fmt,)),) if video.pix_fmt not in (None, "pal8") else ()
+    kept = padded(video) if not picture.moving and halved(video) else video.pix_fmt
+    restore = (Filter("format", (kept,)),) if kept not in (None, "pal8") else ()
     back, front, blurred, fitted = (labels.new(n) for n in ("bg", "fg", "bgb", "fgs"))
     own = (labels.new("own"),) if profiled(video) else ()
     ends = (back, front, *own)

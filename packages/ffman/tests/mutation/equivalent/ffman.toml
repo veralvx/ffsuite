@@ -521,3 +521,15 @@ in = "ffman.media.probe.Rational.parse"
 from = "num, found, den = (text or \"\").partition(sep)"
 to = "num, found, den = (text or \"XXXX\").partition(sep)"
 why = "no separator in it either: none is found"
+
+[[equivalent]]
+in = "ffman.jobs.convert.burn.run"
+from = "headed = passes.source(video, labels)"
+to = "headed = passes.source(video, None)"
+why = "labels are a picture's put together, which is refused before (check_burn_source)"
+
+[[equivalent]]
+in = "ffman.media.heif._meta"
+from = "while (left := end - file.tell()) >= _HEADER:"
+to = "while (left := end - file.tell()) > _HEADER:"
+why = "a header with nothing after it holds no picture: none is named either way"

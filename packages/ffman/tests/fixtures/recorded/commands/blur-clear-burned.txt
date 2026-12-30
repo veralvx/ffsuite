@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:clear.mkv
+? ffprobe -v error -show_streams -show_stream_groups -show_format -show_chapters -of json -- file:clear.mkv
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:clear.mkv -map '0:V?' -c:v ffv1 -level 3 -g 1 -slicecrc 1 -color_range pc -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.mkv
 ffman: --bblur auto: sigma 8.2 for 320x180 into 160x284 (set it with --bblur N)

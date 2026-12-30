@@ -245,8 +245,10 @@ def test_output_kind(
 
 def test_burning_and_moshing_need_a_video() -> None:
     with pytest.raises(FfmanError, match=r"^--burn-subs needs a video, not an image: a\.png$"):
-        check_burn_source("png", "a.png")
-    check_burn_source("mp4", "a.mp4")
+        check_burn_source("png", "a.png", still=False)
+    with pytest.raises(FfmanError, match=r"^--burn-subs needs a video, not an image: a\.mp4$"):
+        check_burn_source("mp4", "a.mp4", still=True)
+    check_burn_source("mp4", "a.mp4", still=False)
     with pytest.raises(
         FfmanError, match=r"^--datamosh melts scene cuts: it needs a moving source$"
     ):

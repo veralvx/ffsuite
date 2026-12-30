@@ -1,0 +1,7 @@
+? ffprobe -v error -show_streams -show_stream_groups -show_format -show_chapters -of json -- file:tiled.avif
+? ffprobe -v error -select_streams 0 -read_intervals '%+#1' -show_entries frame=interlaced_frame,top_field_first,color_transfer,color_primaries:frame_side_data=rotation -of json -- file:tiled.avif
+ffman: an ICC profile its tiles have not: left out
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -noautorotate -apply_cropping codec -i file:tiled.avif -filter_complex '[0:0][0:1]xstack=inputs=2:layout=0_0|160_0,transpose=dir=cclock,format=yuv420p,setparams=range=pc:colorspace=unknown[hc];[0:2]sidedata=mode=delete:type=DISPLAYMATRIX,setparams=range=pc:colorspace=unknown,transpose=dir=cclock,format=gray,setparams=range=pc:colorspace=unknown[ha];[hc][ha]mergeplanes=map0s=0:map0p=0:map1s=0:map1p=1:map2s=0:map2p=2:map3s=1:map3p=0:format=yuva420p,setparams=range=pc:colorspace=unknown,scale=160:284:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_int,format=yuva444p,pad=160:284:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1[v]' -map '[v]' -frames:v 1 -update 1 -c:v png $HERE/.ffman.PARTIAL.png
+$ oxipng -q -o max -- $HERE/.ffman.PARTIAL.png
+x.png
+exit 0

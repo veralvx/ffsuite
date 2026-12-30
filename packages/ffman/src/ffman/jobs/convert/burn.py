@@ -41,7 +41,7 @@ def run(o: ConvertOptions, subs: str, runner: Runner) -> None:
     media = read(o.input, runner)
     video = picture_stream(media.video, o.input)
     source = displayed(video, o.input)
-    check_burn_source(ext_of(o.input), o.input)
+    check_burn_source(ext_of(o.input), o.input, still=video.still is not None)
     # decided, and refused, before any work: from the options and the probe
     target = resolve_output(o.input, o.output, in_place=o.in_place, overwrite=o.overwrite)
     out_ext = ext_of(str(target))
@@ -61,7 +61,7 @@ def run(o: ConvertOptions, subs: str, runner: Runner) -> None:
     if size is not None and size.note:
         note(size.note)
     labels = Labels()
-    headed = passes.source(video)
+    headed = passes.source(video, labels)
     clear = render.clear(o, encoded, video, out_ext)
     sized = passes.frame_for(source, size, video, clear=clear)
     check_size(o.effects, sized)

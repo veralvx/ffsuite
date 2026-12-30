@@ -211,6 +211,8 @@ def test_the_corpus_ids_are_unique_and_its_inputs_are_built() -> None:
         "noext",
         "badtoken.json",
         corpus.EVERYTHING,
+        *("grid.heic", "gridclear.avif", "tileclear.avif"),
+        *("multiplied.avif", "crop.avif", "overlay.avif"),
     }
     made |= {p.name for p in corpus.FIXTURES.iterdir()}
     made |= set(corpus.METADATA)  # spec 3.9's files

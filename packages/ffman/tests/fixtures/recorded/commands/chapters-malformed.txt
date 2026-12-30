@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:malformed.flac
+? ffprobe -v error -show_streams -show_stream_groups -show_format -show_chapters -of json -- file:malformed.flac
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:malformed.flac -map '0:V?' -c:v copy -map '0:a?' -c:a libvorbis -q:a 10 -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.ogg
 ffman: the source's chapter comments: malformed.flac:1: a chapter's time is HH:MM:SS.mmm: never: read as ffmpeg reads them

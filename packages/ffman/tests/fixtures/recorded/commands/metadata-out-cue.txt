@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:tagged.mp4
+? ffprobe -v error -show_streams -show_stream_groups -show_format -show_chapters -of json -- file:tagged.mp4
 ffman: the tag 'title': no cue field: left out
 ffman: the tag 'MOOD': no cue field: left out
 ffman: the tag 'major_brand': no cue field: left out

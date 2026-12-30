@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from ffman.errors import refuse
 from ffman.jobs.convert import covers, output, subtitles, tagging
 from ffman.media.paths import ext_of, file_url, read_file, resolve_output
 from ffman.media.probe import read
@@ -18,6 +19,9 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     """A soft subtitle track added, nothing re-encoded (bash's attach)."""
     subs, language = o.add_subs[0], (o.languages[0] if o.languages else None)
     media = read(o.input, runner)
+    if media.video is not None and media.video.still is not None:
+        parts = len(media.video.still.streams)
+        refuse(f"--add-subs copies the picture, but this one is put together of {parts}: {o.input}")
     target = resolve_output(o.input, o.output, in_place=o.in_place, overwrite=o.overwrite)
     out_ext = ext_of(str(target))
     _ = subtitle_codec(out_ext, "srt")  # the container takes text subtitles: before reading them

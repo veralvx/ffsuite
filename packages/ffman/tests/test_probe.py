@@ -197,7 +197,7 @@ def test_read_runs_bashs_ffprobe_command(tmp_path: Path) -> None:
     runner = FakeRunner((FIXTURES / "h264_aac.mp4.json").read_text())
     assert read(str(source), runner).video is not None
     assert runner.argv == [
-        "ffprobe", "-v", "error", "-show_streams", "-show_format", "-show_chapters",
+        "ffprobe", "-v", "error", "-show_streams", "-show_stream_groups", "-show_format", "-show_chapters",
         "-of", "json", "--", f"file:{source}",
     ]  # fmt: skip
 

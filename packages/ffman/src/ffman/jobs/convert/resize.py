@@ -33,7 +33,7 @@ def run(o: ConvertOptions, runner: Runner) -> None:
     check_restorable(o.effects, video, restore=kind is Output.VIDEO)
     encoded = render.encoding(o, runner, media, kind, out_ext)
     labels = Labels()
-    headed = passes.source(video)
+    headed = passes.source(video, labels)
     clear = render.clear(o, encoded, video, out_ext)
     sized = passes.frame_for(source, size, video, clear=clear)
     check_size(o.effects, sized)

@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:pq.mkv
+? ffprobe -v error -show_streams -show_stream_groups -show_format -show_chapters -of json -- file:pq.mkv
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:pq.mkv -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.mkv
 ? ffmpeg -hide_banner -nostdin -i file:pq.mkv -filter_complex '[0:V:0]settb=1/60000,select=isnan(prev_selected_pts)+gt(pts\,prev_selected_pts),scdet,metadata=mode=print:key=lavfi.scd.score:file=-' -f null -
