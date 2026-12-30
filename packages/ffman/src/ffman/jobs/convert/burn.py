@@ -41,7 +41,7 @@ def run(o: ConvertOptions, subs: str, runner: Runner) -> None:
     media = read(o.input, runner)
     video = picture_stream(media.video, o.input)
     source = displayed(video, o.input)
-    check_burn_source(ext_of(o.input), o.input)
+    check_burn_source(ext_of(o.input), o.input, still=video.still is not None)
     # decided, and refused, before any work: from the options and the probe
     target = resolve_output(o.input, o.output, in_place=o.in_place, overwrite=o.overwrite)
     out_ext = ext_of(str(target))
