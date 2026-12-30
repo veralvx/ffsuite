@@ -139,7 +139,9 @@ def head(  # noqa: PLR0913 -- the resize, the picture, its labels, where from; t
     graph = Open(("0:V:0",)) if start is None else start  # Open(()): unlabelled, for -vf
     odd = not picture.moving and rounded(picture.video, target.width, target.height)
     if odd:
-        graph = graph.then(*widened(picture.video), Filter("format", (planar(picture.video),)))
+        graph = graph.then(
+            *widened(picture.video, clear=True), Filter("format", (planar(picture.video),))
+        )
     # an image's halved colours would be halved again at the size it comes to, by the format of pad
     # or of the encoder; and a deep one be padded in 8 bits (9.0.2)
     spread = not (picture.moving or odd) and halved(picture.video)

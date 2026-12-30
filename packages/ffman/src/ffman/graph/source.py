@@ -117,19 +117,20 @@ def rgb(video: Video) -> str:
 
 def opaque(video: Video) -> tuple[Filter, ...]:
     """The source's own frames made ``rgb``, their alpha gone."""
-    return (*packed(video), *widened(video), Filter("format", (rgb(video),)))
+    return (*packed(video), *widened(video, clear=False), Filter("format", (rgb(video),)))
 
 
-def widened(video: Video) -> tuple[Filter, ...]:
+def widened(video: Video, *, clear: bool) -> tuple[Filter, ...]:
     """The step from its own depth to an RGB of 16 bits; none where straight to it is exact.
 
     Straight, swscale fills with zeros the lower bits of a deep grey, and of a YUV's alpha: white or
     opaque, 255 of 255 is 65280 of 65535 (9.0.2; measured). In 16 bits of its own kind it is whole.
+    ``clear``: its alpha is kept.
     """
     if video.pixels.startswith("gray") and 8 < depth(video) < 16:  # noqa: PLR2004 -- bits
         return (Filter("format", ("gray16le",)),)
-    clear = _CLEAR_YUV.match(video.pixels)
-    return () if clear is None else (Filter("format", (f"{clear[0]}16le",)),)
+    own = _CLEAR_YUV.match(video.pixels)
+    return (Filter("format", (f"{own[0]}16le",)),) if clear and own is not None else ()
 
 
 def is_grey(video: Video) -> bool:

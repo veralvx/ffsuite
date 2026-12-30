@@ -160,7 +160,7 @@ def to_light(video: Video, *, clear: bool, padded: tuple[Filter, ...] = ()) -> t
     if clear:
         weighed = Filter("premultiply", (("inplace", "1"),))
         return (
-            *widened(video),
+            *widened(video, clear=True),
             coded,
             *padded,
             WEIGHED,
@@ -171,7 +171,7 @@ def to_light(video: Video, *, clear: bool, padded: tuple[Filter, ...] = ()) -> t
         )
     return (
         *packed(video),
-        *widened(video),
+        *widened(video, clear=False),
         coded,
         *padded,
         undone,
