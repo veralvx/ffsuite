@@ -48,6 +48,12 @@ def profile(icc: bytes) -> bytes:
     return box(b"colr", b"prof", icc)
 
 
+def named(primaries: int, transfer: int, matrix: int, *, whole: bool = True) -> bytes:
+    """``nclx``: H.273's codes; ``whole``, of a full range."""
+    codes = struct.pack(">HHHB", primaries, transfer, matrix, 0x80 * whole)
+    return box(b"colr", b"nclx", codes)
+
+
 def grid(rows: int, columns: int, width: int, height: int) -> bytes:
     """A grid item's own bytes: its tiles are those its ``dimg`` names."""
     return bytes([0, 0, rows - 1, columns - 1]) + struct.pack(">HH", width, height)

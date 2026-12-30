@@ -43,7 +43,7 @@ FDK_AAC: Final = "libfdk_aac"
 
 # bash's is_image_ext: what reads as a still picture (bmp too, which nothing writes)
 IMAGE_INPUTS: Final = frozenset(
-    {"png", "jpg", "jpeg", "webp", "avif", "heic", "heif", "tif", "tiff", "bmp"}
+    {"png", "jpg", "jpeg", "webp", "avif", "heic", "heif", "hif", "tif", "tiff", "bmp"}
 )
 # what a picture can be written as, and by which encoder
 IMAGE_ENCODERS: Final = {

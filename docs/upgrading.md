@@ -154,6 +154,7 @@ Moved from that run-book; nixos-config's own couplings stay there.
     stream and a grid a group, their ids the items' numbers, the items before a sequence's tracks (`mov.c`), and
     ffprobe a tile's `stream_index` within its group; says nothing of `auxl`, `prem` or `clap`'s order, else the boxes
     need not be read; still turns a grid's tiles and the grid, and loses its profile (`ffmpeg_demux.c`,
-    `istg_parse_tile_grid`), else `0:g:0` would do; xstack still drops a frame's profile and colours; there is still no
+    `istg_parse_tile_grid`), else `0:g:0` would do; passes over a grid's `nclx` and gives its
+    EXIF to the group alone; swscale still leaves a limited grey's codes as they are; xstack still drops a frame's profile and colours; there is still no
     `yuva420p12`; and `pad` still takes no big-endian format, nor `rgba64` (`drawutils.c`: `graph/source.py`,
     `padded`): `test_heif.py` and `test_images.py` measure the outcome.

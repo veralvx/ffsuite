@@ -55,6 +55,7 @@ _HEIF: Final = frozenset(
     }
 )
 _ICC: Final = "ICC Profile"  # ffprobe's name for it (libavcodec/packet.c)
+_EXIF: Final = "EXIF metadata"
 _ORIENTED: Final = frozenset({"mjpeg", "png", "tiff", "webp"})  # the decoders that read an EXIF
 # the decoders that mark a frame's fields, their stream saying none (AV_FRAME_FLAG_INTERLACED in
 # libavcodec, 9.0.2): not PNG, whose mark is of its own passes
@@ -277,44 +278,25 @@ def parse(text: str, primary: Primary | None = None) -> Media:
 
 
 def _still(primary: Primary, streams: list[_Json], groups: list[object], others: Video) -> Video:
-    """The picture ``primary`` names, by its first stream; ``others``, the first stream's own.
-
-    ffmpeg gives a stream, or a grid's group, its item's number for an id (``heif_add_stream``,
-    ``mov_parse_tiles``, libavformat/mov.c, n9.0.2). A sequence's tracks, whose numbers are their
-    own, come after the items: the first of a number is the item.
-    """
-    layers: dict[int, Layer] = {}
-    tiles: dict[int | None, Tile] = {}
-    for stream in streams:
-        index, item = _index(stream), _hexed(stream)
-        size = (_int(stream.get("width")) or 0, _int(stream.get("height")) or 0)
-        tiles[index] = Tile(index, item)
-        own = Layer((tiles[index],), *size, _text(stream.get("pix_fmt")) or "")
-        layers[item] = layers.get(item, own)
-    for group in map(_object, groups):
-        members = [tiles.get(_int(_object(s).get("index"))) for s in _list(group.get("streams"))]
-        for grid in map(_object, _list(group.get("components"))):
-            if (made := _grid(grid, members)) is not None:
-                first = layers[made[0].item]
-                size = (_int(grid.get("width")) or 0, _int(grid.get("height")) or 0)
-                whole = size == (_int(grid.get("coded_width")), _int(grid.get("coded_height")))
-                layers[_hexed(group)] = Layer(made, *size, first.pix_fmt, whole=whole)
+    """The picture ``primary`` names, by its first stream; ``others``, the first stream's own."""
+    layers = _layers(streams)
+    coded = {layer.tiles[0].stream: layer for layer in layers.values()}
+    grids = [
+        (_hexed(group), _list(group.get("streams")), _object(grid))
+        for group in map(_object, groups)
+        for grid in _list(group.get("components"))
+    ]
+    for item, members, grid in grids:
+        if (laid := _grid(grid, [_index(_object(s)) for s in members], coded)) is not None:
+            layers[item] = _levelled(laid, item, primary)
     found = pictured(primary, layers, _index(streams[0]))
-    still = found.still
-    if still is None:
+    if (still := found.still) is None:
         return replace(others, notes=found.notes)
     held = next(s for s in streams if _index(s) == still.colour.tiles[0].stream)
-    profiled = any(
-        _object(d).get("side_data_type") == _ICC for d in _list(held.get("side_data_list"))
-    )
-    video, (width, height), notes = _video(held), still.size, found.notes
-    if still.pix_fmt.startswith("gbrap"):
-        video = replace(video, color_space="gbr", color_range="pc")
-        if profiled and still.colour.pix_fmt.startswith("gray"):  # an RGB's now, which it is not of
-            profiled, notes = (
-                False,
-                (*notes, "a grey's ICC profile, under a transparency: left out"),
-            )
+    video, still, notes = _coloured(_video(held), still, primary, _sided(held))
+    if any(item == primary.item and _EXIF in _sided(grid) for item, _, grid in grids):
+        notes = (*notes, "the EXIF of a picture of tiles: left out")
+    width, height = still.size
     return replace(
         video,
         width=width,
@@ -322,22 +304,82 @@ def _still(primary: Primary, streams: list[_Json], groups: list[object], others:
         rotation=None,
         pix_fmt=still.pix_fmt,
         heif=True,
-        still=replace(still, profiled=profiled),
-        notes=notes,
+        still=still,
+        notes=(*found.notes, *notes),
     )
 
 
-def _grid(grid: _Json, members: list[Tile | None]) -> tuple[Tile, ...] | None:
+def _layers(streams: list[_Json]) -> dict[int, Layer]:
+    """Each stream's picture, by its item.
+
+    ffmpeg gives a stream, or a grid's group, its item's number for an id (``heif_add_stream``,
+    ``mov_parse_tiles``, libavformat/mov.c, n9.0.2). A sequence's tracks, whose numbers are their
+    own, come after the items: the first of a number is the item.
+    """
+    layers: dict[int, Layer] = {}
+    for stream in streams:
+        tile = Tile(_index(stream), _hexed(stream))
+        size = (_int(stream.get("width")) or 0, _int(stream.get("height")) or 0)
+        limited = stream.get("color_range") == "tv"
+        own = Layer((tile,), *size, _text(stream.get("pix_fmt")) or "", limited=limited)
+        _ = layers.setdefault(tile.item, own)
+    return layers
+
+
+def _grid(grid: _Json, members: list[int], coded: dict[int, Layer]) -> Layer | None:
     """A grid's tiles, each a stream in its place, named by its place among the group's own."""
     made: list[Tile] = []
     for part in map(_object, _list(grid.get("subcomponents"))):
         at = _int(part.get("stream_index"))
-        tile = members[at] if at is not None and 0 <= at < len(members) else None
-        if tile is None:
+        own = coded.get(members[at]) if at is not None and 0 <= at < len(members) else None
+        if own is None:
             return None
         x, y = (_int(part.get(f"tile_{way}_offset")) or 0 for way in ("horizontal", "vertical"))
-        made.append(replace(tile, x=x, y=y))
-    return tuple(made) or None
+        made.append(replace(own.tiles[0], x=x, y=y))
+    if not made:
+        return None
+    width, height = (_int(grid.get(name)) or 0 for name in ("width", "height"))
+    whole = (width, height) == (_int(grid.get("coded_width")), _int(grid.get("coded_height")))
+    first = coded[made[0].stream]
+    return replace(first, tiles=tuple(made), width=width, height=height, whole=whole)
+
+
+def _levelled(layer: Layer, item: int, primary: Primary) -> Layer:
+    """A grid in the range the file names for it, if it does: its tiles' else."""
+    if item != primary.item or primary.colours is None:
+        return layer
+    return replace(layer, limited=primary.colours.levels == "tv")
+
+
+def _sided(held: _Json) -> set[object]:
+    """The kinds of side data a stream or a grid has."""
+    return {_object(d).get("side_data_type") for d in _list(held.get("side_data_list"))}
+
+
+def _coloured(
+    video: Video, still: Still, primary: Primary, sided: set[object]
+) -> tuple[Video, Still, tuple[str, ...]]:
+    """``video``, its first stream's, in the picture's own colours; what of them is left out."""
+    notes: tuple[str, ...] = ()
+    if primary.kind == "grid":  # what the whole says of its colours, ffmpeg passes over
+        if (says := primary.colours) is not None:
+            video = replace(
+                video,
+                color_primaries=says.primaries,
+                color_transfer=says.transfer,
+                color_space=says.matrix,
+                color_range=says.levels,
+            )
+            still = replace(still, named=True)
+        if primary.profiled and _ICC not in sided:
+            notes = ("an ICC profile its tiles have not: left out",)
+    if still.colour.grey and still.colour.limited:
+        video = replace(video, color_range="pc")  # it is made so
+    if still.pix_fmt.startswith("gbrap"):
+        video = replace(video, color_space="gbr", color_range="pc")
+        if _ICC in sided and still.colour.grey:  # an RGB's now, which it is not of
+            notes = ("a grey's ICC profile, under a transparency: left out",)
+    return video, replace(still, described=not sided.isdisjoint({_ICC, _EXIF})), notes
 
 
 def _index(stream: _Json) -> int:
@@ -422,9 +464,7 @@ def read(path: str, runner: Capturing) -> Media:
     if result.returncode != 0:
         refuse(f"ffprobe cannot read: {path}")
     try:
-        media = parse(result.stdout)
-        if media.video is not None and media.video.heif and (named := primary(path)) is not None:
-            media = parse(result.stdout, named)
+        media = _named(parse(result.stdout), result.stdout, path)
     except ValueError:  # not JSON: bash's jq read nothing from it
         refuse(f"ffprobe cannot read: {path}")
     video = media.video
@@ -444,6 +484,16 @@ def read(path: str, runner: Capturing) -> Media:
         said = {name: _text(frame.get(name)) for name in ("color_transfer", "color_primaries")}
         video = replace(video, **{name: value for name, value in said.items() if value})
     return replace(media, video=video)
+
+
+def _named(media: Media, said: str, path: str) -> Media:
+    """``media``, an AVIF's or a HEIC's picture as its boxes name it."""
+    if media.video is None or not media.video.heif:
+        return media
+    if (named := primary(path)) is not None:
+        return parse(said, named)
+    notes = ("boxes that name no picture: its first alone read",) if media.others else ()
+    return replace(media, video=replace(media.video, notes=notes))
 
 
 def _first_frame(path: str, runner: Capturing, video: Video) -> _Json:

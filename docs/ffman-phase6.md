@@ -4690,10 +4690,12 @@ tests with 6.8.3's converters.*
       decisions, An AVIF or a HEIC put together), by the MIAF and AVIF specifications, libavif's, libheif's and
       ffmpeg's code, and checked against the first two's decodes. Each with a test that fails on the code before it:*
   - [x] the tiles, the alpha (the whole's or each tile's), the crop, the turns once, colours stored multiplied;
-  - [x] what is still left out, an overlay (`iovl`) and an alpha of some tiles alone, said;
+  - [x] what is still left out, an overlay (`iovl`), an alpha of some tiles alone, a grid's own EXIF, said;
+  - [x] a grey of limited range (a 4:0:0 AVIF's) written with black at 16 of 255: older;
   - [x] a `.heic` taken for a video: a PNG refused, an MP4 made of its tiles;
   - [x] a 16-bit PNG, or any image as deep whose format `pad` does not take, written in 8 bits between bars, unsaid:
         older, found on the way.
+  - [x] an image's halved colours halved again at the size it comes to, in a TIFF, a WebP, blurred bars: older.
 - [ ] A burned line's place over a transparent picture is found by the colours hidden under its clear part:
       two pictures seen alike, black and white hidden, have it at two heights (`burn.py`, `_bar`): older than the
       soft edges' box, whose review found it, and the next.

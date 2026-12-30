@@ -3,6 +3,7 @@
 import json
 import struct
 import subprocess
+import time
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -16,7 +17,7 @@ from ffman.graph import Labels
 from ffman.graph.still import assembled
 from ffman.jobs.convert import attach
 from ffman.jobs.convert.options import validate
-from ffman.media.heif import Crop, Mirror, Primary, Turn, primary
+from ffman.media.heif import Colours, Crop, Mirror, Primary, Turn, primary
 from ffman.media.probe import Video, read
 from ffman.media.still import Layer, Still, Tile, pictured
 from ffman.options import CONVERT, parse
@@ -117,6 +118,85 @@ def test_a_box_before_it_is_passed_however_long(tmp_path: Path) -> None:
     assert primary(held(tmp_path, longer)) == found
 
 
+def test_changes_are_in_miafs_order_however_listed_the_first_of_each(tmp_path: Path) -> None:
+    clap = heif.clap(50, 1, 30, 1, 0, 1, 0, 1)
+    listed = (heif.imir(1), heif.irot(3), clap, SIZE, heif.irot(1), heif.imir(0))
+    found = primary(held(tmp_path, heif.heif([Item(1, listed)])))
+    assert found is not None
+    assert found.changes == (Crop(50, 30, 25, 15), Turn(3), Mirror(rows=False))
+    unsized = primary(held(tmp_path, heif.heif([Item(1, (clap,))])))
+    assert unsized is not None
+    assert unsized.changes == ()
+
+
+def test_the_colours_it_names(tmp_path: Path) -> None:
+    icc = heif.profile(b"icc")
+    for boxes, colours, profiled in (
+        ((), None, False),
+        ((icc,), None, True),
+        ((box(b"colr", b"rICC"),), None, True),
+        ((heif.named(1, 13, 0),), Colours("bt709", "iec61966-2-1", "gbr", "pc"), False),
+        ((icc, heif.named(9, 16, 9, whole=False), heif.named(1, 1, 1)),
+         Colours("bt2020", "smpte2084", "bt2020nc", "tv"), True),
+        ((heif.named(2, 3, 99),), Colours("unknown", "unknown", "unknown", "pc"), False),
+    ):  # fmt: skip
+        found = primary(held(tmp_path, heif.heif([Item(1, (SIZE, *boxes))])))
+        assert found is not None
+        assert (found.colours, found.profiled) == (colours, profiled)
+
+
+def test_boxes_of_either_size_and_what_is_past_them(tmp_path: Path) -> None:
+    whole = heif.heif([Item(1, (SIZE, heif.irot(1)))])
+    parts = dict(_parts(whole[_at(whole) + 12 : _at(whole) + _size(whole)]))
+    wide = struct.pack(">I4sQ", 1, b"iprp", len(parts[b"iprp"]) + 16) + parts[b"iprp"]
+    rest = struct.pack(">I4s", 0, b"iprp") + parts[b"iprp"]
+    first = [box(kind, parts[kind]) for kind in (b"pitm", b"iinf")]
+    for last in (wide, rest, wide + b"\0\0\0", wide + bytes(8)):
+        found = primary(held(tmp_path, full(b"meta", *first, last)))
+        assert found == Primary(1, "av01", (Turn(1),), {}, frozenset())
+    for bad in (wide[:7], struct.pack(">I4sQ", 1, b"iprp", 15) + bytes(8), b"\0\0\0\7iprp"):
+        found = primary(held(tmp_path, full(b"meta", *first, bad)))
+        assert (found is None) == (len(bad) > 7)
+
+
+def _at(data: bytes) -> int:
+    return data.index(b"meta") - 4
+
+
+def _size(data: bytes) -> int:
+    return int.from_bytes(data[_at(data) : _at(data) + 4], "big")
+
+
+def _parts(data: bytes) -> list[tuple[bytes, bytes]]:
+    found: list[tuple[bytes, bytes]] = []
+    while data:
+        size = int.from_bytes(data[:4], "big")
+        found.append((data[4:8], data[8:size]))
+        data = data[size:]
+    return found
+
+
+@pytest.mark.parametrize("size", [1 << 40, (1 << 63) + 5, 15])
+def test_a_size_past_the_file_names_none(tmp_path: Path, size: int) -> None:
+    """As it was read, the memory asked for was the size's, not the file's."""
+    whole = heif.heif([Item(1, (SIZE,))])
+    data = struct.pack(">I4sQ", 1, b"meta", size) + whole[_at(whole) + 8 :]
+    assert primary(held(tmp_path, data)) is None
+
+
+def test_an_alpha_is_told_once_however_many_links_name_it(tmp_path: Path) -> None:
+    """Each link read its item's names anew: a file of 1.6 MB took minutes."""
+    name = full(b"auxC", heif.ALPHA[:-1] + b"x" * 200_000)
+    items = [Item(1, (SIZE,)), Item(2, (name,) * 60)]
+    links = [(b"auxl", 2, (n,)) for n in range(1, 5000)]
+    data = held(tmp_path, heif.heif(items, links))
+    began = time.process_time()
+    found = primary(data)
+    assert found is not None
+    assert found.alphas == {}
+    assert time.process_time() - began < 2
+
+
 @pytest.mark.parametrize(
     "data",
     [
@@ -203,7 +283,8 @@ def test_an_alpha_is_found_by_its_item() -> None:
 
 def test_each_tiles_alpha_lies_where_it_does() -> None:
     colour = replace(layer(0, 2), tiles=(Tile(0, 1, 5, 6), Tile(2, 3, 50, 7)), whole=False)
-    layers = {9: colour, 2: layer(1, form="gray"), 4: layer(3, form="gray")}
+    layers = {9: colour, 1: layer(0), 3: layer(2)}
+    layers |= {2: layer(1, form="gray"), 4: layer(3, form="gray")}
     grid = Primary(9, "grid", (), {1: 2, 3: 4}, frozenset())
     found = pictured(grid, layers, 0)
     assert found.still is not None
@@ -215,7 +296,25 @@ def test_each_tiles_alpha_lies_where_it_does() -> None:
     assert some.notes == ("transparency in some of its tiles alone: left out",)
 
 
-@pytest.mark.parametrize(("kind", "layers"), [("iovl", {1: layer(0)}), ("iden", {2: layer(0)})])
+def test_tiles_alphas_of_another_size_are_left_out() -> None:
+    layers = {9: layer(0, 2), 1: layer(0), 3: layer(2), 2: layer(1, form="gray")}
+    layers[4] = replace(layer(3, form="gray"), width=50)
+    found = pictured(Primary(9, "grid", (), {1: 2, 3: 4}, frozenset()), layers, 0)
+    assert found.still is not None
+    assert found.still.alpha is None
+    assert found.notes == ("transparency of another size than its tiles': left out",)
+
+
+def test_a_picture_ffmpeg_makes_no_stream_of_is_told() -> None:
+    found = pictured(replace(ONE, kind="j2k1"), {2: layer(0)}, 0)
+    note = "a picture ffmpeg cannot read (j2k1): another of its file's"
+    assert (found.still, found.notes) == (None, (note,))
+
+
+@pytest.mark.parametrize(
+    ("kind", "layers"),
+    [("iovl", {1: layer(0)}), ("iden", {2: layer(0)}), ("tmap", {}), ("grid", {2: layer(0)})],
+)
 def test_a_picture_made_another_way_is_told(kind: str, layers: dict[int, Layer]) -> None:
     found = pictured(replace(ONE, kind=kind), layers, 0)
     note = f"a picture made of others ({kind}): its first alone read"
@@ -259,6 +358,35 @@ def test_its_format_with_an_alpha(coded: str, held_: str, divided: str) -> None:
     clear = replace(still, alpha=layer(1))
     assert clear.pix_fmt == held_
     assert replace(clear, multiplied=True).pix_fmt == divided
+
+
+@pytest.mark.parametrize(
+    ("form", "changes", "spread"),
+    [
+        ("yuv420p", (Crop(50, 30, 1, 0),), True),
+        ("yuv420p", (Crop(50, 30, 0, 1),), True),
+        ("yuv420p", (Crop(51, 31, 2, 2),), False),  # its odd sides last: each colour under its own
+        ("yuv420p", (Crop(51, 30, 2, 2), Turn(2)), True),
+        ("yuv420p", (Crop(50, 31, 2, 2), Mirror(rows=True)), True),
+        ("yuv420p", (Turn(1), Mirror(rows=True)), False),
+        ("yuv422p10le", (Turn(1),), True),
+        ("yuv422p10le", (Turn(2),), False),
+        ("yuv422p10le", (Mirror(rows=False),), False),
+        ("yuv444p", (Crop(51, 31, 1, 1), Turn(1)), False),
+        ("gray", (Crop(51, 31, 1, 1), Turn(1)), False),
+        ("yuv440p", (Crop(51, 31, 1, 1), Turn(1)), False),
+    ],
+)
+def test_halved_colours_are_made_whole_where_they_would_part_from_their_pixels(
+    form: str, changes: tuple[Turn | Crop | Mirror, ...], *, spread: bool
+) -> None:
+    still = Still(layer(0, form=form), None, multiplied=False, changes=changes)
+    assert still.spread is spread
+    assert (still.pix_fmt == form) is not spread
+    if spread:
+        assert still.pix_fmt == form.replace("420", "444").replace("422", "444")
+        clear = replace(still, alpha=layer(1))
+        assert clear.pix_fmt == still.pix_fmt.replace("yuv", "yuva")
 
 
 # what ffprobe tells of a grid of two tiles and their alpha: streams 0 and 2, 3 and 4
@@ -319,7 +447,7 @@ def test_a_grid_and_its_alpha_probed(tmp_path: Path) -> None:
     assert video is not None
     colour = Layer((Tile(0, 20), Tile(2, 22, 64)), 100, 60, "yuv420p", whole=False)
     alpha = Layer((Tile(3, 23), Tile(4, 24, 64)), 100, 60, "gray", whole=False)
-    assert video.still == Still(colour, alpha, multiplied=False, changes=(Turn(1),), profiled=True)
+    assert video.still == Still(colour, alpha, multiplied=False, changes=(Turn(1),), described=True)
     assert (video.width, video.height, video.rotation, video.pix_fmt) == (60, 100, None, "yuva420p")
     assert (video.color_range, video.color_space, video.color_transfer) == (
         "pc",
@@ -385,6 +513,43 @@ def test_a_grid_with_a_tile_that_is_no_stream_is_none(tmp_path: Path) -> None:
         assert video.notes == ("a picture made of others (grid): its first alone read",)
 
 
+def test_a_grids_own_colours_are_its_tiles(tmp_path: Path) -> None:
+    """ffmpeg passes over them; a plain picture's it gives its stream."""
+    own = (heif.named(9, 16, 9, whole=False), heif.profile(b"icc"))
+    note = "an ICC profile its tiles have not: left out"
+    says = {"color_primaries": "bt709", "color_transfer": "bt709", "color_range": "pc"}
+    icc = {"side_data_list": [{"side_data_type": "ICC Profile"}]}
+    for more, notes in ((says, (note,)), (says | icc, ())):
+        source = held(tmp_path, heif.heif([replace(GRID[0], properties=(SIZE, *own))]))
+        done = subprocess.CompletedProcess([], 0, told(**more), "")
+        video = read(source, Mock(capture=Mock(return_value=done))).video
+        assert video is not None
+        assert video.still is not None
+        assert (video.still.named, video.still.described, video.notes) == (True, not notes, notes)
+        named = (video.color_primaries, video.color_transfer, video.color_space, video.color_range)
+        assert named == ("bt2020", "smpte2084", "bt2020nc", "tv")
+    source = held(tmp_path, heif.heif([Item(20, (SIZE, heif.clap(9, 1, 9, 1, 0, 1, 0, 1), *own))]))
+    done = subprocess.CompletedProcess([], 0, told(**says), "")
+    video = read(source, Mock(capture=Mock(return_value=done))).video
+    assert video is not None
+    assert video.still is not None
+    assert (video.still.named, video.color_primaries, video.notes) == (False, "bt709", ())
+
+
+def test_a_file_whose_boxes_cannot_be_read_is_told(tmp_path: Path) -> None:
+    done = subprocess.CompletedProcess([], 0, told(color_transfer="bt709"), "")
+    video = read(held(tmp_path, b"none"), Mock(capture=Mock(return_value=done))).video
+    assert video is not None
+    assert video.still is None
+    assert video.notes == ("boxes that name no picture: its first alone read",)
+    said = json.dumps({"streams": [{"codec_type": "video", "color_transfer": "bt709"}],
+                       "format": {"tags": {"major_brand": "avif"}}})  # fmt: skip
+    done = subprocess.CompletedProcess([], 0, said, "")
+    video = read(held(tmp_path, b"none"), Mock(capture=Mock(return_value=done))).video
+    assert video is not None
+    assert video.notes == ()
+
+
 @pytest.mark.parametrize("profiled", [False, True])
 def test_a_greys_profile_under_an_alpha_is_told(tmp_path: Path, *, profiled: bool) -> None:
     source = held(
@@ -398,7 +563,7 @@ def test_a_greys_profile_under_an_alpha_is_told(tmp_path: Path, *, profiled: boo
     video = read(source, Mock(capture=capture)).video
     assert video is not None
     assert video.still is not None
-    assert not video.still.profiled
+    assert video.still.described is profiled
     note = "a grey's ICC profile, under a transparency: left out"
     assert video.notes == ((note,) if profiled else ())
     assert (video.pix_fmt, video.color_space, video.color_range) == ("gbrap", "gbr", "pc")
@@ -431,12 +596,12 @@ def test_a_grids_graph() -> None:
     )
     still = Still(colour, None, multiplied=True, changes=changes)
     grid = (
-        "[0:3][0:4]xstack=inputs=2:layout=0_0|64_0,crop=w=100:h=60:x=0:y=0:exact=1,"
+        "[0:3][0:4]xstack=inputs=2:layout=0_0|64_0,crop=w=100:h=60:x=0:y=0:exact=1,format=yuv420p,"
         "crop=w=51:h=33:x=29:y=15:exact=1,transpose=dir=cclock,hflip,vflip,transpose=dir=clock,"
         f"vflip,hflip,setparams={OWN}"
     )
     assert text(still, "yuv420p") == [f"{grid}[v]"]
-    assert text(replace(still, profiled=True), "yuv420p") == [
+    assert text(replace(still, described=True), "yuv420p") == [
         f"{grid}[sft]",
         f"[0:3]{UNTURNED},scale=51:33:flags=neighbor,format=yuv420p[icc]",
         f"[icc][sft]blend=all_mode=normal:all_opacity=0,setparams={NAMES}[v]",
@@ -444,8 +609,13 @@ def test_a_grids_graph() -> None:
 
 
 def test_one_streams_graph() -> None:
-    still = Still(layer(1), None, multiplied=False, changes=(Mirror(rows=True),), profiled=True)
+    still = Still(layer(1), None, multiplied=False, changes=(Mirror(rows=True),), described=True)
     assert text(still, "yuv420p") == [f"[0:1]{UNTURNED},vflip[v]"]
+    assert text(replace(still, named=True), "yuv420p") == [
+        f"[0:1]{UNTURNED},vflip,setparams={OWN}[v]"
+    ]
+    quarter = replace(still, colour=layer(1, form="yuv422p"), changes=(Turn(1),))
+    assert text(quarter, "yuv444p") == [f"[0:1]{UNTURNED},format=yuv444p,transpose=dir=cclock[v]"]
     video = replace(VIDEO, color_transfer="reserved")
     graph = assembled(video, still, Labels()).close("v").render()
     assert graph == f"[0:1]{UNTURNED},vflip,setparams=color_trc=unknown[v]"
@@ -474,10 +644,65 @@ def test_a_transparent_ones_graph() -> None:
     assert "scale=100:60" in text(narrow, "yuva444p")[1]
 
 
+def test_a_limited_greys_codes_are_made_full() -> None:
+    """swscale leaves a grey's codes as they are, whatever its ranges: black was 16 of 255."""
+    grey = replace(layer(0, form="gray"), limited=True)
+    bare = "sidedata=mode=delete:type=ICC_PROFILE"
+    full = r"geq=lum=clip(round((lum(X\,Y)-16)*255/219)\,0\,255),format=gray"
+    still = Still(grey, None, multiplied=False, changes=())
+    assert text(still, "gray") == [f"[0:0]{UNTURNED},{full},setparams={OWN}[v]"]
+    clear = replace(still, alpha=layer(1, form="gray"), described=True)
+    assert text(clear, "gbrap") == [
+        f"[0:0]{UNTURNED},{full},format=gray,{LEVEL}[hc]",
+        f"[0:1]{UNTURNED},{LEVEL},format=gray,{LEVEL}[ha]",
+        f"[hc][ha]{MERGED.format(0, 0, 'gbrap')}{NAMES}[sft]",
+        f"[0:0]{UNTURNED},{bare},scale=100:60:flags=neighbor,format=gbrap[icc]",
+        f"[icc][sft]blend=all_mode=normal:all_opacity=0,setparams={NAMES}[v]",
+    ]
+    deep = replace(still, colour=replace(grey, pix_fmt="gray12le"))
+    assert r"(lum(X\,Y)-256)*4095/3504)\,0\,4095)" in text(deep, "gray12le")[0]
+    colours = replace(still, colour=replace(layer(0), limited=True))
+    assert "geq" not in text(colours, "yuv420p")[0]
+
+
+def test_a_limited_grey_is_put_together(tmp_path: Path) -> None:
+    source = held(tmp_path, heif.heif([Item(20, (SIZE,))]))
+    for levels, limited in (("tv", True), ("pc", False)):
+        said = told(color_transfer="bt709", color_range=levels).replace("yuv420p", "gray")
+        done = subprocess.CompletedProcess([], 0, said, "")
+        video = read(source, Mock(capture=Mock(return_value=done))).video
+        assert video is not None
+        assert (video.still is not None) is limited
+        assert video.color_range == "pc"
+    grid = [replace(GRID[0], properties=(SIZE, heif.named(1, 1, 1, whole=False)))]
+    video = read(held(tmp_path, heif.heif(grid)), Mock(capture=Mock(return_value=done))).video
+    assert video is not None
+    assert video.still is not None
+    assert video.still.colour.limited  # as the whole says, not its tiles
+
+
+def test_an_exif_is_kept_or_told(tmp_path: Path) -> None:
+    sided = {"side_data_list": [{"side_data_type": "EXIF metadata"}]}
+    clear = [Item(20, (SIZE,)), Item(23, (SIZE, heif.aux()))]
+    source = held(tmp_path, heif.heif(clear, [(b"auxl", 23, (20,))]))
+    done = subprocess.CompletedProcess([], 0, told(color_transfer="bt709", **sided), "")
+    video = read(source, Mock(capture=Mock(return_value=done))).video
+    assert video is not None
+    assert video.still is not None
+    assert (video.still.described, video.notes) == (True, ())
+    root = told(color_transfer="bt709").replace(
+        '"coded_width"', f'{json.dumps(sided)[1:-1]}, "coded_width"', 1
+    )
+    done = subprocess.CompletedProcess([], 0, root, "")
+    video = read(held(tmp_path, heif.heif(GRID)), Mock(capture=Mock(return_value=done))).video
+    assert video is not None
+    assert video.notes == ("the EXIF of a picture of tiles: left out",)
+
+
 def test_a_transparent_greys_graph() -> None:
     still = Still(layer(0, form="gray10le"), layer(1, form="gray10le"), False, ())  # noqa: FBT003
     assert text(still, "gbrap10le") == [
-        f"[0:0]{UNTURNED},scale=out_range=pc,format=gray10le,{LEVEL}[hc]",
+        f"[0:0]{UNTURNED},format=gray10le,{LEVEL}[hc]",
         f"[0:1]{UNTURNED},{LEVEL},format=gray10le,{LEVEL}[ha]",
         f"[hc][ha]{MERGED.format(0, 0, 'gbrap10le')}{NAMES}[v]",
     ]

@@ -4,6 +4,7 @@ Coded losslessly, in RGB, so that what is drawn is what was coded, sample for sa
 """
 
 import zlib
+from dataclasses import replace
 from pathlib import Path
 from typing import Final
 
@@ -26,14 +27,14 @@ AV1: Final = ("-frames:v", "1", "-c:v", "libaom-av1", "-aom-params", "lossless=1
 pytestmark = [pytest.mark.ffmpeg, pytest.mark.usefixtures("here")]
 
 
-def item(number: int, codes: Pixels, *more: bytes, form: str = "gbrp") -> Item:
+def item(number: int, codes: Pixels, *more: bytes, form: str = "gbrp", levels: str = "pc") -> Item:
     """``codes``, rows of RGB or of one plane, as a coded item."""
     grey = codes.ndim == 2
     held = codes if grey else np.moveaxis(codes[..., [1, 2, 0]], 2, 0)  # planar: green first
     _ = Path("codes.raw").write_bytes(held.astype(np.uint8).tobytes())
     high, wide = len(codes), codes.size // len(codes) // (1 if grey else 3)
     raw = ("-f", "rawvideo", "-pix_fmt", "gray" if grey else "gbrp", "-s", f"{wide}x{high}")
-    pc = ("-vf", "setparams=range=pc", "-color_range", "pc")
+    pc = ("-vf", f"setparams=range={levels}", "-color_range", levels)
     form = "gray" if grey else form
     _ = tool(*GEN, *raw, "-i", "codes.raw", *pc, *AV1, "-pix_fmt", form, "one.avif")
     held, data = heif.coded(Path("one.avif").read_bytes())
@@ -221,3 +222,51 @@ def test_a_picture_not_put_together_is_told(capsys: pytest.CaptureFixture[str]) 
         0,
         "ffman: transparency in some of its tiles alone: left out\n",
     )
+
+
+@pytest.mark.parametrize("alpha", [False, True])
+@pytest.mark.parametrize("form", ["yuv420p", "yuv422p"])
+@pytest.mark.parametrize("how", ["cut", "cut right", "left", "cut half"])
+def test_halved_colours_stay_under_their_pixels(
+    capsys: pytest.CaptureFixture[str], form: str, how: str, *, alpha: bool
+) -> None:
+    """As in the picture unturned, its colours spread by the same filter, but where halves meet."""
+    level = np.repeat(np.repeat(CODES[::8, ::8, :3], 8, 0), 8, 1)  # colours of eight pixels
+    drawn_ = item(1, level, form=form)
+    see = item(2, np.full((HIGH, WIDE), 255), heif.aux())
+    links: list[heif.Link] = [(b"auxl", 2, (1,))] if alpha else []
+    whole = seen(capsys, heif.heif([drawn_, see], links), (WIDE, HIGH))
+    marks = tuple(MARKS[one] for one in how.split())
+    turned = replace(drawn_, properties=(*drawn_.properties, *marks))
+    wanted = changed(whole, how)
+    size = (wanted[0, :, 0].size, len(wanted))
+    apart = np.abs(seen(capsys, heif.heif([turned, see], links), size) - wanted)
+    assert apart.mean() < 2  # a pixel off, 10 or more: the colours are of eight
+
+
+@pytest.mark.parametrize("alpha", [False, True])
+def test_a_limited_greys_black_is_black(capsys: pytest.CaptureFixture[str], *, alpha: bool) -> None:
+    levels = np.linspace(16, 235, WIDE).round().astype(np.int64)
+    ramp = np.broadcast_to(levels, (HIGH, WIDE))
+    drawn_ = item(1, ramp, levels="tv")
+    clear = item(2, np.full((HIGH, WIDE), 255), heif.aux())
+    links: list[heif.Link] = [(b"auxl", 2, (1,))] if alpha else []
+    shown = seen(capsys, heif.heif([drawn_, clear], links), (WIDE, HIGH))
+    wanted = ((ramp - 16) * 255 / 219).round()
+    assert np.abs(shown[..., :3] - wanted[..., None]).max() <= 1
+
+
+def test_a_deep_halved_picture_is_halved_once(capsys: pytest.CaptureFixture[str]) -> None:
+    """Between bars, as without them: its colours were halved again at the size it came to."""
+    source = ("-f", "lavfi", "-i", "testsrc2=s=200x300", *AV1, "-pix_fmt", "yuv420p10le")
+    _ = tool(*GEN, *source, "i.avif")
+    whole = _picture(capsys, "alone.png", (80, 120), "-w", "80")
+    between = _picture(capsys, "bars.png", (80, 160), "-w", "80", "-H", "160")
+    assert float(np.abs(between[20:140] - whole).mean()) < 1
+
+
+def _picture(
+    capsys: pytest.CaptureFixture[str], name: str, size: tuple[int, int], *asked: str
+) -> Pixels:
+    assert ff(capsys, "-i", "i.avif", *asked, "-o", name, "-y")[0] == 0
+    return rgba("ffmpeg", name, size)
