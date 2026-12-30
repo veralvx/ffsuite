@@ -59,7 +59,6 @@ PRE: Final[dict[str, Builder]] = {  # fx_pre's, in the registry's (bash's) order
 }
 AVERAGING: Final = {blur.EFFECT.name, pixelate.EFFECT.name}  # the picture's own that average it
 POST: Final[dict[str, Builder]] = {crt.EFFECT.name: crt.build}  # fx_post's: after the subtitles
-_OPAQUE: Final = {dither.EFFECT.name, *POST}  # what draws a transparent picture's colours alone
 
 
 def apply(
@@ -142,27 +141,33 @@ def chain(
     graph, fx = _as_it_is(graph, fx, stages)
     alpha = keeps_alpha(fx, stages)
     clear = alpha and fx.frame.clear
-    if clear:
-        graph = _drawn(fx, graph, stages, clear=True)
+
+    def dithered(own: Open) -> Open:
+        return _dithered(fx, own, palette)
 
     def shown(own: Open) -> Open:
-        own = own if clear else _drawn(fx, own, stages)
-        return _dithered(fx, own, stages, palette)
+        return apply(POST, fx, dithered(_drawn(fx, own, stages)), stages)
 
-    # these draw opaque: a transparent one's colours under its alpha
-    opaque = not clear or any(r.effect.name in _OPAQUE for r in fx.requests)
-    graph = _under(fx, graph, shown) if alpha and fx.requests and opaque else shown(graph)
+    if clear:
+        graph = _drawn(fx, graph, stages, clear=True)
+        # drawn opaque: its colours, under its alpha
+        if dither.dithered(fx.requests) is not None:
+            graph = _under(fx, graph, dithered)
+        graph = apply(POST, fx, graph, stages)
+    else:
+        graph = _under(fx, graph, shown) if alpha and fx.requests else shown(graph)
     return _given_back(graph, fx.requests, fx.frame.video, restore=restore, merged=alpha)
 
 
-def _dithered(fx: Effects, graph: Open, stages: frozenset[Stage], palette: str | None) -> Open:
-    """``graph`` in its palette's colours, where asked, then through the display's effects."""
-    if (colours := dither.dithered(fx.requests)) is not None:
-        if palette is None:
-            msg = "a dither needs its palette's stream"
-            raise ValueError(msg)
-        graph = dither.use_palette(graph, palette, colours, fx.labels)
-    return apply(POST, fx, graph, stages)
+def _dithered(fx: Effects, graph: Open, palette: str | None) -> Open:
+    """``graph`` in its palette's colours, where asked."""
+    colours = dither.dithered(fx.requests)
+    if colours is None:
+        return graph
+    if palette is None:
+        msg = "a dither needs its palette's stream"
+        raise ValueError(msg)
+    return dither.use_palette(graph, palette, colours, fx.labels)
 
 
 def _under(fx: Effects, graph: Open, draw: Callable[[Open], Open]) -> Open:

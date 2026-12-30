@@ -304,10 +304,10 @@ def lateral_shift(ffmpeg: str, path: str) -> tuple[float, float]:
 
 def crt_line(ffmpeg: str, out: str, source: str) -> tuple[int, float, float]:
     """run.sh's crtline: the scanlines' frequency (cycles a picture height), the linear light kept,
-    and the gaps' depth -- in linear light (2.4), on a flat grey field at 1080 rows."""
+    and the gaps' depth -- in an image's light (sRGB's), on a flat grey field at 1080 rows."""
     shape = (1080, 640)
-    o = (_row(frames_of(ffmpeg, out, "gray16le", shape), 0) / 65535) ** 2.4  # linear light
-    i = (_row(frames_of(ffmpeg, source, "gray16le", shape), 0) / 65535) ** 2.4
+    o = srgb_light(_row(frames_of(ffmpeg, out, "gray16le", shape), 0) / 65535)
+    i = srgb_light(_row(frames_of(ffmpeg, source, "gray16le", shape), 0) / 65535)
     profile = o[:, 100:540].mean(1)
     spectrum = np.abs(np.fft.rfft(profile - _mean(profile)))
     middle = profile[200:880]

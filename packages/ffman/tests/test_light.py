@@ -1,17 +1,25 @@
 """Light: the curve undone and redone around a blur, and the blur's filters (graph/light.py)."""
 
 import math
+from dataclasses import replace
 from fractions import Fraction
 
 import pytest
 
 from ffman.graph import Filter, Open
-from ffman.graph.light import curve, from_light, gaussian, outpaced, to_light
+from ffman.graph.light import curve, from_light, gaussian, most, outpaced, profiled, to_light, white
 from tests.test_source import video
 
 
 def rendered(*filters: Filter) -> str:
     return Open(("a",)).then(*filters).close("b").render()
+
+
+def test_an_avifs_curve_is_an_images() -> None:
+    held = replace(video(codec_name="av1"), heif=True)
+    assert curve(held) == "iec61966-2-1"
+    assert profiled(held)
+    assert curve(replace(held, color_transfer="smpte2084")) == "smpte2084"
 
 
 @pytest.mark.parametrize(
@@ -124,3 +132,14 @@ def test_the_planes_blurred() -> None:
 )
 def test_the_sizes_gblurs_vector_code_breaks_at(size: tuple[int, int], broken: bool) -> None:
     assert outpaced(*size, threads=20) is broken
+
+
+@pytest.mark.parametrize(
+    ("tag", "graphics", "bound"),
+    [("bt709", 1, 1), (None, 1, 1), ("smpte2084", 2.03, 100), ("arib-std-b67", 2.03, 100)],
+)
+def test_whites_light(tag: str | None, graphics: float, bound: int) -> None:
+    """BT.2408's 203 nits, and PQ's 10,000, where zimg's 1 is 100."""
+    held = video(color_transfer=tag)
+    assert white(held) == pytest.approx(graphics)
+    assert most(held) == bound

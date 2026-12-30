@@ -211,7 +211,7 @@ def test_an_effect_keeps_a_pictures_transparency(
     drawn = effect == "camcorder"  # its stamp seen on the clear half too, partly clear itself
     # the edge between, softened (auto: a sigma of 0.64), or its next pixel by a hundredth moved, or
     # glowing (a sigma of 1.6); or, on tape, late by 9 in the last row
-    near = {"blur": 8, "chromatic-aberration": 1, "halation": 8, "vhs": 9}.get(effect, 0)
+    near = {"blur": 8, "chromatic-aberration": 1, "halation": 8, "vhs": 9, "crt": 1}.get(effect, 0)
     assert alphas("o.png", f"crop={32 - near}:64:{32 + near}:0") == {255}
     assert alphas("o.png", f"crop={32 - near}:64:0:0") == {0} or drawn
 

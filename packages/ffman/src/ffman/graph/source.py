@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from typing import Final
 
 from ffman.graph import Chain, Filter, Labels, Open
-from ffman.media.probe import Video
+from ffman.media.probe import UNSAID, Video
 
 INTERLACED: Final = frozenset({"tt", "bb", "tb", "bt"})  # ffprobe's field orders of two fields
 # a frame a pair of fields, the rate kept
@@ -30,7 +30,6 @@ _RGB: Final = re.compile(r"rgb|bgr|gbr|pal8")  # but a camera's raw mosaic
 _HALVED: Final = re.compile(r"(?:yuv[aj]?4(?!44)|nv(?!24|42)|p[02]|y21|yuyv|uyvy|uyyv|yvyu|v210)")
 # whose decoders may say the colours come multiplied by the alpha (libjxldec.c, exr.c, n9.0.2)
 _MULTIPLIED: Final = frozenset({"jpegxl", "jpegxl_anim", "exr"})
-UNSAID: Final = frozenset({"unknown", "reserved"})  # ffprobe's names for no tag
 # swscale loses rows between a deep gbrap and the gbrp of its depth, each slice's last its right
 # half (its ff_copyPlane given pixels for bytes, 9.0.2; measured): packed between, exact
 PACKED: Final = Filter("format", ("rgb48le",))

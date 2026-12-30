@@ -4,7 +4,6 @@ from fractions import Fraction
 import pytest
 
 from ffman.effects import parse_specs
-from ffman.effects.crt import crt_frame_height
 from ffman.effects.frame import Frame
 from ffman.effects.stages import Effects, chain, check_restorable
 from ffman.errors import FfmanError
@@ -18,15 +17,6 @@ def video(pix: str | None = "yuv420p") -> Video:
     return Video(
         "h264", 320, 180, None, None, None, None, None, None, pix, None, None, None, None, None
     )
-
-
-@pytest.mark.parametrize(
-    ("height", "rendered"),
-    [(180, 720), (480, 720), (719, 720), (840, 960), (1079, 960), (1080, 1200)],
-)
-def test_crt_renders_whole_rows_a_line(height: int, rendered: int) -> None:
-    # 240k nearest (a half rounds up: 1079 is 960, 1080 is 1200), at least 720
-    assert crt_frame_height(height) == rendered
 
 
 def test_a_frames_pixels_shape() -> None:
@@ -100,9 +90,9 @@ def test_each_effect_builds() -> None:
     assert "blend=c0_opacity=0.980392157:c1_opacity=1:c2_opacity=0.925925926" in built(["halation"])
 
 
-def test_crt_at_720_needs_no_rescale() -> None:
-    assert ":flags=area,format=gbrp16le,lutrgb" not in built(["crt"], 960, 720)
-    assert "scale=320:180:flags=area,format=gbrp16le" in built(["crt"])
+def test_a_crt_draws_lines_where_rows_can_tell_them() -> None:
+    assert "lut2" in built(["crt"], 320, 240)
+    assert "lut2" not in built(["crt"], 320, 239)
 
 
 def drawn(spec: str, width: int, height: int) -> str:
