@@ -80,8 +80,13 @@ def figures() -> None:
     sizes = [width / 2 / math.log(2) ** (1 / power) for _, width, power in half]
     slope, none = np.polyfit([current for current, _, _ in half], sizes, 1)
     check("Morrell's spot with no current, of a full one's", none / (none + 3.5 * slope), 0.13 / 0.55, 0.02)
-    check("3 MHz's sigma, of a pitch", 0.1325 * 240 / (3 * 52.856 * 3 / 4), 0.26, 0.01)
-    check("the finest spot, of a pitch", 0.5 / 2 / math.sqrt(2 * math.log(20)) / 1.754, 0.06, 0.005)
+    check("3 MHz's sigma, of a pitch", 0.1325 * 240 / (3 * 52.856 * 3 / 4), 0.27, 0.005)
+    check("a typical gun's finest spot, of a pitch", 0.5 / 2 / math.sqrt(2 * math.log(20)) / 1.754, 0.06, 0.005)
+    # a white shaped by its light under an alpha, which divided out is clipped past white
+    for alpha, said in ((0.5, 0.77), (0.1, 0.53)):
+        at = (np.arange(1080 * 40) + 0.5) * 240 / (1080 * 40)
+        lit = sum(spot(alpha, at - line - 0.5) for line in range(-2, 243)).reshape(1080, 40).mean(1)
+        check(f"a white's light left at an alpha of {alpha}", float(np.minimum(lit / alpha, 1).mean()), said, 0.005)
 
 
 def gaps() -> None:

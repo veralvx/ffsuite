@@ -39,10 +39,11 @@ _WIDER: Final = Fraction("0.42")
 _SHAPE: Final = 2
 _FLATTER: Final = 2
 _NEAR: Final = (-1, 0, 1)  # the lines that light a row, from its own: a pitch away, a spot is 2e-5
-# across, of a pitch: between the spot's own sigma, 0.09 to 0.32, and a 3 MHz receiver's 0.26
+# across, of a pitch: between the spot's own sigma, 0.09 to 0.32, and a 3 MHz receiver's 0.27
 _ACROSS: Final = Fraction("0.25")
 
 _TOP: Final = 65535  # a table's most
+_CODES: Final = 1023  # a light's code, in 10 bits: in 8, a row came out up to 0.9 of 255 off
 # the steps a row's place in its line is told by, in 8 bits: the lines' own where they are fewer
 _PLACES: Final = 255
 _SAMPLE: Final = Fraction("0.03")  # pitches: a row's light is summed by no more, a thin spot's 1/4
@@ -63,6 +64,9 @@ def build(graph: Open, _request: Request, frame: Frame, labels: Labels) -> Open:
     if frame.height < LINES:
         return in_light(graph, video, labels, across, clear=clear)
 
+    # its lines are counted for one size: a broadcast's may change, a container crop the frame
+    sized = graph.then(Filter("scale", (str(frame.width), str(frame.height))))
+
     def drawn(coded: Open) -> Open:
         own, seen, lines = (labels.new(n) for n in ("ka", "kb", "kc"))
         split = coded.then(*to_light(video, clear=clear), *across, _SPLIT).end((own, seen))
@@ -71,7 +75,7 @@ def build(graph: Open, _request: Request, frame: Frame, labels: Labels) -> Open:
         shown = Filter("blend", tuple((f"c{plane}_opacity", "0") for plane in range(3)))
         return Open((own, lines), (shown,), beams).then(*from_light(video, clear=clear))
 
-    return through(graph, drawn, video, labels, coded_in(clear=clear))
+    return through(sized, drawn, video, labels, coded_in(clear=clear))
 
 
 def _beams(graph: Open, frame: Frame, labels: Labels) -> Open:
@@ -92,7 +96,7 @@ def _beams(graph: Open, frame: Frame, labels: Labels) -> Open:
         *(UNWEIGHED if clear else ()),
         *_gained(peak / white(frame.video)),
         Filter("zscale", (("transferin", "linear"), ("transfer", "bt709"))),
-        _planes("", clear=clear),
+        _planes("10le", clear=clear),
     )
     chains = (
         *bounded.then(_SPLIT).end((whole, widths)),
@@ -173,7 +177,7 @@ def _share(line: int, height: int) -> str:
     for factor in reversed(factors):
         gamma = f"({factor}+{gamma}/ld(2))"
     # ld: 0 the light, 1 the spot's a, 2 its p, 3 the row's middle, 4 the part, 5 their sum
-    spot = f"st(0,pow(x/255,2.4));st(1,{float(_THIN)}+{float(_WIDER)}*ld(0))"
+    spot = f"st(0,pow(x/{_CODES},2.4));st(1,{float(_THIN)}+{float(_WIDER)}*ld(0))"
     shape = f"st(2,{_SHAPE}+{_FLATTER}*ld(0));st(3,y/{steps}-{line + 0.5});st(4,0);st(5,0)"
     part = f"(ld(3)+((ld(4)+0.5)/{count}-0.5)*{float(row):.9g})/ld(1)"
     summed = f"while(lt(ld(4),{count}),st(5,ld(5)+exp(-pow(abs({part}),ld(2))));st(4,ld(4)+1))"

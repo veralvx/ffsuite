@@ -19,7 +19,7 @@ runs the command below as written, measures it and ffman's, and fails on a diffe
 | What               | Figure                                                                             | From                                                                                                                                                                                                                                               |
 | ------------------ | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Lines              | 240 of 262 (PAL's 288 of 312)                                                      | [NESdev](https://www.nesdev.org/wiki/NTSC_video): 262 a frame, the fields "on top of each other"; a television's edges hide some, to about 224                                                                                                     |
-| Spot's width       | even with the current: at half its height 1.15, 1.62 and 2.5 mm at 0.5, 1 and 2 mA | [Morrell and others](https://worldradiohistory.com/BOOKSHELF-ARH/Color-Television-Picture-Tubes-Supplement-1-Morrell-1974.pdf), 1974, fig. 5.30: a 25V tube, whose 240 lines lie 1.75 mm apart                                                     |
+| Spot's width       | even with the current: at half its height 1.15, 1.62 and 2.5 mm at 0.5, 1 and 2 mA | [Morrell and others](https://worldradiohistory.com/BOOKSHELF-ARH/Color-Television-Picture-Tubes-Supplement-1-Morrell-1974.pdf), 1974, fig. 5.30: a 25V tube, whose 240 lines lie 1.75 mm apart (Table I, p. 51: 525 lie 0.877)                     |
 | Its shape          | `exp(-\|d/a\|^p)`, `p` 1.7, 2.6 and 3.4 at the same                                | worked from that figure's widths at 5% and 50% (a fit to all of it: 1.8, 2.4, 2.9); 2 and 4, the ends, are chosen: a Gaussian (2) in the dark, a flat top in the light; a patent calls a Gaussian right for "moderate drive levels" (US 4,410,841) |
 | A later gun's      | 0.9 mm at 0.5 mA, 1.9 at 3                                                         | US 6,605,898 (2001): a 76 cm tube's smallest, at the best voltage for each current; what counts as its width not said                                                                                                                              |
 | Most current       | 3 to 4 mA a gun                                                                    | Morrell, p. 95                                                                                                                                                                                                                                     |
@@ -48,7 +48,7 @@ With `v` a line's light, 0 to 1, each colour's its own, and `d` in line pitches:
 | 1 (255)      | 1                         |
 
 - Across, a Gaussian of 0.25 of the pitch (height / 960, 1.1 pixels at 1080): **chosen**, between the spot's own
-  sigma and a 3 MHz receiver's 0.26.
+  sigma and a 3 MHz receiver's 0.27.
 
 ## Building it
 
@@ -74,11 +74,12 @@ format=gbrpf32le,zscale=transferin=linear:transfer=iec61966-2-1,format=rgb48le" 
 - **State the format after `geq`** (`format=gbrpf32le`): ffmpeg settles one format for it and what follows,
   and one that asks for 8 bits has it work in them, silently: the dark lines vanish.
 - `blend`'s `addition` gives 1 at most, in floats too: an HDR light, whose white is 2.03 in zscale's, is first
-  divided by its peak, 100.
+  divided by its peak, 100, and multiplied back after: `exposure`, a gain of `2^n`, `n` 3 at most, so three of them.
 - swscale makes a float 8 bits through 16, whose 256th it takes, rounded: a code `n` said as `n/255` comes out
   one more from 126. Say `n*256/65535`.
 - `lutrgb` gives a planar RGB of 16 bits 65280 for white: a white a code dark.
-- Under 240 rows no line can be told: soften across alone. Under 480, lines and rows beat.
+- Under 240 rows no line can be told: soften across alone. Under 480, lines and rows beat; at 240 and 480 itself
+  a line's rows are alike, so a flat colour stays flat: only the softness shows.
 
 ## Transparent pictures
 
@@ -92,7 +93,7 @@ weighs straight colours itself before its curve: tell it they are weighed (`setp
 
 - **Black stripes at half strength**: a fixed grid over the picture. It darkens it, and its lines do not widen.
 - **CRT-Royale's figures taken for a tube's**: its sigma of 0.02 to 0.3 and power of 1/3 are its author's taste (`user-settings.h`:
-  "low min sigmas can alias"), and 0.02 is a third of the finest spot found (US 5,343,113: 0.5 mm at 5%, some 0.06). Its spot is not a
+  "low min sigmas can alias"), and 0.02 is a third of a typical gun's finest spot (US 5,343,113: 0.5 mm at 5%, some 0.06). Its spot is not a
   Gaussian by default either: its shape goes from 2 to 4.
 - **A shadow mask at 1080p**: a 27-inch set of a 0.75 mm pitch
   ([Sony's KV-27S46](https://crtdatabase.com/crts/sony/sony-kv-27s46)), 549 mm wide at 4:3, has some 730 triads

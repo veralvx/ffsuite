@@ -10,7 +10,7 @@
     {
       "id": 2,
       "prompt": "I'm writing a CRT shader. crt-royale uses min sigma 0.02, max 0.3 and spot power 1/3. Are those real tube measurements?",
-      "expected_output": "No: its author's choices (user-settings.h, 'low min sigmas can alias'). Morrell (1974, fig. 5.30) measured widths growing evenly with current, 1.15, 1.62 and 2.5 mm at half height at 0.5, 1 and 2 mA, and shapes flatter with it; the finest spot found is about 0.06 of a 240-line pitch in sigma. Suggests a = 0.13 + 0.42 v and p = 2 + 2 v, saying the size is a choice.",
+      "expected_output": "No: its author's choices (user-settings.h, 'low min sigmas can alias'). Morrell (1974, fig. 5.30) measured widths growing evenly with current, 1.15, 1.62 and 2.5 mm at half height at 0.5, 1 and 2 mA, and shapes flatter with it; a typical gun's finest spot is about 0.06 of a 240-line pitch in sigma. Suggests a = 0.13 + 0.42 v and p = 2 + 2 v, saying the size is a choice.",
       "files": []
     },
     {

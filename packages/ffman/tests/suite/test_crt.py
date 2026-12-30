@@ -2,6 +2,7 @@
 
 import math
 from itertools import pairwise
+from pathlib import Path
 from typing import Final
 
 import numpy as np
@@ -45,14 +46,14 @@ def coded(light: Image) -> Image:
 
 @pytest.mark.parametrize("height", [240, 480, 720, 1080, 1081])
 def test_a_flat_field_is_its_lines(capsys: pytest.CaptureFixture[str], height: int) -> None:
-    """Each row the light of the lines about it, white and near black alike, to a code or so."""
-    codes = (16, 64, 128, 192, 235, 255)
+    """Each row the light of the lines about it, white and near black alike, to half a code."""
+    codes = (16.5, 64.5, 128.5, 200.5, 235.5, 240.5, 255)  # between 8 bits' codes
     bars = "+".join(f"{code}*257*eq(floor(X/32),{i})" for i, code in enumerate(codes))
     still = f"color=black:s={32 * len(codes)}x{height}:d=0.1:r=10,format=gbrp16le"
     held = drawn("in.mkv", f"{still},geq=r='{bars}':g='{bars}':b='{bars}'", *FFV1)
     seen = planes("ffmpeg", shown(capsys, held, "out.mkv"), (32 * len(codes), height))
     # a height the lines never fall in step with tells a row's place in one to a 255th
-    within = 1.5 if height % 2 else 1
+    within = 1.5 if height % 2 else 0.5
     for i, code in enumerate(codes):
         light = math.pow(code / 255, 2.4)
         column = seen[0, :, 32 * i + 16]
@@ -73,9 +74,8 @@ def test_a_line_is_its_beams_wherever_it_is(capsys: pytest.CaptureFixture[str]) 
         middle = float((column[about] * (about + 0.5)).sum() / column[about].sum())
         if line == 100:
             assert middle == pytest.approx(line * 4 + 2, abs=0.05)
-            assert float(column[about].sum()) == pytest.approx(
-                4, rel=0.01
-            )  # its own, none made or lost
+            kept = float(column[about].sum())
+            assert kept == pytest.approx(4, rel=0.01)  # its own, none made or lost
         assert column[line * 4 + 1] == pytest.approx(column[line * 4 + 2], rel=0.02)
     assert column[20:380].max() == 0
     assert column[:20] == pytest.approx(column[-20:][::-1], abs=1e-3)
@@ -213,3 +213,19 @@ def test_an_image_s_profile_kept(ffprobe: str, capsys: pytest.CaptureFixture[str
         held = drawn("i.png", f"testsrc2=s=64x480,format={pix},iccgen")
         out = shown(capsys, held, "o.png")
         assert "ICC profile" in probe(ffprobe, out, "frame_side_data=side_data_type"), pix
+
+
+def test_a_size_that_changes_is_drawn_at_the_file_s(
+    ffprobe: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A broadcast's NTSC gives way to PAL: every frame is drawn, at the size ffprobe tells."""
+    parts = [("a.ts", "64x480"), ("b.ts", "80x576")]
+    for name, size in parts:
+        moving = f"testsrc2=s={size}:r=10:d=0.5"
+        _ = tool(*GEN, "-f", "lavfi", "-i", moving, "-c:v", "libx264", "-bf", "0", name)
+    _ = Path("in.ts").write_bytes(b"".join(Path(name).read_bytes() for name, _ in parts))
+    out = shown(capsys, "in.ts", "out.mkv")
+    size = probe(ffprobe, out, "stream=width,height")
+    assert probe(ffprobe, "in.ts", "stream=width,height").split()[0].rstrip("x") == size
+    width, height = map(int, size.split("x"))
+    assert len(frames_of("ffmpeg", out, "gray", (height, width))) == 10
