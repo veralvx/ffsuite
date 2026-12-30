@@ -12,7 +12,7 @@ from ffman.effects.dither import dithered, palette_graph
 from ffman.effects.frame import Frame, Stamp
 from ffman.effects.spec import Request, Stage, asked
 from ffman.effects.stages import ALL, STAGE_A, STAGE_B, Effects, before_dither, chain, keeps_alpha
-from ffman.graph import Open
+from ffman.graph import Labels, Open
 from ffman.graph.light import HDR, outpaced
 from ffman.graph.resize import blurred_fit
 from ffman.graph.sizes import Displayed, Target
@@ -24,6 +24,7 @@ from ffman.graph.source import (
     straight,
     without_alpha,
 )
+from ffman.graph.still import UNTOUCHED, assembled
 from ffman.jobs.convert import render
 from ffman.jobs.convert.fonts import fonts_dir
 from ffman.media.paths import file_url
@@ -38,8 +39,12 @@ from ffman.values import is_num
 _BLURRING: Final = frozenset({"blur", "halation", "vhs", "crt"})
 
 
-def source(video: Video) -> Open:
+def source(video: Video, labels: Labels) -> Open:
     """The source's picture, its colours as they are, its interlaced fields made frames, said."""
+    for line in video.notes:
+        note(line)
+    if video.still is not None:
+        return assembled(video, video.still, labels)
     graph = Open(("0:V:0",)).then(*reserved(video), *straight(video))
     if (said := fields_note(video)) is not None:
         note(said)
@@ -100,7 +105,8 @@ def effects(
     o: ConvertOptions, runner: Runner, fx: Effects, headed: Open, kind: Output
 ) -> render.Passes:
     """The mosh and palette passes, and the chain."""
-    plain = _plain(o, runner, fx)
+    still = fx.frame.video.still
+    plain = [*_plain(o, runner, fx), *(() if still is None else UNTOUCHED)]
     mosh = _requested(o, "datamosh")
     begun = (
         _Begun(headed, headed, ALL, file_url(o.input), ())

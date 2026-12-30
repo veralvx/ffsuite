@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:clear.jxl
+? ffprobe -v error -show_streams -show_stream_groups -show_format -show_chapters -of json -- file:clear.jxl
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:clear.jxl -map '0:V?' -c:v ffv1 -level 3 -g 1 -slicecrc 1 -enc_time_base:v 1/12800 -filter:v:0 format=pix_fmts=rgba:alpha_modes=straight -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.mkv
 $ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:clear.jxl -map '0:V?' -c:v ffv1 -level 3 -g 1 -slicecrc 1 -enc_time_base:v 1/12800 -filter:v:0 format=pix_fmts=rgba:alpha_modes=straight -map '0:a?' -c:a copy -map_metadata 0 -map_chapters 0 $HERE/.ffman.PARTIAL.mkv

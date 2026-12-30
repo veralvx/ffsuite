@@ -224,9 +224,14 @@ def joined(
     A YUV's are called full range, of no matrix (``LEVEL``), as its alpha is, until they are one:
     mergeplanes takes one range and one matrix, and swscale would round the alpha into theirs.
     """
+    tags = named(video) if held.startswith("yuva") else tagged(video)
+    return Open(inputs, (merged(taken, held), *tags), chains)
+
+
+def named(video: Video) -> tuple[Filter, ...]:
+    """The source's range, matrix, primaries and transfer, named again: a YUV's."""
     own = (("range", video.color_range or "unknown"), ("colorspace", _matrix(video)))
-    named = tagged(video, own if held.startswith("yuva") else ())
-    return Open(inputs, (merged(taken, held), *named), chains)
+    return tagged(video, own)
 
 
 def reserved(video: Video) -> tuple[Filter, ...]:

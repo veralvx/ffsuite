@@ -29,7 +29,9 @@ from typing import Final, Literal, Protocol, Self, cast
 from ffmeta import Chapter, Tag
 
 from ffman.errors import refuse
+from ffman.media.heif import Primary, primary
 from ffman.media.paths import file_url
+from ffman.media.still import Layer, Still, Tile, pictured
 from ffman.values import round_half_up
 
 _SECONDS: Final = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")  # %f, or any decimal (as awk read them)
@@ -52,6 +54,7 @@ _HEIF: Final = frozenset(
         *("heic", "heix", "heim", "heis", "hevc", "hevx", "hevm", "hevs"),
     }
 )
+_ICC: Final = "ICC Profile"  # ffprobe's name for it (libavcodec/packet.c)
 _ORIENTED: Final = frozenset({"mjpeg", "png", "tiff", "webp"})  # the decoders that read an EXIF
 # the decoders that mark a frame's fields, their stream saying none (AV_FRAME_FLAG_INTERLACED in
 # libavcodec, 9.0.2): not PNG, whose mark is of its own passes
@@ -118,6 +121,8 @@ class Video:
     tags: tuple[tuple[str, str], ...] = ()  # its own: none that measures it as coded
     marks: tuple[str, ...] = ()  # its dispositions set
     heif: bool = False  # an AVIF's or a HEIC's: an image, in a video's codec
+    still: Still | None = None  # and one put together: of tiles, an alpha, or a part shown
+    notes: tuple[str, ...] = ()  # what of it is not read
 
     @property
     def pixels(self) -> str:
@@ -229,8 +234,11 @@ class Media:
 type _Json = dict[str, object]
 
 
-def parse(text: str) -> Media:
-    """Media from ffprobe's ``-show_streams -show_format -show_chapters -of json`` output."""
+def parse(text: str, primary: Primary | None = None) -> Media:
+    """Media from ffprobe's JSON: its streams, their groups, its format, its chapters.
+
+    ``primary``: an AVIF's or a HEIC's picture, as its boxes name it (``heif.py``).
+    """
     root = _object(cast("object", json.loads(text)))
     streams = [_object(s) for s in _list(root.get("streams"))]
     sounds = tuple(_audio(s) for s in streams if _kind(s) == "audio")
@@ -240,6 +248,12 @@ def parse(text: str) -> Media:
     begins = _seconds(shape.get("start_time")) or Fraction(0)
     heif = _object(shape.get("tags")).get("major_brand") in _HEIF
     pictures = [replace(_video(s), heif=heif) for s in videos if _attached_pic(s) == 0]
+    if primary is not None and pictures:
+        coded = [s for s in videos if _attached_pic(s) == 0]
+        video = _still(primary, coded, _list(root.get("stream_groups")), pictures[0])
+        used = {_index(coded[0])} if video.still is None else video.still.streams
+        rest = [p for p, s in zip(pictures, coded, strict=True) if _index(s) not in used]
+        pictures = [video, *rest]
     tags = _comments(streams) if ogg else _object(shape.get("tags"))
     return Media(
         video=pictures[0] if pictures else None,
@@ -260,6 +274,79 @@ def parse(text: str) -> Media:
             if _kind(s) == "data"
         ),
     )
+
+
+def _still(primary: Primary, streams: list[_Json], groups: list[object], others: Video) -> Video:
+    """The picture ``primary`` names, by its first stream; ``others``, the first stream's own.
+
+    ffmpeg gives a stream, or a grid's group, its item's number for an id (``heif_add_stream``,
+    ``mov_parse_tiles``, libavformat/mov.c, n9.0.2). A sequence's tracks, whose numbers are their
+    own, come after the items: the first of a number is the item.
+    """
+    layers: dict[int, Layer] = {}
+    tiles: dict[int | None, Tile] = {}
+    for stream in streams:
+        index, item = _index(stream), _hexed(stream)
+        size = (_int(stream.get("width")) or 0, _int(stream.get("height")) or 0)
+        tiles[index] = Tile(index, item)
+        own = Layer((tiles[index],), *size, _text(stream.get("pix_fmt")) or "")
+        layers[item] = layers.get(item, own)
+    for group in map(_object, groups):
+        members = [tiles.get(_int(_object(s).get("index"))) for s in _list(group.get("streams"))]
+        for grid in map(_object, _list(group.get("components"))):
+            if (made := _grid(grid, members)) is not None:
+                first = layers[made[0].item]
+                size = (_int(grid.get("width")) or 0, _int(grid.get("height")) or 0)
+                whole = size == (_int(grid.get("coded_width")), _int(grid.get("coded_height")))
+                layers[_hexed(group)] = Layer(made, *size, first.pix_fmt, whole=whole)
+    found = pictured(primary, layers, _index(streams[0]))
+    still = found.still
+    if still is None:
+        return replace(others, notes=found.notes)
+    held = next(s for s in streams if _index(s) == still.colour.tiles[0].stream)
+    profiled = any(
+        _object(d).get("side_data_type") == _ICC for d in _list(held.get("side_data_list"))
+    )
+    video, (width, height), notes = _video(held), still.size, found.notes
+    if still.pix_fmt.startswith("gbrap"):
+        video = replace(video, color_space="gbr", color_range="pc")
+        if profiled and still.colour.pix_fmt.startswith("gray"):  # an RGB's now, which it is not of
+            profiled, notes = (
+                False,
+                (*notes, "a grey's ICC profile, under a transparency: left out"),
+            )
+    return replace(
+        video,
+        width=width,
+        height=height,
+        rotation=None,
+        pix_fmt=still.pix_fmt,
+        heif=True,
+        still=replace(still, profiled=profiled),
+        notes=notes,
+    )
+
+
+def _grid(grid: _Json, members: list[Tile | None]) -> tuple[Tile, ...] | None:
+    """A grid's tiles, each a stream in its place, named by its place among the group's own."""
+    made: list[Tile] = []
+    for part in map(_object, _list(grid.get("subcomponents"))):
+        at = _int(part.get("stream_index"))
+        tile = members[at] if at is not None and 0 <= at < len(members) else None
+        if tile is None:
+            return None
+        x, y = (_int(part.get(f"tile_{way}_offset")) or 0 for way in ("horizontal", "vertical"))
+        made.append(replace(tile, x=x, y=y))
+    return tuple(made) or None
+
+
+def _index(stream: _Json) -> int:
+    return _int(stream.get("index")) or 0
+
+
+def _hexed(held: _Json) -> int:
+    """A stream's or a group's id, as ffprobe writes it: ``0x1f``; -1 where it has none."""
+    return int(_text(held.get("id")) or "-1", 0)
 
 
 def _chapters(root: _Json, begins: Fraction) -> tuple[Chapter, ...]:
@@ -330,12 +417,14 @@ def read(path: str, runner: Capturing) -> Media:
     """Probe ``path`` (read-only: it runs under --dry-run too), with bash's refusals."""
     if not Path(path).is_file():
         refuse(f"no such file: {path}")
-    shown = ("-show_streams", "-show_format", "-show_chapters")
+    shown = ("-show_streams", "-show_stream_groups", "-show_format", "-show_chapters")
     result = runner.capture(["ffprobe", "-v", "error", *shown, "-of", "json", "--", file_url(path)])
     if result.returncode != 0:
         refuse(f"ffprobe cannot read: {path}")
     try:
         media = parse(result.stdout)
+        if media.video is not None and media.video.heif and (named := primary(path)) is not None:
+            media = parse(result.stdout, named)
     except ValueError:  # not JSON: bash's jq read nothing from it
         refuse(f"ffprobe cannot read: {path}")
     video = media.video
@@ -346,7 +435,7 @@ def read(path: str, runner: Capturing) -> Media:
     untold = video.heif and video.color_transfer in {None, *UNSAID}
     if not (turned or fielded or untold):
         return media
-    frame = _first_frame(path, runner)
+    frame = _first_frame(path, runner, video)
     if turned:
         video = replace(video, rotation=_turn(frame))
     if fielded and _int(frame.get("interlaced_frame")) == 1:
@@ -357,9 +446,10 @@ def read(path: str, runner: Capturing) -> Media:
     return replace(media, video=video)
 
 
-def _first_frame(path: str, runner: Capturing) -> _Json:
+def _first_frame(path: str, runner: Capturing, video: Video) -> _Json:
     """The picture's first frame: a photo's rotation, its EXIF orientation's; fields; colours."""
-    first = ("-select_streams", "V:0", "-read_intervals", "%+#1")
+    stream = "V:0" if video.still is None else str(video.still.colour.tiles[0].stream)
+    first = ("-select_streams", stream, "-read_intervals", "%+#1")
     shown = (
         *first,
         "-show_entries",

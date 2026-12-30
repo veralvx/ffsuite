@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:endless.mkv
+? ffprobe -v error -show_streams -show_stream_groups -show_format -show_chapters -of json -- file:endless.mkv
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:endless.mkv -map '0:V?' -c:v copy -map '0:a?' -c:a libvorbis -q:a 10 -map_metadata 0 -map_chapters 0 -t 0 -y $TRIAL/trial.ogg
 ffman: chapter ends: Vorbis comments hold none (a chapter ends where the next begins): left out

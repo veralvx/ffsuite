@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:v.mp4
+? ffprobe -v error -show_streams -show_stream_groups -show_format -show_chapters -of json -- file:v.mp4
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:v.mp4 -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -map '0:a?' -c:a copy -movflags +faststart -t 0 -y $TRIAL/trial.mp4
 ? ffmpeg -hide_banner -nostdin -cpuflags 0 -i file:v.mp4 -filter_complex '[0:V:0]scale=16:10:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos+accurate_rnd+full_chroma_int,pad=16:10:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=gbrp16le,zscale=transferin=bt709:transfer=linear,format=gbrpf32le,gblur=sigma=0.1:sigmaV=0.1:steps=6,zscale=transferin=linear:transfer=bt709,format=gbrp16le,setparams=color_trc=unknown,settb=1/60000,select=isnan(prev_selected_pts)+gt(pts\,prev_selected_pts),scdet,metadata=mode=print:key=lavfi.scd.score:file=-' -f null -

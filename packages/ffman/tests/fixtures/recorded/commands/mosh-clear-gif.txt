@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:clear.mkv
+? ffprobe -v error -show_streams -show_stream_groups -show_format -show_chapters -of json -- file:clear.mkv
 ffman: --datamosh: the picture's transparency: its MPEG-4 holds none: left out
 ? ffmpeg -hide_banner -nostdin -i file:clear.mkv -filter_complex '[0:V:0]format=yuv444p12le,settb=1/60000,select=isnan(prev_selected_pts)+gt(pts\,prev_selected_pts),scdet,metadata=mode=print:key=lavfi.scd.score:file=-' -f null -
 ffman: --datamosh: the picture's colours: its MPEG-4 is yuv420p: yuva444p12le rounded

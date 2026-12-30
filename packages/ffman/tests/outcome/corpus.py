@@ -10,11 +10,13 @@ AGENTS.md).
 
 import shutil
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib import resources
 from pathlib import Path
 from typing import Final
 
+from tests.support import heif
+from tests.support.heif import Item
 from tests.support.pictures import turned
 from tests.support.transcripts import ASS_HEAD, HOSTILE, encoded
 
@@ -222,6 +224,7 @@ def build(corpus: Path, ffmpeg: str) -> None:
     _ = (corpus / "badtoken.json").write_text(_UNREADABLE_OJF)
     _ = (corpus / "bad.mp4").write_text("not media\n")
     _ = (corpus / "turned.jpg").write_bytes(turned((corpus / "p.jpg").read_bytes()))
+    _stills(corpus)
     _ = shutil.copy(corpus / "v.mp4", corpus / "exists.mp4")
     for name, text in METADATA.items():  # spec 3.9's files: each format, and what each refuses
         _ = (corpus / name).write_bytes(text)
@@ -283,6 +286,30 @@ def build(corpus: Path, ffmpeg: str) -> None:
         EVERYTHING,
     ]
     _ = subprocess.run(argv, cwd=corpus, check=True, capture_output=True)  # noqa: S603 -- ffmpeg
+
+
+def _stills(corpus: Path) -> None:
+    """HEIF's: tiles turned, under an alpha of its own size; a crop; what is not put together."""
+    held, data = heif.coded((corpus / "i.avif").read_bytes())
+    size, whole = heif.sized(320, 180), heif.sized(600, 180)
+    turned_ = (whole, heif.irot(1))
+    grid = Item(1, turned_, heif.grid(1, 2, 600, 180), b"grid")
+    tiles = [Item(n, (size, held), data) for n in (2, 3)]
+    alpha = Item(4, (size, held, heif.aux()), data)
+    links: list[heif.Link] = [(b"dimg", 1, (2, 3))]
+    crop = heif.clap(160, 1, 91, 1, 0, 1, 1, 2)
+    made = {
+        "grid.heic": heif.heif([grid, *tiles], links),
+        "gridclear.avif": heif.heif([grid, *tiles, alpha], [*links, (b"auxl", 4, (1,))]),
+        "tileclear.avif": heif.heif([grid, *tiles, alpha], [*links, (b"auxl", 4, (2,))]),
+        "multiplied.avif": heif.heif(
+            [Item(1, (size, held), data), alpha], [(b"auxl", 4, (1,)), (b"prem", 1, (4,))]
+        ),
+        "crop.avif": heif.heif([Item(1, (size, held, crop), data)]),
+        "overlay.avif": heif.heif([replace(grid, kind=b"iovl"), *tiles], links),
+    }
+    for name, file in made.items():
+        _ = (corpus / name).write_bytes(file)
 
 
 _SHEET: Final = b'REM GENRE "Ska"\nTITLE "Album"\nFILE "album.flac" WAVE\n  TRACK 01 AUDIO\n    TITLE "One"\n    INDEX 01 00:00:00\n  TRACK 02 AUDIO\n    TITLE "Two"\n    SONGWRITER "S"\n    INDEX 00 00:58:00\n    INDEX 01 01:00:00\n'
@@ -713,7 +740,19 @@ def _effects() -> list[Case]:
         *cases,
         _conv("vfx/vhs-hd", "-i", "hd.mp4", "--vfx", "vhs"),
         _conv("vfx/crt-hd", "-i", "hd.mp4", "--vfx", "crt"),
+        _conv("resize/heic-grid", "-i", "grid.heic", "-w", "90", "-o", "x.png"),
+        _conv("resize/heic-default", "-i", "grid.heic", "-w", "90"),
+        _conv("resize/heic-video", "-i", "grid.heic", "-w", "90", "-o", "x.mp4"),
+        _conv("resize/avif-grid-clear", "-i", "gridclear.avif", "-w", "90", "-o", "x.webp"),
+        _conv("resize/avif-tile-clear", "-i", "tileclear.avif", "-w", "90", "-o", "x.png"),
+        _conv("resize/avif-multiplied", "-i", "multiplied.avif", "-w", "90", "-o", "x.gif"),
+        _conv("resize/avif-crop", "-i", "crop.avif", "-w", "90", "-o", "x.png"),
+        _conv("resize/avif-overlay", "-i", "overlay.avif", "-w", "90", "-o", "x.png"),
+        _conv(
+            "attach/avif-grid", "-i", "gridclear.avif", "--add-subs", "regular.srt", "-o", "x.mkv"
+        ),
         _conv("resize/deep-image", "-i", "deep.png", "-w", "90"),
+        _conv("vfx/dither-avif", "-i", "gridclear.avif", "--vfx", "dither", "-o", "x.png"),
         _conv("vfx/blur-avif", "-i", "i.avif", "--vfx", "blur", "-o", "x.png"),
         _conv("vfx/crt-lines-hdr", "-i", "hdr.mp4", *_LARGE, "--vfx", "crt"),
         _conv("vfx/crt-lines-clear", "-i", "clear.mkv", *_LARGE, "--vfx", "crt"),

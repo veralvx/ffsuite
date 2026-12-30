@@ -1,4 +1,4 @@
-? ffprobe -v error -show_streams -show_format -show_chapters -of json -- file:clear.mkv
+? ffprobe -v error -show_streams -show_stream_groups -show_format -show_chapters -of json -- file:clear.mkv
 ? ffmpeg -hide_banner -encoders
 ? ffmpeg -hide_banner -nostdin -v error -i file:clear.mkv -map '0:V?' -c:v libx264 -preset veryslow -qp 0 -enc_time_base:v 1/12800 -filter:v:0 format=yuv444p12le -map '0:a?' -c:a copy -t 0 -y $TRIAL/trial.mkv
 ffman: --datamosh: the picture's transparency: its MPEG-4 holds none: left out

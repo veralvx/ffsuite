@@ -61,7 +61,7 @@ def run(o: ConvertOptions, subs: str, runner: Runner) -> None:
     if size is not None and size.note:
         note(size.note)
     labels = Labels()
-    headed = passes.source(video)
+    headed = passes.source(video, labels)
     clear = render.clear(o, encoded, video, out_ext)
     sized = passes.frame_for(source, size, video, clear=clear)
     check_size(o.effects, sized)

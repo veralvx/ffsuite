@@ -4683,9 +4683,17 @@ tests with 6.8.3's converters.*
       *Done: "over" solved for the colour (`graph/script.py`; decisions, What a source holds), up to 58 codes
       of 255 now within 3. Found on the way: `lutrgb` gives a planar RGB of 16 bits 65280 for white, by which
       `dither` left it up to two codes dark; mended (`lut2`).*
-- [ ] An AVIF or a HEIC of tiles (`avifenc --grid`) is read as its first tile, and one's alpha, a stream of its own, is
+- [x] An AVIF or a HEIC of tiles (`avifenc --grid`) is read as its first tile, and one's alpha, a stream of its own, is
       dropped, both without a note: `0:V:0` is one stream (found by `crt`'s review). ffmpeg names the tiles' places
       in a stream group.
+      *Done: the picture its boxes name, put together (`media/heif.py`, `media/still.py`, `graph/still.py`;
+      decisions, An AVIF or a HEIC put together), by the MIAF and AVIF specifications, libavif's, libheif's and
+      ffmpeg's code, and checked against the first two's decodes. Each with a test that fails on the code before it:*
+  - [x] the tiles, the alpha (the whole's or each tile's), the crop, the turns once, colours stored multiplied;
+  - [x] what is still left out, an overlay (`iovl`) and an alpha of some tiles alone, said;
+  - [x] a `.heic` taken for a video: a PNG refused, an MP4 made of its tiles;
+  - [x] a 16-bit PNG, or any image as deep whose format `pad` does not take, written in 8 bits between bars, unsaid:
+        older, found on the way.
 - [ ] A burned line's place over a transparent picture is found by the colours hidden under its clear part:
       two pictures seen alike, black and white hidden, have it at two heights (`burn.py`, `_bar`): older than the
       soft edges' box, whose review found it, and the next.
