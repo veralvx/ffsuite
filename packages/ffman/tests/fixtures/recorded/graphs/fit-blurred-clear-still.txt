@@ -1,0 +1,8 @@
+[0:V:0]split=3[bg][fg][own]
+[bg]format=gbrap16le,setparams=alpha_mode=premultiplied,zscale=transferin=iec61966-2-1:transfer=linear,format=gbrapf32le,setparams=alpha_mode=straight,premultiply=inplace=1,zscale=w=758:h=426:filter=lanczos,crop=240:426,gblur=sigma=12.3:sigmaV=12.3:steps=6,unpremultiply=inplace=1,setparams=alpha_mode=premultiplied,zscale=transferin=linear:transfer=iec61966-2-1,format=gbrap16le,setparams=alpha_mode=straight,setparams=color_trc=unknown[sft]
+[own]scale=240:426,format=gbrap16le[icc]
+[icc][sft]blend=all_mode=normal:all_opacity=0,format=yuva444p16le,premultiply=inplace=1[ub]
+[fg]scale=240:426:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_int,format=yuva444p16le,pad=240:426:(ow-iw)/2:(oh-ih)/2:color=black@0,split[uc][ua]
+[uc]format=yuv444p16le,format=yuva444p16le,setparams=alpha_mode=premultiplied[uo]
+[ua]mergeplanes=map0s=0:map0p=3:map1s=0:map1p=3:map2s=0:map2p=3:map3s=0:map3p=3:format=yuva444p16le,setparams=range=unknown:colorspace=unknown,setparams=alpha_mode=premultiplied[um]
+[ub][uo][um]maskedmerge,unpremultiply=inplace=1,format=yuva444p,setsar=1[v]

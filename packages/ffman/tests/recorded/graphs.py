@@ -228,6 +228,28 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     "fit-blurred-hdr-wide": lambda: _resized("fit", "auto", size=(430, 180), video=PQ),
     "fit-blurred-clear": lambda: _resized("fit", "auto", video=DEEP_CLEAR, clear=True),
     "fit-blurred-deep-clear": lambda: _resized("fit", "auto", video=DEEP_CLEAR),
+    # laid where overlay would be wrong: over an alpha, or of a depth it does not hold
+    "fit-blurred-clear-halved": lambda: _resized("fit", "auto", video=CLEAR, clear=True),
+    "fit-blurred-clear-shown": lambda: _resized("fit", "auto", video=CLEAR),
+    "fit-blurred-clear-still": lambda: _resized(
+        "fit", "auto", video=replace(CLEAR, codec="webp"), clear=True, moving=False
+    ),
+    "fit-blurred-palette": lambda: _resized(
+        "fit", "auto", video=replace(VIDEO, pix_fmt="pal8"), clear=True
+    ),
+    "fit-blurred-deep": lambda: _resized("fit", "auto", video=replace(PQ, pix_fmt="yuv444p12le")),
+    "fit-blurred-deep-rgb": lambda: _resized(
+        "fit", "auto", video=replace(VIDEO, pix_fmt="gbrp10le")
+    ),
+    "fit-blurred-deep-grey": lambda: _resized("fit", "auto", video=DEEP_GREY),
+    # and where it is right
+    "fit-blurred-deep-halved": lambda: _resized(
+        "fit", "auto", video=replace(PQ, pix_fmt="yuv422p12le")
+    ),
+    "fit-blurred-10-bits": lambda: _resized(
+        "fit", "auto", video=replace(PQ, pix_fmt="yuv444p10le")
+    ),
+    "fit-blurred-10-bits-still": lambda: _resized("fit", "auto", video=PQ, moving=False),
     # a still's odd side, its colours halved
     "fit-still-odd-width": lambda: _resized("fit", moving=False, size=(159, 90)),
     "fit-still-odd-height": lambda: _resized("fit", moving=False, size=(160, 87)),

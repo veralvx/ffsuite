@@ -189,6 +189,58 @@ def test_an_image_makes_a_one_frame_gif(
 
 @pytest.mark.ffmpeg
 @pytest.mark.usefixtures("here")
+@pytest.mark.parametrize(
+    "pix",
+    [
+        *("rgba", "gbrap", "gbrap12le", "yuva444p", "yuva422p", "yuva420p"),
+        *("yuva444p10le", "yuva422p10le", "yuva420p10le", "yuva444p12le", "yuva420p16le"),
+    ],
+)
+def test_a_transparent_picture_is_laid_over_its_blurred_bars(
+    capsys: pytest.CaptureFixture[str], pix: str
+) -> None:
+    """Porter and Duff's over: a red of an alpha of 84 over a blue of as much.
+
+    The picture's left fifth is red and lies over the middle of itself, blue. The alpha is 84 + 84 x
+    171 / 255 = 140; of the colours, the red's part is 84 / 140, the blue's the rest.
+    """
+    codes = np.full((160, 200, 4), (32, 32, 160, 84), dtype=np.uint8)
+    codes[:, :40, :3] = (224, 30, 40)
+    _ = Path("c.raw").write_bytes(codes.tobytes())
+    how = ("-f", "rawvideo", "-pix_fmt", "rgba", "-s", "200x160", "-i", "c.raw")
+    _ = tool(*GEN, *how, "-pix_fmt", pix, "-c:v", "ffv1", "c.mkv")
+    sized = ("-w", "120", "-H", "160", "--bblur", "3", "-o", "o.mkv", "-y")
+    assert ff(capsys, "-i", "c.mkv", *sized)[0] == 0
+    asked = ("-f", "rawvideo", "-pix_fmt", "rgba", "-")
+    seen = np.frombuffer(raw("ffmpeg", "-v", "error", "-i", "o.mkv", *asked), np.uint8)
+    middle = seen.reshape(160, 120, 4)[36:124, 6:16].astype(int)  # every thread's rows
+    exact = [(224 * 84 + 32 * 56) / 140, (30 * 84 + 32 * 56) / 140, (40 * 84 + 160 * 56) / 140, 140]
+    assert np.abs(middle - exact).max() <= 4, middle[:, 5]
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("pix", ["rgb48be", "gray16be"])
+def test_a_deep_picture_keeps_its_depth_between_blurred_bars(
+    capsys: pytest.CaptureFixture[str], pix: str
+) -> None:
+    """``overlay`` holds no RGB or grey past 8 bits: a ramp of 160 codes in one of 8 came out flat."""
+    ramp = np.repeat(
+        np.arange(30_000, 30_160, dtype=">u2")[:, None], 200 * (1 + 2 * (pix[0] == "r"))
+    )
+    _ = Path("c.raw").write_bytes(ramp.tobytes())
+    how = ("-f", "rawvideo", "-pix_fmt", pix, "-s", "200x160", "-i", "c.raw")
+    _ = tool(*GEN, *how, "-frames:v", "1", "c.png")
+    sized = ("-w", "240", "-H", "160", "--bblur", "3", "-o", "o.png", "-y")
+    assert ff(capsys, "-i", "c.png", *sized)[0] == 0
+    asked = ("-f", "rawvideo", "-pix_fmt", "gray16le", "-")
+    seen = np.frombuffer(raw("ffmpeg", "-v", "error", "-i", "o.png", *asked), "<u2")
+    middle = seen.reshape(160, 240)[8:152, 120].astype(int)
+    assert len(np.unique(middle)) > 100
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
 @pytest.mark.parametrize("ext", ["tif", "webp", "png", "jpg"])
 @pytest.mark.parametrize("mode", [("fit",), ("cover",), ("stretch",), ("fit", "--bblur", "9")])
 def test_an_images_halved_colours_are_not_halved_again(

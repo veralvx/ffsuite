@@ -42,10 +42,10 @@ HLG: Final = (_A, 1 - 4 * _A, 0.5 - _A * math.log(4 * _A))
 _OWN: Final = HDR | {_SRGB, "bt470m", "bt470bg", "linear", "log100", "log316"}
 # zscale weighs straight colours by their alpha before its curve, and unweighs them after
 # (vf_zscale.c, n9.0.2; measured: a grey's edge came out white): said to be weighed, they are left
-_LEFT: Final = Filter("setparams", (("alpha_mode", "premultiplied"),))
-_STRAIGHT: Final = Filter("setparams", (("alpha_mode", "straight"),))
+WEIGHED: Final = Filter("setparams", (("alpha_mode", "premultiplied"),))
+STRAIGHT: Final = Filter("setparams", (("alpha_mode", "straight"),))
 # colours weighed by their alpha, their own again, for a zscale after
-UNWEIGHED: Final = (Filter("unpremultiply", (("inplace", "1"),)), _LEFT)
+UNWEIGHED: Final = (Filter("unpremultiply", (("inplace", "1"),)), WEIGHED)
 
 STEPS: Final = 6  # gblur's most, its nearest to a Gaussian (decisions.md: Blurs review)
 _LEAST: Final = (
@@ -162,10 +162,10 @@ def to_light(video: Video, *, clear: bool, padded: tuple[Filter, ...] = ()) -> t
         return (
             coded,
             *padded,
-            _LEFT,
+            WEIGHED,
             undone,
             Filter("format", ("gbrapf32le",)),
-            _STRAIGHT,
+            STRAIGHT,
             weighed,
         )
     return (*packed(video), coded, *padded, undone, Filter("format", ("gbrpf32le",)))
@@ -179,5 +179,5 @@ def from_light(video: Video, *, clear: bool) -> tuple[Filter, ...]:
     said = "unknown" if tag is None or tag in UNSAID else tag
     named = () if said == curve(video) else (Filter("setparams", (("color_trc", said),)),)
     if clear:
-        return (*UNWEIGHED, redone, coded, _STRAIGHT, *named)
+        return (*UNWEIGHED, redone, coded, STRAIGHT, *named)
     return (redone, coded, *named)
