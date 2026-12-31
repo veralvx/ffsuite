@@ -569,3 +569,9 @@ in = "ffman.subs.coded._default"
 from = "style = _style(f\"Style: {','.join(values)}\", names, (), coding, whole=True)"
 to = "style = _style(f\"Style: {','.join(values)}\", names, (), coding, whole=False)"
 why = "each of its fields is said, none empty: nothing is filled in or cut"
+
+[[equivalent]]
+in = "ffman.subs.matrix._weights"
+from = "corners = None if primaries is None else _PRIMARIES.get(primaries)"
+to = "corners = None if (primaries is None) and False else _PRIMARIES.get(primaries)"
+why = "no primaries are named None: the types' test alone"

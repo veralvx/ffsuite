@@ -29,6 +29,7 @@ ICTCP: Final = replace(
     color_primaries="bt2020",
     color_transfer="smpte2084",
 )
+SQUARE: Final = Fraction(1)
 LEVEL: Final = "setparams=range=pc:colorspace=unknown"
 NAMED: Final = "setparams=range=tv:colorspace=ictcp:color_primaries=bt2020:color_trc=smpte2084"
 IN_RGB: Final = "mergeplanes=map0s=0:map0p=0:map1s=0:map1p=1:map2s=0:map2p=2:format"
@@ -170,6 +171,8 @@ def test_no_rgb_is_made_under_no_name(matrix: str) -> None:
     assert rendered(unnamed(told, step()))[-2] == "format=yuv420p10le"
     spread = Filter("format", ("yuv444p10le",))
     assert rendered(unnamed(told, spread, step()))[-2] == "format=yuv444p10le"
+    said = rendered(unnamed(told, step(), spread))
+    assert said.count("format=yuv444p10le") == 1  # said already: once
     assert unnamed(told, Filter("format", ("gbrp16le",)), step())[0].name == "format"  # refused
 
 
@@ -202,8 +205,13 @@ def test_four_of_a_line_are_met_at_their_middle() -> None:
     ]
 
 
-def _drawing(video: Video, *specs: str) -> str:
-    frame = Frame(64, 36, Fraction(1), video, Stamp("cam", "f"), clear=transparent(video))
+def test_a_line_of_one_over_four_is_two_fours() -> None:
+    assert rendered(halving(Held("", 5, 8), (4, 1), "yuv411p"))[0] == "pad=8:8"
+    assert rendered(halving(Held("", 6, 8), (4, 1), "yuv411p"))[0] == "pad=8:8"
+
+
+def _drawing(video: Video, *specs: str, sar: Fraction = SQUARE) -> str:
+    frame = Frame(64, 36, sar, video, Stamp("cam", "f"), clear=transparent(video))
     fx = Effects(parse_specs(list(specs)), frame, Labels(), frame.ass("s", "f"))
     return chain(fx, Open(("0:v",)), restore=False).close("v").render()
 
@@ -223,6 +231,15 @@ def test_pixels_of_another_shape_keep_it() -> None:
     made = drawn(Open(("0:v",)), (script(),), held, ICTCP, Labels()).close("v").render()
     assert made.count("setsar=128/117:max=128") == 3  # the picture's, and each chroma's, scaled
     assert made.count("setsar") == 3
+
+
+def test_a_transparent_one_of_halved_colours_is_too() -> None:
+    made = _drawing(replace(ICTCP, pix_fmt="yuva420p10le"), sar=Fraction(128, 117))
+    # the picture four times -- under, drawn on, its alpha, over --, and two chromas scaled at each
+    # of three drawings: over it, over the clear and over nothing
+    assert made.count("setsar=128/117:max=128") == 4 + 2 * 3
+    assert made.count("setsar") == 10
+    assert made.count("ass=") == 3
 
 
 @pytest.mark.parametrize("matrix", ["ictcp", "bt709"])
