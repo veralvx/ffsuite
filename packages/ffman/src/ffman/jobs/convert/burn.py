@@ -11,7 +11,7 @@ from ffman.effects.stages import Effects, check_restorable
 from ffman.errors import refuse
 from ffman.graph import Filter, Labels, Open
 from ffman.graph.resize import Picture, blurred_fit, head
-from ffman.graph.source import drawn_whole, reserved, straight, transparent, without_alpha
+from ffman.graph.source import drawn_whole, measured, reserved, straight, transparent, without_alpha
 from ffman.jobs.convert import passes, render, tagging
 from ffman.jobs.convert.fonts import fonts_dir
 from ffman.media.paths import ext_of, read_file, resolve_output
@@ -186,7 +186,7 @@ def detection_chain(
         det = det.then(
             *(drawn_whole(video) if whole else ()), Filter("premultiply", (("inplace", "1"),))
         )
-    return _vf(det.then(*without_alpha(video)) if transparent(video) else det)
+    return _vf(det.then(*(without_alpha(video) if transparent(video) else ()), *measured(video)))
 
 
 def _vf(graph: Open) -> str:

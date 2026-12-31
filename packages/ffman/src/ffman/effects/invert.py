@@ -12,7 +12,7 @@ from ffman.effects.frame import Frame
 from ffman.effects.spec import Effect, Request, Stage
 from ffman.graph import Filter, Labels, Open
 from ffman.graph.light import HDR, HLG, HLG_WHITE, PQ, WHITE, through
-from ffman.graph.source import depth, full_range, opaque, rounded
+from ffman.graph.source import UNWEIGHTED, depth, full_range, opaque, rounded
 from ffman.media.probe import Video
 
 EFFECT: Final = Effect("invert", Stage.PICTURE, "invert the colours")
@@ -28,11 +28,6 @@ _RGB: Final = re.compile(rf"{_PACKED}|gbrp{_DEEP}|gbrap(?:1[026][bl]e)?")
 # The code whose complement a component's is, in 8 bits: black's and white's together, and twice
 # the chroma's centre (H.273, equations 30 to 32 and 36 to 38)
 _LIMITED, _CHROMA = 16 + 235, 2 * 128
-# Matrices whose Y'CbCr is no weighted sum of R, G and B's codes, or not of as many bits (H.273,
-# table 4), by ffmpeg's names: swscale has none of them, and refuses
-_OTHERWISE: Final = frozenset(
-    {"bt2020c", "chroma-derived-c", "ictcp", "ipt-c2", "smpte2085", "ycgco-re", "ycgco-ro"}
-)
 _CLIPPED: Final = re.compile(r"gbrap\d")  # lut's top there, 1020 of 1023, is its alpha's too
 _GAMMA: Final = 2.4  # a display's (BT.1886)
 
@@ -79,7 +74,7 @@ def as_it_is(video: Video) -> tuple[Filter, ...]:
     named = Filter("format", (held,))
     if alike and said != "tv":
         return (named, Filter("negate"))
-    unfit = _CLIPPED.match(held) if alike else video.color_space in _OTHERWISE
+    unfit = _CLIPPED.match(held) if alike else video.color_space in UNWEIGHTED
     if unfit:
         return ()
     bits = depth(video)

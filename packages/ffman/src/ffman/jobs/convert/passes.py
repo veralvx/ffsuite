@@ -13,7 +13,7 @@ from ffman.effects.frame import Frame, Stamp
 from ffman.effects.spec import Request, Stage, asked
 from ffman.effects.stages import ALL, STAGE_A, STAGE_B, Effects, before_dither, chain, keeps_alpha
 from ffman.graph import Labels, Open
-from ffman.graph.light import HDR, outpaced
+from ffman.graph.light import outpaced
 from ffman.graph.resize import blurred_fit
 from ffman.graph.sizes import Displayed, Target
 from ffman.graph.source import (
@@ -32,7 +32,8 @@ from ffman.media.probe import Media, Video
 from ffman.media.run import AUTO_THREADS_CAP, Runner, ffmpeg_args, note
 from ffman.plan.outputs import Output
 from ffman.plan.request import ConvertOptions
-from ffman.subs import hdr
+from ffman.subs import hdr, matrix
+from ffman.subs.coded import coded as rewritten
 from ffman.values import is_num
 
 # the effects with a gblur
@@ -77,9 +78,12 @@ def camcorder(o: ConvertOptions, runner: Runner, media: Media, frame: Frame) -> 
 
 
 def coded(script: Path, video: Video) -> None:
-    """``script``, written, with its colours as an HDR picture's (``subs/hdr.py``)."""
-    if (transfer := video.color_transfer) in HDR:
-        _ = script.write_bytes(hdr.coded(script.read_bytes().decode(), transfer).encode())
+    """``script``, written, with its colours as the picture's matrix has them, or its HDR light."""
+    codes = matrix.coding(video)
+    coding = codes or hdr.coding(video.color_transfer)
+    if coding is not None:
+        text = script.read_bytes().decode()
+        _ = script.write_bytes(rewritten(text, coding, own_matrix=codes is not None).encode())
 
 
 def _length(runner: Runner, path: str, video: Video) -> Fraction | None:

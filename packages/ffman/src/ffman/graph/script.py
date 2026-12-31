@@ -1,13 +1,25 @@
-"""An ASS script over a transparent picture: what is seen of both, in its colours and its alpha.
+"""An ASS script over a picture: on its codes, and over a transparent one's alpha too.
 
 The ``ass`` filter draws on colours alone; its own ``alpha`` blends the picture's with a glyph's: a
 half-clear glyph makes an opaque picture clear (vf_subtitles.c, n9.0.2).
 """
 
+import re
 from typing import Final, NamedTuple
 
 from ffman.graph import Chain, Filter, Labels, Open
-from ffman.graph.source import LEVEL, PLANES, joined, merged
+from ffman.graph.light import with_profile
+from ffman.graph.source import (
+    LEVEL,
+    PLANES,
+    depth,
+    halved,
+    halved_down,
+    joined,
+    merged,
+    named,
+    undrawn,
+)
 from ffman.media.probe import Video
 
 _NONE: Final = Filter("lut", (("c0", "0"), ("c1", "0"), ("c2", "0")))
@@ -18,8 +30,17 @@ _SEEN: Final = Filter("setparams", (("range", "pc"), ("alpha_mode", "premultipli
 _DIVIDED: Final = Filter("unpremultiply")  # by the other's first plane; by 0 or all, as it is
 _SPLIT: Final = Filter("split")
 _THREE: Final = ((0, 0), (0, 1), (0, 2))
+_ONE: Final = ((0, 0),) * 3  # a grey's luma, for each
 # how many pixels, across and down, share one of the colours halved
-_HALVED: Final = {"yuva420p": (2, 2), "yuva422p": (2, 1)}
+_HALVED: Final = {
+    "yuv420p": (2, 2),
+    "yuv422p": (2, 1),
+    "yuv440p": (1, 2),
+    "yuv411p": (4, 1),
+    "yuv410p": (4, 4),
+}
+_APART: Final = re.compile(r"(?:yuv4\d\dp|gray)((?:9|1[0246])le|)")  # a plane each, its depth
+_SQUARE: Final = Filter("setsar", ("1",))  # mergeplanes takes pixels of one shape alone
 
 
 class Held(NamedTuple):
@@ -41,7 +62,8 @@ def burned(
     """
     form = held.form
     bits = PLANES.sub(r"\1", form)
-    pair = _HALVED.get(form.removesuffix(bits))
+    opaque = _opaque(form)
+    pair = _HALVED.get(opaque.removesuffix(bits))
     # as they are: one range, and no matrix a filter would undo
     rgb = form.startswith("gbrap")
     level = () if rgb else (LEVEL,)
@@ -49,7 +71,7 @@ def burned(
     shape, seen, kept = (labels.new(n) for n in ("sh", "sn", "sk"))
     chains = (
         *graph.then(Filter("format", (form,)), Filter("split", ("3",))).end((under, bare, own)),
-        Chain(scripts, (bare,), (over,)),
+        *_on_codes(Open((bare,)), scripts, held._replace(form=opaque), video, labels).end((over,)),
         *_covered(Open((own,), level), held, scripts, labels).then(_SPLIT).end((shape, seen)),
         Chain((Filter("extractplanes", ("g" if rgb else "y",)),), (shape,), (kept,)),
     )
@@ -65,29 +87,112 @@ def burned(
     return joined((*made, kept), (*colours, (len(made), 0)), form, video, chains)
 
 
+def drawn(
+    graph: Open, scripts: tuple[Filter, ...], held: Held, video: Video, labels: Labels
+) -> Open:
+    """``graph``, opaque, under ``scripts``, one over the other: in its own format, as ``held``.
+
+    Drawn on its codes, its frames keep what mergeplanes drops of them: an HDR one's light told.
+    """
+    if undrawn(video) is None:
+        return graph.then(*scripts)
+    own, bare = labels.new("do"), labels.new("db")
+    split = graph.then(_SPLIT).end((own, bare))
+    done = _on_codes(Open((bare,), (), split), scripts, held, video, labels)
+    return with_profile(done.then(*named(video)), Open((own,)), labels, held.form)
+
+
+def _on_codes(
+    graph: Open, scripts: tuple[Filter, ...], held: Held, video: Video, labels: Labels
+) -> Open:
+    """``graph``, opaque, under ``scripts``: on its codes, where ``ass`` cannot draw in its matrix.
+
+    Its luma and its chromas are called the green, the blue and the red of an RGB, a halved chroma's
+    repeated and then averaged: what is not drawn on is as it was, to the code. The scripts' colours
+    are such codes (``subs/matrix.py``). What comes out is called of no matrix (``LEVEL``), its
+    pixels square.
+    """
+    if undrawn(video) is None:
+        return graph.then(*scripts)
+    own = held.form.removesuffix("be")
+    form = f"{own}le" if own != held.form else own
+    form = form if _APART.fullmatch(form) else _planes(video)
+    grey = form.startswith("gray")
+    bits = _APART.sub(r"\1", form)
+    pair = _HALVED.get(form.removesuffix(bits))
+    back = () if form == held.form else (Filter("format", (held.form,)),)
+    graph = graph.then(LEVEL, Filter("format", (form,)), _SQUARE)  # a resize's or a mosh's too
+    if pair is not None:
+        graph = _repeated(graph, held, pair, f"gbrp{bits}", labels)
+    else:
+        graph = graph.then(merged(_ONE if grey else _THREE, f"gbrp{bits}"))
+    graph = graph.then(*scripts)
+    if grey:
+        return graph.then(Filter("extractplanes", ("g",)), LEVEL, *back)
+    halved = () if pair is None else halving(held, pair, form)
+    return graph.then(merged(_THREE, f"yuv444p{bits}"), LEVEL, *halved, *back)
+
+
+def _repeated(graph: Open, held: Held, pair: tuple[int, int], into: str, labels: Labels) -> Open:
+    """``graph``'s planes as ``into``'s, each halved chroma's sample repeated over its pixels.
+
+    Each apart, for pad would drop the last column of an odd side (vf_pad.c, 9.0.2; measured).
+    """
+    luma, *halves = (labels.new(n) for n in ("cl", "cb", "cr"))
+    size = (str(-(-held.width // pair[0]) * pair[0]), str(-(-held.height // pair[1]) * pair[1]))
+    wide = Filter("scale", (*size, ("flags", "neighbor")))
+    chains = graph.then(Filter("extractplanes", ("y+u+v",))).end((luma, *halves))
+    planes = [luma]
+    for half in halves:
+        planes.append(labels.new("cw"))
+        chains += Open((half,)).then(wide, _cropped(held), _SQUARE).end((planes[-1],))
+    return Open(tuple(planes), (merged(((0, 0), (1, 0), (2, 0)), into),), chains)
+
+
+def _planes(video: Video) -> str:
+    """The format of a plane a component that holds a YUV's codes as they are, however packed."""
+    shared = "444" if not halved(video) else "420" if halved_down(video) else "422"
+    bits = depth(video)
+    return f"yuv{shared}p{'' if bits == 8 else f'{bits}le'}"  # noqa: PLR2004 -- a byte's
+
+
+def _opaque(form: str) -> str:
+    return form.replace("yuva", "yuv").replace("gbrap", "gbrp")
+
+
+def _cropped(held: Held) -> Filter:
+    size = (("w", str(held.width)), ("h", str(held.height)), ("x", "0"), ("y", "0"))
+    return Filter("crop", (*size, ("exact", "1")))
+
+
 def halving(held: Held, pair: tuple[int, int], opaque: str) -> tuple[Filter, ...]:
     """Three planes as ``opaque``'s, whose colours are halved: each the mean of its ``pair``.
 
     At one size, so its pixels' shape stays: mergeplanes takes one shape alone. An odd side's last
     pixel counts twice, for the one that is not there: opaque, it stays so.
     """
-    width, height = (_paired(s, by) for s, by in zip((held.width, held.height), pair, strict=True))
-    size = (("w", str(held.width)), ("h", str(held.height)), ("x", "0"), ("y", "0"))
+    width, height = _whole(held, pair)
     more = (("right", str(width - held.width)), ("bottom", str(height - held.height)))
     padded = (width, height) != (held.width, held.height)
     before = (Filter("pad", (str(width), str(height))), Filter("fillborders", more))
-    centred = (("out_h_chr_pos", "128"), ("out_v_chr_pos", "128"))
+    across, down = (str(128 * max(by - 1, 1)) for by in pair)  # its middle, of 256ths of a pixel
+    centred = (("out_h_chr_pos", across), ("out_v_chr_pos", down))
     return (
         *(before if padded else ()),
         Filter("scale", (("flags", "area"), *centred)),
         Filter("format", (opaque,)),
-        *((Filter("crop", (*size, ("exact", "1"))),) if padded else ()),
+        *((_cropped(held),) if padded else ()),
     )
+
+
+def _whole(held: Held, pair: tuple[int, int]) -> tuple[int, int]:
+    """Its sides, each in whole pairs."""
+    return _paired(held.width, pair[0]), _paired(held.height, pair[1])
 
 
 def _paired(side: int, by: int) -> int:
     """``side`` in pairs, where halved; never one alone, whose mean swscale does not take."""
-    return 2 * by if side == by > 1 else side + side % by
+    return 2 * by if 1 < side <= by else side + -side % by
 
 
 def _parts(picture: Open, into: str, labels: Labels, *, halved: bool) -> tuple[Open, ...]:
@@ -130,9 +235,9 @@ def _covered(own: Open, held: Held, scripts: tuple[Filter, ...], labels: Labels)
     layers cover those by means of their own.
     """
     clear, none, seen, drawn = (labels.new(n) for n in ("ae", "af", "ag", "ah"))
-    opaque = held.form.replace("yuva", "yuv").replace("gbrap", "gbrp")
+    opaque = _opaque(held.form)
     bits = PLANES.sub(r"\1", held.form)
-    pair = _HALVED.get(held.form.removesuffix(bits))
+    pair = _HALVED.get(opaque.removesuffix(bits))
     grey = opaque if pair is None else f"yuv444p{bits}"
     halved = () if pair is None else halving(held, pair, opaque)
     chains = (

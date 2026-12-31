@@ -169,3 +169,9 @@ Moved from that run-book; nixos-config's own couplings stay there.
     repeated (`neighbor`) and averaged (`area+accurate_rnd`) is still what it was; `gbrap10le` to `gbrap16le` still
     needs `rgba64le` between; `gbrp16le` to `gray16le` a 256th too light. `test_images.py` (as it was between blurred bars,
     a deep grey's codes, each alpha) measures them.
+44. the matrices `ass` cannot draw in, and swscale not scale (`graph/source.py`, `_UNDRAWN`, `_UNSCALED`): `ass` still
+    refuses those without weights (`drawutils.c`, `ff_draw_init2`; `csp.c`), and still
+    draws `bt2020c` as `bt2020nc`; swscale still refuses them and `ycgco` whatever it is asked (`format.c`,
+    `sws_test_colorspace`): one it learns leaves its list, and one with true RGB the refusal of the effects.
+    `mergeplanes` still drops a frame's side data, and `pad` the last column of an odd side whose colours are halved,
+    else `_repeated` could be a pad: `test_undrawn.py` measures the outcome.

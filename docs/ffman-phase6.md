@@ -4711,8 +4711,16 @@ tests with 6.8.3's converters.*
   - [x] a dark foot was picture in `yuv420p` and a bar in `yuva420p`, which cropdetect takes as RGB;
   - [x] a video of a reserved colour tag was refused by every encode, and its bar, resized, not found, unsaid;
   - [x] a bar was called blurred where the fit left no row to blur, the source's own black.
-- [ ] A burn fails on a picture whose matrix the `ass` filter cannot draw in (SMPTE ST 2085, ICtCp, chroma-derived,
-      IPT-C2, YCgCo-R): "Failed to initialize FFDrawContext".
+- [x] A burn fails on a picture whose matrix the `ass` filter cannot draw in (SMPTE ST 2085, ICtCp, chroma-derived,
+      IPT-C2, YCgCo-R): "Failed to initialize FFDrawContext". *Done: drawn on the picture's own codes, the script's
+      colours coded by H.273's equations (decisions, A matrix `ass` or swscale has not). Found on the way, older, each
+      with a test that fails on the code before it:*
+  - [x] on BT.2020's constant luminance a script was drawn, in the colours of the other's;
+  - [x] a resize, and the search for a black bar, failed on them all, and on YCgCo;
+  - [x] on PQ and HLG, a text of a style its script has not was white at the curve's peak, not at 203 nits.
+- [ ] What needs true RGB of such a picture is refused by swscale, with ffmpeg's message alone: blurred bars, the
+      effects but the camcorder's stamp and a datamosh, a GIF, an image (found by the burn's box). zscale has ICtCp, YCgCo,
+      BT.2020's constant luminance and the chromaticity-derived ones; none has ST 2085, IPT-C2 or YCgCo-R.
 - [x] `crt`. *Done: `.agents/skills/vfx-crt`, measured by its script; its sources Morrell and others' Color
       Television Picture Tubes (1974), US 5,343,113, 4,622,578 and 4,410,841, Poynton, NESdev, the shaders
       crt-royale, crt-lottes and crt-geom, ffmpeg's `blend`, `exposure` and `gblur` code. Its code boxes, each with a

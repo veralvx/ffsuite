@@ -40,6 +40,7 @@ from ffman.graph.source import (
     rounded,
     tagged,
     transparent,
+    unnamed,
     widened,
 )
 from ffman.media.probe import Video
@@ -145,22 +146,27 @@ def head(  # noqa: PLR0913 -- the resize, the picture, its labels, where from; t
     # or of the encoder; and a deep one be padded in 8 bits (9.0.2)
     spread = not (picture.moving or odd) and halved(picture.video)
     held = (Filter("format", (padded(picture.video),)),) if spread else ()
-    if source.sar != 1:
-        graph = graph.then(Filter("scale", ("iw*sar", "ih", ("flags", SCALER))), _SQUARE)
+    squared = (Filter("scale", ("iw*sar", "ih", ("flags", SCALER))), _SQUARE)
+    first = squared if source.sar != 1 else ()
+
+    def resized(*steps: Filter) -> Open:
+        return graph.then(*unnamed(picture.video, *first, *steps), _SQUARE)
+
     match mode:
         case "stretch":
-            return graph.then(_scaled(target), *held, _SQUARE), None
+            return resized(_scaled(target), *held), None
         case "cover":
             cover = _scaled(target, ("force_original_aspect_ratio", "increase"))
-            return graph.then(cover, *held, Filter("crop", size), _SQUARE), None
+            return resized(cover, *held, Filter("crop", size)), None
         case "fit" if not blurred_fit(mode, bblur):
             fit = _scaled(target, ("force_original_aspect_ratio", "decrease"), *picture.even)
             pad = Filter("pad", (*size, "(ow-iw)/2", "(oh-ih)/2", ("color", "black")))
             if deep(picture.video) and not picture.moving:
                 named = planar(picture.video) if odd else padded(picture.video)
                 held = (Filter("format", (named,)),)
-            return graph.then(fit, *held, pad, _SQUARE), None
+            return resized(fit, *held, pad), None
         case _:  # fit, the borders the picture blurred
+            graph = graph.then(*(unnamed(picture.video, *first) if first else ()))
             return _blurred_bars(bblur, picture, graph, labels, measure=measure)
 
 
@@ -204,9 +210,8 @@ def _blurred_bars(
     if own:
         size = Filter("scale", (str(target.width), str(target.height)))
         behind = with_profile(behind, Open(own).then(size), labels, coded_in(clear=picture.clear))
-    ahead = Open((front,)).then(
-        _scaled(target, ("force_original_aspect_ratio", "decrease"), *picture.even)
-    )
+    fit = _scaled(target, ("force_original_aspect_ratio", "decrease"), *picture.even)
+    ahead = Open((front,)).then(*unnamed(video, fit))
     if _weighed(video):
         # a palette's in its 8 bits; scaled in it, for _widening's steps are whole codes'
         given = restore or (Filter("format", (planar(video),)),)
