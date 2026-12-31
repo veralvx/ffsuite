@@ -158,3 +158,12 @@ Moved from that run-book; nixos-config's own couplings stay there.
     EXIF to the group alone; swscale still leaves a limited grey's codes as they are; xstack still drops a frame's profile and colours; there is still no
     `yuva420p12`; and `pad` still takes no big-endian format, nor `rgba64` (`drawutils.c`: `graph/source.py`,
     `padded`): `test_heif.py` and `test_images.py` measure the outcome.
+42. `overlay` over an alpha (`graph/resize.py`, `_weighed`): still reads one of 10 bits into a byte (`uint8_t alpha_d`),
+    still composes a slice's alpha while its neighbour's 4:2:0 colours read it, and still holds no RGB past 8 bits
+    (`vf_overlay.c`); else it would do for every picture. `maskedmerge` still weighs its inputs whatever their alpha
+    mode, once they are called alike.
+43. what swscale widens short of white, or halves off (`graph/source.py`, `widened`; `graph/resize.py`, `_widening`): a
+    deep grey straight to `gbrp16le`, an 8-bit YUV's alpha to `gbrap16le` or to 4:4:4 of 16 bits at once; a chroma
+    repeated (`neighbor`) and averaged (`area+accurate_rnd`) is still what it was; `gbrap10le` to `gbrap16le` still
+    needs `rgba64le` between; `gbrp16le` to `gray16le` a 256th too light. `test_images.py` (as it was between blurred bars,
+    a deep grey's codes, each alpha) measures them.

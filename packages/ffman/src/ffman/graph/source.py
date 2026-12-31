@@ -101,7 +101,7 @@ def full_range(video: Video) -> bool:
     An RGB's do too, but its YUV is limited unless asked.
     """
     said = video.color_range == "pc" or video.pixels.startswith("yuvj")
-    return said and _RGB.search(video.pixels) is None
+    return said and not is_rgb(video)
 
 
 def deep(video: Video) -> bool:
@@ -117,6 +117,33 @@ def rgb(video: Video) -> str:
 def opaque(video: Video) -> tuple[Filter, ...]:
     """The source's own frames made ``rgb``, their alpha gone."""
     return (*packed(video), Filter("format", (rgb(video),)))
+
+
+def widened(video: Video) -> tuple[Filter, ...]:
+    """A deep grey's own frames in a grey of 16 bits, which RGB of as many takes whole; else none.
+
+    Straight to it, swscale fills the lower bits with zeros: a 10-bit white is 65472 of 65535, and
+    comes back half its codes one lower (9.0.2; measured). Its own alone: an RGB of it would go
+    through swscale's own luma (``grey``). Named first, for a scale before would do both at once.
+    """
+    if not (video.pixels.startswith("gray") and deep(video)) or depth(video) == 16:  # noqa: PLR2004 -- bits
+        return ()
+    return Filter("format", (video.pixels,)), Filter("format", ("gray16le",))
+
+
+def is_grey(video: Video) -> bool:
+    """Whether it holds a luma alone, or that and an alpha."""
+    return video.pixels.startswith(("gray", "ya"))
+
+
+def is_rgb(video: Video) -> bool:
+    """Whether its codes are red, green and blue's, or a palette's: a camera's raw mosaic's too."""
+    return _RGB.search(video.pixels) is not None
+
+
+def halved_down(video: Video) -> bool:
+    """Whether a chroma is for two rows, not across alone (``halved``)."""
+    return video.pixels.startswith("p0") or "420" in video.pixels
 
 
 def grey(video: Video) -> tuple[Filter, ...]:

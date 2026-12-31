@@ -26,7 +26,7 @@ from ffman.errors import refuse
 from ffman.graph import Filter, Labels, Open
 from ffman.graph.light import through
 from ffman.graph.script import Held, burned
-from ffman.graph.source import aside, grey, held_in, planar, rejoined, transparent
+from ffman.graph.source import aside, grey, held_in, planar, rejoined, transparent, widened
 from ffman.media.probe import Video
 
 STAGE_A: Final = frozenset({Stage.PICTURE, Stage.LENS})  # baked into the datamosh pass
@@ -58,6 +58,10 @@ PRE: Final[dict[str, Builder]] = {  # fx_pre's, in the registry's (bash's) order
     vhs.EFFECT.name: vhs.build,
 }
 AVERAGING: Final = {blur.EFFECT.name, pixelate.EFFECT.name}  # the picture's own that average it
+# those in RGB that no other but the source's own inverted is drawn before
+_IN_RGB: Final = AVERAGING | {
+    *(invert.EFFECT.name, chromatic_aberration.EFFECT.name, halation.EFFECT.name)
+}
 POST: Final[dict[str, Builder]] = {crt.EFFECT.name: crt.build}  # fx_post's: after the subtitles
 
 
@@ -95,6 +99,8 @@ def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage], *, clear: bool = 
     """
     video, labels = fx.frame.video, fx.labels
     names = {r.effect.name for r in fx.requests}
+    if stages >= STAGE_A and names & _IN_RGB:  # its own frames, once: a mosh's are its file's
+        graph = graph.then(*widened(video))
     held = held_in(video, own=names <= {camcorder.EFFECT.name})
     waiting: list[Filter] = []  # the stamp, where no tape is between it and the subtitles
 
@@ -117,9 +123,11 @@ def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage], *, clear: bool = 
     graph = apply({**PRE, **seen}, fx, graph, stages)
     if fx.subtitles is not None and stages >= STAGE_B:  # drawn after the tape's: never in the mosh
         waiting.append(fx.subtitles)
-    if not waiting:
-        return graph
-    return written(graph, *waiting) if clear else graph.then(*waiting)
+    if waiting:
+        graph = written(graph, *waiting) if clear else graph.then(*waiting)
+    if names - {camcorder.EFFECT.name} == {crt.EFFECT.name}:  # still its own, for the display's
+        graph = graph.then(*widened(video))
+    return graph
 
 
 def chain(

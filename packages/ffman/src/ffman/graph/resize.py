@@ -7,14 +7,41 @@ before the scale, for scaling averages too.
 """
 
 import math
+import re
 from dataclasses import dataclass
 from fractions import Fraction
 from typing import Final, Literal
 
 from ffman.graph import Filter, Labels, Open
-from ffman.graph.light import coded_in, from_light, gaussian, profiled, to_light, with_profile
+from ffman.graph.light import (
+    STRAIGHT,
+    UNWEIGHED,
+    WEIGHED,
+    coded_in,
+    from_light,
+    gaussian,
+    profiled,
+    to_light,
+    with_profile,
+)
 from ffman.graph.sizes import Displayed, Target
-from ffman.graph.source import deep, grey, halved, packed, padded, planar, rounded
+from ffman.graph.source import (
+    deep,
+    depth,
+    halved,
+    halved_down,
+    is_grey,
+    is_rgb,
+    joined,
+    merged,
+    named,
+    padded,
+    planar,
+    rounded,
+    tagged,
+    transparent,
+    widened,
+)
 from ffman.media.probe import Video
 from ffman.values import decimal
 
@@ -23,6 +50,17 @@ SCALER: Final = "lanczos+accurate_rnd+full_chroma_int"  # bash's SWS: every resc
 # frame -- the blur-fill recipe's boxblur min(h,w)/20, as a Gaussian (decisions.md)
 AUTO_BLUR_DIVISOR: Final = 34.6
 
+_CLEAR_YUV: Final = re.compile(r"yuva4\d\dp")
+_TEN: Final = 10  # bits: the most overlay holds, of a YUV alone (vf_overlay.c)
+# a grey's codes as a luma's, whatever its range says: BT.601's matrix is swscale's grey's
+_LEVEL: Final = (("range", "pc"), ("colorspace", "bt470bg"))
+_LUMA: Final = (("matrix", "470bg"), ("range", "full"))
+# halved colours to one for a pixel and back: exact (9.0.2; measured)
+_REPEATED: Final = Filter("scale", (("flags", "neighbor"),))
+_AVERAGED: Final = Filter("scale", (("flags", "area+accurate_rnd"),))
+_ROUNDED: Final = Filter("zscale")  # a depth's codes by another's, white to white
+_MIDDLE: Final = "(o{0}-i{0})/2"
+_EVEN: Final = "trunc((o{0}-i{0})/4)*2"
 
 ResizeMode = Literal["fit", "cover", "stretch"]
 RESIZE_MODES: Final[tuple[ResizeMode, ...]] = ("fit", "cover", "stretch")
@@ -145,15 +183,18 @@ def _blurred_bars(
     if bblur == "auto":
         into = f"{source.width}x{source.height} into {target.width}x{target.height}"
         note = f"--bblur auto: sigma {sigma} for {into} (set it with --bblur N)"
-    # the source's format after the blur and after the overlay: overlay's format=auto
+    # the source's format after the blur and after the picture is laid: overlay's format=auto
     # chose one with an alpha plane otherwise; a paletted one scale never outputs
-    kept = padded(video) if not picture.moving and halved(video) else video.pix_fmt
+    spread = not picture.moving and halved(video)
+    odd = spread and rounded(video, target.width, target.height)  # RGB already (head)
+    kept = padded(video) if spread else video.pix_fmt
     restore = (Filter("format", (kept,)),) if kept not in (None, "pal8") else ()
     back, front, blurred, fitted = (labels.new(n) for n in ("bg", "fg", "bgb", "fgs"))
     own = (labels.new("own"),) if profiled(video) else ()
     ends = (back, front, *own)
     chains = graph.then(Filter("split", (str(len(ends)),))).end(ends)
     behind = Open((back,)).then(
+        *_lit_whole(picture),
         *to_light(video, clear=picture.clear),
         _covering(source, target),
         Filter("crop", (str(target.width), str(target.height))),
@@ -163,9 +204,115 @@ def _blurred_bars(
     if own:
         size = Filter("scale", (str(target.width), str(target.height)))
         behind = with_profile(behind, Open(own).then(size), labels, coded_in(clear=picture.clear))
-    behind = behind.then(*(() if picture.clear else (*packed(video), *grey(video))), *restore)
-    fitted_scale = _scaled(target, ("force_original_aspect_ratio", "decrease"), *picture.even)
-    ahead = Open((front,)).then(fitted_scale)
+    ahead = Open((front,)).then(
+        _scaled(target, ("force_original_aspect_ratio", "decrease"), *picture.even)
+    )
+    if _weighed(video):
+        # a palette's in its 8 bits; scaled in it, for _widening's steps are whole codes'
+        given = restore or (Filter("format", (planar(video),)),)
+        laid = _laid(behind, ahead.then(*given), picture, labels)
+        drawn = Open(laid.inputs, laid.filters, (*chains, *laid.chains))
+        told = named(video) if is_grey(video) else ()
+        return drawn.then(*given, *told, _SQUARE), note
+    behind = behind.then(*restore)
+    # else both are laid in its halved colours; an RGB's scale would clip its edges in the format's
+    ahead = ahead.then(*(restore if spread and not odd else ()))
     overlay = Filter("overlay", ("(W-w)/2", "(H-h)/2", ("format", "auto")))
-    joined = (*chains, *behind.end((blurred,)), *ahead.end((fitted,)))
-    return Open((blurred, fitted), (overlay, *restore, _SQUARE), joined), note
+    both = (*chains, *behind.end((blurred,)), *ahead.end((fitted,)))
+    return Open((blurred, fitted), (overlay, *restore, _SQUARE), both), note
+
+
+def _weighed(video: Video) -> bool:
+    """Whether ``overlay`` would lay it wrong: it is laid by ``_laid``.
+
+    Over an alpha it reads one of 10 bits into a byte, and where its threads' rows meet weighs a
+    4:2:0's colours by an alpha another thread has already laid; and it holds 8 bits, or a YUV's 10
+    (vf_overlay.c, 9.0.2; measured). A 4:4:0, which no format holds with an alpha, is left to it.
+    """
+    held = depth(video) <= _TEN or video.pixels.startswith("yuv440")
+    held = held and not (is_rgb(video) or is_grey(video))
+    return transparent(video) or (deep(video) and not held)
+
+
+def _laid(behind: Open, ahead: Open, picture: Picture, labels: Labels) -> Open:
+    """``ahead`` in the middle of ``behind``, over it, in 16 bits.
+
+    Porter and Duff's over, straight colours and their alpha at once: what is behind, weighed by its
+    alpha, gives way by the alpha ahead to its colours, whole (Compositing 1, 9.1.4). What is ahead
+    comes out as it was where it is opaque (``_widening``).
+    """
+    video, target = picture.video, picture.target
+    under, over, mask, own, told = (labels.new(n) for n in ("ub", "uo", "um", "uc", "ua"))
+    plain, held = ("rgb48le", "gbrap16le") if is_rgb(video) else ("yuv444p16le", "yuva444p16le")
+    whole = Filter("format", (held,))
+    bare = (Filter("format", (plain,)), whole)  # opaque
+    # swscale's own luma of a deep RGB is a 256th too light (9.0.2; measured)
+    luma = (Filter("zscale", _LUMA),) if is_grey(video) else ()
+    wider, back = _widening(picture)
+    shared = picture.moving and halved(video)
+    down = shared and halved_down(video)
+    # an even place where a chroma is for two, as pad and overlay round it in its own format
+    places = (_EVEN if shared else _MIDDLE).format("w"), (_EVEN if down else _MIDDLE).format("h")
+    framed = ahead.then(
+        *wider,
+        whole,
+        Filter("pad", (str(target.width), str(target.height), *places, ("color", "black@0"))),
+        Filter("split"),
+    )
+    # each called weighed: ffmpeg weighs a straight one itself, to have its inputs alike
+    if picture.clear:
+        behind = behind.then(*luma, whole, Filter("premultiply", (("inplace", "1"),)))
+    else:
+        behind = behind.then(*luma, *bare, WEIGHED)
+    masked = joined((told,), ((0, 3),) * 4, held, video, ())
+    if is_grey(video):
+        masked = Open((told,), (merged(((0, 3),) * 4, held), *tagged(video, _LEVEL)))
+    chains = (
+        *behind.end((under,)),
+        *framed.end((own, told)),
+        *Open((own,)).then(*bare, WEIGHED).end((over,)),
+        *masked.then(WEIGHED).end((mask,)),
+    )
+    laid = Open((under, over, mask), (Filter("maskedmerge"),), chains)
+    return laid.then(UNWEIGHED[0] if picture.clear else STRAIGHT, *back)
+
+
+def _widening(picture: Picture) -> tuple[tuple[Filter, ...], tuple[Filter, ...]]:
+    """The steps from its format to ``_laid``'s 16 bits and back, each code whole.
+
+    At once, swscale fills most formats' lower bits with zeros -- an alpha of 255 is 65280 of 65535,
+    and what is behind shows through -- and loses a deep RGB's last codes, or rows (``PACKED``), and
+    what an 8-bit one's round to (9.0.2; measured).
+    """
+    video = picture.video
+    if is_grey(video):  # a luma of full range, whatever its own says
+        level, planes = Filter("setparams", _LEVEL), Filter("format", ("yuva444p",))
+        return ((level,), ()) if deep(video) else ((level, planes), (_ROUNDED, planes))
+    if is_rgb(video) and deep(video):
+        packed = Filter("format", ("rgba64le" if transparent(video) else "rgb48le",))
+        return (packed,), (packed,)
+    if is_rgb(video):
+        planes = Filter("format", ("gbrap",))
+        return (planes, _ROUNDED), (_ROUNDED, planes)
+    if picture.moving and halved(video):  # repeated, then averaged: not drawn between neighbours
+        own = Filter("format", (f"yuva{'420' if halved_down(video) else '422'}p16le",))
+        return (own, _REPEATED), (_AVERAGED, own)
+    return (), ()
+
+
+def _lit_whole(picture: Picture) -> tuple[Filter, ...]:
+    """What is behind widened before it is light, as what is ahead is (``_widening``).
+
+    Else white, or opaque, is short of 65535 behind and whole ahead, and what comes of the two a
+    code off. In the source's format, or the planar RGB a still of an odd side is made (``head``).
+    """
+    video, target = picture.video, picture.target
+    odd = not picture.moving and rounded(video, target.width, target.height)
+    if odd or is_rgb(video) or is_grey(video):
+        if deep(video) or not transparent(video):
+            return widened(video)
+        return Filter("format", ("gbrap" if picture.clear else "gbrp",)), _ROUNDED
+    own = _CLEAR_YUV.match(video.pixels)
+    if own is None or not picture.clear:  # its colours are whole: its alpha alone is short
+        return ()
+    return Filter("format", (video.pixels,)), Filter("format", (f"{own[0]}16le",))
