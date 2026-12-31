@@ -58,8 +58,10 @@ PRE: Final[dict[str, Builder]] = {  # fx_pre's, in the registry's (bash's) order
     vhs.EFFECT.name: vhs.build,
 }
 AVERAGING: Final = {blur.EFFECT.name, pixelate.EFFECT.name}  # the picture's own that average it
-# those in light that no other but an inversion of the source's own is drawn before
-_LIT: Final = AVERAGING | {chromatic_aberration.EFFECT.name, halation.EFFECT.name}
+# those in RGB that no other but the source's own inverted is drawn before
+_IN_RGB: Final = AVERAGING | {
+    *(invert.EFFECT.name, chromatic_aberration.EFFECT.name, halation.EFFECT.name)
+}
 POST: Final[dict[str, Builder]] = {crt.EFFECT.name: crt.build}  # fx_post's: after the subtitles
 
 
@@ -97,9 +99,7 @@ def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage], *, clear: bool = 
     """
     video, labels = fx.frame.video, fx.labels
     names = {r.effect.name for r in fx.requests}
-    # the source's own frames, once: after an effect they are RGB; a mosh's are its file's
-    alone = names == {crt.EFFECT.name} and fx.subtitles is None
-    if stages >= STAGE_A and (alone or not names.isdisjoint(_LIT)):
+    if stages >= STAGE_A and names & _IN_RGB:  # its own frames, once: a mosh's are its file's
         graph = graph.then(*widened(video))
     held = held_in(video, own=names <= {camcorder.EFFECT.name})
     waiting: list[Filter] = []  # the stamp, where no tape is between it and the subtitles
@@ -123,9 +123,11 @@ def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage], *, clear: bool = 
     graph = apply({**PRE, **seen}, fx, graph, stages)
     if fx.subtitles is not None and stages >= STAGE_B:  # drawn after the tape's: never in the mosh
         waiting.append(fx.subtitles)
-    if not waiting:
-        return graph
-    return written(graph, *waiting) if clear else graph.then(*waiting)
+    if waiting:
+        graph = written(graph, *waiting) if clear else graph.then(*waiting)
+    if names - {camcorder.EFFECT.name} == {crt.EFFECT.name}:  # still its own, for the display's
+        graph = graph.then(*widened(video))
+    return graph
 
 
 def chain(

@@ -69,6 +69,13 @@ def _all() -> Graph:
     return chain(fx, START, restore=True, palette="1:v").close("v")
 
 
+def _burned_grey() -> Graph:
+    """Subtitles on a deep grey's own frames, then the display."""
+    frame = Frame(*SMALL, Fraction(1), DEEP_GREY)
+    fx = Effects(parse_specs(["crt"]), frame, Labels(), Filter("ass", ("subs.ass",)))
+    return chain(fx, START, restore=True).close("v")
+
+
 def _palette() -> Graph:
     """The dither's own pass: the picture as the dither sees it, its palette made."""
     fx = Effects(parse_specs(["dither"]), Frame.resized(*SMALL, VIDEO), Labels())
@@ -117,6 +124,11 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     "pixelate-hdr": lambda: _effects(SMALL, "pixelate", video=PQ),
     "pixelate-deep-grey": lambda: _effects(SMALL, "pixelate", video=DEEP_GREY),
     "halation-deep-grey": lambda: _effects(SMALL, "halation", video=DEEP_GREY, restore=True),
+    "crt-deep-grey": lambda: _effects(SMALL, "crt", video=DEEP_GREY, restore=True),
+    "crt-deep-grey-burned": _burned_grey,
+    "invert-deep-grey-hdr": lambda: _effects(
+        SMALL, "invert", video=replace(DEEP_GREY, color_transfer="smpte2084"), restore=True
+    ),
     "invert-deep-grey": lambda: _effects(SMALL, "invert", video=DEEP_GREY, restore=True),
     "pixelate-clear": lambda: _effects(SMALL, "pixelate", video=CLEAR),
     "pixelate-clear-blurred-inverted": lambda: _effects(

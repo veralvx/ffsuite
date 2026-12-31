@@ -186,6 +186,7 @@ def _blurred_bars(
     # the source's format after the blur and after the picture is laid: overlay's format=auto
     # chose one with an alpha plane otherwise; a paletted one scale never outputs
     spread = not picture.moving and halved(video)
+    odd = spread and rounded(video, target.width, target.height)  # RGB already (head)
     kept = padded(video) if spread else video.pix_fmt
     restore = (Filter("format", (kept,)),) if kept not in (None, "pal8") else ()
     back, front, blurred, fitted = (labels.new(n) for n in ("bg", "fg", "bgb", "fgs"))
@@ -214,7 +215,8 @@ def _blurred_bars(
         told = named(video) if is_grey(video) else ()
         return drawn.then(*given, *told, _SQUARE), note
     behind = behind.then(*restore)
-    ahead = ahead.then(*(restore if spread else ()))  # else both are laid in its halved colours
+    # else both are laid in its halved colours; an RGB's scale would clip its edges in the format's
+    ahead = ahead.then(*(restore if spread and not odd else ()))
     overlay = Filter("overlay", ("(W-w)/2", "(H-h)/2", ("format", "auto")))
     both = (*chains, *behind.end((blurred,)), *ahead.end((fitted,)))
     return Open((blurred, fitted), (overlay, *restore, _SQUARE), both), note

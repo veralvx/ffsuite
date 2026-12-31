@@ -1,0 +1,1 @@
+[0:v:0]ass=subs.ass,format=gray10le,format=gray16le,format=gbrp16le,zscale=transferin=bt709:transfer=linear,format=gbrpf32le,gblur=sigma=0.1875:sigmaV=0.01:steps=6,zscale=transferin=linear:transfer=bt709,format=gbrp16le,setparams=color_trc=unknown,colorchannelmixer=gr=0.299:gg=0.587:gb=0.114,zscale,format=gbrp10le,extractplanes=g,setparams=colorspace=unknown,format=gray10le[v]

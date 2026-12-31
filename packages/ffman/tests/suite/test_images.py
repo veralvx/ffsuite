@@ -10,6 +10,7 @@ from typing import Final
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from tests.support.media import GEN, ff, probe, raw, tool
 
@@ -257,6 +258,27 @@ def test_an_opaque_picture_is_as_it_was_between_blurred_bars(
             seen("2", f"{planes}extractplanes=a"), np.uint8 if bits == 8 else "<u2"
         )
         assert alphas.min() == (1 << bits) - 1  # its own codes
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+def test_an_odd_still_s_colours_are_its_resize_s_between_blurred_bars(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Saturated blocks, whose edges the scale overshoots: clipped alike, and rounded once more."""
+    codes = np.random.default_rng(3).choice(np.array([0, 255], np.uint8), (20, 25, 3))
+    _ = Path("c.raw").write_bytes(codes.repeat(8, axis=0).repeat(8, axis=1).tobytes())
+    how = ("-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "200x160", "-i", "c.raw")
+    _ = tool(*GEN, *how, "-frames:v", "1", "-pix_fmt", "yuvj420p", "-q:v", "1", "c.jpg")
+
+    def seen(bars: str) -> NDArray[np.int64]:
+        sized = ("-w", "301", "-H", "161", "--bblur", bars, "-o", "o.png", "-y")
+        assert ff(capsys, "-i", "c.jpg", *sized)[0] == 0
+        asked = ("-f", "rawvideo", "-pix_fmt", "rgb24", "-")
+        shown = np.frombuffer(raw("ffmpeg", "-v", "error", "-i", "o.png", *asked), np.uint8)
+        return shown.reshape(161, 301, 3)[2:-2, 60:240].astype(np.int64)  # inside the picture
+
+    assert np.abs(seen("2") - seen("0")).max() <= 2
 
 
 @pytest.mark.ffmpeg
