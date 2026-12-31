@@ -11,7 +11,7 @@ from ffman.graph import Filter, Labels, Open
 from ffman.graph.script import Held, drawn
 from ffman.graph.source import LEVEL
 from ffman.media.probe import Video
-from tests.support.matrices import PQ, SDR, furthest, wanted
+from tests.support.matrices import PQ, SDR, UNDRAWN, furthest, wanted
 from tests.support.media import ff, probe, raw, tool
 from tests.support.probed import video
 
@@ -68,14 +68,8 @@ def _planes(ffmpeg: str, path: str, width: int = WIDTH) -> list[NDArray[np.uint1
     return [luma.reshape(HEIGHT, width), blue.reshape(half), red.reshape(half)]
 
 
-MATRICES: Final = (
-    *("bt2020c", "smpte2085", "chroma-derived-nc", "chroma-derived-c"),
-    *("ictcp", "ipt-c2", "ycgco-re", "ycgco-ro"),
-)
-
-
 @pytest.mark.parametrize("transfer", [PQ, SDR])
-@pytest.mark.parametrize("matrix", MATRICES)
+@pytest.mark.parametrize("matrix", UNDRAWN)
 def test_a_script_is_drawn_in_its_own_colour(
     ffmpeg: str, ffprobe: str, capsys: pytest.CaptureFixture[str], matrix: str, transfer: str
 ) -> None:
@@ -109,7 +103,7 @@ def test_an_hdr_pictures_light_is_still_told(
     assert "Content light level metadatax1000" in said
 
 
-@pytest.mark.parametrize("matrix", [*MATRICES, "ycgco"])
+@pytest.mark.parametrize("matrix", [*UNDRAWN, "ycgco"])
 def test_a_resize_keeps_the_matrix(
     ffmpeg: str, ffprobe: str, capsys: pytest.CaptureFixture[str], matrix: str
 ) -> None:
@@ -129,6 +123,25 @@ def test_a_resize_keeps_the_matrix(
     assert np.array([luma[0], blue[0], red[0]]).tolist() == black
     assert np.array_equal(luma.reshape(162, 162)[36:126], _planes(ffmpeg, "in.mkv")[0])
     assert probe(ffprobe, "o.mkv", TOLD) == f"tvx{matrix}x{told.color_transfer}xbt2020"
+
+
+@pytest.mark.parametrize("matrix", [*UNDRAWN, "ycgco"])
+@pytest.mark.parametrize(
+    "asked",
+    [
+        ("-o", "o.gif"),
+        ("--vfx", "blur", *FFV1, "-o", "o.mkv"),
+        ("--bblur", "5", *FFV1, "-o", "o.mkv"),
+    ],
+    ids=["gif", "blur", "bars"],
+)
+def test_what_needs_rgb_is_refused_after_a_resize_too(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], matrix: str, asked: tuple[str, ...]
+) -> None:
+    """swscale has no such matrix: never made by another's, unsaid."""
+    _ = _source(ffmpeg, matrix)
+    status, _ = ff(capsys, "-i", "in.mkv", "-w", "80", "-H", "80", *asked)
+    assert status == 1
 
 
 @pytest.mark.parametrize("alpha", [0, 128, 255])

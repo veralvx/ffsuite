@@ -18,6 +18,7 @@ from ffman.jobs.convert.burn import detection_chain
 from ffman.jobs.convert.options import validate
 from ffman.media.probe import Video
 from ffman.options import CONVERT, parse
+from tests.support.matrices import UNDRAWN
 from tests.support.probed import video as sized
 
 ICTCP: Final = replace(
@@ -27,10 +28,6 @@ ICTCP: Final = replace(
     color_range="tv",
     color_primaries="bt2020",
     color_transfer="smpte2084",
-)
-UNDRAWN: Final = (
-    *("bt2020c", "chroma-derived-c", "chroma-derived-nc", "ictcp", "ipt-c2"),
-    *("smpte2085", "ycgco-re", "ycgco-ro"),
 )
 STEP: Final = Filter("scale", ("32", "18"))
 ASS: Final = Filter("ass", ("s",))
@@ -59,6 +56,7 @@ def test_a_matrix_neither_has(matrix: str) -> None:
     assert rendered(unnamed(told, STEP)) == [
         none,
         "scale=32:18",
+        "format=yuv420p10le",
         NAMED.replace("ictcp", matrix),
     ]
     assert unnamed(replace(told, pix_fmt="gbrp10le"), STEP) == (STEP,)
@@ -147,11 +145,24 @@ def test_a_whole_picture_is_called_an_rgb() -> None:
     assert made.startswith(f"[0:v]{LEVEL},format=yuv444p12le,setsar=1,split[do][db];[db]{drawing}")
 
 
-def test_a_grey_is_drawn_on_alone() -> None:
-    made = on(replace(ICTCP, pix_fmt="gray10le"))
-    thrice = "mergeplanes=map0s=0:map0p=0:map1s=0:map1p=0:map2s=0:map2p=0:format=gbrp10le"
-    drawing = f"{thrice},ass=s,extractplanes=g,{LEVEL}[sft]"
-    assert made.startswith(f"[0:v]{LEVEL},format=gray10le,setsar=1,split[do][db];[db]{drawing}")
+@pytest.mark.parametrize("form", ["gray10le", "ya8"])
+def test_a_greys_matrix_is_passed_over(form: str) -> None:
+    """ffmpeg's filters call a grey's frames of none: it has no colours for one to code."""
+    told = replace(ICTCP, pix_fmt=form)
+    assert undrawn(told) is None
+    assert measured(told) == ()
+    assert unnamed(told, STEP) == (STEP,)
+    assert on(told) == "[0:v]ass=s[v]"
+
+
+@pytest.mark.parametrize("matrix", [*UNDRAWN, "ycgco"])
+def test_no_rgb_is_made_under_no_name(matrix: str) -> None:
+    """A scale's next would have it, by the wrong matrix: its own format is said first."""
+    told = replace(ICTCP, color_space=matrix)
+    assert rendered(unnamed(told, STEP))[-2] == "format=yuv420p10le"
+    spread = Filter("format", ("yuv444p10le",))
+    assert rendered(unnamed(told, spread, STEP))[-2] == "format=yuv444p10le"
+    assert unnamed(told, Filter("format", ("gbrp16le",)), STEP)[0].name == "format"  # refused
 
 
 @pytest.mark.parametrize(
@@ -162,7 +173,6 @@ def test_a_grey_is_drawn_on_alone() -> None:
         ("nv16", "yuv422p"),
         ("uyvy422", "yuv422p"),
         ("yuv440p10be", "yuv440p10le"),
-        ("gray10be", "gray10le"),
         ("p010le", "yuv420p10le"),
         ("yuv422p10be", "yuv422p10le"),
         ("xv36le", "yuv444p12le"),

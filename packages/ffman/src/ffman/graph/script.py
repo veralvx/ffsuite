@@ -31,7 +31,6 @@ _SEEN: Final = Filter("setparams", (("range", "pc"), ("alpha_mode", "premultipli
 _DIVIDED: Final = Filter("unpremultiply")  # by the other's first plane; by 0 or all, as it is
 _SPLIT: Final = Filter("split")
 _THREE: Final = ((0, 0), (0, 1), (0, 2))
-_ONE: Final = ((0, 0),) * 3  # a grey's luma, for each
 # how many pixels, across and down, share one of the colours halved
 _HALVED: Final = {
     "yuv420p": (2, 2),
@@ -40,7 +39,7 @@ _HALVED: Final = {
     "yuv411p": (4, 1),
     "yuv410p": (4, 4),
 }
-_APART: Final = re.compile(r"(?:yuv4\d\dp|gray)((?:9|1[0246])le|)")  # a plane each, its depth
+_APART: Final = re.compile(r"yuv4\d\dp((?:9|1[0246])le|)")  # a plane each, its depth
 
 
 class Held(NamedTuple):
@@ -128,16 +127,13 @@ def _on_codes(
     """
     if undrawn(video) is None:
         return graph.then(*scripts)
-    grey = held.form.startswith("gray")
     bits = _APART.sub(r"\1", held.form)
     pair = _HALVED.get(held.form.removesuffix(bits))
     if pair is not None:
         graph = _repeated(graph, held, pair, f"gbrp{bits}", labels)
     else:
-        graph = graph.then(merged(_ONE if grey else _THREE, f"gbrp{bits}"))
+        graph = graph.then(merged(_THREE, f"gbrp{bits}"))
     graph = graph.then(*scripts)
-    if grey:
-        return graph.then(Filter("extractplanes", ("g",)), LEVEL)
     halved = () if pair is None else halving(held, pair, held.form)
     return graph.then(merged(_THREE, f"yuv444p{bits}"), LEVEL, *halved)
 

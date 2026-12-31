@@ -13,9 +13,11 @@ from subverter import script
 type Levels = tuple[int, int, int]  # red, green and blue, 0 to 255
 type Coding = Callable[[Levels], Levels]
 
-# an override's colour (\c, \1c to \4c; not an \alpha's), its & and H as given or none
-# (libass's ``parse_color_tag``)
-_TAGGED: Final = re.compile(r"(\\[ \t]*[1-4]?c[ \t(]*[&H]*[ \t]*)([+-]?(?:0[xX])?[0-9A-Fa-f]+)")
+# an override's colour (\c, \1c to \4c; not a \clip, nor an \alpha's), its & and H as given or
+# none; and whether anything is said where no number is: black (libass's ``parse_color_tag``)
+_TAGGED: Final = re.compile(
+    r"(\\[ \t]*(?:[1-4]c|c(?!lip))[ \t(]*([&H]*)[ \t]*)([+-]?(?:0[xX])?[0-9A-Fa-f]+)?(?=([^\\})]?))"
+)
 _LEAST, _MOST = -(1 << 31), (1 << 31) - 1  # an int32's
 _BLOCK: Final = re.compile(r"(?<!\\)\{[^}]*\}")
 _BLACK: Final = (0, 0, 0)
@@ -30,21 +32,13 @@ def coded(text: str, coding: Coding, *, own_matrix: bool = False) -> str:
     libass's own too, where the script leaves one unsaid. ``own_matrix``: the matrix it says it was
     made for is not told: ffmpeg would draw by that, and by its range, not the frame's.
     """
-
-    def override(m: re.Match[str]) -> str:
-        read = min(max(int(m[2], 16), _LEAST), _MOST)  # as mystrtoi32 bounds it
-        return f"{m[1]}{_colour(read, coding):06X}"
-
-    def block(m: re.Match[str]) -> str:
-        return _TAGGED.sub(override, m[0])
-
+    whole = coding(_BLACK) != _BLACK  # a colour left unsaid is libass's black: said
     written: list[str] = []
-    whole = coding(_BLACK) != _BLACK  # a colour a style leaves out is libass's black: said
     formats = {section.lower(): script.names(names) for section, names in script.STYLES.items()}
     name, own = _default(text, coding)
     styled = True  # an event's Format names its style, else it is drawn in libass's own
     for line in script.lines(text):
-        said = _BLOCK.sub(block, line.text)
+        said = _BLOCK.sub(lambda m: _overridden(m[0], coding, whole=whole), line.text)
         word, colon, rest = said.partition(":")
         if line.word == "Format" and line.section == "events":
             styled = "style" in script.names(rest)
@@ -63,6 +57,18 @@ def coded(text: str, coding: Coding, *, own_matrix: bool = False) -> str:
             continue
         written += (said, line.end)
     return (_OWN_MATRIX if own_matrix else "") + own + "".join(written)
+
+
+def _overridden(block: str, coding: Coding, *, whole: bool) -> str:
+    """An override block, its colours coded; ``whole``: one of no number too."""
+
+    def override(m: re.Match[str]) -> str:
+        if not m[3] and not (whole and (m[2] or m[4])):  # none said: the style's own again
+            return m[0]
+        read = min(max(int(m[3] or "0", 16), _LEAST), _MOST)  # as mystrtoi32 bounds it
+        return f"{m[1]}{_colour(read, coding):06X}"
+
+    return _TAGGED.sub(override, block)
 
 
 def _untold(section: str, told: tuple[str, ...]) -> tuple[str, ...]:

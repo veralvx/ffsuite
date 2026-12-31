@@ -304,27 +304,39 @@ def reserved(video: Video) -> tuple[Filter, ...]:
 
 def undrawn(video: Video) -> str | None:
     """The matrix of a picture whose colours ``ass`` cannot draw in; None where it can."""
-    return video.color_space if video.color_space in _UNDRAWN and not is_rgb(video) else None
+    return _within(video, _UNDRAWN)
+
+
+def _within(video: Video, matrices: frozenset[str]) -> str | None:
+    """A picture's matrix, one of ``matrices``: an RGB has none, and ffmpeg passes over a grey's."""
+    apart = is_rgb(video) or is_grey(video)
+    return video.color_space if video.color_space in matrices and not apart else None
 
 
 def unnamed(video: Video, *steps: Filter) -> tuple[Filter, ...]:
     """``steps`` that convert no matrix, under no name of one swscale refuses; then named again.
 
     A luma short of its codes' range is full there: what they fill black is 0, its black or under.
+    They end in a format of its own kind: ffmpeg would else take the scale to the RGB a later filter
+    asks, by a matrix the picture is not of, unsaid.
     """
-    if video.color_space not in _UNSCALED or is_rgb(video):
+    matrix = _within(video, _UNSCALED)
+    form = next((f.args[0] for f in reversed(steps) if f.name == "format"), video.pixels)
+    if matrix is None or _RGB.search(str(form)):  # one that needs RGB, refused
         return steps
-    none = LEVEL if video.color_space in _SHORT_LUMA else _NO_MATRIX
-    return (none, *steps, *named(video))
+    none = LEVEL if matrix in _SHORT_LUMA else _NO_MATRIX
+    held = Filter("format", (form,))
+    return (none, *steps, *(() if steps[-1:] == (held,) else (held,)), *named(video))
 
 
 def measured(video: Video) -> tuple[Filter, ...]:
     """A picture as cropdetect is given it: no matrix swscale refuses, its luma all of its codes."""
-    if video.color_space not in _UNSCALED or is_rgb(video):
+    matrix = _within(video, _UNSCALED)
+    if matrix is None:
         return ()
-    times = _SHORT_LUMA.get(video.color_space)
-    luma = Filter("lut", (("c0", f"min(val*{times},maxval)"),))
-    return (LEVEL, luma) if times else (_NO_MATRIX,)
+    if matrix not in _SHORT_LUMA:
+        return (_NO_MATRIX,)
+    return LEVEL, Filter("lut", (("c0", f"min(val*{_SHORT_LUMA[matrix]},maxval)"),))
 
 
 def straight(video: Video) -> tuple[Filter, ...]:

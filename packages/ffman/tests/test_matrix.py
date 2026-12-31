@@ -8,13 +8,9 @@ import pytest
 
 from ffman.media.probe import Video
 from ffman.subs.matrix import coding
-from tests.support.matrices import HLG, PQ, PRIMARIES, SDR, furthest, wanted
+from tests.support.matrices import HLG, PQ, PRIMARIES, SDR, UNDRAWN, furthest, wanted
 from tests.support.probed import video
 
-MATRICES: Final = (
-    *("bt2020c", "smpte2085", "chroma-derived-nc", "chroma-derived-c"),
-    *("ictcp", "ipt-c2", "ycgco-re", "ycgco-ro"),
-)
 COLOURS: Final = (
     *((255, 255, 255), (0, 0, 0), (128, 128, 128), (255, 215, 0), (255, 0, 0)),
     *((0, 255, 0), (0, 0, 255), (20, 90, 200), (3, 2, 1)),
@@ -35,7 +31,7 @@ def _near(told: Video, bits: int) -> None:
 
 @pytest.mark.parametrize("full", [False, True], ids=["limited", "full"])
 @pytest.mark.parametrize("transfer", [PQ, HLG, SDR])
-@pytest.mark.parametrize("matrix", MATRICES)
+@pytest.mark.parametrize("matrix", UNDRAWN)
 def test_a_colour_is_what_the_matrix_codes(matrix: str, transfer: str, full: bool) -> None:
     told = replace(
         video(),

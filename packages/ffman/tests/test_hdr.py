@@ -185,3 +185,24 @@ def test_what_is_past_a_styles_format_is_no_colour() -> None:
     text = f"[V4+ Styles]\nFormat: Name, Fontname\nStyle: S,F,&HFFFFFF,&HFFFFFF\n{EVENTS}"
     said = rewritten(text, planes)
     assert "Style: S,F,&H00101010,&H00101010,&H00101010,&H00101010\n" in said
+
+
+@pytest.mark.parametrize(
+    ("tag", "said"),
+    [
+        (r"\c&H&", r"\c&H&101010"),  # no number is libass's black
+        (r"\1c&", r"\1c&101010"),
+        (r"\c#00FF00", r"\c101010#00FF00"),
+        (r"\3cred", r"\3c101010red"),
+        (r"\1clip", r"\1c101010lip"),
+        (r"\t(\c&H&)", r"\t(\c&H&101010)"),
+        (r"\c", r"\c"),  # nothing: the style's own
+        (r"\c \b1", r"\c \b1"),
+        (r"\t(\2c)", r"\t(\2c)"),
+        (r"\clip(m 0 0)", r"\clip(m 0 0)"),
+    ],
+)
+def test_a_colour_of_no_number(tag: str, said: str) -> None:
+    line = f"[Events]\nDialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,{{{tag}}}x\n"
+    assert rewritten(line, planes).endswith(f",{{{said}}}x\n")
+    assert coded(line, PQ).endswith(f",{{{tag}}}x\n")  # PQ's black is 0

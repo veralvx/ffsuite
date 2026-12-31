@@ -16,6 +16,11 @@ if TYPE_CHECKING:
 
 type Codes = NDArray[np.float64]
 
+# those the ass filter has not, or has wrong, by ffmpeg's names
+UNDRAWN: Final = (
+    *("bt2020c", "smpte2085", "chroma-derived-nc", "chroma-derived-c"),
+    *("ictcp", "ipt-c2", "ycgco-re", "ycgco-ro"),
+)
 PQ, HLG, SDR = "smpte2084", "arib-std-b67", "bt2020-10"
 # table 2: red, green, blue and white
 PRIMARIES: Final = {
