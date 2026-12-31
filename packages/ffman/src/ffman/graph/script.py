@@ -146,8 +146,11 @@ def _apart(form: str, video: Video) -> str:
 
 
 def _shaped(held: Held) -> Filter:
-    """Its pixels' shape said: mergeplanes takes planes of one alone, and a scale makes another."""
-    return Filter("setsar", (str(held.sar),))
+    """Its pixels' shape said: mergeplanes takes planes of one alone, and a scale makes another.
+
+    Exact: its terms are of no more than 100 else.
+    """
+    return Filter("setsar", (str(held.sar), ("max", str(max(held.sar.as_integer_ratio())))))
 
 
 def _repeated(graph: Open, held: Held, pair: tuple[int, int], into: str, labels: Labels) -> Open:

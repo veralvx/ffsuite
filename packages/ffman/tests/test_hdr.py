@@ -192,6 +192,7 @@ def test_what_is_past_a_styles_format_is_no_colour() -> None:
     [
         (r"\c&H&", r"\c&H&101010"),  # no number is libass's black
         (r"\1c&", r"\1c&101010"),
+        (r"\c & ", r"\c &101010"),  # a blank after it would end it
         (r"\c#00FF00", r"\c101010#00FF00"),
         (r"\3cred", r"\3c101010red"),
         (r"\1clip", r"\1c101010lip"),
@@ -206,3 +207,17 @@ def test_a_colour_of_no_number(tag: str, said: str) -> None:
     line = f"[Events]\nDialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,{{{tag}}}x\n"
     assert rewritten(line, planes).endswith(f",{{{said}}}x\n")
     assert coded(line, PQ).endswith(f",{{{tag}}}x\n")  # PQ's black is 0
+
+
+def test_events_before_their_styles_are_drawn_in_libasss_own() -> None:
+    """An event's style is looked for as it is read: one said after it is not found."""
+    script = f"{EVENTS}{STYLED}Style: Default,F,64\n"
+    said = coded(script, PQ)
+    assert said.startswith("[V4+ Styles]\nFormat: Name,")
+    assert "\nStyle: Default,Arial,18,&H00949494," in said
+    assert said.endswith(f"\n\n{script}")
+    mixed = f"{EVENTS}Format: Start, End, Text\nDialogue: 0:00:00.00,0:00:01.00,b\n"
+    both = coded(f"{mixed}{STYLED}Style: Default,F,64\n", PQ)
+    assert both.count("\nStyle: Default,Arial,") == 1
+    assert both.count("\nStyle: Default_,Arial,") == 1
+    assert "\nDialogue: Default_, 0:00:00.00," in both

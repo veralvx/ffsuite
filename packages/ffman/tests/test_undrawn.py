@@ -103,12 +103,12 @@ def test_an_alpha_is_dropped_under_no_name() -> None:
 
 
 def test_a_halved_picture_is_drawn_on_plane_by_plane() -> None:
-    wide = "scale=64:36:flags=neighbor,crop=w=64:h=36:x=0:y=0:exact=1,setsar=1"
+    wide = "scale=64:36:flags=neighbor,crop=w=64:h=36:x=0:y=0:exact=1,setsar=1:max=1"
     apart = "mergeplanes=map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0:format=gbrp10le"
     mean = "scale=flags=area:out_h_chr_pos=128:out_v_chr_pos=128,format=yuv420p10le"
     assert on(ICTCP) == ";".join(
         [
-            f"[0:v]{LEVEL},format=yuv420p10le,setsar=1,split[do][db]",
+            f"[0:v]{LEVEL},format=yuv420p10le,setsar=1:max=1,split[do][db]",
             "[db]extractplanes=y+u+v[cl][cb][cr]",
             f"[cb]{wide}[cw]",
             f"[cr]{wide}[cw2]",
@@ -135,14 +135,16 @@ def test_what_pixels_share_a_chroma(
 ) -> None:
     made = on(replace(ICTCP, pix_fmt=form), size=size)
     crop = f"crop=w={size[0]}:h={size[1]}:x=0:y=0:exact=1"
-    assert made.count(f"scale={wide}:flags=neighbor,{crop},setsar=1") == 2
+    assert made.count(f"scale={wide}:flags=neighbor,{crop},setsar=1:max=1") == 2
     assert f"scale=flags=area:out_h_chr_pos={centre[0]}:out_v_chr_pos={centre[1]}" in made
 
 
 def test_a_whole_picture_is_called_an_rgb() -> None:
     made = on(replace(ICTCP, pix_fmt="yuv444p12le"))
     drawing = f"{IN_RGB}=gbrp12le,ass=s,{IN_RGB}=yuv444p12le,{LEVEL}[sft]"
-    assert made.startswith(f"[0:v]{LEVEL},format=yuv444p12le,setsar=1,split[do][db];[db]{drawing}")
+    assert made.startswith(
+        f"[0:v]{LEVEL},format=yuv444p12le,setsar=1:max=1,split[do][db];[db]{drawing}"
+    )
 
 
 @pytest.mark.parametrize("form", ["gray10le", "ya8"])
@@ -180,7 +182,7 @@ def test_no_rgb_is_made_under_no_name(matrix: str) -> None:
 )
 def test_a_packed_one_is_taken_apart_and_put_back(form: str, apart: str) -> None:
     made = on(replace(ICTCP, pix_fmt=form))
-    assert made.startswith(f"[0:v]{LEVEL},format={apart},setsar=1,split")
+    assert made.startswith(f"[0:v]{LEVEL},format={apart},setsar=1:max=1,split")
     assert made.endswith(f"[icc][sft]blend=all_mode=normal:all_opacity=0,format={form},{NAMED}[v]")
 
 
@@ -204,17 +206,17 @@ def test_a_transparent_one_is_drawn_on_its_codes_too() -> None:
     made = _drawing(replace(ICTCP, pix_fmt="yuva444p10le"))
     ass = "ass=filename=s:fontsdir=f"
     on_codes = f"{IN_RGB}=gbrp10le,{ass},{IN_RGB}=yuv444p10le,{LEVEL}"
-    assert f"[sb]{LEVEL},setsar=1,{on_codes}[so]" in made
+    assert f"[sb]{LEVEL},setsar=1:max=1,{on_codes}[so]" in made
     # what it covers is found as it is drawn, on codes too: twice, over the clear and over nothing
     assert f"[ae]{on_codes}[ag]" in made
     assert f"lut=c0=0:c1=0:c2=0,{on_codes}[ah]" in made
 
 
 def test_pixels_of_another_shape_keep_it() -> None:
-    held = Held("yuv420p10le", 64, 36, Fraction(4, 3))
+    held = Held("yuv420p10le", 64, 36, Fraction(128, 117))
     made = drawn(Open(("0:v",)), (ASS,), held, ICTCP, Labels()).close("v").render()
-    assert made.count("setsar=4/3") == 3  # the picture's, and each chroma's, scaled
-    assert "setsar=1" not in made
+    assert made.count("setsar=128/117:max=128") == 3  # the picture's, and each chroma's, scaled
+    assert made.count("setsar") == 3
 
 
 @pytest.mark.parametrize("matrix", ["ictcp", "bt709"])

@@ -66,7 +66,7 @@ def _overridden(block: str, coding: Coding, *, whole: bool) -> str:
         if not m[3] and not (whole and (m[2] or m[4])):  # none said: the style's own again
             return m[0]
         read = min(max(int(m[3] or "0", 16), _LEAST), _MOST)  # as mystrtoi32 bounds it
-        return f"{m[1]}{_colour(read, coding):06X}"
+        return f"{m[1] if m[3] else m[1].rstrip()}{_colour(read, coding):06X}"
 
     return _TAGGED.sub(override, block)
 
@@ -78,13 +78,13 @@ def _untold(section: str, told: tuple[str, ...]) -> tuple[str, ...]:
 
 
 def _default(text: str, coding: Coding) -> tuple[str, str]:
-    """Libass's own style, said, where an event is drawn in it: its name, a section of it alone.
+    """Libass's own style, said where an event is drawn in it: the sections of it, before the rest.
 
-    An event's whose style is not found, in a script with no ``Default`` of its own; and one's whose
-    Format names no style, whatever the script has.
+    By the name ``Default``, for an event read before any style it finds; and by one the script has
+    not for the events whose Format names no style.
     """
     styles: set[str] = set()
-    kind, drawn = "V4+ Styles", False
+    kind, missed, bare = "V4+ Styles", False, False
     for line in script.lines(text):
         if line.word == "[" and line.section == "v4 styles":
             kind = "V4 Styles"
@@ -92,16 +92,19 @@ def _default(text: str, coding: Coding) -> tuple[str, str]:
             styles.add(script.style_name(script.declared(line.fields)["name"]))
         elif line.word == "Dialogue" and line.section == "events" and line.fields is not None:
             name = line.fields.get("style")
-            drawn |= name is None or script.sought(name, styles) not in styles
-    name = "Default"
-    while name in styles:
-        name += "_"
-    if not drawn:
-        return name, ""
+            bare |= name is None
+            missed |= name is not None and script.sought(name, styles) not in styles
+    own = "Default"
+    while own in styles:
+        own += "_"
     names = script.names(script.STYLES[kind])
-    values = (name, *(script.DEFAULT.get(field, "0") for field in names[1:]))
-    style = _style(f"Style: {','.join(values)}", names, (), coding, whole=True)
-    return name, f"[{kind}]\nFormat: {script.STYLES[kind]}\n{style}\n\n"
+    told = ""
+    wanted = {own: bare} | ({"Default": True} if missed else {})
+    for name in (one for one, drawn in wanted.items() if drawn):
+        values = (name, *(script.DEFAULT.get(field, "0") for field in names[1:]))
+        style = _style(f"Style: {','.join(values)}", names, (), coding, whole=True)
+        told += f"[{kind}]\nFormat: {script.STYLES[kind]}\n{style}\n\n"
+    return own, told
 
 
 def _style(

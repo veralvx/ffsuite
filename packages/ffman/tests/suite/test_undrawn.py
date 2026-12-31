@@ -125,6 +125,23 @@ def test_a_resize_keeps_the_matrix(
     assert probe(ffprobe, "o.mkv", TOLD) == f"tvx{matrix}x{told.color_transfer}xbt2020"
 
 
+@pytest.mark.parametrize("form", ["yuv420p10le", "yuva420p10le"])
+def test_its_pixels_shape_is_kept(
+    ffmpeg: str, ffprobe: str, capsys: pytest.CaptureFixture[str], form: str
+) -> None:
+    """To the digit."""
+    made = f"testsrc2=s=64x36:r=5:d=0.4,format={form},setsar=128/117:max=128"
+    told = f"setparams=colorspace=ictcp:range=tv:color_primaries=bt2020:color_trc={PQ}"
+    given = ("-f", "lavfi", "-i", f"{made},{told}", "-c:v", "ffv1", "in.mkv")
+    _ = tool(ffmpeg, "-v", "error", *given)
+    _ = Path("s.ass").write_text(SCRIPT)
+    status, err = ff(capsys, "-i", "in.mkv", "--burn-subs", "s.ass", *FFV1, "-o", "out.mkv")
+    assert status == 0, err
+    shape = "stream=sample_aspect_ratio"
+    assert probe(ffprobe, "in.mkv", shape) == "128:117"
+    assert probe(ffprobe, "out.mkv", shape) == "128:117"
+
+
 @pytest.mark.parametrize("matrix", [*UNDRAWN, "ycgco"])
 @pytest.mark.parametrize(
     "asked",
