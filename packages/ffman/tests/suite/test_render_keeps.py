@@ -685,16 +685,34 @@ def test_what_a_gif_and_a_mosh_leave_of_a_transparency(
         assert probe(ffprobe, "m.mkv", "stream=pix_fmt") == "yuv444p"
 
 
+def _reserved(picture: str) -> None:
+    """``said.png``: ``picture``, its primaries and transfer called H.273's value 3."""
+    whole = Path(picture).read_bytes()
+    chunk = b"cICP" + bytes((3, 3, 0, 1))  # after the header, 33 bytes
+    said = (4).to_bytes(4) + chunk + zlib.crc32(chunk).to_bytes(4)
+    _ = Path("said.png").write_bytes(whole[:33] + said + whole[33:])
+
+
+@pytest.mark.parametrize("asked", [(), ("-w", "32")])
+def test_a_videos_reserved_colour_tag_is_none(
+    ffprobe: str, capsys: pytest.CaptureFixture[str], asked: tuple[str, ...]
+) -> None:
+    """Refused as if the file held no H.264, for the encode tried first kept the tag."""
+    _ = tool(*GEN, "-f", "lavfi", "-i", "testsrc2=s=64x48", "-frames:v", "1", "in.png")
+    _reserved("in.png")
+    _ = tool(*GEN, "-loop", "1", "-i", "said.png", "-t", "0.2", "-c", "copy", "said.mov")
+    assert probe(ffprobe, "said.mov", "stream=color_transfer") == "reserved"
+    _ = converted(capsys, "-i", "said.mov", *asked, "--video-codec", "h264", "-o", "o.mp4")
+    assert probe(ffprobe, "o.mp4", "stream=color_transfer") == "unknown"
+
+
 @pytest.mark.parametrize("asked", [("-w", "32"), ("--vfx", "blur"), ("--vfx", "invert")])
 def test_a_reserved_colour_tag_is_none(
     ffprobe: str, capsys: pytest.CaptureFixture[str], asked: tuple[str, ...]
 ) -> None:
     """ffmpeg's filters refuse a frame whose transfer, or primaries, are H.273's value 3."""
     _ = tool(*GEN, "-f", "lavfi", "-i", "testsrc2=s=64x48", "-frames:v", "1", "in.png")
-    whole = Path("in.png").read_bytes()
-    chunk = b"cICP" + bytes((3, 3, 0, 1))  # after the header, 33 bytes
-    said = (4).to_bytes(4) + chunk + zlib.crc32(chunk).to_bytes(4)
-    _ = Path("said.png").write_bytes(whole[:33] + said + whole[33:])
+    _reserved("in.png")
     assert probe(ffprobe, "said.png", "stream=color_transfer") == "reserved"
     _ = converted(capsys, "-i", "said.png", *asked, "-o", "o.png")
     assert probe(ffprobe, "o.png", "stream=color_transfer") == "unknown"
