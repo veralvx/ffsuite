@@ -4703,9 +4703,13 @@ tests with 6.8.3's converters.*
   - [x] a deep opaque picture (a 16-bit PNG, a 12-bit 4:4:4) written in 8 or 10 bits between blurred bars.
   - [x] a 10-bit still's halved colours halved twice there.
   - [x] a deep grey's white a code lower after an effect in light or between blurred bars (`widened`).
-- [ ] A burned line's place over a transparent picture is found by the colours hidden under its clear part:
+- [x] A burned line's place over a transparent picture is found by the colours hidden under its clear part:
       two pictures seen alike, black and white hidden, have it at two heights (`burn.py`, `_bar`): older than the
-      soft edges' box, whose review found it, and the next.
+      soft edges' box, whose review found it, and the next. *Done: a colour counts by its alpha where the output keeps
+      one; where it keeps none, the hidden is shown and counts (decisions, Placement). Found on the way, older, each
+      with a test that fails on the code before it:*
+  - [x] a dark foot was picture in `yuv420p` and a bar in `yuva420p`, which cropdetect takes as RGB;
+  - [x] a video of a reserved colour tag was refused by every encode, and its bar, resized, not found, unsaid.
 - [ ] A burn fails on a picture whose matrix the `ass` filter cannot draw in (SMPTE ST 2085, ICtCp, chroma-derived,
       IPT-C2, YCgCo-R): "Failed to initialize FFDrawContext".
 - [x] `crt`. *Done: `.agents/skills/vfx-crt`, measured by its script; its sources Morrell and others' Color

@@ -860,6 +860,10 @@ JOBS: Final[dict[str, _Job]] = {
     "burn-resized": _j(
         "-i", "v.mp4", "--burn-subs", "cues.srt", "-w", "180", "-a", "9:16", "-b", rows=(210, 100)
     ),
+    "burn-over-a-clear-bar": _j("-i", "clear-420.mkv", "--burn-subs", "cues.srt", rows=(139, 90)),
+    "burn-over-a-bared-bar": _j(
+        *("-i", "clear-420.mkv", "--burn-subs", "cues.srt", "--video-codec", "h264"), rows=(139,)
+    ),
     "burn-over-a-bar": _j("-i", "v.mp4", "--burn-subs", "cues.srt", rows=(139, 90), cores=32),
     "burn-margin": _j(
         "-i", "v.mp4", "--burn-subs", "cues.srt", "--margin-bottom", "0.1", rows=(139,)

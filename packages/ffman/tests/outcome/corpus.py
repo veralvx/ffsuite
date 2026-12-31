@@ -122,6 +122,10 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
         "format=yuva420p,setparams=color_trc=bt709:color_primaries=bt709",
     ),
     "clearodd.mkv": (*_PICTURE, "-vf", "scale=161:91,format=yuva420p", "-c:v", "ffv1"),
+    "hidden.mkv": (  # white, under it a clear foot, white hidden
+        *(*_LAVFI, "color=white:s=320x240:r=5:d=2,format=yuva420p"),
+        *("-vf", "geq=lum=235:cb=128:cr=128:a='255*lt(Y,180)'", "-c:v", "ffv1"),
+    ),
     "multiplied.exr": (*_PICTURE, "-frames:v", "1", "-pix_fmt", "gbrapf32le"),
     "grey.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "gray10le"),
     "deepclear.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "gbrap16le"),
@@ -893,6 +897,11 @@ def _burn() -> list[Case]:
         _conv("burn/bblur", *_SRT, "-w", "108", "-a", "9:16", "-b"),
         _conv("burn/no-duration", "-i", "v.h264", "--burn-subs", "regular.srt", "-o", "x.mp4"),
         _conv("burn/clear", "-i", "clear.mkv", "--burn-subs", "regular.srt"),
+        _conv("burn/hidden", "-i", "hidden.mkv", "--burn-subs", "regular.srt"),
+        _conv(
+            *("burn/hidden-shown", "-i", "hidden.mkv", "--burn-subs", "regular.srt"),
+            *("--video-codec", "h264"),
+        ),
         _conv(
             "burn/clear-effect", "-i", "clear.mkv", "--burn-subs", "regular.srt", "--vfx", "blur"
         ),

@@ -336,7 +336,7 @@ def test_the_bar_is_found_on_the_picture_as_ffmpeg_reads_it(ffmpeg: str, extra: 
         probe_video(),
         moving=True,
     )
-    chain = detection_chain(o, picture)
+    chain = detection_chain(o, picture, probe_video(), clear=False)
     assert chain.endswith(",")
     assert "[0:v:0]" not in chain
     assert "negate" not in chain  # the resize alone: an effect recolours the bar, not moves it

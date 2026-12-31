@@ -9,12 +9,13 @@ from typing import Final
 from ffman.effects.datamosh import check_size
 from ffman.effects.stages import Effects, check_restorable
 from ffman.errors import refuse
-from ffman.graph import Labels, Open
+from ffman.graph import Filter, Labels, Open
 from ffman.graph.resize import Picture, blurred_fit, head
+from ffman.graph.source import reserved, straight, transparent, without_alpha
 from ffman.jobs.convert import passes, render, tagging
 from ffman.jobs.convert.fonts import fonts_dir
 from ffman.media.paths import ext_of, read_file, resolve_output
-from ffman.media.probe import Media, read
+from ffman.media.probe import Media, Video, read
 from ffman.media.run import Runner, ffmpeg_args, note
 from ffman.plan.geometry import check_fit, displayed, picture_stream, target_size
 from ffman.plan.outputs import Output, check_burn_source, output_kind
@@ -76,7 +77,9 @@ def run(o: ConvertOptions, subs: str, runner: Runner) -> None:
     shown = (size.width, size.height) if size is not None else (source.width, source.height)
     bar = None
     if not o.margin_bottom_given and transcript.fmt not in PASSED_THROUGH:
-        bar = _bar(o, runner, media, picture, shown[1])
+        chain = detection_chain(o, picture, video, clear=clear)
+        filled = _filled(o, picture, clear=clear)
+        bar = _bar(o, runner, media, chain, height=shown[1], kind=filled)
     bar_y = bar.y if bar is not None else None
     style = Style(
         mode=o.overlay_mode,
@@ -121,34 +124,26 @@ def _check_timings(o: ConvertOptions, t: Transcript) -> None:
         refuse(f"{why}; {t.source} has neither ({tools})")
 
 
-def _bar(
-    o: ConvertOptions, runner: Runner, media: Media, picture: Picture | None, height: int
+def _filled(o: ConvertOptions, picture: Picture | None, *, clear: bool) -> BarKind:
+    """What fills a bar: a fit's blurred bars are the resize's; a transparent picture's no picture.
+
+    ``clear``: the output keeps a transparency.
+    """
+    if picture is not None and blurred_fit(o.resize_mode, o.bblur):
+        return "blurred"
+    return "black or clear" if clear else "black"
+
+
+def _bar(  # noqa: PLR0913 -- the job, its media, the chain, the frame's height, its bar's kind
+    o: ConvertOptions, runner: Runner, media: Media, chain: str, *, height: int, kind: BarKind
 ) -> Bar | None:
     """A bar under the picture the text will sit on (bash's bottom_bar): read-only passes.
 
-    What is black under the picture, the frames read through the resize alone
-    (``detection_chain``): the source's own bars and the resize's. A fit's blurred bars are
-    the resize's, so say so. ``height`` is the planned frame's -- the one the ASS is drawn for,
-    which the chain makes (bash read it from ffmpeg's log: 360 in the tests).
+    What is black under the picture, the frames sampled through ``chain`` (``detection_chain``),
+    the resize alone: the source's own bars and the resize's. ``height`` is the planned frame's --
+    the one the ASS is drawn for, which the chain makes (bash read it from ffmpeg's log: 360 in
+    the tests).
     """
-    blurred = picture is not None and blurred_fit(o.resize_mode, o.bblur)
-    bar = _detected(
-        o,
-        runner,
-        media,
-        detection_chain(o, picture),
-        height=height,
-        kind="blurred" if blurred else "black",
-    )
-    if bar is not None:
-        note(bar.note)
-    return bar
-
-
-def _detected(  # noqa: PLR0913 -- the job, its media, the chain, the frame's height, its bar's kind
-    o: ConvertOptions, runner: Runner, media: Media, chain: str, *, height: int, kind: BarKind
-) -> Bar | None:
-    """What is black under the picture, sampled through ``chain``: the lowest row with picture."""
     duration = media.duration
     if duration is None and media.video is not None:
         duration = media.video.duration
@@ -158,10 +153,15 @@ def _detected(  # noqa: PLR0913 -- the job, its media, the chain, the frame's he
     # a sample that fails prints nothing (bash: || true)
     printed = "".join(runner.capture([*ffmpeg, *args]).stdout for args in samples)
     lowest = bar_rows(printed)
-    return bar_centre(height, lowest, o.font_size, kind) if lowest is not None else None
+    bar = bar_centre(height, lowest, o.font_size, kind) if lowest is not None else None
+    if bar is not None:
+        note(bar.note)
+    return bar
 
 
-def detection_chain(o: ConvertOptions, picture: Picture | None) -> str:
+def detection_chain(
+    o: ConvertOptions, picture: Picture | None, video: Video, *, clear: bool
+) -> str:
     """The picture the text will sit on, as a -vf prefix: "" or "FILTERS," (bash's det).
 
     The resize alone, its blurred bars filled black (``measure``): the bar is the picture's
@@ -169,11 +169,17 @@ def detection_chain(o: ConvertOptions, picture: Picture | None) -> str:
     they recolour it (bash read it after them: an inverted bar went unseen, a blur's spill
     took 6 rows of 92). Built from an unlabelled start, as bash's text was: the head's own
     first chain then reads -vf's input (its note was given with the render's head).
+
+    ``clear``: the output keeps a transparency, so a colour counts by its alpha, as it is seen;
+    else the colours hidden under one are shown, and count. Without its alpha, for cropdetect takes
+    one with it as RGB, not its luma: a dark row was picture in ``yuv420p`` and bar in ``yuva420p``.
     """
-    det = Open(())
+    det = Open(()).then(*reserved(video), *straight(video))
     if picture is not None:
         det, _ = head(o.resize_mode, o.bblur, picture, Labels(), det, measure=True)
-    return _vf(det)
+    if clear:
+        det = det.then(Filter("premultiply", (("inplace", "1"),)))
+    return _vf(det.then(*without_alpha(video)) if transparent(video) else det)
 
 
 def _vf(graph: Open) -> str:

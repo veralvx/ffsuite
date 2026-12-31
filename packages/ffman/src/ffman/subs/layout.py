@@ -1,11 +1,10 @@
 """Where the subtitles go: their size, and a black bar under the picture to sit in.
 
-The bash ffman's font_size and bottom_bar. A bar is found by cropdetect on
-samples of the picture as the subtitles will see it (after the resize and
-the effects before them); it is used when it can hold the text -- its height
-at least 1.25 times the font size, on the 1080-line canvas -- and the text is
-then centred in it. Its share, threshold and centre are exact, and the sample
-times exact seconds.
+The bash ffman's font_size and bottom_bar. A bar is found by cropdetect on samples of the
+picture as the subtitles will see it (after the resize); it is used when it can hold the
+text -- its height at least 1.25 times the font size, on the 1080-line canvas -- and the text
+is then centred in it. Its share, threshold and centre are exact, and the sample times exact
+seconds.
 """
 
 import re
@@ -75,7 +74,8 @@ def _last_row(frame: dict[str, str]) -> int | None:
     return int(y2)
 
 
-BarKind = Literal["black", "blurred"]  # what fills a bar: the picture's black, a fit's blur
+# what fills a bar: the picture's black, or nothing; a fit's blur
+BarKind = Literal["black", "black or clear", "blurred"]
 
 
 @dataclass(frozen=True, slots=True)
