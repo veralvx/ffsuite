@@ -81,7 +81,7 @@ def _default(text: str, coding: Coding) -> tuple[str, str]:
     """Libass's own style, said where an event is drawn in it: the sections of it, before the rest.
 
     By the name ``Default``, for an event read before any style it finds; and by one the script has
-    not for the events whose Format names no style.
+    not, for the events whose Format names no style.
     """
     styles: set[str] = set()
     kind, missed, bare = "V4+ Styles", False, False
