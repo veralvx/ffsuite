@@ -131,10 +131,10 @@ def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage], *, clear: bool = 
 
 def _written(fx: Effects, own: Open, scripts: tuple[Filter, ...], held: str | None) -> Open:
     """``own`` under ``scripts``: opaque, in its own format; or in ``held``, with its alpha."""
-    video, labels, size = fx.frame.video, fx.labels, (fx.frame.width, fx.frame.height)
+    frame, video, labels = fx.frame, fx.frame.video, fx.labels
+    here = Held(held or video.pixels, frame.width, frame.height, frame.sar)
     if held is None:
-        return drawn(own, scripts, Held(video.pixels, *size), video, labels)
-    here = Held(held, *size)
+        return drawn(own, scripts, here, video, labels)
     return through(
         own, lambda bare: burned(bare, scripts, here, video, labels), video, labels, held
     )

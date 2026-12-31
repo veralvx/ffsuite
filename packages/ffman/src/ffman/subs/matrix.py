@@ -13,7 +13,7 @@ from typing import Final
 
 from ffman.graph.light import HDR
 from ffman.graph.source import depth, full_range, undrawn
-from ffman.media.probe import Video
+from ffman.media.probe import UNSAID, Video
 from ffman.subs import hdr
 from ffman.subs.coded import Coding, Levels
 
@@ -88,7 +88,7 @@ def _lit(colour: Levels, video: Video) -> tuple[_Three, _Three]:
 
     An HDR one's as ``hdr`` codes them; another's its levels, whose light is BT.2020's curve's.
     """
-    transfer = video.color_transfer or ""
+    transfer = _transfer(video)
     if transfer in HDR:
         light = _each(colour, lambda level: hdr.light(level, transfer))
         return light, _each(light, _curve(video))
@@ -124,10 +124,18 @@ def _signals(colour: Levels, matrix: str, video: Video) -> _Three:
 
 def _curve(video: Video) -> Callable[[float], float]:
     """What takes the picture's light to its signal: an HDR one's curve; any other's, BT.2020's."""
-    transfer = video.color_transfer or ""
+    transfer = _transfer(video)
     if transfer in HDR:
         return lambda light: hdr.signal(light, transfer)
     return _bt2020
+
+
+def _transfer(video: Video) -> str:
+    """The picture's transfer; unsaid, PQ on the matrices designed for it (table 4's 14 and 15)."""
+    said = video.color_transfer
+    if said is None or said in UNSAID:
+        return "smpte2084" if video.color_space in _LMS else ""
+    return said
 
 
 def _bt2020(light: float) -> float:

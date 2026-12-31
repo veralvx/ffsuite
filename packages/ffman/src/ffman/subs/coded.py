@@ -41,19 +41,28 @@ def coded(text: str, coding: Coding, *, own_matrix: bool = False) -> str:
     written: list[str] = []
     whole = coding(_BLACK) != _BLACK  # a colour a style leaves out is libass's black: said
     formats = {section.lower(): script.names(names) for section, names in script.STYLES.items()}
+    name, own = _default(text, coding)
+    styled = True  # an event's Format names its style, else it is drawn in libass's own
     for line in script.lines(text):
         said = _BLOCK.sub(block, line.text)
-        if line.word == "Format" and line.section in formats:
-            formats[line.section] = script.names(line.text.partition(":")[2])
+        word, colon, rest = said.partition(":")
+        if line.word == "Format" and line.section == "events":
+            styled = "style" in script.names(rest)
+            said = said if styled else f"{word}{colon} Style,{rest}"
+        elif line.word == "Format":
+            formats[line.section] = script.names(rest)
             if whole and (more := _untold(line.section, formats[line.section])):
-                formats[line.section] += more
-                said = f"{line.text},{','.join(more)}"
+                said = f"{said},{','.join(more)}"
         elif line.word == "Style":
-            said = _style(line.text, formats[line.section], coding, whole=whole)
+            names = formats[line.section]
+            more = _untold(line.section, names) if whole else ()
+            said = _style(line.text, names, more, coding, whole=whole)
+        elif line.fields is not None and not styled:
+            said = f"{word}{colon} {name},{rest}"
         elif own_matrix and script.header(line.text).startswith(_MATRIX):
             continue
         written += (said, line.end)
-    return (_OWN_MATRIX if own_matrix else "") + _default(text, coding) + "".join(written)
+    return (_OWN_MATRIX if own_matrix else "") + own + "".join(written)
 
 
 def _untold(section: str, told: tuple[str, ...]) -> tuple[str, ...]:
@@ -62,42 +71,45 @@ def _untold(section: str, told: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(n for n in script.names(own) if n.endswith("colour") and n not in told)
 
 
-def _default(text: str, coding: Coding) -> str:
-    """Libass's own style, said, where an event is drawn in it: a section before the script's.
+def _default(text: str, coding: Coding) -> tuple[str, str]:
+    """Libass's own style, said, where an event is drawn in it: its name, a section of it alone.
 
-    An event's whose style is not found, in a script with no ``Default`` of its own.
+    An event's whose style is not found, in a script with no ``Default`` of its own; and one's whose
+    Format names no style, whatever the script has.
     """
     styles: set[str] = set()
-    kind = "V4+ Styles"
+    kind, drawn = "V4+ Styles", False
     for line in script.lines(text):
         if line.word == "[" and line.section == "v4 styles":
             kind = "V4 Styles"
         elif line.word == "Style" and line.fields is not None:
             styles.add(script.style_name(script.declared(line.fields)["name"]))
-        elif (
-            line.word == "Dialogue"
-            and line.section == "events"
-            and line.fields is not None
-            and script.sought(line.fields.get("style", ""), styles) not in styles
-        ):
-            break
-    else:
-        return ""
+        elif line.word == "Dialogue" and line.section == "events" and line.fields is not None:
+            name = line.fields.get("style")
+            drawn |= name is None or script.sought(name, styles) not in styles
+    name = "Default"
+    while name in styles:
+        name += "_"
+    if not drawn:
+        return name, ""
     names = script.names(script.STYLES[kind])
-    values = ("Default", *(script.DEFAULT.get(name, "0") for name in names[1:]))
-    style = _style(f"Style: {','.join(values)}", names, coding, whole=True)
-    return f"[{kind}]\nFormat: {script.STYLES[kind]}\n{style}\n\n"
+    values = (name, *(script.DEFAULT.get(field, "0") for field in names[1:]))
+    style = _style(f"Style: {','.join(values)}", names, (), coding, whole=True)
+    return name, f"[{kind}]\nFormat: {script.STYLES[kind]}\n{style}\n\n"
 
 
-def _style(line: str, names: tuple[str, ...], coding: Coding, *, whole: bool) -> str:
+def _style(
+    line: str, names: tuple[str, ...], more: tuple[str, ...], coding: Coding, *, whole: bool
+) -> str:
     """A ``Style:`` line, its colours by its Format's names: hexadecimal, or an SSA's decimal.
 
-    ``whole``: each field its Format names is said, as libass has one that is not.
+    ``whole``: each field its Format names is said, as libass has one that is not; and ``more``.
     """
     word, colon, rest = line.partition(":")
     values = rest.split(",")
-    if whole:
-        unsaid = script.declared({})
+    if whole:  # those past its Format's libass passes over
+        unsaid, names = script.declared({}), names + more
+        values = values[: len(names) - len(more)]
         values += (unsaid.get(name, "0") for name in names[len(values) :])
     for at, name in enumerate(names[: len(values)]):
         if name.endswith("colour") and (whole or values[at].strip()):

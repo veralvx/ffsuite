@@ -7,6 +7,9 @@ from typing import TYPE_CHECKING, Final
 import numpy as np
 import pytest
 
+from ffman.graph import Filter, Labels, Open
+from ffman.graph.script import Held, drawn
+from ffman.graph.source import LEVEL
 from ffman.media.probe import Video
 from tests.support.matrices import PQ, SDR, furthest, wanted
 from tests.support.media import ff, probe, raw, tool
@@ -126,3 +129,67 @@ def test_a_resize_keeps_the_matrix(
     assert np.array([luma[0], blue[0], red[0]]).tolist() == black
     assert np.array_equal(luma.reshape(162, 162)[36:126], _planes(ffmpeg, "in.mkv")[0])
     assert probe(ffprobe, "o.mkv", TOLD) == f"tvx{matrix}x{told.color_transfer}xbt2020"
+
+
+@pytest.mark.parametrize("alpha", [0, 128, 255])
+@pytest.mark.parametrize("size", [(64, 36), (65, 37)], ids=str)
+def test_a_transparent_pictures_chromas_are_the_scripts(
+    ffmpeg: str, capsys: pytest.CaptureFixture[str], size: tuple[int, int], alpha: int
+) -> None:
+    """Two shapes that meet in a chroma's pixels, over all of it: theirs at each edge too."""
+    width, height = size
+    told = "colorspace=chroma-derived-nc:range=tv:color_primaries=bt2020:color_trc=bt2020-10"
+    grey = f"geq=lum=100:cb=60:cr=200:a={alpha}"
+    given = f"color=s=80x80:r=5:d=0.4,format=yuva444p,crop={width}:{height}:exact=1,{grey}"
+    made = f"{given},format=yuva420p,setparams={told}"
+    _ = tool(ffmpeg, "-v", "error", "-f", "lavfi", "-i", made, "-c:v", "ffv1", "in.mkv")
+    head, _, event = SCRIPT.partition("Dialogue:")
+    head = head.replace("X: 162", f"X: {width}").replace("Y: 90", f"Y: {height}")
+    line = event.partition("m 0 0")[0]
+    cut = ("m -9 -9 l 21 -9 21 99 -9 99", "m 21 -9 l 99 -9 99 99 21 99")
+    _ = Path("s.ass").write_text(head + "\n".join(f"Dialogue:{line}{shape}" for shape in cut))
+    status, err = ff(capsys, "-i", "in.mkv", "--burn-subs", "s.ass", *FFV1, "-o", "out.mkv")
+    assert status == 0, err
+    frame = ("-frames:v", "1", "-f", "rawvideo", "-")
+    codes = np.frombuffer(raw(ffmpeg, "-v", "error", "-i", "out.mkv", *frame), np.uint8)
+    half = -(-width // 2) * -(-height // 2)
+    of = replace(
+        video(*size),
+        pix_fmt="yuva420p",
+        color_space="chroma-derived-nc",
+        color_range="tv",
+        color_primaries="bt2020",
+        color_transfer=SDR,
+    )
+    red = wanted((255, 0, 0), of, 8)
+    for one in (1, 2):
+        start = width * height + (one - 1) * half
+        plane = codes[start : start + half].astype(np.float64)
+        assert furthest(plane, red[one : one + 1]) <= 3
+
+
+@pytest.mark.parametrize(
+    ("form", "apart"),
+    [
+        *(("nv12", "yuv420p"), ("uyvy422", "yuv422p"), ("yuv420p10be", "yuv420p10le")),
+        *(("p010le", "yuv420p10le"), ("xv36le", "yuv444p12le")),
+    ],
+)
+def test_a_packed_picture_is_drawn_on(ffmpeg: str, form: str, apart: str) -> None:
+    """Taken apart, for ``ass`` and ``blend`` take none; each code back in its place."""
+    told = replace(video(64, 36), pix_fmt=form, color_space="ictcp", color_range="tv")
+    _ = Path("s.ass").write_text(SCRIPT.replace("80", "20"))
+    script = Filter("ass", (("filename", "s.ass"),))
+    graph = drawn(Open(("0:v",)), (script,), Held(form, 64, 36), told, Labels())
+    source = f"testsrc2=s=64x36,format={form},setparams=colorspace=ictcp:range=tv"
+    given = ("-v", "error", "-f", "lavfi", "-i", source, "-frames:v", "1", "-filter_complex")
+    codes = (LEVEL, Filter("format", (apart,)))
+    was, now = (
+        np.frombuffer(
+            raw(ffmpeg, *given, made.close("v").render(), "-map", "[v]", "-f", "rawvideo", "-"),
+            np.uint16 if apart.endswith("le") else np.uint8,
+        )[: 64 * 36].reshape(36, 64)
+        for made in (Open(("0:v",), codes), graph.then(*codes))
+    )
+    assert np.array_equal(now[:, 24:], was[:, 24:])
+    assert not np.array_equal(now[:, :8], was[:, :8])

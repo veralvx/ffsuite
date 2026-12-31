@@ -110,14 +110,14 @@ def test_a_halved_picture_is_drawn_on_plane_by_plane() -> None:
     mean = "scale=flags=area:out_h_chr_pos=128:out_v_chr_pos=128,format=yuv420p10le"
     assert on(ICTCP) == ";".join(
         [
-            "[0:v]split[do][db]",
-            f"[db]{LEVEL},format=yuv420p10le,setsar=1,extractplanes=y+u+v[cl][cb][cr]",
+            f"[0:v]{LEVEL},format=yuv420p10le,setsar=1,split[do][db]",
+            "[db]extractplanes=y+u+v[cl][cb][cr]",
             f"[cb]{wide}[cw]",
             f"[cr]{wide}[cw2]",
-            f"[cl][cw][cw2]{apart},ass=s,{IN_RGB}=yuv444p10le,{LEVEL},{mean},{NAMED}[sft]",
+            f"[cl][cw][cw2]{apart},ass=s,{IN_RGB}=yuv444p10le,{LEVEL},{mean}[sft]",
             # the original's frames, whose light is told: the drawing over all of them
             "[do]format=yuv420p10le[icc]",
-            "[icc][sft]blend=all_mode=normal:all_opacity=0[v]",
+            f"[icc][sft]blend=all_mode=normal:all_opacity=0,{NAMED}[v]",
         ]
     )
 
@@ -143,15 +143,15 @@ def test_what_pixels_share_a_chroma(
 
 def test_a_whole_picture_is_called_an_rgb() -> None:
     made = on(replace(ICTCP, pix_fmt="yuv444p12le"))
-    drawing = f"{IN_RGB}=gbrp12le,ass=s,{IN_RGB}=yuv444p12le,{LEVEL},{NAMED}[sft]"
-    assert f"[db]{LEVEL},format=yuv444p12le,setsar=1,{drawing}" in made
+    drawing = f"{IN_RGB}=gbrp12le,ass=s,{IN_RGB}=yuv444p12le,{LEVEL}[sft]"
+    assert made.startswith(f"[0:v]{LEVEL},format=yuv444p12le,setsar=1,split[do][db];[db]{drawing}")
 
 
 def test_a_grey_is_drawn_on_alone() -> None:
     made = on(replace(ICTCP, pix_fmt="gray10le"))
     thrice = "mergeplanes=map0s=0:map0p=0:map1s=0:map1p=0:map2s=0:map2p=0:format=gbrp10le"
-    drawing = f"{thrice},ass=s,extractplanes=g,{LEVEL},{NAMED}[sft]"
-    assert f"[db]{LEVEL},format=gray10le,setsar=1,{drawing}" in made
+    drawing = f"{thrice},ass=s,extractplanes=g,{LEVEL}[sft]"
+    assert made.startswith(f"[0:v]{LEVEL},format=gray10le,setsar=1,split[do][db];[db]{drawing}")
 
 
 @pytest.mark.parametrize(
@@ -170,8 +170,8 @@ def test_a_grey_is_drawn_on_alone() -> None:
 )
 def test_a_packed_one_is_taken_apart_and_put_back(form: str, apart: str) -> None:
     made = on(replace(ICTCP, pix_fmt=form))
-    assert f"[db]{LEVEL},format={apart},setsar=1," in made
-    assert f",format={form},{NAMED}[sft]" in made
+    assert made.startswith(f"[0:v]{LEVEL},format={apart},setsar=1,split")
+    assert made.endswith(f"[icc][sft]blend=all_mode=normal:all_opacity=0,format={form},{NAMED}[v]")
 
 
 def test_four_of_a_line_are_met_at_their_middle() -> None:
@@ -193,8 +193,18 @@ def _drawing(video: Video, *specs: str) -> str:
 def test_a_transparent_one_is_drawn_on_its_codes_too() -> None:
     made = _drawing(replace(ICTCP, pix_fmt="yuva444p10le"))
     ass = "ass=filename=s:fontsdir=f"
-    on_codes = f"setsar=1,{IN_RGB}=gbrp10le,{ass},{IN_RGB}=yuv444p10le,{LEVEL}[so]"
-    assert f"[sb]{LEVEL},format=yuv444p10le,{on_codes}" in made
+    on_codes = f"{IN_RGB}=gbrp10le,{ass},{IN_RGB}=yuv444p10le,{LEVEL}"
+    assert f"[sb]{LEVEL},setsar=1,{on_codes}[so]" in made
+    # what it covers is found as it is drawn, on codes too: twice, over the clear and over nothing
+    assert f"[ae]{on_codes}[ag]" in made
+    assert f"lut=c0=0:c1=0:c2=0,{on_codes}[ah]" in made
+
+
+def test_pixels_of_another_shape_keep_it() -> None:
+    held = Held("yuv420p10le", 64, 36, Fraction(4, 3))
+    made = drawn(Open(("0:v",)), (ASS,), held, ICTCP, Labels()).close("v").render()
+    assert made.count("setsar=4/3") == 3  # the picture's, and each chroma's, scaled
+    assert "setsar=1" not in made
 
 
 @pytest.mark.parametrize("matrix", ["ictcp", "bt709"])

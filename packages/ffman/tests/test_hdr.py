@@ -167,3 +167,21 @@ def test_a_scripts_own_matrix_is_not_told() -> None:
     same = rewritten(f"{head}{styled}", lambda colour: colour, own_matrix=True)
     assert same == f"{MADE}[Script Info]\nPlayResX: 5\n{styled.replace('&H0', '&H00000000')}"
     assert "TV.601" in rewritten(f"{head}{styled}", lambda colour: colour)
+
+
+def test_an_event_of_no_style_field_is_drawn_in_libasss_own() -> None:
+    """Its first, whatever the script's own ``Default``: by a name the script has not."""
+    events = "[Events]\nFormat: Layer, Start, End, Text\n"
+    drawn = "Dialogue: 0,0:00:00.00,0:00:01.00,a, b\nComment: 0,0:00:00.00,0:00:01.00,c\n"
+    own = f"{STYLED}Style: Default,F,64\nStyle: Default_,F,64\n"
+    said = coded(own + events + drawn, PQ)
+    assert "\nStyle: Default__,Arial,18,&H00949494," in said
+    named = drawn.replace(": 0,", ": Default__, 0,")
+    assert said.endswith(f"{own}{events.replace('Format:', 'Format: Style,')}{named}")
+
+
+def test_what_is_past_a_styles_format_is_no_colour() -> None:
+    """libass passes over it; not the colour a Format is made to name."""
+    text = f"[V4+ Styles]\nFormat: Name, Fontname\nStyle: S,F,&HFFFFFF,&HFFFFFF\n{EVENTS}"
+    said = rewritten(text, planes)
+    assert "Style: S,F,&H00101010,&H00101010,&H00101010,&H00101010\n" in said

@@ -66,6 +66,17 @@ def test_primaries_unsaid_are_bt709s(primaries: str | None) -> None:
     assert [of[0](colour) for colour in COLOURS] == [of[1](colour) for colour in COLOURS]
 
 
+@pytest.mark.parametrize("matrix", ["ictcp", "ipt-c2"])
+@pytest.mark.parametrize("transfer", [None, "unknown"])
+def test_a_transfer_unsaid_is_pq_on_the_matrices_made_for_it(
+    matrix: str, transfer: str | None
+) -> None:
+    told = replace(video(), pix_fmt="yuv444p10le", color_space=matrix, color_primaries="bt2020")
+    of = [coding(replace(told, color_transfer=name)) for name in (transfer, PQ)]
+    codes = [[how(colour) for colour in COLOURS] for how in of if how is not None]
+    assert codes[0] == codes[1]
+
+
 def test_a_transfer_unsaid_is_an_sdr_ones() -> None:
     told = replace(video(), pix_fmt="yuv444p", color_space="bt2020c", color_primaries="bt2020")
     of = [coding(replace(told, color_transfer=name)) for name in (None, "bt709", SDR)]
