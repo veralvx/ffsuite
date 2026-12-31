@@ -126,7 +126,7 @@ def widened(video: Video) -> tuple[Filter, ...]:
     comes back half its codes one lower (9.0.2; measured). Its own alone: an RGB of it would go
     through swscale's own luma (``grey``). Named first, for a scale before would do both at once.
     """
-    if not video.pixels.startswith("gray") or not 8 < depth(video) < 16:  # noqa: PLR2004 -- bits
+    if not (video.pixels.startswith("gray") and deep(video)) or depth(video) == 16:  # noqa: PLR2004 -- bits
         return ()
     return Filter("format", (video.pixels,)), Filter("format", ("gray16le",))
 

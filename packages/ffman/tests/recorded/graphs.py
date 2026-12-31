@@ -12,7 +12,7 @@ from typing import Final
 from ffman.effects import parse_specs
 from ffman.effects.dither import palette_graph
 from ffman.effects.frame import Frame, Stamp
-from ffman.effects.stages import Effects, before_dither, chain
+from ffman.effects.stages import STAGE_A, Effects, before_dither, chain
 from ffman.graph import Filter, Graph, Labels, Open
 from ffman.graph.gif import gif_tail
 from ffman.graph.resize import BBlur, Picture, ResizeMode, head
@@ -67,6 +67,12 @@ def _all() -> Graph:
     specs = parse_specs([*names, "invert", "pixelate", "blur"])
     fx = Effects(specs, frame, Labels(), Filter("ass", ("subs.ass",)))
     return chain(fx, START, restore=True, palette="1:v").close("v")
+
+
+def _moshed_grey() -> Graph:
+    """What is before a mosh, of a deep grey's own frames."""
+    fx = Effects(parse_specs(["blur"]), Frame(*SMALL, Fraction(1), DEEP_GREY), Labels())
+    return chain(fx, START, restore=False, stages=STAGE_A).close("v")
 
 
 def _burned_grey() -> Graph:
@@ -129,6 +135,7 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     "halation-deep-grey": lambda: _effects(SMALL, "halation", video=DEEP_GREY, restore=True),
     "crt-deep-grey": lambda: _effects(SMALL, "crt", video=DEEP_GREY, restore=True),
     "crt-deep-grey-burned": _burned_grey,
+    "blur-deep-grey-moshed": _moshed_grey,
     "invert-deep-grey-hdr": lambda: _effects(
         SMALL, "invert", video=replace(DEEP_GREY, color_transfer="smpte2084"), restore=True
     ),
