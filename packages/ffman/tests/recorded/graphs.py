@@ -122,6 +122,9 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     ),
     "pixelate-narrow": lambda: _effects(SMALL, "pixelate:2", sar=Fraction(5)),
     "pixelate-hdr": lambda: _effects(SMALL, "pixelate", video=PQ),
+    "pixelate-deep-grey-16": lambda: _effects(
+        SMALL, "pixelate", video=replace(VIDEO, pix_fmt="gray16le")
+    ),
     "pixelate-deep-grey": lambda: _effects(SMALL, "pixelate", video=DEEP_GREY),
     "halation-deep-grey": lambda: _effects(SMALL, "halation", video=DEEP_GREY, restore=True),
     "crt-deep-grey": lambda: _effects(SMALL, "crt", video=DEEP_GREY, restore=True),
@@ -259,6 +262,9 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     "fit-blurred-deep-grey-clear": lambda: _resized(
         "fit", "auto", video=replace(DEEP_GREY, pix_fmt="ya16be"), clear=True
     ),
+    "fit-blurred-grey-clear": lambda: _resized(
+        "fit", "auto", video=replace(VIDEO, pix_fmt="ya8"), clear=True
+    ),
     "fit-blurred-clear-422": lambda: _resized(
         "fit", "auto", video=replace(CLEAR, pix_fmt="yuva422p"), clear=True
     ),
@@ -279,6 +285,10 @@ _GRAPHS: Final[dict[str, Callable[[], Graph]]] = {
     "fit-still-odd-width": lambda: _resized("fit", moving=False, size=(159, 90)),
     "fit-still-odd-height": lambda: _resized("fit", moving=False, size=(160, 87)),
     "fit-still-odd-clear": lambda: _resized("fit", moving=False, size=(159, 87), video=CLEAR),
+    "fit-blurred-still-odd": lambda: _resized("fit", "auto", moving=False, size=(159, 287)),
+    "fit-blurred-clear-still-odd": lambda: _resized(
+        "fit", "auto", video=CLEAR, clear=True, moving=False, size=(159, 287)
+    ),
     "fit-odd": lambda: _resized("fit", size=(159, 87)),
     "fit-measured": lambda: _resized("fit", "auto", measure=True),
 }
