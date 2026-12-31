@@ -49,7 +49,7 @@ def coded(text: str, coding: Coding, *, own_matrix: bool = False) -> str:
                 said = f"{said},{','.join(more)}"
         elif line.word == "Style":
             names = formats[line.section]
-            more = _untold(line.section, names) if whole else ()
+            more = _untold(line.section, names)
             said = _style(line.text, names, more, coding, whole=whole)
         elif line.fields is not None and not styled:
             said = f"{word}{colon} {name},{rest}"
@@ -64,7 +64,7 @@ def _overridden(block: str, coding: Coding, *, whole: bool) -> str:
 
     def override(m: re.Match[str]) -> str:
         if not m[3] and not (whole and (m[2] or m[4])):  # none said: the style's own again
-            return m[0]
+            return m[1]
         read = min(max(int(m[3] or "0", 16), _LEAST), _MOST)  # as mystrtoi32 bounds it
         return f"{m[1] if m[3] else m[1].rstrip()}{_colour(read, coding):06X}"
 

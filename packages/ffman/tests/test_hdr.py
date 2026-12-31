@@ -193,6 +193,7 @@ def test_what_is_past_a_styles_format_is_no_colour() -> None:
         (r"\c&H&", r"\c&H&101010"),  # no number is libass's black
         (r"\1c&", r"\1c&101010"),
         (r"\c & ", r"\c &101010"),  # a blank after it would end it
+        (r"\c& red", r"\c&101010red"),
         (r"\c#00FF00", r"\c101010#00FF00"),
         (r"\3cred", r"\3c101010red"),
         (r"\1clip", r"\1c101010lip"),
@@ -221,3 +222,12 @@ def test_events_before_their_styles_are_drawn_in_libasss_own() -> None:
     assert both.count("\nStyle: Default,Arial,") == 1
     assert both.count("\nStyle: Default_,Arial,") == 1
     assert "\nDialogue: Default_, 0:00:00.00," in both
+    after = coded(f"{mixed}{EVENTS.replace('Dialogue', 'Format: Style, Text\nDialogue')}", PQ)
+    assert after.count("\nStyle: Default,Arial,") == 1  # though a later Format names a style
+    named = coded(f"{STYLED}Style: S,F,64\n{mixed}Format: Style, Text\nDialogue: S,x\n", PQ)
+    assert named.count("\nStyle: Default,Arial,") == 1
+
+
+def test_a_blank_before_a_colours_number_is_kept() -> None:
+    line = r"Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,{\c& 030201}x"
+    assert rewritten(f"[Events]\n{line}\n", planes).endswith(r"{\c& 111312}x" + "\n")

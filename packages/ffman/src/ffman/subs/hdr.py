@@ -18,9 +18,9 @@ _TWELFTH: Final = 1 / 12  # where BT.2100's HLG curve turns
 
 def coding(transfer: str | None) -> Coding | None:
     """How a colour is coded for ``transfer``; None where it is as it is: not an HDR one."""
-    curve = transfer or ""
-    if curve not in HDR:
+    if transfer is None or transfer not in HDR:
         return None
+    curve = transfer
 
     def coded(colour: Levels) -> Levels:
         red, green, blue = (round(signal(light(c, curve), curve) * 255) for c in colour)

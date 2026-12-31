@@ -29,11 +29,17 @@ ICTCP: Final = replace(
     color_primaries="bt2020",
     color_transfer="smpte2084",
 )
-STEP: Final = Filter("scale", ("32", "18"))
-ASS: Final = Filter("ass", ("s",))
 LEVEL: Final = "setparams=range=pc:colorspace=unknown"
 NAMED: Final = "setparams=range=tv:colorspace=ictcp:color_primaries=bt2020:color_trc=smpte2084"
 IN_RGB: Final = "mergeplanes=map0s=0:map0p=0:map1s=0:map1p=1:map2s=0:map2p=2:format"
+
+
+def step() -> Filter:
+    return Filter("scale", ("32", "18"))
+
+
+def script() -> Filter:
+    return Filter("ass", ("s",))
 
 
 def rendered(filters: tuple[Filter, ...]) -> list[str]:
@@ -43,7 +49,7 @@ def rendered(filters: tuple[Filter, ...]) -> list[str]:
 def on(video: Video, form: str | None = None, size: tuple[int, int] = (64, 36)) -> str:
     """A script over ``video``."""
     held = Held(form or video.pixels, *size)
-    return drawn(Open(("0:v",)), (ASS,), held, video, Labels()).close("v").render()
+    return drawn(Open(("0:v",)), (script(),), held, video, Labels()).close("v").render()
 
 
 @pytest.mark.parametrize("matrix", UNDRAWN)
@@ -53,19 +59,19 @@ def test_a_matrix_neither_has(matrix: str) -> None:
     assert undrawn(replace(told, pix_fmt="gbrp10le")) is None  # an RGB is coded by none
     # a luma of fewer bits than its chromas is full there: what is filled black is 0
     none = LEVEL if matrix.startswith("ycgco") else "setparams=colorspace=unknown"
-    assert rendered(unnamed(told, STEP)) == [
+    assert rendered(unnamed(told, step())) == [
         none,
         "scale=32:18",
         "format=yuv420p10le",
         NAMED.replace("ictcp", matrix),
     ]
-    assert unnamed(replace(told, pix_fmt="gbrp10le"), STEP) == (STEP,)
+    assert unnamed(replace(told, pix_fmt="gbrp10le"), step()) == (step(),)
 
 
 def test_ycgco_is_drawn_in_and_not_scaled() -> None:
     told = replace(ICTCP, color_space="ycgco")
     assert undrawn(told) is None
-    assert rendered(unnamed(told, STEP))[0] == "setparams=colorspace=unknown"
+    assert rendered(unnamed(told, step()))[0] == "setparams=colorspace=unknown"
     assert on(told) == "[0:v]ass=s[v]"
 
 
@@ -73,7 +79,7 @@ def test_ycgco_is_drawn_in_and_not_scaled() -> None:
 def test_a_matrix_both_have(matrix: str | None) -> None:
     told = replace(ICTCP, color_space=matrix)
     assert undrawn(told) is None
-    assert unnamed(told, STEP) == (STEP,)
+    assert unnamed(told, step()) == (step(),)
     assert measured(told) == ()
     assert on(told) == "[0:v]ass=s[v]"
 
@@ -153,7 +159,7 @@ def test_a_greys_matrix_is_passed_over(form: str) -> None:
     told = replace(ICTCP, pix_fmt=form)
     assert undrawn(told) is None
     assert measured(told) == ()
-    assert unnamed(told, STEP) == (STEP,)
+    assert unnamed(told, step()) == (step(),)
     assert on(told) == "[0:v]ass=s[v]"
 
 
@@ -161,10 +167,10 @@ def test_a_greys_matrix_is_passed_over(form: str) -> None:
 def test_no_rgb_is_made_under_no_name(matrix: str) -> None:
     """A scale's next would have it, by the wrong matrix: its own format is said first."""
     told = replace(ICTCP, color_space=matrix)
-    assert rendered(unnamed(told, STEP))[-2] == "format=yuv420p10le"
+    assert rendered(unnamed(told, step()))[-2] == "format=yuv420p10le"
     spread = Filter("format", ("yuv444p10le",))
-    assert rendered(unnamed(told, spread, STEP))[-2] == "format=yuv444p10le"
-    assert unnamed(told, Filter("format", ("gbrp16le",)), STEP)[0].name == "format"  # refused
+    assert rendered(unnamed(told, spread, step()))[-2] == "format=yuv444p10le"
+    assert unnamed(told, Filter("format", ("gbrp16le",)), step())[0].name == "format"  # refused
 
 
 @pytest.mark.parametrize(
@@ -214,7 +220,7 @@ def test_a_transparent_one_is_drawn_on_its_codes_too() -> None:
 
 def test_pixels_of_another_shape_keep_it() -> None:
     held = Held("yuv420p10le", 64, 36, Fraction(128, 117))
-    made = drawn(Open(("0:v",)), (ASS,), held, ICTCP, Labels()).close("v").render()
+    made = drawn(Open(("0:v",)), (script(),), held, ICTCP, Labels()).close("v").render()
     assert made.count("setsar=128/117:max=128") == 3  # the picture's, and each chroma's, scaled
     assert made.count("setsar") == 3
 

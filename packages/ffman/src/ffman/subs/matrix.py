@@ -143,19 +143,29 @@ def _bt2020(light: float) -> float:
 
 
 def _bt2020_light(signal: float) -> float:
-    if signal < 4.5 * _KNEE:
-        return signal / 4.5
+    light = signal / 4.5
+    if light < _KNEE:
+        return light
     return math.pow((signal + _GAIN - 1) / _GAIN, 1 / 0.45)
 
 
 def _weights(primaries: str | None) -> tuple[float, float]:
-    """KR and KB of the primaries (39 to 44): each one's share of white's Y. BT.709's, unsaid."""
-    corners = _PRIMARIES.get(primaries or "", _BT709)
-    (xg, yg, zg), (xb, yb, zb), (xr, yr, zr), (xw, yw, zw) = ((x, y, 1 - x - y) for x, y in corners)
-    whole = yw * (xr * (yg * zb - yb * zg) + xg * (yb * zr - yr * zb) + xb * (yr * zg - yg * zr))
-    red = xw * (yg * zb - yb * zg) + yw * (xb * zg - xg * zb) + zw * (xg * yb - xb * yg)
-    blue = xw * (yr * zg - yg * zr) + yw * (xg * zr - xr * zg) + zw * (xr * yg - xg * yr)
-    return yr * red / whole, yb * blue / whole
+    """KR and KB of the primaries (39 to 44): each one's share of white's Y. BT.709's, unsaid.
+
+    By the triangles of their chromaticities: the equations' determinants, z being 1 - x - y.
+    """
+    corners = None if primaries is None else _PRIMARIES.get(primaries)
+    green, blue, red, white = corners or _BT709
+    whole = white[1] * _area(red, green, blue)
+    return (
+        red[1] * _area(white, green, blue) / whole,
+        blue[1] * _area(red, green, white) / whole,
+    )
+
+
+def _area(a: tuple[float, float], b: tuple[float, float], c: tuple[float, float]) -> float:
+    """Twice a triangle's, by the way it turns."""
+    return (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
 
 
 def _each(three: tuple[float, float, float], do: Callable[[float], float]) -> _Three:
