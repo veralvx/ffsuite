@@ -74,8 +74,8 @@ def _last_row(frame: dict[str, str]) -> int | None:
     return int(y2)
 
 
-# what fills a bar: the picture's black, or nothing; a fit's blur
-BarKind = Literal["black", "black or clear", "blurred"]
+# what fills a bar: the picture's black, what a transparent one has of it or nothing, a fit's blur
+BarKind = Literal["black", "dark or clear", "blurred"]
 
 
 @dataclass(frozen=True, slots=True)

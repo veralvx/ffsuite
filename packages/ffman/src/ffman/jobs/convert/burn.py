@@ -11,7 +11,7 @@ from ffman.effects.stages import Effects, check_restorable
 from ffman.errors import refuse
 from ffman.graph import Filter, Labels, Open
 from ffman.graph.resize import Picture, blurred_fit, head
-from ffman.graph.source import reserved, straight, transparent, without_alpha
+from ffman.graph.source import drawn_whole, reserved, straight, transparent, without_alpha
 from ffman.jobs.convert import passes, render, tagging
 from ffman.jobs.convert.fonts import fonts_dir
 from ffman.media.paths import ext_of, read_file, resolve_output
@@ -77,7 +77,8 @@ def run(o: ConvertOptions, subs: str, runner: Runner) -> None:
     shown = (size.width, size.height) if size is not None else (source.width, source.height)
     bar = None
     if not o.margin_bottom_given and transcript.fmt not in PASSED_THROUGH:
-        chain = detection_chain(o, picture, video, clear=clear)
+        whole = kind is Output.GIF
+        chain = detection_chain(o, picture, video, clear=clear, whole=whole)
         filled = _filled(o, picture, clear=clear)
         bar = _bar(o, runner, media, chain, height=shown[1], kind=filled)
     bar_y = bar.y if bar is not None else None
@@ -125,13 +126,16 @@ def _check_timings(o: ConvertOptions, t: Transcript) -> None:
 
 
 def _filled(o: ConvertOptions, picture: Picture | None, *, clear: bool) -> BarKind:
-    """What fills a bar: a fit's blurred bars are the resize's; a transparent picture's no picture.
+    """What fills a bar: the resize's blur, where a fit leaves rows for one; else the picture's own.
 
-    ``clear``: the output keeps a transparency.
+    Two rows at most are its rounding to even sizes, no bar. ``clear``: the output keeps a
+    transparency.
     """
     if picture is not None and blurred_fit(o.resize_mode, o.bblur):
-        return "blurred"
-    return "black or clear" if clear else "black"
+        source, target = picture.source, picture.target
+        if target.height - Fraction(target.width * source.height, source.width) > 2:  # noqa: PLR2004 -- rows
+            return "blurred"
+    return "dark or clear" if clear else "black"
 
 
 def _bar(  # noqa: PLR0913 -- the job, its media, the chain, the frame's height, its bar's kind
@@ -160,7 +164,7 @@ def _bar(  # noqa: PLR0913 -- the job, its media, the chain, the frame's height,
 
 
 def detection_chain(
-    o: ConvertOptions, picture: Picture | None, video: Video, *, clear: bool
+    o: ConvertOptions, picture: Picture | None, video: Video, *, clear: bool, whole: bool
 ) -> str:
     """The picture the text will sit on, as a -vf prefix: "" or "FILTERS," (bash's det).
 
@@ -171,14 +175,17 @@ def detection_chain(
     first chain then reads -vf's input (its note was given with the render's head).
 
     ``clear``: the output keeps a transparency, so a colour counts by its alpha, as it is seen;
-    else the colours hidden under one are shown, and count. Without its alpha, for cropdetect takes
+    else the colours hidden under one are shown, and count. ``whole``: it holds a pixel opaque or
+    clear, a GIF, so it counts whole or not at all. Without its alpha, for cropdetect takes
     one with it as RGB, not its luma: a dark row was picture in ``yuv420p`` and bar in ``yuva420p``.
     """
     det = Open(()).then(*reserved(video), *straight(video))
     if picture is not None:
         det, _ = head(o.resize_mode, o.bblur, picture, Labels(), det, measure=True)
     if clear:
-        det = det.then(Filter("premultiply", (("inplace", "1"),)))
+        det = det.then(
+            *(drawn_whole(video) if whole else ()), Filter("premultiply", (("inplace", "1"),))
+        )
     return _vf(det.then(*without_alpha(video)) if transparent(video) else det)
 
 

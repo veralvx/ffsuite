@@ -1176,10 +1176,10 @@ def test_a_source_s_own_bar_counts_in_a_blurred_fit(
     assert rows["blurred"] == rows["black"] > 92
 
 
-def _strip(hidden: tuple[int, int, int], pix: str) -> None:
-    """``s.mkv``: 180 rows of white, then 60 clear, their colour ``hidden``."""
+def _strip(hidden: tuple[int, int, int], pix: str, alpha: int = 0) -> None:
+    """``s.mkv``: 180 rows of white, then 60 of ``alpha``, clear, their colour ``hidden``."""
     codes = np.full((240, 320, 4), 255, dtype=np.uint8)
-    codes[180:] = (*hidden, 0)
+    codes[180:] = (*hidden, alpha)
     _ = Path("s.raw").write_bytes(codes.tobytes() * 8)
     given = ("-f", "rawvideo", "-pix_fmt", "rgba", "-s", "320x240", "-r", "4", "-i", "s.raw")
     _ = tool(*GEN, *given, "-pix_fmt", pix, "-c:v", "ffv1", "s.mkv")
@@ -1197,6 +1197,52 @@ def test_a_colour_hidden_under_a_clear_part_moves_no_line(
     how = ("--burn-subs", fixture("regular.srt"), "--video-codec", "ffv1", "--dry-run")
     status, err = ff(capsys, "-i", "s.mkv", *how)
     assert (status, "clear bar under the picture (60 of 240 px)" in err) == (0, True), err
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize(
+    "pix", ["yuva420p", "yuva444p12le", "gbrap", "yuva422p10le", "gbrap16le", "ya8"]
+)
+@pytest.mark.parametrize(
+    ("grey", "alpha", "found"),
+    [(255, 0, True), (255, 100, True), (255, 135, False), (70, 135, False)],
+)
+def test_a_gifs_bar_is_of_whole_pixels(
+    capsys: pytest.CaptureFixture[str], pix: str, grey: int, alpha: int, *, found: bool
+) -> None:
+    """A GIF draws a pixel opaque from half its alpha up, and none under it: so is it counted."""
+    _strip((grey, grey, grey), pix, alpha)
+    how = ("--burn-subs", fixture("regular.srt"), "-o", "o.gif", "--dry-run")
+    status, err = ff(capsys, "-i", "s.mkv", *how)
+    assert (status, "clear bar under the picture (60 of 240 px)" in err) == (0, found), err
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+def test_multiplied_colours_shown_are_whole(capsys: pytest.CaptureFixture[str]) -> None:
+    """An EXR's grey of 120 of 255, its alpha 20: H.264 shows 120, no bar, not what was stored."""
+    _strip((120, 120, 120), "gbrap16le", 20)
+    exr = ("-vf", "premultiply=inplace=1,format=gbrapf32le", "-c:v", "exr")
+    _ = tool(*GEN, "-i", "s.mkv", *exr, "s.mov")
+    how = ("--burn-subs", fixture("regular.srt"), "--video-codec", "h264", "--dry-run")
+    status, err = ff(capsys, "-i", "s.mov", *how)
+    assert (status, "bar under the picture" in err) == (0, False), err
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize(
+    ("size", "kind"), [(("-w", "160"), "black"), (("-w", "160", "-a", "9:16"), "blurred")]
+)
+def test_a_bar_is_called_blurred_where_it_is(
+    capsys: pytest.CaptureFixture[str], size: tuple[str, ...], kind: str
+) -> None:
+    """A fit of the source's own shape leaves no row to blur: the bar is the source's."""
+    _strip((0, 0, 0), "yuv420p")
+    how = ("--burn-subs", fixture("regular.srt"), "-b", "--dry-run")
+    status, err = ff(capsys, "-i", "s.mkv", *size, *how)
+    assert (status, f"a {kind} bar under the picture" in err) == (0, True), err
 
 
 @pytest.mark.ffmpeg

@@ -4709,7 +4709,8 @@ tests with 6.8.3's converters.*
       one; where it keeps none, the hidden is shown and counts (decisions, Placement). Found on the way, older, each
       with a test that fails on the code before it:*
   - [x] a dark foot was picture in `yuv420p` and a bar in `yuva420p`, which cropdetect takes as RGB;
-  - [x] a video of a reserved colour tag was refused by every encode, and its bar, resized, not found, unsaid.
+  - [x] a video of a reserved colour tag was refused by every encode, and its bar, resized, not found, unsaid;
+  - [x] a bar was called blurred where the fit left no row to blur, the source's own black.
 - [ ] A burn fails on a picture whose matrix the `ass` filter cannot draw in (SMPTE ST 2085, ICtCp, chroma-derived,
       IPT-C2, YCgCo-R): "Failed to initialize FFDrawContext".
 - [x] `crt`. *Done: `.agents/skills/vfx-crt`, measured by its script; its sources Morrell and others' Color

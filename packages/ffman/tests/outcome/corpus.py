@@ -898,6 +898,7 @@ def _burn() -> list[Case]:
         _conv("burn/no-duration", "-i", "v.h264", "--burn-subs", "regular.srt", "-o", "x.mp4"),
         _conv("burn/clear", "-i", "clear.mkv", "--burn-subs", "regular.srt"),
         _conv("burn/hidden", "-i", "hidden.mkv", "--burn-subs", "regular.srt"),
+        _conv("burn/hidden-gif", "-i", "hidden.mkv", "--burn-subs", "regular.srt", "-o", "x.gif"),
         _conv(
             *("burn/hidden-shown", "-i", "hidden.mkv", "--burn-subs", "regular.srt"),
             *("--video-codec", "h264"),

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Sequence
+from dataclasses import replace
 from fractions import Fraction
 from importlib import resources
 from pathlib import Path
@@ -336,7 +337,7 @@ def test_the_bar_is_found_on_the_picture_as_ffmpeg_reads_it(ffmpeg: str, extra: 
         probe_video(),
         moving=True,
     )
-    chain = detection_chain(o, picture, probe_video(), clear=False)
+    chain = detection_chain(o, picture, probe_video(), clear=False, whole=False)
     assert chain.endswith(",")
     assert "[0:v:0]" not in chain
     assert "negate" not in chain  # the resize alone: an effect recolours the bar, not moves it
@@ -349,6 +350,15 @@ def test_the_bar_is_found_on_the_picture_as_ffmpeg_reads_it(ffmpeg: str, extra: 
         check=False,
     )
     assert ran.returncode == 0, ran.stderr
+
+
+def test_multiplied_colours_are_measured_divided() -> None:
+    """An EXR's come multiplied by their alpha: shown without it, they are what they were."""
+    video = replace(probe_video(), codec="exr", pix_fmt="gbrapf32le")
+    o = validate(parse("convert", CONVERT, ["-i", "a.mov", "--burn-subs", "s.srt"]))
+    chain = detection_chain(o, None, video, clear=False, whole=False)
+    assert chain.startswith("format=pix_fmts=gbrapf32le:alpha_modes=straight,")
+    assert "premultiply" not in chain
 
 
 SRT = str(Path(__file__).parent / "fixtures" / "transcripts" / "regular.srt")

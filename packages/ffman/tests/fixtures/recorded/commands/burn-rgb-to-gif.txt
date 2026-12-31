@@ -1,0 +1,30 @@
+? ffprobe -v error -show_streams -show_stream_groups -show_format -show_chapters -of json -- file:clear-rgb.mkv
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 1 -i file:clear-rgb.mkv -map 0:V:0 -frames:v 5 -vf 'format=gbrap,lut=c3=255*gte(val\,128),premultiply=inplace=1,format=gbrp,cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=-' -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 2 -i file:clear-rgb.mkv -map 0:V:0 -frames:v 5 -vf 'format=gbrap,lut=c3=255*gte(val\,128),premultiply=inplace=1,format=gbrp,cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=-' -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 3 -i file:clear-rgb.mkv -map 0:V:0 -frames:v 5 -vf 'format=gbrap,lut=c3=255*gte(val\,128),premultiply=inplace=1,format=gbrp,cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=-' -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 4 -i file:clear-rgb.mkv -map 0:V:0 -frames:v 5 -vf 'format=gbrap,lut=c3=255*gte(val\,128),premultiply=inplace=1,format=gbrp,cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=-' -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 5 -i file:clear-rgb.mkv -map 0:V:0 -frames:v 5 -vf 'format=gbrap,lut=c3=255*gte(val\,128),premultiply=inplace=1,format=gbrp,cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=-' -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 6 -i file:clear-rgb.mkv -map 0:V:0 -frames:v 5 -vf 'format=gbrap,lut=c3=255*gte(val\,128),premultiply=inplace=1,format=gbrp,cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=-' -f null -
+? ffmpeg -hide_banner -nostdin -v error -noaccurate_seek -ss 7 -i file:clear-rgb.mkv -map 0:V:0 -frames:v 5 -vf 'format=gbrap,lut=c3=255*gte(val\,128),premultiply=inplace=1,format=gbrp,cropdetect=round=2:reset=0:skip=0,metadata=mode=print:file=-' -f null -
+ffman: the picture's transparency: a .gif holds a pixel clear or opaque: the rest rounded
+$ ffmpeg -hide_banner -nostdin -loglevel error -stats -y -i file:clear-rgb.mkv -filter_complex '[0:V:0]format=gbrap,split=3[su][sb][sa];[sb]ass=filename=$WORK/subs.ass:fontsdir=fonts[so];[sa]mergeplanes=map0s=0:map0p=3:map1s=0:map1p=3:map2s=0:map2p=3:format=gbrp,negate,split[ae][af];[ae]ass=filename=$WORK/subs.ass:fontsdir=fonts[ag];[af]lut=c0=0:c1=0:c2=0,ass=filename=$WORK/subs.ass:fontsdir=fonts[ah];[ag][ah]blend=all_mode=subtract,negate,split[sh][sn];[sh]extractplanes=g[sk];[su]mergeplanes=map0s=0:map0p=0:map1s=0:map1p=1:map2s=0:map2p=2:format=gbrp,split=3[tp][tp2][tp3];[so]mergeplanes=map0s=0:map0p=0:map1s=0:map1p=1:map2s=0:map2p=2:format=gbrp,split[td][td2];[sn]mergeplanes=map0s=0:map0p=0:map1s=0:map1p=1:map2s=0:map2p=2:format=gbrp,setparams=range=pc:alpha_mode=premultiplied,split[ta][ta2];[td][tp]blend=all_mode=subtract,setparams=range=pc:alpha_mode=premultiplied[tm];[tm][ta]unpremultiply[tg];[tp2][td2]blend=all_mode=subtract,setparams=range=pc:alpha_mode=premultiplied[tl];[tl][ta2]unpremultiply[tf];[tp3][tg]blend=all_mode=addition[tr];[tr][tf]blend=all_mode=subtract[sc];[sc][sk]mergeplanes=map0s=0:map0p=0:map1s=0:map1p=1:map2s=0:map2p=2:map3s=1:map3p=0:format=gbrap,split[ga][gb];[ga]format=gbrap,split=4[pe][pc][pa][pz];[pa]extractplanes=a,split[ph][pw];[ph]lut=c0=255*gte(val\,128)[pb];[pb]mergeplanes=map0s=0:map0p=0:map1s=0:map1p=0:map2s=0:map2p=0:format=gbrp[pk];[pw]lut=c0=255*gte(val\,128),format=gray16le,split[pq][pr];[pq]geq=lum=if(lt(Y\,min(H\,ceil(4096/W)))\,st(0\,mod((Y*W+X+0.5)*0.6180339887\,1)*psum(W-1\,H-1))\;st(1\,0)\;st(2\,H-1)\;while(lt(ld(1)\,ld(2))\,st(3\,trunc((ld(1)+ld(2))/2))\;if(gt(psum(W-1\,ld(3))\,ld(0))\,st(2\,ld(3))\,st(1\,ld(3)+1)))\;ld(1)\;st(4\,ld(1))\;st(0\,ld(0)-psum(W-1\,ld(4)-1))\;st(1\,0)\;st(2\,W-1)\;while(lt(ld(1)\,ld(2))\,st(3\,trunc((ld(1)+ld(2))/2))\;if(gt(psum(ld(3)\,ld(4))-psum(ld(3)\,ld(4)-1)\,ld(0))\,st(2\,ld(3))\,st(1\,ld(3)+1)))\;ld(1)),crop=iw:min(ih\,ceil(4096/iw)):0:0[px];[pr]geq=lum=if(lt(Y\,min(H\,ceil(4096/W)))\,st(0\,mod((Y*W+X+0.5)*0.6180339887\,1)*psum(W-1\,H-1))\;st(1\,0)\;st(2\,H-1)\;while(lt(ld(1)\,ld(2))\,st(3\,trunc((ld(1)+ld(2))/2))\;if(gt(psum(W-1\,ld(3))\,ld(0))\,st(2\,ld(3))\,st(1\,ld(3)+1)))\;ld(1)),crop=iw:min(ih\,ceil(4096/iw)):0:0[py];[pc][px][py]remap,format=gbrp[ps];[ps][pz]scale=w=rw:h=rh:flags=neighbor,format=gbrp[pf];[pe]format=gbrp[pg];[pf][pg][pk]maskedmerge,palettegen=stats_mode=single:reserve_transparent=1[gp];[gb][gp]paletteuse=new=1[v]' -map '[v]' -c:v gif -loop -1 -an $HERE/.ffman.PARTIAL.gif
+| [Script Info]
+| ScriptType: v4.00+
+| PlayResX: 1920
+| PlayResY: 1080
+| WrapStyle: 2
+| ScaledBorderAndShadow: yes
+| Kerning: yes
+| YCbCr Matrix: None
+| 
+| [V4+ Styles]
+| Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+| Style: Default,IBM Plex Sans,57,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2.475,0,2,96,96,60,-1
+| 
+| [Events]
+| Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+| Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Hello there
+| Dialogue: 0,0:00:03.00,0:00:04.00,Default,,0,0,0,,you
+$ gifsicle -b -O3 -- $HERE/.ffman.PARTIAL.gif
+x.gif
+exit 0
