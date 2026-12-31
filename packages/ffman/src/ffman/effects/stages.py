@@ -25,8 +25,8 @@ from ffman.effects.spec import Request, Stage
 from ffman.errors import refuse
 from ffman.graph import Filter, Labels, Open
 from ffman.graph.light import through
-from ffman.graph.script import Held, burned
-from ffman.graph.source import aside, grey, held_in, planar, rejoined, transparent, widened
+from ffman.graph.script import Held, burned, drawn
+from ffman.graph.source import aside, grey, held_in, planar, rejoined, transparent, undrawn, widened
 from ffman.media.probe import Video
 
 STAGE_A: Final = frozenset({Stage.PICTURE, Stage.LENS})  # baked into the datamosh pass
@@ -97,7 +97,7 @@ def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage], *, clear: bool = 
 
     ``clear``: a transparent picture's, each with its alpha: the next sees what the last left.
     """
-    video, labels = fx.frame.video, fx.labels
+    video = fx.frame.video
     names = {r.effect.name for r in fx.requests}
     if stages >= STAGE_A and names & _IN_RGB:  # its own frames, once: a mosh's are its file's
         graph = graph.then(*widened(video))
@@ -105,10 +105,7 @@ def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage], *, clear: bool = 
     waiting: list[Filter] = []  # the stamp, where no tape is between it and the subtitles
 
     def written(own: Open, *scripts: Filter) -> Open:
-        here = Held(held, fx.frame.width, fx.frame.height)
-        return through(
-            own, lambda bare: burned(bare, scripts, here, video, labels), video, labels, held
-        )
+        return _written(fx, own, scripts, held if clear else None)
 
     def inverted(own: Open, _request: Request, _frame: Frame, _labels: Labels) -> Open:
         return _under(fx, own, lambda bare: invert.in_rgb(bare, video))
@@ -119,15 +116,28 @@ def _drawn(fx: Effects, graph: Open, stages: frozenset[Stage], *, clear: bool = 
         waiting.append(camcorder.stamp(frame))
         return own
 
-    seen = {invert.EFFECT.name: inverted, camcorder.EFFECT.name: stamped} if clear else {}
+    seen: dict[str, Builder] = {invert.EFFECT.name: inverted} if clear else {}
+    if clear or undrawn(video):
+        seen[camcorder.EFFECT.name] = stamped
     graph = apply({**PRE, **seen}, fx, graph, stages)
     if fx.subtitles is not None and stages >= STAGE_B:  # drawn after the tape's: never in the mosh
         waiting.append(fx.subtitles)
     if waiting:
-        graph = written(graph, *waiting) if clear else graph.then(*waiting)
+        graph = written(graph, *waiting)
     if names - {camcorder.EFFECT.name} == {crt.EFFECT.name}:  # still its own, for the display's
         graph = graph.then(*widened(video))
     return graph
+
+
+def _written(fx: Effects, own: Open, scripts: tuple[Filter, ...], held: str | None) -> Open:
+    """``own`` under ``scripts``: opaque, in its own format; or in ``held``, with its alpha."""
+    frame, video, labels = fx.frame, fx.frame.video, fx.labels
+    here = Held(held or video.pixels, frame.width, frame.height, frame.sar)
+    if held is None:
+        return drawn(own, scripts, here, video, labels)
+    return through(
+        own, lambda bare: burned(bare, scripts, here, video, labels), video, labels, held
+    )
 
 
 def chain(

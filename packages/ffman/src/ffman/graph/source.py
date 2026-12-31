@@ -42,10 +42,22 @@ _PADDED: Final = re.compile(
 )
 _SHARED: Final = re.compile(r"(?<=[vaj])4[1-4][0-4](?=p)")  # how many colours for its pixels
 LEVEL: Final = Filter("setparams", (("range", "pc"), ("colorspace", "unknown")))
+_NO_MATRIX: Final = Filter("setparams", (("colorspace", "unknown"),))
 # a format with an alpha, its name without one (libavutil/pixdesc.c); a packed one's by its depth
 _NO_ALPHA: Final = (("yuva4", "yuv4"), ("gbrap", "gbrp"), ("ya8", "gray"), ("ya", "gray"))
 _WHOLE: Final = re.compile(r"(?:p|a8|(?:9|1[0246])le)$")  # its samples whole, 16 bits at most
 _PACKED_YUV: Final = ("ayuv", "vuya", "uyva")
+# matrices whose Y'CbCr is no weighted sum of R, G and B's codes, or not of as many bits (H.273,
+# table 4), by ffmpeg's names
+UNWEIGHTED: Final = frozenset(
+    {"bt2020c", "chroma-derived-c", "ictcp", "ipt-c2", "smpte2085", "ycgco-re", "ycgco-ro"}
+)
+# those the ass filter has not, or has wrong: it draws bt2020c as if it were bt2020nc (csp.c,
+# drawutils.c, 9.0.2)
+_UNDRAWN: Final = UNWEIGHTED | {"chroma-derived-nc"}
+_UNSCALED: Final = _UNDRAWN | {"ycgco"}  # those swscale has not, and refuses (format.c, 9.0.2)
+# how many times its luma goes in the codes' range, for the bits its chromas have over it
+_SHORT_LUMA: Final = {"ycgco-re": 4, "ycgco-ro": 2}
 # green made the luma: BT.601's (2.5.1), as swscale's grey is
 _LUMA: Final = (("gr", "0.299"), ("gg", "0.587"), ("gb", "0.114"))
 
@@ -143,7 +155,7 @@ def is_rgb(video: Video) -> bool:
 
 def halved_down(video: Video) -> bool:
     """Whether a chroma is for two rows, not across alone (``halved``)."""
-    return video.pixels.startswith("p0") or "420" in video.pixels
+    return video.pixels.startswith(("p0", "nv12", "nv21")) or "420" in video.pixels
 
 
 def grey(video: Video) -> tuple[Filter, ...]:
@@ -194,7 +206,7 @@ def opaque_format(video: Video) -> str:
 def without_alpha(video: Video) -> tuple[Filter, ...]:
     """The picture in ``opaque_format``: named, for ffmpeg would halve the colours for an alpha."""
     lost = (PACKED,) if deep(video) and video.pixels.startswith("gbrap") else ()
-    return (*lost, Filter("format", (opaque_format(video),)))
+    return (*lost, *unnamed(video, Filter("format", (opaque_format(video),))))
 
 
 def planar(video: Video) -> str:
@@ -288,6 +300,43 @@ def reserved(video: Video) -> tuple[Filter, ...]:
     )
     unnamed = tuple((key, "unknown") for key, value in tags if value == "reserved")
     return (Filter("setparams", unnamed),) if unnamed else ()
+
+
+def undrawn(video: Video) -> str | None:
+    """The matrix of a picture whose colours ``ass`` cannot draw in; None where it can."""
+    return _within(video, _UNDRAWN)
+
+
+def _within(video: Video, matrices: frozenset[str]) -> str | None:
+    """A picture's matrix, one of ``matrices``: an RGB has none, and ffmpeg passes over a grey's."""
+    apart = is_rgb(video) or is_grey(video)
+    return video.color_space if video.color_space in matrices and not apart else None
+
+
+def unnamed(video: Video, *steps: Filter) -> tuple[Filter, ...]:
+    """``steps`` that convert no matrix, under no name of one swscale refuses; then named again.
+
+    A luma short of its codes' range is full there: what they fill black is 0, its black or under.
+    They end in a format of its own kind: ffmpeg would else take the scale to the RGB a later filter
+    asks, by a matrix the picture is not of, unsaid.
+    """
+    matrix = _within(video, _UNSCALED)
+    form = next((f.args[0] for f in reversed(steps) if f.name == "format"), video.pixels)
+    if matrix is None or _RGB.search(str(form)):  # one that needs RGB, refused
+        return steps
+    none = LEVEL if matrix in _SHORT_LUMA else _NO_MATRIX
+    held = Filter("format", (form,))
+    return (none, *steps, *(() if steps[-1:] == (held,) else (held,)), *named(video))
+
+
+def measured(video: Video) -> tuple[Filter, ...]:
+    """A picture as cropdetect is given it: no matrix swscale refuses, its luma all of its codes."""
+    matrix = _within(video, _UNSCALED)
+    if matrix is None:
+        return ()
+    if matrix not in _SHORT_LUMA:
+        return (_NO_MATRIX,)
+    return LEVEL, Filter("lut", (("c0", f"min(val*{_SHORT_LUMA[matrix]},maxval)"),))
 
 
 def straight(video: Video) -> tuple[Filter, ...]:

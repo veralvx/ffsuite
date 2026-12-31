@@ -533,3 +533,45 @@ in = "ffman.media.heif._meta"
 from = "while (left := end - file.tell()) >= _HEADER:"
 to = "while (left := end - file.tell()) > _HEADER:"
 why = "a header with nothing after it holds no picture: none is named either way"
+
+[[equivalent]]
+in = "ffman.subs.matrix._transfer"
+from = 'return "smpte2084" if video.color_space in _LMS else ""'
+to = 'return "smpte2084" if video.color_space in _LMS else "XXXX"'
+why = "either is no HDR transfer's name: BT.2020's curve"
+
+[[equivalent]]
+in = "ffman.subs.matrix._bt2020"
+from = "return 4.5 * light if light < _KNEE else _GAIN * light**0.45 - (_GAIN - 1)"
+to = "return 4.5 * light if light <= _KNEE else _GAIN * light**0.45 - (_GAIN - 1)"
+why = "the curve's two parts meet there"
+
+[[equivalent]]
+in = "ffman.subs.matrix._bt2020_light"
+from = "if light < _KNEE:"
+to = "if light <= _KNEE:"
+why = "the curve's two parts meet there"
+
+[[equivalent]]
+in = "ffman.subs.matrix._signals"
+from = "most = signal(1 - weight) if own <= luma else 1 - signal(weight)"
+to = "most = signal(1 - weight) if own < luma else 1 - signal(weight)"
+why = "a chroma of 0, whatever divides it"
+
+[[equivalent]]
+in = "ffman.subs.coded._default"
+from = "style = _style(f\"Style: {','.join(values)}\", names, (), coding, whole=True)"
+to = "style = _style(f\"Style: {','.join(values)}\", names, (), coding, whole=None)"
+why = "each of its fields is said, none empty: nothing is filled in or cut"
+
+[[equivalent]]
+in = "ffman.subs.coded._default"
+from = "style = _style(f\"Style: {','.join(values)}\", names, (), coding, whole=True)"
+to = "style = _style(f\"Style: {','.join(values)}\", names, (), coding, whole=False)"
+why = "each of its fields is said, none empty: nothing is filled in or cut"
+
+[[equivalent]]
+in = "ffman.subs.matrix._weights"
+from = "corners = None if primaries is None else _PRIMARIES.get(primaries)"
+to = "corners = None if (primaries is None) and False else _PRIMARIES.get(primaries)"
+why = "no primaries are named None: the types' test alone"

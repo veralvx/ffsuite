@@ -256,11 +256,15 @@ def _cued(read: Reading) -> Iterator[tuple[Cue, list[Timing]]]:
         yield cue, [word for word in read.words if word.segment == cue.segment]
 
 
-def _is_sung(cue: Cue, words: list[Timing]) -> bool:
-    """Whether a cue's text is its words, each begun after the last by a hundredth, in the cue."""
+def _is_sung(cue: Cue, words: list[Timing], lines: set[int]) -> bool:
+    """Whether a cue's text is its words, each begun after the last by a hundredth, in the cue.
+
+    ``lines``: an LRC's, whose next ends the one before.
+    """
     starts = [word.start for word in words if word.start is not None]
     ends = [word.end for word in words if word.end is not None]
-    times = [cue.start or 0, *starts, cue.end or 0]
+    after = [line for line in lines if line > _whole_step(max(cue.start or 0, 0), _HELD["lrc"])]
+    times = [cue.start or 0, *starts, min([cue.end or 0, *after])]
     return (
         " ".join(cue.text.split()) == " ".join(word.text.strip() for word in words)
         and len(starts) == len(ends) == len(words)
@@ -296,12 +300,25 @@ def _check_words(read: Reading, target: str, written: Written) -> None:
     assert (begun - heard).total() <= left_out
     lines = {_whole_step(max(cue.start or 0, 0), held) for cue in read.cues}
     is_joined = target == "lrc" and len(lines) < len(read.cues)
-    if not is_joined and all(_is_sung(cue, words) for cue, words in _cued(read)):
+    nexts = lines if target == "lrc" else set[int]()
+    if not is_joined and all(_is_sung(cue, words, nexts) for cue, words in _cued(read)):
         assert left_out == 0
     known = [cue.start for cue in read.cues]  # a line's before its first word, or untimed
     if target == "lrc":  # what another cue joined to a line says follows its last word's end
         known += [word.end for word in read.words]
     assert heard.keys() <= begun.keys() | {_whole_step(max(ms or 0, 0), held) for ms in known}
+
+
+def test_a_line_ended_by_the_next_loses_the_words_past_it() -> None:
+    """Two cues at once, by word: the first's last word begins where LRC ends its line."""
+    cues = (Cue(0, 500, "a a", "0"), Cue(5, 505, "a", "1"))
+    words = (Timing("0", 0, 0, "a"), Timing("0", 10, 10, "a"), Timing("1", 5, 5, "a"))
+    read = Reading(
+        "OpenAI whisper JSON", has_words=True, cues=cues, markup=Markup.PLAIN, words=words
+    )
+    written = subverter.write("lrc", read, "word")
+    assert "1 words' times left out" in "".join(written.notes)
+    _check_words(read, "lrc", written)
 
 
 @pytest.mark.parametrize("source", SOURCES)

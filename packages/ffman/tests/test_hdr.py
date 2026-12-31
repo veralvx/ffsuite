@@ -1,11 +1,33 @@
-"""An ASS script's colours on an HDR picture (subs/hdr.py)."""
+"""An ASS script's colours on an HDR picture (subs/hdr.py), rewritten (subs/coded.py)."""
 
 import pytest
 
-from ffman.subs.hdr import coded
+from ffman.subs.coded import Levels
+from ffman.subs.coded import coded as rewritten
+from ffman.subs.hdr import coding
 
 PQ, HLG = "smpte2084", "arib-std-b67"
 STYLED = "[V4+ Styles]\n"
+MADE = "[Script Info]\nYCbCr Matrix: None\n\n"
+EVENTS = "[Events]\nDialogue: 0,0:00:00.00,0:00:01.00,S,,0,0,0,,x\n"
+
+
+def coded(text: str, transfer: str) -> str:
+    """``text`` with its colours as the ``transfer``'s."""
+    how = coding(transfer)
+    assert how is not None
+    return rewritten(text, how)
+
+
+def planes(colour: Levels) -> Levels:
+    """A coding whose black is not 0: green, blue and red turned about, 16 up."""
+    red, green, blue = (min(level + 16, 255) for level in colour)
+    return green, blue, red
+
+
+@pytest.mark.parametrize("transfer", [None, "bt709", "unknown"])
+def test_a_page_is_as_it_is_on_another_transfer(transfer: str | None) -> None:
+    assert coding(transfer) is None
 
 
 @pytest.mark.parametrize(
@@ -79,3 +101,133 @@ def test_an_overrides_colour_as_libass_bounds_it() -> None:
 def test_an_overrides_colour_however_written(colour: str) -> None:
     coded_to = colour.replace("FFFFFF", "949494")
     assert coded(rf"{{\1c{colour}\clip(1,2,3,4)}}x", PQ) == rf"{{\1c{coded_to}\clip(1,2,3,4)}}x"
+
+
+def test_a_colour_left_unsaid_is_libasss_black() -> None:
+    """Said, where a coding's black is another: a field no value has, a colour no Format names."""
+    short = f"{STYLED}Style: S,F,64,&H00030201\n{EVENTS}"
+    said = f"{STYLED}Style: S,F,64,&H00111312,&H00101010,&H00101010,&H00101010,0,0,0,0,100,100,0,0,"
+    said += f"0,0,0,1,0,0,0,0\n{EVENTS}"
+    assert rewritten(short, planes) == said
+    unnamed = f"{STYLED}Format: Name, PrimaryColour, BackColour\nStyle: S,,&H80000000\n{EVENTS}"
+    told = f"{STYLED}Format: Name, PrimaryColour, BackColour,secondarycolour,outlinecolour\n"
+    told += f"Style: S,&H00101010,&H80101010,&H00101010,&H00101010\n{EVENTS}"
+    assert rewritten(unnamed, planes) == told
+    assert coded(unnamed, PQ) == unnamed  # PQ's black is 0
+
+
+def test_an_ssas_colours_left_unsaid() -> None:
+    old = f"[V4 Styles]\nFormat: Name, PrimaryColour\nStyle: S,255\n{EVENTS}"
+    said = "[V4 Styles]\nFormat: Name, PrimaryColour,secondarycolour,tertiarycolour,backcolour\n"
+    said += f"Style: S,&H00FF1010,&H00101010,&H00101010,&H00101010\n{EVENTS}"
+    assert rewritten(old, planes) == said
+
+
+@pytest.mark.parametrize(
+    ("styles", "event"),
+    [("", "S"), (f"{STYLED}Style: T,F,64\n\n", "S"), (f"{STYLED}Style: S,F,64\n\n", "Default")],
+)
+def test_libasss_own_style_is_coded_where_it_is_drawn(styles: str, event: str) -> None:
+    """An event of no style the script has, nor a ``Default`` in it: white, else at PQ's peak."""
+    drawn = f"{styles}{EVENTS.replace(',S,', f',{event},')}"
+    names, _, line = coded(drawn, PQ).partition("\nStyle: ")
+    assert names.startswith("[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour,")
+    own = "Default,Arial,18,&H00949494,&H00009494,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,2,3,2"
+    assert line == f"{own},20,20,20,1\n\n{drawn}"
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        f"{STYLED}Style: S,F,64\n{EVENTS}",
+        f"{STYLED}Style: Default,F,64\n{EVENTS}",  # an event's whose style is not found
+        f"{STYLED}Style: *,F,64\n{EVENTS}",  # named none: Default
+        f"{STYLED}Style: T,F,64\n",  # none drawn
+        "[Script Info]\nDialogue: 0,0:00:00.00,0:00:01.00,S,,0,0,0,,x\n",  # no event
+        "[Events]\nDialogue: 0,0:00:00.00\n",  # one cut short: none to libass
+        "[Events]\nComment: 0,0:00:00.00,0:00:01.00,S,,0,0,0,,x\n",
+    ],
+)
+def test_libasss_own_style_is_not_told_where_it_is_not_drawn(script: str) -> None:
+    assert coded(script, PQ) == script
+
+
+def test_an_ssas_own_style_is_an_ssas() -> None:
+    old = f"[V4 Styles]\nStyle: T,F,64\n{EVENTS}"
+    said = coded(old, PQ)
+    assert said.startswith("[V4 Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour,")
+    line = "Default,Arial,18,&H00949494,&H00009494,&H00000000,&H80000000,0,0,1,2,3,2,20,20,20,0,1"
+    assert said.endswith(f"AlphaLevel, Encoding\nStyle: {line}\n\n{old}")
+
+
+def test_a_scripts_own_matrix_is_not_told() -> None:
+    """ffmpeg draws by it, and by its range, on the picture's codes too."""
+    head = "[Script Info]\n \tYCbCr Matrix: TV.601\r\nPlayResX: 5\n"
+    styled = f"{STYLED}Style: S,F,64,&H0,&H0,&H0,&H0\n{EVENTS}"
+    same = rewritten(f"{head}{styled}", lambda colour: colour, own_matrix=True)
+    assert same == f"{MADE}[Script Info]\nPlayResX: 5\n{styled.replace('&H0', '&H00000000')}"
+    assert "TV.601" in rewritten(f"{head}{styled}", lambda colour: colour)
+
+
+def test_an_event_of_no_style_field_is_drawn_in_libasss_own() -> None:
+    """Its first, whatever the script's own ``Default``: by a name the script has not."""
+    events = "[Events]\nFormat: Layer, Start, End, Text\n"
+    drawn = "Dialogue: 0,0:00:00.00,0:00:01.00,a, b\nComment: 0,0:00:00.00,0:00:01.00,c\n"
+    own = f"{STYLED}Style: Default,F,64\nStyle: Default_,F,64\n"
+    said = coded(own + events + drawn, PQ)
+    assert "\nStyle: Default__,Arial,18,&H00949494," in said
+    named = drawn.replace(": 0,", ": Default__, 0,")
+    assert said.endswith(f"{own}{events.replace('Format:', 'Format: Style,')}{named}")
+
+
+def test_what_is_past_a_styles_format_is_no_colour() -> None:
+    """libass passes over it; not the colour a Format is made to name."""
+    text = f"[V4+ Styles]\nFormat: Name, Fontname\nStyle: S,F,&HFFFFFF,&HFFFFFF\n{EVENTS}"
+    said = rewritten(text, planes)
+    assert "Style: S,F,&H00101010,&H00101010,&H00101010,&H00101010\n" in said
+
+
+@pytest.mark.parametrize(
+    ("tag", "said"),
+    [
+        (r"\c&H&", r"\c&H&101010"),  # no number is libass's black
+        (r"\1c&", r"\1c&101010"),
+        (r"\c & ", r"\c &101010"),  # a blank after it would end it
+        (r"\c& red", r"\c&101010red"),
+        (r"\c#00FF00", r"\c101010#00FF00"),
+        (r"\3cred", r"\3c101010red"),
+        (r"\1clip", r"\1c101010lip"),
+        (r"\t(\c&H&)", r"\t(\c&H&101010)"),
+        (r"\c", r"\c"),  # nothing: the style's own
+        (r"\c \b1", r"\c \b1"),
+        (r"\t(\2c)", r"\t(\2c)"),
+        (r"\clip(m 0 0)", r"\clip(m 0 0)"),
+    ],
+)
+def test_a_colour_of_no_number(tag: str, said: str) -> None:
+    line = f"[Events]\nDialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,{{{tag}}}x\n"
+    assert rewritten(line, planes).endswith(f",{{{said}}}x\n")
+    assert coded(line, PQ).endswith(f",{{{tag}}}x\n")  # PQ's black is 0
+
+
+def test_events_before_their_styles_are_drawn_in_libasss_own() -> None:
+    """An event's style is looked for as it is read: one said after it is not found."""
+    script = f"{EVENTS}{STYLED}Style: Default,F,64\n"
+    said = coded(script, PQ)
+    assert said.startswith("[V4+ Styles]\nFormat: Name,")
+    assert "\nStyle: Default,Arial,18,&H00949494," in said
+    assert said.endswith(f"\n\n{script}")
+    mixed = f"{EVENTS}Format: Start, End, Text\nDialogue: 0:00:00.00,0:00:01.00,b\n"
+    both = coded(f"{mixed}{STYLED}Style: Default,F,64\n", PQ)
+    assert both.count("\nStyle: Default,Arial,") == 1
+    assert both.count("\nStyle: Default_,Arial,") == 1
+    assert "\nDialogue: Default_, 0:00:00.00," in both
+    after = coded(f"{mixed}{EVENTS.replace('Dialogue', 'Format: Style, Text\nDialogue')}", PQ)
+    assert after.count("\nStyle: Default,Arial,") == 1  # though a later Format names a style
+    named = coded(f"{STYLED}Style: S,F,64\n{mixed}Format: Style, Text\nDialogue: S,x\n", PQ)
+    assert named.count("\nStyle: Default,Arial,") == 1
+
+
+def test_a_blank_before_a_colours_number_is_kept() -> None:
+    line = r"Dialogue: 0,0:00:00.00,0:00:01.00,Default,,0,0,0,,{\c& 030201}x"
+    assert rewritten(f"[Events]\n{line}\n", planes).endswith(r"{\c& 111312}x" + "\n")

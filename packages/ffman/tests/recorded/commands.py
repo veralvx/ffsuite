@@ -141,6 +141,8 @@ MEDIA: Final[dict[str, tuple[list[Json], dict[str, str]]]] = {
     # what a picture holds
     "pq.mkv": ([V | PQ, A], {}),
     "hlg.mkv": ([V | PQ | {"color_transfer": "arib-std-b67"}, A], {}),
+    "ictcp.mkv": ([V | PQ | {"color_space": "ictcp"}, A], {}),
+    "cl.mkv": ([CLEAR | {"color_range": "tv", "color_space": "bt2020c"}, A], {}),
     "clear.mkv": ([CLEAR | {"color_range": "pc", "color_space": "bt709"}, A], {}),
     "clear-unsaid.mkv": ([CLEAR, A], {}),
     "clear-reserved.mkv": ([CLEAR | {"color_space": "reserved"}, A], {}),
@@ -735,6 +737,8 @@ JOBS: Final[dict[str, _Job]] = {
     "effects-hdr": _j("-i", "pq.mkv", "--vfx", "camcorder", "--vfx", "halation"),
     "burn-hdr": _j("-i", "pq.mkv", "--burn-subs", "cues.srt", "--vfx", "camcorder"),
     "burn-hlg": _j("-i", "hlg.mkv", "--burn-subs", "cues.srt", "-w", "108", "-a", "9:16", "-b"),
+    "burn-undrawn": _j("-i", "ictcp.mkv", "--burn-subs", "cues.srt", "--vfx", "camcorder", *SMALL),
+    "burn-undrawn-clear": _j("-i", "cl.mkv", "--burn-subs", "cues.srt", "-o", "x.mkv"),
     "burn-interlaced-resized": _j("-i", "inter.mp4", "--burn-subs", "cues.srt", *SMALL),
     "burn-clear": _j(
         *("-i", "clear.mkv", "--burn-subs", "cues.srt", "--vfx", "camcorder", "-o", "x.mkv")

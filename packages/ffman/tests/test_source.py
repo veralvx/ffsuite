@@ -22,6 +22,7 @@ from ffman.graph.source import (
     full_range,
     grey,
     halved,
+    halved_down,
     held_in,
     interlaced,
     opaque,
@@ -222,6 +223,17 @@ def test_a_script_alone_is_drawn_on_the_sources_own_format() -> None:
     assert held_in(video(pix_fmt="rgba"), own=True) == "gbrap"
     assert held_in(video(pix_fmt="gbrapf32le"), own=True) == "gbrap16le"
     assert held_in(video(pix_fmt=None), own=True) == "gbrap"
+
+
+@pytest.mark.parametrize(
+    ("form", "down"),
+    [
+        *(("yuv420p", True), ("yuvj420p", True), ("nv12", True), ("nv21", True), ("p016le", True)),
+        *(("yuv422p", False), ("nv16", False), ("nv20le", False), ("p210le", False)),
+    ],
+)
+def test_whose_colours_are_halved_down(form: str, *, down: bool) -> None:
+    assert halved_down(video(pix_fmt=form)) == down
 
 
 def built(pix_fmt: str) -> str:

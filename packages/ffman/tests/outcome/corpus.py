@@ -104,6 +104,8 @@ SOURCES: Final[dict[str, tuple[str, ...]]] = {
     "v2020.mp4": (*_PICTURE, *_H264, *_colour(9, 1, 9)),  # BT.2020 primaries and matrix, SDR
     "hdr.mp4": (*_PICTURE, *_H264, *_colour(9, 16, 9)),  # BT.2020, PQ (smpte2084)
     "hlg.mp4": (*_PICTURE, *_H264, *_colour(9, 18, 9)),  # BT.2020, HLG (arib-std-b67)
+    "ictcp.mp4": (*_PICTURE, *_H264, *_colour(9, 16, 14)),  # ICtCp: ass and swscale lack it
+    "lossless.mkv": (*_PICTURE, *_H264, *_colour(1, 1, 16)),  # YCgCo-Re
     "rgb.mkv": (*_PICTURE, "-c:v", "ffv1", "-pix_fmt", "gbrp"),
     "v60.mp4": (*_LAVFI, "testsrc2=s=320x180:r=60:d=0.4", *_H264),
     "ntsc.mp4": (*_LAVFI, "testsrc2=s=320x180:r=30000/1001:d=0.4", *_H264),
@@ -697,6 +699,7 @@ def _resize() -> list[Case]:
         _conv("remux/still-to-still", "-i", "p.png", "-o", "x.jpg"),
         _conv("resize/thin-fit", "-i", "wide.mp4", "-w", "100", "-H", "100"),
         _conv("resize/one-pixel-bars", "-i", "p.png", "-w", "1", "-H", "1", "-b"),
+        _conv("resize/ictcp", "-i", "ictcp.mp4", "-w", "90", "-a", "9:16"),
         _conv("resize/hdr-bars", "-i", "hdr.mp4", "-w", "90", "-a", "9:16", "-b"),
     ]
     cases += [_conv(f"encode/v-{c}", *w, "--video-codec", c, "-o", f"x-{c}.mkv") for c in _VCODECS]
@@ -907,6 +910,8 @@ def _burn() -> list[Case]:
             "burn/clear-effect", "-i", "clear.mkv", "--burn-subs", "regular.srt", "--vfx", "blur"
         ),
         _conv("burn/hdr", "-i", "hdr.mp4", "--burn-subs", "regular.srt"),
+        _conv("burn/ictcp", "-i", "ictcp.mp4", "--burn-subs", "regular.srt", "--vfx", "camcorder"),
+        _conv("burn/ycgco-re", "-i", "lossless.mkv", "--burn-subs", "regular.srt", "-w", "160"),
         _conv("burn/to-png", *_SRT, "--vfx", "datamosh", "-o", "x.png"),
         _conv("burn/on-png", "-i", "p.png", "--burn-subs", "regular.srt"),
         _conv("burn/pop-plain-mode", *burn, "words.srt", "--highlight-mode", "pop"),
