@@ -38,7 +38,9 @@ Moved from that run-book; nixos-config's own couplings stay there.
 13. whisper-cli JSON still names the language in `result.language` (the no-space-script rule
     reads it).
 14. mpv's sub_style_conf defaults (sub/osd.c) and its 720-line canvas -- ffman's plain style
-    copies them -- and cropdetect's log line (y1/y2) and options round/reset/skip.
+    copies them -- and cropdetect's log line (y1/y2) and options round/reset/skip, and that it takes none with an
+    alpha but as RGB (`burn.py`, `detection_chain`); lut's formats, no transparent YUV of 9 to 12 bits
+    (`source.py`, `drawn_whole`).
 15. gblur's sigma is still the Gaussian's standard deviation in pixels, to 1024, and steps still
     runs 1-6 (the blur, the bar blur, halation and VHS use steps=6, or several of 3;
     `ffmpeg -h filter=gblur`), and its floats still overflow past sigma 113 at 6 for PQ's peak

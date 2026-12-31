@@ -167,6 +167,19 @@ def packed(video: Video) -> tuple[Filter, ...]:
     return (PACKED,) if video.pix_fmt == _LOSSY else ()
 
 
+def drawn_whole(video: Video) -> tuple[Filter, ...]:
+    """Each pixel opaque or clear by half its alpha, as a GIF holds it (``palette.seen``).
+
+    A deep one in 16 bits: lut takes no transparent YUV of 9 to 12, and would be given another
+    depth unsaid (vf_lut.c, 9.0.2).
+    """
+    held = _rgba(video)
+    if video.pixels.startswith("yuva"):
+        held = "yuva444p16le" if deep(video) else video.pixels
+    whole = "65535*gte(val,32768)" if deep(video) else "255*gte(val,128)"
+    return Filter("format", (held,)), Filter("lut", (("c3", whole),))
+
+
 def opaque_format(video: Video) -> str:
     """The source's own format but its alpha."""
     held = video.pixels

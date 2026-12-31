@@ -860,6 +860,27 @@ JOBS: Final[dict[str, _Job]] = {
     "burn-resized": _j(
         "-i", "v.mp4", "--burn-subs", "cues.srt", "-w", "180", "-a", "9:16", "-b", rows=(210, 100)
     ),
+    "burn-over-a-clear-bar": _j("-i", "clear-420.mkv", "--burn-subs", "cues.srt", rows=(139, 90)),
+    "burn-over-a-gifs-bar": _j(
+        "-i", "clear-420.mkv", "--burn-subs", "cues.srt", "-o", "x.gif", rows=(139, 90)
+    ),
+    "burn-over-a-deep-gifs-bar": _j(
+        "-i", "clear-420-10.mkv", "--burn-subs", "cues.srt", "-o", "x.gif", rows=(139, 90)
+    ),
+    "burn-rgb-to-gif": _j("-i", "clear-rgb.mkv", "--burn-subs", "cues.srt", "-o", "x.gif"),
+    # a fit's blur has rows, or its rounding's two: 160 by 90, by 92, 162 by 91.125
+    "burn-blurred-whole": _j(
+        "-i", "v.mp4", "--burn-subs", "cues.srt", "-w", "160", "-b", rows=(60,)
+    ),
+    "burn-blurred-rounded": _j(
+        "-i", "v.mp4", "--burn-subs", "cues.srt", "-w", "160", "-H", "92", "-b", rows=(60,)
+    ),
+    "burn-blurred-low": _j(
+        "-i", "v.mp4", "--burn-subs", "cues.srt", "-w", "162", "-H", "94", "-b", rows=(60,)
+    ),
+    "burn-over-a-bared-bar": _j(
+        *("-i", "clear-420.mkv", "--burn-subs", "cues.srt", "--video-codec", "h264"), rows=(139,)
+    ),
     "burn-over-a-bar": _j("-i", "v.mp4", "--burn-subs", "cues.srt", rows=(139, 90), cores=32),
     "burn-margin": _j(
         "-i", "v.mp4", "--burn-subs", "cues.srt", "--margin-bottom", "0.1", rows=(139,)

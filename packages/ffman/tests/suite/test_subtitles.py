@@ -9,16 +9,18 @@ import colorsys
 import json
 import os
 import re
+import zlib
 from fractions import Fraction
 from pathlib import Path
 from typing import Final, cast
 
+import numpy as np
 import pytest
 
 from ffman.subs.ass import Style, script
 from tests.support.ingesting import ingested
 from tests.support.measures import pop, sync, text_band
-from tests.support.media import ff, raw, tool
+from tests.support.media import GEN, ff, probe, raw, tool
 from tests.support.subtitles import POS
 
 type Tokens = list[dict[str, object]]  # whisper-cli -ojf: a sentence's tokens
@@ -1172,6 +1174,122 @@ def test_a_source_s_own_bar_counts_in_a_blurred_fit(
         assert found, err
         rows[found[1]] = int(found[2])
     assert rows["blurred"] == rows["black"] > 92
+
+
+def _strip(hidden: tuple[int, int, int], pix: str, alpha: int = 0) -> None:
+    """``s.mkv``: 180 rows of white, then 60 of ``alpha``, clear, their colour ``hidden``."""
+    codes = np.full((240, 320, 4), 255, dtype=np.uint8)
+    codes[180:] = (*hidden, alpha)
+    _ = Path("s.raw").write_bytes(codes.tobytes() * 8)
+    given = ("-f", "rawvideo", "-pix_fmt", "rgba", "-s", "320x240", "-r", "4", "-i", "s.raw")
+    _ = tool(*GEN, *given, "-pix_fmt", pix, "-c:v", "ffv1", "s.mkv")
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("hidden", [(0, 0, 0), (255, 255, 255)], ids=["black", "white"])
+@pytest.mark.parametrize("pix", ["yuva420p", "yuva444p12le", "gbrap", "gbrap16le", "ya8"])
+def test_a_colour_hidden_under_a_clear_part_moves_no_line(
+    capsys: pytest.CaptureFixture[str], pix: str, hidden: tuple[int, int, int]
+) -> None:
+    """Pictures seen alike have their line at one height: white hidden, no bar was found."""
+    _strip(hidden, pix)
+    how = ("--burn-subs", fixture("regular.srt"), "--video-codec", "ffv1", "--dry-run")
+    status, err = ff(capsys, "-i", "s.mkv", *how)
+    assert (status, "clear bar under the picture (60 of 240 px)" in err) == (0, True), err
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize(
+    "pix", ["yuva420p", "yuva444p12le", "gbrap", "yuva422p10le", "gbrap16le", "ya8"]
+)
+@pytest.mark.parametrize(
+    ("grey", "alpha", "found"),
+    [(255, 0, True), (255, 100, True), (255, 135, False), (70, 135, False)],
+)
+def test_a_gifs_bar_is_of_whole_pixels(
+    capsys: pytest.CaptureFixture[str], pix: str, grey: int, alpha: int, *, found: bool
+) -> None:
+    """A GIF draws a pixel opaque from half its alpha up, and none under it: so is it counted."""
+    _strip((grey, grey, grey), pix, alpha)
+    how = ("--burn-subs", fixture("regular.srt"), "-o", "o.gif", "--dry-run")
+    status, err = ff(capsys, "-i", "s.mkv", *how)
+    assert (status, "clear bar under the picture (60 of 240 px)" in err) == (0, found), err
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+def test_multiplied_colours_shown_are_whole(capsys: pytest.CaptureFixture[str]) -> None:
+    """An EXR's grey of 120 of 255, its alpha 20: H.264 shows 120, no bar, not what was stored."""
+    _strip((120, 120, 120), "gbrap16le", 20)
+    exr = ("-vf", "premultiply=inplace=1,format=gbrapf32le", "-c:v", "exr")
+    _ = tool(*GEN, "-i", "s.mkv", *exr, "s.mov")
+    how = ("--burn-subs", fixture("regular.srt"), "--video-codec", "h264", "--dry-run")
+    status, err = ff(capsys, "-i", "s.mov", *how)
+    assert (status, "bar under the picture" in err) == (0, False), err
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize(
+    ("size", "kind"), [(("-w", "160"), "black"), (("-w", "160", "-a", "9:16"), "blurred")]
+)
+def test_a_bar_is_called_blurred_where_it_is(
+    capsys: pytest.CaptureFixture[str], size: tuple[str, ...], kind: str
+) -> None:
+    """A fit of the source's own shape leaves no row to blur: the bar is the source's."""
+    _strip((0, 0, 0), "yuv420p")
+    how = ("--burn-subs", fixture("regular.srt"), "-b", "--dry-run")
+    status, err = ff(capsys, "-i", "s.mkv", *size, *how)
+    assert (status, f"a {kind} bar under the picture" in err) == (0, True), err
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize(("hidden", "found"), [((0, 0, 0), True), ((255, 255, 255), False)])
+def test_a_hidden_colour_counts_where_it_is_shown(
+    capsys: pytest.CaptureFixture[str], hidden: tuple[int, int, int], *, found: bool
+) -> None:
+    """H.264 holds no transparency: what was under it is seen."""
+    _strip(hidden, "yuva420p")
+    how = ("--burn-subs", fixture("regular.srt"), "--video-codec", "h264", "--dry-run")
+    status, err = ff(capsys, "-i", "s.mkv", *how)
+    assert (status, "a black bar under the picture (60 of 240 px)" in err) == (0, found)
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+@pytest.mark.parametrize("pix", ["yuv420p", "yuva420p", "yuv444p10le", "yuva444p10le"])
+def test_a_dark_foot_is_picture_with_an_alpha_or_without(
+    capsys: pytest.CaptureFixture[str], pix: str
+) -> None:
+    """A luma of 30, black being 16: read as RGB, an alpha's was a bar."""
+    look = "color=0x101010:s=320x240:r=4:d=2,drawbox=h=180:c=white:t=fill"
+    _ = tool(*GEN, "-f", "lavfi", "-i", look, "-pix_fmt", pix, "-c:v", "ffv1", "d.mkv")
+    how = ("--burn-subs", fixture("regular.srt"), "--video-codec", "ffv1", "--dry-run")
+    status, err = ff(capsys, "-i", "d.mkv", *how)
+    assert (status, "bar under the picture" in err) == (0, False), err
+
+
+@pytest.mark.ffmpeg
+@pytest.mark.usefixtures("here")
+def test_a_reserved_colour_tag_hides_no_bar(
+    ffprobe: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ffmpeg's filters refuse its frames: the samples failed, unsaid, and none was found."""
+    look = "color=black:s=320x240:r=4,drawbox=h=180:c=white:t=fill"
+    _ = tool(*GEN, "-f", "lavfi", "-i", look, "-frames:v", "1", "in.png")
+    whole = Path("in.png").read_bytes()
+    chunk = b"cICP" + bytes((3, 3, 0, 1))  # H.273's reserved primaries and transfer
+    said = (4).to_bytes(4) + chunk + zlib.crc32(chunk).to_bytes(4)
+    _ = Path("said.png").write_bytes(whole[:33] + said + whole[33:])  # after the header
+    looped = ("-loop", "1", "-framerate", "4", "-i", "said.png", "-t", "2", "-c", "copy")
+    _ = tool(*GEN, *looped, "s.mov")
+    assert probe(ffprobe, "s.mov", "stream=color_transfer") == "reserved"
+    how = ("--burn-subs", fixture("regular.srt"), "-w", "160", "--video-codec", "ffv1")
+    status, err = ff(capsys, "-i", "s.mov", *how, "-o", "o.mkv")
+    assert (status, "a black bar under the picture (30 of 120 px)" in err) == (0, True), err
 
 
 @pytest.mark.ffmpeg
