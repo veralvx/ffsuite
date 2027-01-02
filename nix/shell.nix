@@ -15,6 +15,8 @@ pkgs.mkShell {
     pkgs.ruff
     pkgs.basedpyright
     pkgs.nixfmt
+    pkgs.nixf-diagnose
+    pkgs.deadnix
     pkgs.shellcheck
     pkgs.just
     pkgs.dprint

@@ -37,7 +37,7 @@ read them as oracles.
 ## The checks
 
 `nix develop` gives the toolchain at the flake's pin -- uv on nixpkgs' Python 3.15, the default (its own
-downloads off), ruff, basedpyright, nixfmt, shellcheck, just, dprint, cocogitto, pre-commit --
+downloads off), ruff, basedpyright, nixfmt, nixf-diagnose, deadnix, shellcheck, just, dprint, cocogitto, pre-commit --
 and ffman's runtime. In it, `uv sync --locked` once: the dev group, pinned to the
 same nixpkgs' versions, so a uv run's verdict is Nix's (basedpyright resolves numpy's stubs, and
 numpy 2.4's and 2.5's differ; ruff's `ALL` grows with each release). Then:
@@ -64,7 +64,7 @@ leaves each out, the conftests marking every test that takes either fixture). `n
 `nix flake check` (`just nix`) runs the same, each on Python 3.14 and 3.15 (pytest against the
 installed packages): `tests-*`, `matrix-*`, `types-*`, `vulture-*`, and `installed-*` -- the built
 binary through its wrapper alone (`nix/installed.sh`), which nothing else reaches: the suite calls
-`main()` in-process; `lint` once (ruff, nixfmt, shellcheck: no interpreter); `pins`, every pin in
+`main()` in-process; `lint` once (ruff, nixfmt, nixf-diagnose, `deadnix -L`, shellcheck: no interpreter); `pins`, every pin in
 the dependency groups, and uv's `required-version`, this nixpkgs' version -- Dependabot moves none
 of them. At a nixpkgs bump,
 the tools' behaviour ffman holds to, re-checked: [`docs/upgrading.md`](docs/upgrading.md).

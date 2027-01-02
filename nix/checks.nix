@@ -1,7 +1,7 @@
 # The flake's checks. On each Python ffman supports: the tests (pytest from the root over its
 # three trees, against the installed packages), the matrix, the installed binary
-# (nix/installed.sh), types and dead code; once, interpreter-free: ruff, nixfmt, shellcheck, and
-# the dependency groups' pins held to this nixpkgs.
+# (nix/installed.sh), types and dead code; once, interpreter-free: ruff, nixfmt, nixf-diagnose,
+# deadnix, shellcheck, and the dependency groups' pins held to this nixpkgs.
 { pkgs }:
 let
   inherit (pkgs) lib;
@@ -173,6 +173,8 @@ onPython "py314" pkgs.python314Packages
         nativeBuildInputs = [
           pkgs.ruff
           pkgs.nixfmt
+          pkgs.nixf-diagnose
+          pkgs.deadnix
           pkgs.shellcheck
         ];
       }
@@ -181,6 +183,8 @@ onPython "py314" pkgs.python314Packages
         ruff check --no-cache .
         ruff format --check --no-cache .
         nixfmt --check flake.nix nix/*.nix
+        nixf-diagnose flake.nix nix/*.nix
+        deadnix -L --fail flake.nix nix/*.nix
         shellcheck nix/*.sh .github/package-tag.sh
         touch $out
       '';
